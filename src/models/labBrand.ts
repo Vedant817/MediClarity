@@ -12,7 +12,8 @@ const LabBrandSchema = new Schema(
 
 export type LabBrandRecord = InferSchemaType<typeof LabBrandSchema>;
 
-const LabBrand = (mongoose.models.LabBrand as Model<LabBrandRecord> | undefined)
-  ?? mongoose.model<LabBrandRecord>("LabBrand", LabBrandSchema);
+const LabBrand =
+  (mongoose.models.LabBrand as Model<LabBrandRecord> | undefined) ??
+  mongoose.model<LabBrandRecord>("LabBrand", LabBrandSchema);
 
 export default LabBrand;

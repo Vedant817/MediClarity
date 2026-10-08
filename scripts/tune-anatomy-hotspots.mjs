@@ -26,7 +26,12 @@ function loadGlb(path) {
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
     const bytes = readFileSync(path);
-    loader.parse(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), "", resolve, reject);
+    loader.parse(
+      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+      "",
+      resolve,
+      reject,
+    );
   });
 }
 
@@ -55,6 +60,8 @@ for (const [file, anchors] of Object.entries(ANCHORS)) {
     }
     out[key] = [Number(p.x.toFixed(3)), Number(p.y.toFixed(3)), Number(p.z.toFixed(3))];
   }
-  console.log(`${file} size=${size.toArray().map((n) => n.toFixed(3))} center=${center.toArray().map((n) => n.toFixed(3))}`);
+  console.log(
+    `${file} size=${size.toArray().map((n) => n.toFixed(3))} center=${center.toArray().map((n) => n.toFixed(3))}`,
+  );
   console.log(`  ${JSON.stringify(out)}`);
 }

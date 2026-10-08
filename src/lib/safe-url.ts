@@ -10,7 +10,10 @@ export function isNonPublicAddress(address: string): boolean {
     const octets = normalized.split(".").map(Number);
     const [first, second, third] = octets;
     return (
-      first === 0 || first === 10 || first === 127 || first >= 224 ||
+      first === 0 ||
+      first === 10 ||
+      first === 127 ||
+      first >= 224 ||
       (first === 100 && second >= 64 && second <= 127) ||
       (first === 169 && second === 254) ||
       (first === 172 && second >= 16 && second <= 31) ||
@@ -25,9 +28,12 @@ export function isNonPublicAddress(address: string): boolean {
 
   if (isIP(normalized) === 6) {
     return (
-      normalized === "::" || normalized === "::1" ||
-      normalized.startsWith("fc") || normalized.startsWith("fd") ||
-      /^fe[89ab]/.test(normalized) || normalized.startsWith("ff") ||
+      normalized === "::" ||
+      normalized === "::1" ||
+      normalized.startsWith("fc") ||
+      normalized.startsWith("fd") ||
+      /^fe[89ab]/.test(normalized) ||
+      normalized.startsWith("ff") ||
       normalized.startsWith("2001:db8:")
     );
   }

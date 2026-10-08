@@ -21,7 +21,9 @@ function parseSuggestions(value: unknown): VisualizationSuggestion[] {
   return out;
 }
 
-const refinePrompt = (text: string) => `You map a medical report to anatomy for an EDUCATIONAL illustration picker. Never diagnose. Never state the patient has a disease.
+const refinePrompt = (
+  text: string,
+) => `You map a medical report to anatomy for an EDUCATIONAL illustration picker. Never diagnose. Never state the patient has a disease.
 
 Allowed organId values (closed list, use exactly one per item, nothing else):
 ${ORGAN_IDS.join(", ")}
@@ -55,7 +57,8 @@ export async function refineOrgansWithLLM(
   invoke: () => Promise<unknown> = () => getLLM("visualize").invoke(refinePrompt(text)),
 ): Promise<VisualizationSuggestion[]> {
   const raw = await invokeWithRetry(invoke);
-  const content = typeof raw === "string" ? raw : llmContentToText((raw as { content?: unknown }).content ?? raw);
+  const content =
+    typeof raw === "string" ? raw : llmContentToText((raw as { content?: unknown }).content ?? raw);
   const parsed = parseSuggestions(parseJsonArray(content));
   const registered = new Set<string>(registeredOrganIds());
   return parsed

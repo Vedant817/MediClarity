@@ -43,11 +43,20 @@ test("rejects an ambiguous international date and uses the explicit fallback", (
 });
 
 test("parses a fenced JSON array but rejects non-array output", () => {
-  assert.deepEqual(parseJsonArray("```json\n[{\"test\":\"Hb\",\"value\":13}]\n```"), [{ test: "Hb", value: 13 }]);
-  assert.throws(() => parseJsonArray("{\"test\":\"Hb\"}"), /JSON array/);
+  assert.deepEqual(parseJsonArray('```json\n[{"test":"Hb","value":13}]\n```'), [
+    { test: "Hb", value: 13 },
+  ]);
+  assert.throws(() => parseJsonArray('{"test":"Hb"}'), /JSON array/);
 });
 
 test("printed numeric range wins over an inconsistent extracted flag", () => {
-  const lab = normalizeLab({ test: "Hemoglobin", value: 9, unit: "g/dL", refMin: 12, refMax: 15, flag: "normal" });
+  const lab = normalizeLab({
+    test: "Hemoglobin",
+    value: 9,
+    unit: "g/dL",
+    refMin: 12,
+    refMax: 15,
+    flag: "normal",
+  });
   assert.equal(lab.flag, "low");
 });

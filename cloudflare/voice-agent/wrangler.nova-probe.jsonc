@@ -3,5 +3,5 @@
   "name": "mediclarity-nova-probe",
   "main": "nova-probe.ts",
   "compatibility_date": "2026-09-02",
-  "ai": { "binding": "AI", "remote": true }
+  "ai": { "binding": "AI", "remote": true },
 }

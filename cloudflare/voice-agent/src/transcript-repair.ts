@@ -12,7 +12,9 @@ export function recoverReportPrecautionRequest(transcript: string): string | nul
     : "Based on my recent reports, what precautions should I take?";
 }
 
-export function parseRepairedTranscript(value: unknown): { cleaned: string; confident: boolean } | null {
+export function parseRepairedTranscript(
+  value: unknown,
+): { cleaned: string; confident: boolean } | null {
   if (!value || typeof value !== "object") return null;
   const cleaned = (value as { cleaned?: unknown }).cleaned;
   const confident = (value as { confident?: unknown }).confident;

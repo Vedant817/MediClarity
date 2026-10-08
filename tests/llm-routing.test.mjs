@@ -8,7 +8,13 @@ import {
   rateLimitDelayMs,
 } from "../src/lib/llm.ts";
 
-const ROUTING_KEYS = ["GROQ_MODEL", "GROQ_EXTRACT_MODEL", "GROQ_ENRICH_MODEL", "GROQ_SUMMARY_MODEL", "GROQ_CHAT_MODEL"];
+const ROUTING_KEYS = [
+  "GROQ_MODEL",
+  "GROQ_EXTRACT_MODEL",
+  "GROQ_ENRICH_MODEL",
+  "GROQ_SUMMARY_MODEL",
+  "GROQ_CHAT_MODEL",
+];
 
 function withEnv(vars, fn) {
   const saved = {};
@@ -27,7 +33,16 @@ function withEnv(vars, fn) {
 
 test("model routing defaults every task to GROQ_MODEL", () => {
   withEnv({ GROQ_MODEL: "openai/gpt-oss-20b" }, () => {
-    for (const task of ["extract", "enrich", "summary", "chat", "triage", "translate", "scheduler", "follow-up"]) {
+    for (const task of [
+      "extract",
+      "enrich",
+      "summary",
+      "chat",
+      "triage",
+      "translate",
+      "scheduler",
+      "follow-up",
+    ]) {
       assert.equal(groqModelForTask(task), "openai/gpt-oss-20b");
     }
   });
@@ -78,7 +93,12 @@ test("invokeWithRetry waits out rate limits then succeeds", async () => {
       if (calls < 3) throw new Error("Rate limit reached, try again in 0.01s");
       return Promise.resolve("ok");
     },
-    { sleep: (ms) => { sleeps.push(ms); return Promise.resolve(); } },
+    {
+      sleep: (ms) => {
+        sleeps.push(ms);
+        return Promise.resolve();
+      },
+    },
   );
   assert.equal(result, "ok");
   assert.equal(calls, 3);

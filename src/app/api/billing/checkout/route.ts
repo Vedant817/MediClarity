@@ -34,7 +34,10 @@ export async function POST(request: Request) {
       customerId = customer.id;
       await Subscription.findOneAndUpdate(
         { userId },
-        { $set: { stripeCustomerId: customerId }, $setOnInsert: { plan: "free", status: "inactive" } },
+        {
+          $set: { stripeCustomerId: customerId },
+          $setOnInsert: { plan: "free", status: "inactive" },
+        },
         { upsert: true, new: true, setDefaultsOnInsert: true },
       );
     }

@@ -93,10 +93,14 @@ test("FHIR observations retain source provenance and candidate LOINC coding", ()
 });
 
 test("upload validation checks both declared type and file signature", async () => {
-  const validPdf = new File([new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31])], "report.pdf", { type: "application/pdf" });
+  const validPdf = new File([new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31])], "report.pdf", {
+    type: "application/pdf",
+  });
   await assert.doesNotReject(validateReportFile(validPdf));
 
-  const disguisedPdf = new File([new Uint8Array([0x47, 0x49, 0x46])], "report.pdf", { type: "application/pdf" });
+  const disguisedPdf = new File([new Uint8Array([0x47, 0x49, 0x46])], "report.pdf", {
+    type: "application/pdf",
+  });
   await assert.rejects(validateReportFile(disguisedPdf), /do not match/);
   assert.equal(safeUploadFileName("../Patient Report (final).pdf"), "Patient-Report--final-.pdf");
 });
@@ -106,11 +110,22 @@ test("document URLs must belong to the configured Cloudinary deployment", () => 
   process.env.CLOUDINARY_CLOUD_NAME = "mediclarity-test";
   try {
     assert.equal(
-      assertOwnedCloudinaryDocumentUrl("https://res.cloudinary.com/mediclarity-test/image/upload/report.pdf").hostname,
+      assertOwnedCloudinaryDocumentUrl(
+        "https://res.cloudinary.com/mediclarity-test/image/upload/report.pdf",
+      ).hostname,
       "res.cloudinary.com",
     );
-    assert.throws(() => assertOwnedCloudinaryDocumentUrl("https://example.com/report.pdf"), /MediClarity Cloudinary/);
-    assert.throws(() => assertOwnedCloudinaryDocumentUrl("https://res.cloudinary.com/other/image/upload/report.pdf"), /not owned/);
+    assert.throws(
+      () => assertOwnedCloudinaryDocumentUrl("https://example.com/report.pdf"),
+      /MediClarity Cloudinary/,
+    );
+    assert.throws(
+      () =>
+        assertOwnedCloudinaryDocumentUrl(
+          "https://res.cloudinary.com/other/image/upload/report.pdf",
+        ),
+      /not owned/,
+    );
   } finally {
     if (previous === undefined) delete process.env.CLOUDINARY_CLOUD_NAME;
     else process.env.CLOUDINARY_CLOUD_NAME = previous;

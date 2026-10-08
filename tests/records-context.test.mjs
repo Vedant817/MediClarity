@@ -28,7 +28,8 @@ test("lists upcoming appointments with provider and date", () => {
   assert.equal(buildRecordContext({ upcomingAppointments: [] }).includes("UPCOMING"), false);
 });
 
-test("lists abnormal labs and medications compactly", () => {  const out = buildRecordContext({
+test("lists abnormal labs and medications compactly", () => {
+  const out = buildRecordContext({
     abnormalLabs: [
       { canonicalName: "Creatinine", value: 1.9, unit: "mg/dL", flag: "high", date: "2026-07-05" },
     ],
@@ -40,14 +41,14 @@ test("lists abnormal labs and medications compactly", () => {  const out = build
 });
 
 test("bounds output and degrades to the empty notice", () => {
-  assert.equal(
-    buildRecordContext({}),
-    "No report context was saved for this conversation.",
-  );
+  assert.equal(buildRecordContext({}), "No report context was saved for this conversation.");
   const big = "word ".repeat(50_000);
   const out = buildRecordContext({ currentSummary: big });
   assert.ok(out.length < 10_000, `unbounded: ${out.length}`);
-  const many = Array.from({ length: 30 }, (_, i) => ({ date: "2026-01-01", summary: `report ${i} abcdef` }));
+  const many = Array.from({ length: 30 }, (_, i) => ({
+    date: "2026-01-01",
+    summary: `report ${i} abcdef`,
+  }));
   const capped = buildRecordContext({ pastReports: many });
   assert.ok(!capped.includes("report 29"), "past reports must cap at 5");
 });

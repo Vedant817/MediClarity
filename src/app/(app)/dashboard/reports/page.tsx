@@ -1,251 +1,366 @@
-"use client"
-import { useEffect, useState } from "react"
-import { useAuth } from "@clerk/nextjs"
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Braces, CalendarIcon, Copy, Download, FileText, Share2 } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import Markdown from "@/components/Markdown"
-import { toPlainExcerpt } from "@/lib/summary-excerpt"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import ReportVisualize from "@/components/anatomy/ReportVisualize"
+"use client";
+import { useEffect, useState } from "react";
+import { useAuth } from "@clerk/nextjs";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Braces, CalendarIcon, Copy, Download, FileText, Share2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import Markdown from "@/components/Markdown";
+import { toPlainExcerpt } from "@/lib/summary-excerpt";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import ReportVisualize from "@/components/anatomy/ReportVisualize";
 
-type Lab = { _id: string; canonicalName: string; test: string; value: number; unit?: string; refMin?: number; refMax?: number; flag: "normal" | "high" | "low" | "unknown"; sourceLab?: string }
-type EducationCard = { _id: string; title: string; summary: string }
+type Lab = {
+  _id: string;
+  canonicalName: string;
+  test: string;
+  value: number;
+  unit?: string;
+  refMin?: number;
+  refMax?: number;
+  flag: "normal" | "high" | "low" | "unknown";
+  sourceLab?: string;
+};
+type EducationCard = { _id: string; title: string; summary: string };
 
 type Report = {
-    _id: string
-    fileUrl: string
-    summary: string
-    createdAt: string
-    labs?: Lab[]
-    education?: EducationCard[]
-}
+  _id: string;
+  fileUrl: string;
+  summary: string;
+  createdAt: string;
+  labs?: Lab[];
+  education?: EducationCard[];
+};
 
 export default function ReportsPage() {
-    const [reports, setReports] = useState<Report[]>([])
-    const [selectedReport, setSelectedReport] = useState<Report | null>(null)
-    const { userId } = useAuth()
-    const [loading, setLoading] = useState(true)
-    const [shareEmail, setShareEmail] = useState("")
-    const [shareUrl, setShareUrl] = useState("")
-    const [actionError, setActionError] = useState("")
-    const [dialogTab, setDialogTab] = useState("summary")
+  const [reports, setReports] = useState<Report[]>([]);
+  const [selectedReport, setSelectedReport] = useState<Report | null>(null);
+  const { userId } = useAuth();
+  const [loading, setLoading] = useState(true);
+  const [shareEmail, setShareEmail] = useState("");
+  const [shareUrl, setShareUrl] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [dialogTab, setDialogTab] = useState("summary");
 
-    const openReport = async (report: Report) => {
-        setSelectedReport(report)
-        setShareUrl("")
-        setActionError("")
-        setDialogTab("summary")
-        const response = await fetch(`/api/reports/${encodeURIComponent(report._id)}`)
-        if (response.ok) setSelectedReport((await response.json()).report)
+  const openReport = async (report: Report) => {
+    setSelectedReport(report);
+    setShareUrl("");
+    setActionError("");
+    setDialogTab("summary");
+    const response = await fetch(`/api/reports/${encodeURIComponent(report._id)}`);
+    if (response.ok) setSelectedReport((await response.json()).report);
+  };
+
+  const createShare = async () => {
+    if (!selectedReport) return;
+    setActionError("");
+    const response = await fetch("/api/share", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reportId: selectedReport._id, email: shareEmail, expiresInDays: 7 }),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      setActionError(data.error || "Share link could not be created");
+      return;
     }
+    setShareUrl(data.url);
+  };
 
-    const createShare = async () => {
-        if (!selectedReport) return
-        setActionError("")
-        const response = await fetch("/api/share", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ reportId: selectedReport._id, email: shareEmail, expiresInDays: 7 }),
-        })
-        const data = await response.json()
-        if (!response.ok) { setActionError(data.error || "Share link could not be created"); return }
-        setShareUrl(data.url)
+  const downloadFhir = async () => {
+    if (!selectedReport) return;
+    const response = await fetch(`/api/reports/${encodeURIComponent(selectedReport._id)}/fhir`);
+    if (!response.ok) {
+      setActionError("FHIR export could not be created");
+      return;
     }
+    const blob = new Blob([JSON.stringify(await response.json(), null, 2)], {
+      type: "application/fhir+json",
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `mediclarity-${selectedReport._id}.fhir.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
 
-    const downloadFhir = async () => {
-        if (!selectedReport) return
-        const response = await fetch(`/api/reports/${encodeURIComponent(selectedReport._id)}/fhir`)
-        if (!response.ok) { setActionError("FHIR export could not be created"); return }
-        const blob = new Blob([JSON.stringify(await response.json(), null, 2)], { type: "application/fhir+json" })
-        const url = URL.createObjectURL(blob)
-        const anchor = document.createElement("a"); anchor.href = url; anchor.download = `mediclarity-${selectedReport._id}.fhir.json`; anchor.click(); URL.revokeObjectURL(url)
-    }
+  const downloadDoctorPacket = async () => {
+    if (!selectedReport) return;
+    const { jsPDF } = await import("jspdf");
+    const { buildDoctorPacket } = await import("@/lib/doctor-packet");
+    const pdf = new jsPDF({ unit: "pt", format: "a4" });
+    buildDoctorPacket(pdf, {
+      createdAt: selectedReport.createdAt,
+      summary: selectedReport.summary,
+      labs: (selectedReport.labs ?? []).map((lab) => ({
+        canonicalName: lab.canonicalName ?? null,
+        test: lab.test,
+        value: lab.value,
+        unit: lab.unit ?? null,
+        refMin: lab.refMin ?? null,
+        refMax: lab.refMax ?? null,
+        flag: lab.flag,
+      })),
+    });
+    pdf.save(`mediclarity-doctor-packet-${selectedReport._id}.pdf`);
+  };
 
-    const downloadDoctorPacket = async () => {
-        if (!selectedReport) return
-        const { jsPDF } = await import("jspdf")
-        const { buildDoctorPacket } = await import("@/lib/doctor-packet")
-        const pdf = new jsPDF({ unit: "pt", format: "a4" })
-        buildDoctorPacket(pdf, {
-            createdAt: selectedReport.createdAt,
-            summary: selectedReport.summary,
-            labs: (selectedReport.labs ?? []).map((lab) => ({
-                canonicalName: lab.canonicalName ?? null,
-                test: lab.test,
-                value: lab.value,
-                unit: lab.unit ?? null,
-                refMin: lab.refMin ?? null,
-                refMax: lab.refMax ?? null,
-                flag: lab.flag,
-            })),
-        })
-        pdf.save(`mediclarity-doctor-packet-${selectedReport._id}.pdf`)
-    }
+  useEffect(() => {
+    const fetchReports = async () => {
+      if (!userId) return;
 
-    useEffect(() => {
-        const fetchReports = async () => {
-            if (!userId) return
+      const res = await fetch("/api/reports/getReports", {
+        method: "POST",
+      });
 
-            const res = await fetch("/api/reports/getReports", {
-                method: "POST",
-            })
+      const data = await res.json();
+      setReports(data.reports || []);
+      setLoading(false);
+    };
 
-            const data = await res.json()
-            setReports(data.reports || [])
-            setLoading(false)
-        }
+    fetchReports();
+  }, [userId]);
 
-        fetchReports();
-    }, [userId])
+  return (
+    <>
+      <ScrollArea className="h-screen w-full overflow-hidden">
+        <div className="container mx-auto p-4">
+          <div className="flex items-center justify-between mb-8">
+            <h1 className="text-3xl font-bold tracking-tight">Previous Reports</h1>
+            <Badge variant="outline" className="px-3 py-1">
+              {reports.length} Reports
+            </Badge>
+          </div>
 
-    return (
-        <>
-            <ScrollArea className="h-screen w-full overflow-hidden">
-                <div className="container mx-auto p-4">
-                    <div className="flex items-center justify-between mb-8">
-                        <h1 className="text-3xl font-bold tracking-tight">Previous Reports</h1>
-                        <Badge variant="outline" className="px-3 py-1">
-                            {reports.length} Reports
-                        </Badge>
-                    </div>
-
-                    {loading ? (
-                        <div className="space-y-4">
-                            <ReportSkeleton />
-                            <ReportSkeleton />
-                            <ReportSkeleton />
-                        </div>
-                    ) : (
-                        <div className="space-y-4">
-                            {reports.map((report, index) => (
-                                <div
-                                    key={report._id}
-                                    className="cursor-pointer"
-                                    onClick={() => void openReport(report)}
-                                >
-                                    <Card className="transition-all hover:shadow-md">
-                                        <CardHeader className="pb-2">
-                                            <CardTitle className="flex items-center text-lg">
-                                                <FileText className="mr-2 h-5 w-5 text-muted-foreground" />
-                                                Report {index + 1}
-                                            </CardTitle>
-                                        </CardHeader>
-                                        <CardContent className="pb-2">
-                                            <div className="text-sm text-muted-foreground line-clamp-2">
-                                                {toPlainExcerpt(report.summary)}
-                                            </div>
-                                        </CardContent>
-                                        <CardFooter className="text-xs text-muted-foreground pt-0 flex items-center">
-                                            <CalendarIcon className="mr-1 h-3 w-3" />
-                                            {new Date(report.createdAt).toLocaleString()}
-                                        </CardFooter>
-                                    </Card>
-                                </div>
-                            ))}
-                            {reports.length === 0 && !loading && (
-                                <Card className="p-8 text-center">
-                                    <p className="text-muted-foreground mb-2">No reports found</p>
-                                    <p className="text-sm text-muted-foreground">Upload your first report to get started</p>
-                                </Card>
-                            )}
-                        </div>
-                    )}
+          {loading ? (
+            <div className="space-y-4">
+              <ReportSkeleton />
+              <ReportSkeleton />
+              <ReportSkeleton />
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {reports.map((report, index) => (
+                <div
+                  key={report._id}
+                  className="cursor-pointer"
+                  onClick={() => void openReport(report)}
+                >
+                  <Card className="transition-all hover:shadow-md">
+                    <CardHeader className="pb-2">
+                      <CardTitle className="flex items-center text-lg">
+                        <FileText className="mr-2 h-5 w-5 text-muted-foreground" />
+                        Report {index + 1}
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="pb-2">
+                      <div className="text-sm text-muted-foreground line-clamp-2">
+                        {toPlainExcerpt(report.summary)}
+                      </div>
+                    </CardContent>
+                    <CardFooter className="text-xs text-muted-foreground pt-0 flex items-center">
+                      <CalendarIcon className="mr-1 h-3 w-3" />
+                      {new Date(report.createdAt).toLocaleString()}
+                    </CardFooter>
+                  </Card>
                 </div>
-            </ScrollArea>
-            <Dialog open={!!selectedReport} onOpenChange={(open) => { if (!open) { setSelectedReport(null); setDialogTab("summary") } }}>
-                <DialogContent className="flex max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-6xl flex-col overflow-hidden sm:max-w-6xl">
-                    <DialogHeader>
-                        <DialogTitle className="text-2xl font-bold mb-2">📝 Report Details</DialogTitle>
-                    </DialogHeader>
-                    {selectedReport && (
-                        <div key={selectedReport._id} className="flex min-h-0 flex-1 flex-col space-y-4 text-sm">
-                            <a
-                                href={selectedReport.fileUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-teal-600 hover:underline font-bold text-lg"
-                            >
-                                View Full Report Here
-                            </a>
-                            <Tabs value={dialogTab} onValueChange={setDialogTab} className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                                <TabsList className="grid w-full shrink-0 grid-cols-3">
-                                    <TabsTrigger value="summary" className="cursor-pointer">Summary</TabsTrigger>
-                                    <TabsTrigger value="labs" className="cursor-pointer">Labs</TabsTrigger>
-                                    <TabsTrigger value="visual" className="cursor-pointer">3D Explain</TabsTrigger>
-                                </TabsList>
-                                <TabsContent value="summary" className="min-h-0 flex-1 overflow-y-auto pr-1">
-                                    <div className="text-sm leading-7 text-gray-800">
-                                        <Markdown>{selectedReport.summary}</Markdown>
-                                    </div>
-                                    {selectedReport.education && selectedReport.education.length > 0 && <div className="mt-4 grid gap-2 md:grid-cols-3">{selectedReport.education.map((card) => <div key={card._id} className="border p-3"><p className="font-semibold">{card.title}</p><p className="mt-1 text-xs text-gray-600">{card.summary}</p></div>)}</div>}
-                                </TabsContent>
-                                <TabsContent value="labs" className="min-h-0 flex-1 overflow-y-auto pr-1">
-                                    {!selectedReport.labs || selectedReport.labs.length === 0 ? (
-                                        <p className="border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
-                                            No structured lab rows were extracted from this report.
-                                        </p>
-                                    ) : (
-                                        <div className="overflow-auto border border-slate-200">
-                                            <table className="w-full text-left text-sm">
-                                                <thead className="bg-slate-100 text-xs uppercase text-slate-600">
-                                                    <tr><th className="px-4 py-2">Test</th><th className="px-4 py-2">Result</th><th className="px-4 py-2">Reference</th><th className="px-4 py-2">Status</th></tr>
-                                                </thead>
-                                                <tbody>
-                                                    {selectedReport.labs.map((lab) => (
-                                                        <tr key={lab._id} className="border-t border-slate-100">
-                                                            <td className="px-4 py-2 font-medium">{lab.canonicalName || lab.test}</td>
-                                                            <td className="px-4 py-2 font-mono">{lab.value} {lab.unit}</td>
-                                                            <td className="px-4 py-2 font-mono text-slate-600">{lab.refMin ?? "—"}–{lab.refMax ?? "—"}</td>
-                                                            <td className={`px-4 py-2 font-semibold ${lab.flag === "normal" ? "text-teal-700" : lab.flag === "unknown" ? "text-slate-500" : "text-rose-700"}`}>{lab.flag}</td>
-                                                        </tr>
-                                                    ))}
-                                                </tbody>
-                                            </table>
-                                        </div>
-                                    )}
-                                </TabsContent>
-                                <TabsContent value="visual" className="min-h-0 flex-1 overflow-y-auto pr-1">
-                                    <ReportVisualize reportId={selectedReport._id} summary={selectedReport.summary} labs={selectedReport.labs ?? []} />
-                                </TabsContent>
-                            </Tabs>
-                            <div className="text-red-600 font-semibold">For information only, not medical advice or diagnosis. Verify structured rows against the original report and consult a qualified clinician.</div>
-                            <div className="-mx-6 -mb-6 space-y-2 border-t border-slate-200 bg-white px-6 py-3 shadow-[0_-6px_16px_rgba(16,44,42,0.10)]">
-                                <div className="grid gap-2 md:grid-cols-[1fr_auto_auto_auto]">
-                                    <Input aria-label="Doctor or family email for sharing" value={shareEmail} onChange={(event) => setShareEmail(event.target.value)} placeholder="Doctor or family email (optional)" type="email" />
-                                    <Button variant="outline" onClick={createShare}><Share2 className="mr-2 h-4 w-4" />Share 7 days</Button>
-                                    <Button variant="outline" onClick={downloadDoctorPacket}><Download className="mr-2 h-4 w-4" />Doctor PDF</Button>
-                                    <Button variant="outline" onClick={downloadFhir}><Braces className="mr-2 h-4 w-4" />FHIR</Button>
-                                </div>
-                                {shareUrl && <div className="flex items-center gap-2 border border-teal-200 bg-teal-50 p-3"><code className="min-w-0 flex-1 truncate text-xs">{shareUrl}</code><Button size="sm" variant="outline" onClick={() => navigator.clipboard.writeText(shareUrl)} aria-label="Copy share link"><Copy className="h-4 w-4" aria-hidden="true" /></Button><a className="text-xs font-semibold text-teal-700" href={`https://wa.me/?text=${encodeURIComponent(`Medical report: ${shareUrl}`)}`} target="_blank" rel="noreferrer">WhatsApp</a></div>}
-                                {actionError && <p className="border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{actionError}</p>}
-                            </div>
+              ))}
+              {reports.length === 0 && !loading && (
+                <Card className="p-8 text-center">
+                  <p className="text-muted-foreground mb-2">No reports found</p>
+                  <p className="text-sm text-muted-foreground">
+                    Upload your first report to get started
+                  </p>
+                </Card>
+              )}
+            </div>
+          )}
+        </div>
+      </ScrollArea>
+      <Dialog
+        open={!!selectedReport}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSelectedReport(null);
+            setDialogTab("summary");
+          }
+        }}
+      >
+        <DialogContent className="flex max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-6xl flex-col overflow-hidden sm:max-w-6xl">
+          <DialogHeader>
+            <DialogTitle className="text-2xl font-bold mb-2">📝 Report Details</DialogTitle>
+          </DialogHeader>
+          {selectedReport && (
+            <div
+              key={selectedReport._id}
+              className="flex min-h-0 flex-1 flex-col space-y-4 text-sm"
+            >
+              <a
+                href={selectedReport.fileUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-teal-600 hover:underline font-bold text-lg"
+              >
+                View Full Report Here
+              </a>
+              <Tabs
+                value={dialogTab}
+                onValueChange={setDialogTab}
+                className="flex min-h-0 flex-1 flex-col overflow-hidden"
+              >
+                <TabsList className="grid w-full shrink-0 grid-cols-3">
+                  <TabsTrigger value="summary" className="cursor-pointer">
+                    Summary
+                  </TabsTrigger>
+                  <TabsTrigger value="labs" className="cursor-pointer">
+                    Labs
+                  </TabsTrigger>
+                  <TabsTrigger value="visual" className="cursor-pointer">
+                    3D Explain
+                  </TabsTrigger>
+                </TabsList>
+                <TabsContent value="summary" className="min-h-0 flex-1 overflow-y-auto pr-1">
+                  <div className="text-sm leading-7 text-gray-800">
+                    <Markdown>{selectedReport.summary}</Markdown>
+                  </div>
+                  {selectedReport.education && selectedReport.education.length > 0 && (
+                    <div className="mt-4 grid gap-2 md:grid-cols-3">
+                      {selectedReport.education.map((card) => (
+                        <div key={card._id} className="border p-3">
+                          <p className="font-semibold">{card.title}</p>
+                          <p className="mt-1 text-xs text-gray-600">{card.summary}</p>
                         </div>
-                    )}
-                </DialogContent>
-            </Dialog>
-        </>
-    )
+                      ))}
+                    </div>
+                  )}
+                </TabsContent>
+                <TabsContent value="labs" className="min-h-0 flex-1 overflow-y-auto pr-1">
+                  {!selectedReport.labs || selectedReport.labs.length === 0 ? (
+                    <p className="border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
+                      No structured lab rows were extracted from this report.
+                    </p>
+                  ) : (
+                    <div className="overflow-auto border border-slate-200">
+                      <table className="w-full text-left text-sm">
+                        <thead className="bg-slate-100 text-xs uppercase text-slate-600">
+                          <tr>
+                            <th className="px-4 py-2">Test</th>
+                            <th className="px-4 py-2">Result</th>
+                            <th className="px-4 py-2">Reference</th>
+                            <th className="px-4 py-2">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {selectedReport.labs.map((lab) => (
+                            <tr key={lab._id} className="border-t border-slate-100">
+                              <td className="px-4 py-2 font-medium">
+                                {lab.canonicalName || lab.test}
+                              </td>
+                              <td className="px-4 py-2 font-mono">
+                                {lab.value} {lab.unit}
+                              </td>
+                              <td className="px-4 py-2 font-mono text-slate-600">
+                                {lab.refMin ?? "—"}–{lab.refMax ?? "—"}
+                              </td>
+                              <td
+                                className={`px-4 py-2 font-semibold ${lab.flag === "normal" ? "text-teal-700" : lab.flag === "unknown" ? "text-slate-500" : "text-rose-700"}`}
+                              >
+                                {lab.flag}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </TabsContent>
+                <TabsContent value="visual" className="min-h-0 flex-1 overflow-y-auto pr-1">
+                  <ReportVisualize
+                    reportId={selectedReport._id}
+                    summary={selectedReport.summary}
+                    labs={selectedReport.labs ?? []}
+                  />
+                </TabsContent>
+              </Tabs>
+              <div className="text-red-600 font-semibold">
+                For information only, not medical advice or diagnosis. Verify structured rows
+                against the original report and consult a qualified clinician.
+              </div>
+              <div className="-mx-6 -mb-6 space-y-2 border-t border-slate-200 bg-white px-6 py-3 shadow-[0_-6px_16px_rgba(16,44,42,0.10)]">
+                <div className="grid gap-2 md:grid-cols-[1fr_auto_auto_auto]">
+                  <Input
+                    aria-label="Doctor or family email for sharing"
+                    value={shareEmail}
+                    onChange={(event) => setShareEmail(event.target.value)}
+                    placeholder="Doctor or family email (optional)"
+                    type="email"
+                  />
+                  <Button variant="outline" onClick={createShare}>
+                    <Share2 className="mr-2 h-4 w-4" />
+                    Share 7 days
+                  </Button>
+                  <Button variant="outline" onClick={downloadDoctorPacket}>
+                    <Download className="mr-2 h-4 w-4" />
+                    Doctor PDF
+                  </Button>
+                  <Button variant="outline" onClick={downloadFhir}>
+                    <Braces className="mr-2 h-4 w-4" />
+                    FHIR
+                  </Button>
+                </div>
+                {shareUrl && (
+                  <div className="flex items-center gap-2 border border-teal-200 bg-teal-50 p-3">
+                    <code className="min-w-0 flex-1 truncate text-xs">{shareUrl}</code>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => navigator.clipboard.writeText(shareUrl)}
+                      aria-label="Copy share link"
+                    >
+                      <Copy className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                    <a
+                      className="text-xs font-semibold text-teal-700"
+                      href={`https://wa.me/?text=${encodeURIComponent(`Medical report: ${shareUrl}`)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      WhatsApp
+                    </a>
+                  </div>
+                )}
+                {actionError && (
+                  <p className="border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+                    {actionError}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
 }
 
 function ReportSkeleton() {
-    return (
-        <Card className="w-full">
-            <CardHeader className="pb-2">
-                <Skeleton className="h-6 w-40" />
-            </CardHeader>
-            <CardContent className="pb-2">
-                <Skeleton className="h-4 w-full mb-2" />
-                <Skeleton className="h-4 w-3/4" />
-            </CardContent>
-            <CardFooter className="pt-0">
-                <Skeleton className="h-3 w-32" />
-            </CardFooter>
-        </Card>
-    )
+  return (
+    <Card className="w-full">
+      <CardHeader className="pb-2">
+        <Skeleton className="h-6 w-40" />
+      </CardHeader>
+      <CardContent className="pb-2">
+        <Skeleton className="h-4 w-full mb-2" />
+        <Skeleton className="h-4 w-3/4" />
+      </CardContent>
+      <CardFooter className="pt-0">
+        <Skeleton className="h-3 w-32" />
+      </CardFooter>
+    </Card>
+  );
 }

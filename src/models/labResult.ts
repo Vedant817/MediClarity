@@ -68,6 +68,7 @@ const LabResultSchema = new Schema<ILabResult>(
 LabResultSchema.index({ userId: 1, canonicalName: 1, date: -1 });
 LabResultSchema.index({ reportId: 1, canonicalName: 1 });
 
-const LabResult = (mongoose.models.LabResult as mongoose.Model<ILabResult> | undefined)
-  || mongoose.model<ILabResult>("LabResult", LabResultSchema);
+const LabResult =
+  (mongoose.models.LabResult as mongoose.Model<ILabResult> | undefined) ||
+  mongoose.model<ILabResult>("LabResult", LabResultSchema);
 export default LabResult;

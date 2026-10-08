@@ -35,7 +35,10 @@ REPORT:\n${text}`;
     const response = await invokeWithRetry(() => getLLM("enrich").invoke(prompt));
     return enrichmentSchema.parse(parseObject(llmContentToText(response.content)));
   } catch (error) {
-    console.warn("Report enrichment validation failed", error instanceof Error ? error.message : error);
+    console.warn(
+      "Report enrichment validation failed",
+      error instanceof Error ? error.message : error,
+    );
     return { medications: [], education: [] };
   }
 }

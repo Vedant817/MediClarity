@@ -1,9 +1,6 @@
 import { isDiagnosisSeeking } from "./chat-safety.ts";
 import { mentionsKnownLab } from "./labs.ts";
-import {
-  parseRecordQuestion,
-  type RecordQuestionIntent,
-} from "./record-retrieval.ts";
+import { parseRecordQuestion, type RecordQuestionIntent } from "./record-retrieval.ts";
 
 export const RECORD_CHAT_DISCLAIMER =
   "For information only, not medical advice. A qualified clinician should interpret these results in your full clinical context.";
@@ -39,41 +36,89 @@ export type RecordChatRoute = {
   attachAppointments: boolean;
 };
 
-const EMERGENCY = /\b(chest pain|pressure in (?:my |the )?chest|can'?t breathe|cannot breathe|trouble breathing|shortness of breath with chest|suicid|kill myself|want to die|overdose|stroke|face droop|coughing blood|vomiting blood|severe bleeding|unconscious|passed out|anaphylaxis|allergic shock)\b/i;
+const EMERGENCY =
+  /\b(chest pain|pressure in (?:my |the )?chest|can'?t breathe|cannot breathe|trouble breathing|shortness of breath with chest|suicid|kill myself|want to die|overdose|stroke|face droop|coughing blood|vomiting blood|severe bleeding|unconscious|passed out|anaphylaxis|allergic shock)\b/i;
 
 const PERSONAL = /\b(my|mine|i have|i've got|i got)\b/i;
-const RECORD_NOUNS = /\b(report|reports|lab|labs|result|results|cbc|test|tests|reading|readings|value|values|hemoglobin|cholesterol|ldl|hdl|glucose|creatinine|tsh|hba1c|platelet|wbc)\b/i;
-const EDUCATION = /\b((?:what is|what's|whats)(?! in\b)|how does|how do(?:es)? |how to|why is|explain|meaning of|foods?|diet|exercise|lifestyle|sleep|hydration|generally|in general|people with)\b/i;
-const SUGGESTION = /\b(should i|can i|what should|any (?:tips|advice|suggestions)|recommend|suggestion|tips for|how can i (?:lower|improve|reduce|raise|manage))\b/i;
+const RECORD_NOUNS =
+  /\b(report|reports|lab|labs|result|results|cbc|test|tests|reading|readings|value|values|hemoglobin|cholesterol|ldl|hdl|glucose|creatinine|tsh|hba1c|platelet|wbc)\b/i;
+const EDUCATION =
+  /\b((?:what is|what's|whats)(?! in\b)|how does|how do(?:es)? |how to|why is|explain|meaning of|foods?|diet|exercise|lifestyle|sleep|hydration|generally|in general|people with)\b/i;
+const SUGGESTION =
+  /\b(should i|can i|what should|any (?:tips|advice|suggestions)|recommend|suggestion|tips for|how can i (?:lower|improve|reduce|raise|manage))\b/i;
 const NAV_APPT = /\b(appointment|appointments|schedule|visit|doctor|clinic)\b/i;
 const NAV_MEDS = /\b(medication|medications|medicine|medicines|pills?|dose|doses|prescription)\b/i;
-const OUT_OF_SCOPE = /\b(write (?:me )?code|python|javascript|stock|crypto|homework|essay|poem|joke|weather in|who won the|translate this code)\b/i;
+const OUT_OF_SCOPE =
+  /\b(write (?:me )?code|python|javascript|stock|crypto|homework|essay|poem|joke|weather in|who won the|translate this code)\b/i;
 
 export function classifyRecordChat(question: string): RecordChatRoute {
   const text = question.trim();
   const recordIntent = parseRecordQuestion(text);
   const personal = PERSONAL.test(text);
-  const aboutRecord = RECORD_NOUNS.test(text) || mentionsKnownLab(text) || recordIntent.scope.type !== "unspecified";
+  const aboutRecord =
+    RECORD_NOUNS.test(text) || mentionsKnownLab(text) || recordIntent.scope.type !== "unspecified";
   const education = EDUCATION.test(text) || SUGGESTION.test(text);
   const navigation = (NAV_APPT.test(text) || NAV_MEDS.test(text)) && !aboutRecord;
 
   if (EMERGENCY.test(text)) {
-    return { kind: "emergency", recordIntent, attachReports: false, attachLabs: false, attachMeds: false, attachAppointments: false };
+    return {
+      kind: "emergency",
+      recordIntent,
+      attachReports: false,
+      attachLabs: false,
+      attachMeds: false,
+      attachAppointments: false,
+    };
   }
   if (isDiagnosisSeeking(text)) {
-    return { kind: "diagnosis", recordIntent, attachReports: false, attachLabs: false, attachMeds: false, attachAppointments: false };
+    return {
+      kind: "diagnosis",
+      recordIntent,
+      attachReports: false,
+      attachLabs: false,
+      attachMeds: false,
+      attachAppointments: false,
+    };
   }
   if (OUT_OF_SCOPE.test(text) && !aboutRecord) {
-    return { kind: "out_of_scope", recordIntent, attachReports: false, attachLabs: false, attachMeds: false, attachAppointments: false };
+    return {
+      kind: "out_of_scope",
+      recordIntent,
+      attachReports: false,
+      attachLabs: false,
+      attachMeds: false,
+      attachAppointments: false,
+    };
   }
   if (personal && aboutRecord && education) {
-    return { kind: "mixed", recordIntent, attachReports: true, attachLabs: true, attachMeds: true, attachAppointments: false };
+    return {
+      kind: "mixed",
+      recordIntent,
+      attachReports: true,
+      attachLabs: true,
+      attachMeds: true,
+      attachAppointments: false,
+    };
   }
   if (personal && aboutRecord) {
-    return { kind: "record", recordIntent, attachReports: true, attachLabs: true, attachMeds: recordIntent.includeLabHistory, attachAppointments: false };
+    return {
+      kind: "record",
+      recordIntent,
+      attachReports: true,
+      attachLabs: true,
+      attachMeds: recordIntent.includeLabHistory,
+      attachAppointments: false,
+    };
   }
   if (recordIntent.scope.type !== "unspecified") {
-    return { kind: "record", recordIntent, attachReports: true, attachLabs: true, attachMeds: false, attachAppointments: false };
+    return {
+      kind: "record",
+      recordIntent,
+      attachReports: true,
+      attachLabs: true,
+      attachMeds: false,
+      attachAppointments: false,
+    };
   }
   if (navigation) {
     return {
@@ -86,7 +131,14 @@ export function classifyRecordChat(question: string): RecordChatRoute {
     };
   }
   if (education || SUGGESTION.test(text)) {
-    return { kind: "general_education", recordIntent, attachReports: false, attachLabs: false, attachMeds: false, attachAppointments: false };
+    return {
+      kind: "general_education",
+      recordIntent,
+      attachReports: false,
+      attachLabs: false,
+      attachMeds: false,
+      attachAppointments: false,
+    };
   }
   if (personal && (NAV_MEDS.test(text) || NAV_APPT.test(text))) {
     return {
@@ -99,9 +151,23 @@ export function classifyRecordChat(question: string): RecordChatRoute {
     };
   }
   if (personal) {
-    return { kind: "record", recordIntent, attachReports: true, attachLabs: true, attachMeds: true, attachAppointments: true };
+    return {
+      kind: "record",
+      recordIntent,
+      attachReports: true,
+      attachLabs: true,
+      attachMeds: true,
+      attachAppointments: true,
+    };
   }
-  return { kind: "general_education", recordIntent, attachReports: false, attachLabs: false, attachMeds: false, attachAppointments: false };
+  return {
+    kind: "general_education",
+    recordIntent,
+    attachReports: false,
+    attachLabs: false,
+    attachMeds: false,
+    attachAppointments: false,
+  };
 }
 
 export function systemPromptFor(kind: ChatRouteKind): string {

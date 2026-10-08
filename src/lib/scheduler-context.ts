@@ -12,7 +12,8 @@ export type SchedulerMessage = {
 
 import { addIsoDays } from "./appointment-slot.ts";
 
-export type SchedulerTag = "SUGGESTED_DOCTORS" | "BOOKING_READY" | "RESCHEDULE_READY" | "AVAILABLE_SLOTS";
+export type SchedulerTag =
+  "SUGGESTED_DOCTORS" | "BOOKING_READY" | "RESCHEDULE_READY" | "AVAILABLE_SLOTS";
 
 export type SuggestedDoctor = {
   id: string;
@@ -24,7 +25,8 @@ export type SuggestedDoctor = {
 export type SchedulerSlot = { date: string; time: string };
 export type ProviderOpenings = { providerId: string; slots: SchedulerSlot[] };
 
-const UNVERIFIED_BOOKING_CLAIM = /\b(?:your\s+(?:appointment|booking|slot)\s+(?:is|has been)\s+(?:confirmed|booked|scheduled|reserved)|(?:i(?:'ve| have)|we(?:'ve| have))\s+(?:booked|scheduled|confirmed|reserved)\s+(?:your|the)\s+(?:appointment|booking|slot))\b/i;
+const UNVERIFIED_BOOKING_CLAIM =
+  /\b(?:your\s+(?:appointment|booking|slot)\s+(?:is|has been)\s+(?:confirmed|booked|scheduled|reserved)|(?:i(?:'ve| have)|we(?:'ve| have))\s+(?:booked|scheduled|confirmed|reserved)\s+(?:your|the)\s+(?:appointment|booking|slot))\b/i;
 const UNVERIFIED_READY_CLAIM = /\bappointment details are ready\b|\bcomplete the booking\b/i;
 
 function compactText(value: string, limit: number): string {
@@ -73,7 +75,10 @@ export function boundedSchedulerMessages(
   return selected.reverse();
 }
 
-function taggedJsonSpan(message: string, tag: SchedulerTag): { json: string; start: number; end: number } | null {
+function taggedJsonSpan(
+  message: string,
+  tag: SchedulerTag,
+): { json: string; start: number; end: number } | null {
   const markerIndex = message.indexOf(tag);
   if (markerIndex < 0) return null;
 
@@ -129,7 +134,12 @@ export function extractSchedulerTaggedJson<T>(message: string, tag: SchedulerTag
 
 export function stripSchedulerMetadata(message: string): string {
   let result = normalizeSchedulerGlyphs(message);
-  for (const tag of ["SUGGESTED_DOCTORS", "BOOKING_READY", "RESCHEDULE_READY", "AVAILABLE_SLOTS"] as const) {
+  for (const tag of [
+    "SUGGESTED_DOCTORS",
+    "BOOKING_READY",
+    "RESCHEDULE_READY",
+    "AVAILABLE_SLOTS",
+  ] as const) {
     let span = taggedJsonSpan(result, tag);
     while (span) {
       result = `${result.slice(0, span.start)}${result.slice(span.end)}`;
@@ -148,9 +158,7 @@ export function stripSchedulerMetadata(message: string): string {
 
 export function replaceRelativeSchedulerDates(response: string, currentDate: string): string {
   const tomorrow = addIsoDays(currentDate, 1);
-  return response
-    .replace(/\btomorrow\b/gi, tomorrow)
-    .replace(/\btoday\b/gi, currentDate);
+  return response.replace(/\btomorrow\b/gi, tomorrow).replace(/\btoday\b/gi, currentDate);
 }
 
 export function resolveRelativeBookingDate(
@@ -171,7 +179,8 @@ export function resolveRelativeBookingDate(
  * is only a proposal; the authenticated server action performs the booking.
  */
 export function guardUnverifiedBookingClaim(response: string): string {
-  if (!UNVERIFIED_BOOKING_CLAIM.test(response) && !UNVERIFIED_READY_CLAIM.test(response)) return response;
+  if (!UNVERIFIED_BOOKING_CLAIM.test(response) && !UNVERIFIED_READY_CLAIM.test(response))
+    return response;
 
   const marker = "BOOKING_READY";
   const markerIndex = response.indexOf(marker);
@@ -186,18 +195,22 @@ export function guardUnverifiedBookingClaim(response: string): string {
 }
 
 export function normalizeSchedulerGlyphs(message: string): string {
-  return message
-    .replace(/[\u2010-\u2015\u2212]/g, "-")
-    .replace(/[\u00A0\u202F\u2007]/g, " ");
+  return message.replace(/[\u2010-\u2015\u2212]/g, "-").replace(/[\u00A0\u202F\u2007]/g, " ");
 }
 
 function isSuggestedDoctor(value: unknown): value is SuggestedDoctor {
   if (!value || typeof value !== "object") return false;
   const doctor = value as SuggestedDoctor;
-  return typeof doctor.id === "string" && typeof doctor.name === "string" && typeof doctor.specialty === "string";
+  return (
+    typeof doctor.id === "string" &&
+    typeof doctor.name === "string" &&
+    typeof doctor.specialty === "string"
+  );
 }
 
-function jsonValueSpans(message: string): Array<{ json: string; start: number; end: number; value: unknown }> {
+function jsonValueSpans(
+  message: string,
+): Array<{ json: string; start: number; end: number; value: unknown }> {
   const spans: Array<{ json: string; start: number; end: number; value: unknown }> = [];
   for (let index = 0; index < message.length; index += 1) {
     const opening = message[index];
@@ -237,8 +250,11 @@ function jsonValueSpans(message: string): Array<{ json: string; start: number; e
 function isProviderOpenings(value: unknown): value is ProviderOpenings {
   if (!value || typeof value !== "object") return false;
   const entry = value as ProviderOpenings;
-  return typeof entry.providerId === "string" && Array.isArray(entry.slots)
-    && entry.slots.every((slot) => typeof slot?.date === "string" && typeof slot?.time === "string");
+  return (
+    typeof entry.providerId === "string" &&
+    Array.isArray(entry.slots) &&
+    entry.slots.every((slot) => typeof slot?.date === "string" && typeof slot?.time === "string")
+  );
 }
 
 function looksLikeSchedulerPayload(value: unknown): boolean {
@@ -247,7 +263,11 @@ function looksLikeSchedulerPayload(value: unknown): boolean {
   }
   if (!value || typeof value !== "object") return false;
   const record = value as Record<string, unknown>;
-  return typeof record.providerId === "string" && typeof record.date === "string" && typeof record.time === "string";
+  return (
+    typeof record.providerId === "string" &&
+    typeof record.date === "string" &&
+    typeof record.time === "string"
+  );
 }
 
 export function doctorDisplayName(name: string): string {
@@ -272,17 +292,24 @@ export function matchProviderFromText(
       if (normalized.includes(provider.id.toLowerCase())) return { provider, score: 1 };
       return null;
     })
-    .filter((entry): entry is { provider: { id: string; name: string }; score: number } => Boolean(entry))
+    .filter((entry): entry is { provider: { id: string; name: string }; score: number } =>
+      Boolean(entry),
+    )
     .sort((left, right) => right.score - left.score);
   return matches[0]?.provider;
 }
 
 export function capProviderOpenings(openings: ProviderOpenings[], maxDays = 5): ProviderOpenings[] {
-  return openings.map((entry) => {
-    const dates = [...new Set(entry.slots.map((slot) => slot.date))].slice(0, maxDays);
-    const allowed = new Set(dates);
-    return { providerId: entry.providerId, slots: entry.slots.filter((slot) => allowed.has(slot.date)) };
-  }).filter((entry) => entry.slots.length > 0);
+  return openings
+    .map((entry) => {
+      const dates = [...new Set(entry.slots.map((slot) => slot.date))].slice(0, maxDays);
+      const allowed = new Set(dates);
+      return {
+        providerId: entry.providerId,
+        slots: entry.slots.filter((slot) => allowed.has(slot.date)),
+      };
+    })
+    .filter((entry) => entry.slots.length > 0);
 }
 
 export function extractAvailableSlots(message: string): ProviderOpenings[] {
@@ -302,8 +329,10 @@ export function stripFormattedSlotBlocks(message: string): string {
 export function extractSuggestedDoctors(message: string): SuggestedDoctor[] {
   const tagged = extractSchedulerTaggedJson<unknown>(message, "SUGGESTED_DOCTORS");
   if (Array.isArray(tagged) && tagged.every(isSuggestedDoctor)) return tagged;
-  const match = jsonValueSpans(normalizeSchedulerGlyphs(message)).find((span) =>
-    Array.isArray(span.value) && span.value.length > 0 && span.value.every(isSuggestedDoctor));
+  const match = jsonValueSpans(normalizeSchedulerGlyphs(message)).find(
+    (span) =>
+      Array.isArray(span.value) && span.value.length > 0 && span.value.every(isSuggestedDoctor),
+  );
   return Array.isArray(match?.value) ? match.value.filter(isSuggestedDoctor) : [];
 }
 
@@ -318,7 +347,10 @@ export function stripLooseSchedulerJson(message: string): string {
     const start = fence ? span.start - fence[0].length : span.start;
     result = `${result.slice(0, start)}${suffix}`;
   }
-  return result.replace(/```json\s*```/gi, "").replace(/\*{3,}/g, "").replace(/[ \t]+\n/g, "\n");
+  return result
+    .replace(/```json\s*```/gi, "")
+    .replace(/\*{3,}/g, "")
+    .replace(/[ \t]+\n/g, "\n");
 }
 
 export function formatVerifiedSlotsForPrompt(
@@ -326,36 +358,46 @@ export function formatVerifiedSlotsForPrompt(
   providers: Array<{ id: string; name: string }>,
 ): string {
   const names = new Map(providers.map((provider) => [provider.id, provider.name]));
-  return openings.map((entry) => {
-    const heading = names.get(entry.providerId) ?? entry.providerId;
-    const byDate = new Map<string, string[]>();
-    for (const slot of entry.slots) {
-      byDate.set(slot.date, [...(byDate.get(slot.date) ?? []), slot.time]);
-    }
-    const days = [...byDate.entries()].map(([date, times]) =>
-      `  ${formatSlotHeading(date)}\n${times.map((time) => `    - ${time}`).join("\n")}`);
-    return `${heading} (${entry.providerId})\n${days.join("\n")}`;
-  }).join("\n\n");
+  return openings
+    .map((entry) => {
+      const heading = names.get(entry.providerId) ?? entry.providerId;
+      const byDate = new Map<string, string[]>();
+      for (const slot of entry.slots) {
+        byDate.set(slot.date, [...(byDate.get(slot.date) ?? []), slot.time]);
+      }
+      const days = [...byDate.entries()].map(
+        ([date, times]) =>
+          `  ${formatSlotHeading(date)}\n${times.map((time) => `    - ${time}`).join("\n")}`,
+      );
+      return `${heading} (${entry.providerId})\n${days.join("\n")}`;
+    })
+    .join("\n\n");
 }
 
 export function formatLooseSlotListing(message: string): string {
   const slotPattern = /\d{4}-\d{2}-\d{2}[ \t]+\d{2}:\d{2}/g;
   const normalized = normalizeSchedulerGlyphs(message);
-  return normalized.replace(/(?:\d{4}-\d{2}-\d{2}[ \t]+\d{2}:\d{2}(?:[ \t]*[\n,;]?[ \t]*)?){2,}/g, (block) => {
-    const slots = block.match(slotPattern) ?? [];
-    if (slots.length < 2) return block;
-    const byDate = new Map<string, string[]>();
-    for (const slot of slots) {
-      const [date, time] = slot.split(/[ \t]+/);
-      const times = byDate.get(date) ?? [];
-      if (!times.includes(time)) times.push(time);
-      byDate.set(date, times);
-    }
-    const listing = [...byDate.entries()]
-      .map(([date, times]) => `**${formatSlotHeading(date)}**\n${times.map((time) => `- ${time}`).join("\n")}`)
-      .join("\n\n");
-    return `\n\n${listing}\n\n`;
-  }).replace(/\n{3,}/g, "\n\n").trim();
+  return normalized
+    .replace(/(?:\d{4}-\d{2}-\d{2}[ \t]+\d{2}:\d{2}(?:[ \t]*[\n,;]?[ \t]*)?){2,}/g, (block) => {
+      const slots = block.match(slotPattern) ?? [];
+      if (slots.length < 2) return block;
+      const byDate = new Map<string, string[]>();
+      for (const slot of slots) {
+        const [date, time] = slot.split(/[ \t]+/);
+        const times = byDate.get(date) ?? [];
+        if (!times.includes(time)) times.push(time);
+        byDate.set(date, times);
+      }
+      const listing = [...byDate.entries()]
+        .map(
+          ([date, times]) =>
+            `**${formatSlotHeading(date)}**\n${times.map((time) => `- ${time}`).join("\n")}`,
+        )
+        .join("\n\n");
+      return `\n\n${listing}\n\n`;
+    })
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 export function formatSlotHeading(date: string): string {
@@ -372,19 +414,25 @@ export function formatSlotHeading(date: string): string {
 
 export function messageHasSchedulerAction(message: string): boolean {
   return Boolean(
-    extractSchedulerTaggedJson(message, "BOOKING_READY")
-    || extractSchedulerTaggedJson(message, "RESCHEDULE_READY"),
+    extractSchedulerTaggedJson(message, "BOOKING_READY") ||
+    extractSchedulerTaggedJson(message, "RESCHEDULE_READY"),
   );
 }
 
-export function proposalFingerprint(proposal: { providerId?: string; date?: string; time?: string } | null | undefined): string | null {
+export function proposalFingerprint(
+  proposal: { providerId?: string; date?: string; time?: string } | null | undefined,
+): string | null {
   if (!proposal?.providerId || !proposal.date || !proposal.time) return null;
   return `${proposal.providerId}|${proposal.date}|${proposal.time}`;
 }
 
-function proposalFromMessage(message: string): { providerId?: string; date?: string; time?: string } | null {
-  return extractSchedulerTaggedJson(message, "RESCHEDULE_READY")
-    ?? extractSchedulerTaggedJson(message, "BOOKING_READY");
+function proposalFromMessage(
+  message: string,
+): { providerId?: string; date?: string; time?: string } | null {
+  return (
+    extractSchedulerTaggedJson(message, "RESCHEDULE_READY") ??
+    extractSchedulerTaggedJson(message, "BOOKING_READY")
+  );
 }
 
 /**
@@ -393,7 +441,8 @@ function proposalFromMessage(message: string): { providerId?: string; date?: str
  */
 export function retireConsumedProposalMessages<T extends { role: string; content: string }>(
   messages: T[],
-  consumed: { providerId?: string; date?: string; time?: string; summary?: string } | null | undefined,
+  consumed:
+    { providerId?: string; date?: string; time?: string; summary?: string } | null | undefined,
 ): T[] {
   const fingerprint = proposalFingerprint(consumed);
   const summary = consumed?.summary?.trim();
@@ -411,7 +460,11 @@ export function retireSchedulerActionMessages<T extends { role: string; content:
   confirmation: string,
 ): T[] {
   return retireConsumedProposalMessages(messages, {
-    ...proposalFromMessage(messages.find((message) => message.role === "assistant" && messageHasSchedulerAction(message.content))?.content ?? ""),
+    ...proposalFromMessage(
+      messages.find(
+        (message) => message.role === "assistant" && messageHasSchedulerAction(message.content),
+      )?.content ?? "",
+    ),
     summary: confirmation,
   });
 }
@@ -424,8 +477,12 @@ export function bookingProposalAlreadyCompleted(
 ): boolean {
   if (!proposal.providerId || !proposal.date || !proposal.time) return false;
   if (proposalFingerprint(consumed) === proposalFingerprint(proposal)) return true;
-  return scheduled.some((visit) =>
-    visit.providerId === proposal.providerId && visit.date === proposal.date && visit.time === proposal.time);
+  return scheduled.some(
+    (visit) =>
+      visit.providerId === proposal.providerId &&
+      visit.date === proposal.date &&
+      visit.time === proposal.time,
+  );
 }
 
 export function canonicalizeSchedulerResponse(options: {

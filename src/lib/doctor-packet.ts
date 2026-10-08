@@ -47,7 +47,10 @@ export function cleanPacketText(value: unknown): string {
 }
 
 function splitPipeRow(line: string): string[] {
-  const cells = line.trim().split("|").map((cell) => cell.trim());
+  const cells = line
+    .trim()
+    .split("|")
+    .map((cell) => cell.trim());
   if (cells.length > 0 && cells[0] === "") cells.shift();
   if (cells.length > 0 && cells[cells.length - 1] === "") cells.pop();
   return cells;
@@ -58,7 +61,9 @@ function isSeparatorRow(cells: string[]): boolean {
 }
 
 function parseTableBlock(lines: string[]): { header: string[]; rows: string[][] } {
-  const rows = lines.map(splitPipeRow).filter((cells) => cells.length > 0 && !isSeparatorRow(cells));
+  const rows = lines
+    .map(splitPipeRow)
+    .filter((cells) => cells.length > 0 && !isSeparatorRow(cells));
   const [header = [], ...body] = rows;
   return { header, rows: body };
 }
@@ -216,7 +221,10 @@ function drawTable(
       y = 48;
     }
   };
-  const drawRow = (cells: string[], opts: { header?: boolean; shade?: boolean; stripe?: boolean } = {}) => {
+  const drawRow = (
+    cells: string[],
+    opts: { header?: boolean; shade?: boolean; stripe?: boolean } = {},
+  ) => {
     pdf.setFont("helvetica", opts.header ? "bold" : "normal");
     pdf.setFontSize(9);
     const wrapped = cells.map((cell, i) => pdf.splitTextToSize(cell, widths[i] - 10));
@@ -224,7 +232,13 @@ function drawTable(
     ensureSpace(rowH);
     if (!opts.header && (opts.shade || opts.stripe)) {
       pdf.setFillColor(...(opts.shade ? ([220, 236, 231] as RGB) : ([247, 249, 248] as RGB)));
-      pdf.rect(margin, y, widths.reduce((a, b) => a + b, 0), rowH, "F");
+      pdf.rect(
+        margin,
+        y,
+        widths.reduce((a, b) => a + b, 0),
+        rowH,
+        "F",
+      );
     }
     let x = margin;
     cells.forEach((_, i) => {
@@ -351,8 +365,19 @@ export function buildDoctorPacket(pdf: PacketDoc, report: PacketReport): void {
       ["Test", "Result", "Reference", "Status"],
       labs.map((lab) => [
         cleanPacketText(lab.canonicalName || lab.test),
-        formatPacketValue({ test: "", value: String(lab.value), unit: lab.unit ?? null, flag: lab.flag }),
-        formatPacketRange({ test: "", value: "", refMin: lab.refMin ?? null, refMax: lab.refMax ?? null, flag: lab.flag }),
+        formatPacketValue({
+          test: "",
+          value: String(lab.value),
+          unit: lab.unit ?? null,
+          flag: lab.flag,
+        }),
+        formatPacketRange({
+          test: "",
+          value: "",
+          refMin: lab.refMin ?? null,
+          refMax: lab.refMax ?? null,
+          flag: lab.flag,
+        }),
         lab.flag,
       ]),
       widths,

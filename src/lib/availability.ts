@@ -47,7 +47,11 @@ export function availabilityForBookedTimes(
   return { slots: slots.filter((slot) => slot.available).length, timeSlots: slots };
 }
 
-function bookedQuery(providerId: string, dateFilter: Record<string, unknown>, excludeAppointmentId?: string) {
+function bookedQuery(
+  providerId: string,
+  dateFilter: Record<string, unknown>,
+  excludeAppointmentId?: string,
+) {
   const query: Record<string, unknown> = { providerId, status: "scheduled", ...dateFilter };
   if (excludeAppointmentId && mongoose.isValidObjectId(excludeAppointmentId)) {
     query._id = { $ne: excludeAppointmentId };
@@ -55,7 +59,9 @@ function bookedQuery(providerId: string, dateFilter: Record<string, unknown>, ex
   return query;
 }
 
-async function loadProviderSchedule(providerId: string): Promise<{ schedule: ClinicDay[]; usedDefaultHours: boolean }> {
+async function loadProviderSchedule(
+  providerId: string,
+): Promise<{ schedule: ClinicDay[]; usedDefaultHours: boolean }> {
   const provider = await Provider.findOne({ id: providerId })
     .select({ weeklyAvailability: 1 })
     .lean<{ weeklyAvailability?: Array<{ weekday: number; slots: string[] }> }>();
@@ -106,12 +112,25 @@ export async function getAvailabilityWindow(
     .lean<Array<{ date: string; time: string }>>();
   const bookedByDate = new Map<string, string[]>();
   for (const appointment of bookedAppointments) {
-    bookedByDate.set(appointment.date, [...(bookedByDate.get(appointment.date) ?? []), appointment.time]);
+    bookedByDate.set(appointment.date, [
+      ...(bookedByDate.get(appointment.date) ?? []),
+      appointment.time,
+    ]);
   }
-  return Object.fromEntries(dates.map((date) => {
-    const configuredSlots = configuredSlotsOnDate(schedule, date);
-    return [date, availabilityForBookedTimes(configuredSlots, bookedByDate.get(date) ?? [], date, options.now)];
-  }));
+  return Object.fromEntries(
+    dates.map((date) => {
+      const configuredSlots = configuredSlotsOnDate(schedule, date);
+      return [
+        date,
+        availabilityForBookedTimes(
+          configuredSlots,
+          bookedByDate.get(date) ?? [],
+          date,
+          options.now,
+        ),
+      ];
+    }),
+  );
 }
 
 export async function getAvailabilityForDate(
@@ -131,11 +150,14 @@ export async function getAvailabilityForDate(
     .lean<Array<{ date: string; time: string }>>();
   const bookedByDate = new Map<string, string[]>();
   for (const appointment of bookedAppointments) {
-    bookedByDate.set(appointment.date, [...(bookedByDate.get(appointment.date) ?? []), appointment.time]);
+    bookedByDate.set(appointment.date, [
+      ...(bookedByDate.get(appointment.date) ?? []),
+      appointment.time,
+    ]);
   }
 
   const resolvedDate = options.seek
-    ? firstOpenDate(schedule, date, bookedByDate, 14, options.now) ?? date
+    ? (firstOpenDate(schedule, date, bookedByDate, 14, options.now) ?? date)
     : date;
   const configuredSlots = configuredSlotsOnDate(schedule, resolvedDate);
   const availability = {
@@ -173,7 +195,9 @@ export async function getMonthAvailability(
     providerId,
     date: { $gte: `${prefix}-01`, $lt: nextMonth },
     status: "scheduled",
-  }).select({ date: 1, time: 1, _id: 0 }).lean<Array<{ date: string; time: string }>>();
+  })
+    .select({ date: 1, time: 1, _id: 0 })
+    .lean<Array<{ date: string; time: string }>>();
 
   const bookedByDate = new Map<string, string[]>();
   for (const appointment of bookedAppointments) {

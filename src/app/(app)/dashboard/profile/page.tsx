@@ -112,24 +112,17 @@ export default function ProfilePage() {
   }, [isSignedIn]);
 
   if (!isLoaded) {
-    return (
-      <div className="flex min-h-screen flex-1 items-center justify-center">
-        Loading...
-      </div>
-    );
+    return <div className="flex min-h-screen flex-1 items-center justify-center">Loading...</div>;
   }
 
-  const primaryEmail =
-    user?.primaryEmailAddress?.emailAddress || "Not provided";
+  const primaryEmail = user?.primaryEmailAddress?.emailAddress || "Not provided";
   const primaryPhone = user?.primaryPhoneNumber?.phoneNumber || "Not provided";
 
   return (
     <div className="flex-1 p-6">
       <div className="mb-6">
         <h1 className="text-2xl font-semibold">My Profile</h1>
-        <p className="text-sm text-gray-500">
-          Review your account details and care activity.
-        </p>
+        <p className="text-sm text-gray-500">Review your account details and care activity.</p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -155,8 +148,7 @@ export default function ProfilePage() {
             </div>
             <div className="flex flex-wrap items-center gap-2 pt-2">
               <Badge variant="outline">
-                Member since{" "}
-                {new Date(user?.createdAt || Date.now()).getFullYear()}
+                Member since {new Date(user?.createdAt || Date.now()).getFullYear()}
               </Badge>
               <Badge variant="default" className="capitalize">
                 {data?.plan ?? "free"} plan
@@ -180,18 +172,14 @@ export default function ProfilePage() {
                 <FileText className="h-4 w-4" />
                 Reports
               </div>
-              <span className="font-semibold">
-                {data?.metrics.totalReports ?? 0}
-              </span>
+              <span className="font-semibold">{data?.metrics.totalReports ?? 0}</span>
             </div>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm text-gray-600">
                 <CalendarCheck className="h-4 w-4" />
                 Appointments
               </div>
-              <span className="font-semibold">
-                {data?.metrics.totalAppointments ?? 0}
-              </span>
+              <span className="font-semibold">{data?.metrics.totalAppointments ?? 0}</span>
             </div>
             <div className="flex items-center justify-between text-sm">
               <span className="text-gray-600">Upcoming</span>
@@ -206,18 +194,14 @@ export default function ProfilePage() {
                 <Pill className="h-4 w-4" />
                 Active medicines
               </div>
-              <span className="font-semibold">
-                {data?.activeMedicationCount ?? 0}
-              </span>
+              <span className="font-semibold">{data?.activeMedicationCount ?? 0}</span>
             </div>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm text-gray-600">
                 <Activity className="h-4 w-4" />
                 Abnormal labs
               </div>
-              <span className="font-semibold">
-                {data?.latestAbnormalLabs.length ?? 0}
-              </span>
+              <span className="font-semibold">{data?.latestAbnormalLabs.length ?? 0}</span>
             </div>
           </CardContent>
         </Card>
@@ -243,9 +227,7 @@ export default function ProfilePage() {
               <ul className="divide-y divide-slate-100">
                 {data?.recentReports.map((report) => (
                   <li key={report._id} className="py-3 first:pt-0 last:pb-0">
-                    <p className="text-sm font-medium">
-                      Report · {formatDate(report.createdAt)}
-                    </p>
+                    <p className="text-sm font-medium">Report · {formatDate(report.createdAt)}</p>
                     <p className="mt-1 line-clamp-2 text-sm text-gray-500">
                       {toPlainExcerpt(report.summary)}
                     </p>
@@ -275,9 +257,7 @@ export default function ProfilePage() {
               <ul className="space-y-3">
                 {data?.upcomingAppointments.map((appointment) => (
                   <li key={appointment._id} className="text-sm">
-                    <p className="font-medium">
-                      {formatProviderId(appointment.providerId)}
-                    </p>
+                    <p className="font-medium">{formatProviderId(appointment.providerId)}</p>
                     <p className="text-gray-500">
                       {formatDate(appointment.date)}
                       {appointment.time ? ` · ${appointment.time}` : ""}
@@ -330,9 +310,7 @@ export default function ProfilePage() {
               <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
                 Medicines on record
               </p>
-              <p className="mt-2 text-2xl font-semibold">
-                {data?.activeMedicationCount ?? 0}
-              </p>
+              <p className="mt-2 text-2xl font-semibold">{data?.activeMedicationCount ?? 0}</p>
               <p className="text-sm text-gray-500">active right now</p>
               <SectionLink href="/dashboard/meds">Review medicines</SectionLink>
             </div>

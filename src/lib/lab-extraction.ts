@@ -14,7 +14,13 @@ function messageText(message: unknown): string {
     if (typeof content === "string") return content;
     if (Array.isArray(content)) {
       return content
-        .map((part) => typeof part === "string" ? part : part && typeof part === "object" && "text" in part ? String(part.text) : "")
+        .map((part) =>
+          typeof part === "string"
+            ? part
+            : part && typeof part === "object" && "text" in part
+              ? String(part.text)
+              : "",
+        )
         .join("");
     }
   }
@@ -83,9 +89,10 @@ export async function extractStructuredLabs(
     try {
       // Retry prompt carries only a prefix of the previous response: the
       // full text doubles token spend and risks truncating the correction.
-      const prompt = attempt === 0
-        ? extractionPrompt(text, metadata)
-        : `${extractionPrompt(text, metadata)}\nYour previous response was invalid. Correct it and return only the JSON array. Previous response (truncated):\n${raw.slice(0, 2000)}`;
+      const prompt =
+        attempt === 0
+          ? extractionPrompt(text, metadata)
+          : `${extractionPrompt(text, metadata)}\nYour previous response was invalid. Correct it and return only the JSON array. Previous response (truncated):\n${raw.slice(0, 2000)}`;
       raw = messageText(await invokeWithRetry(() => getLLM("extract").invoke(prompt)));
       const labs = parseLabsLenient(raw);
       return labs.map((lab) => ({
@@ -95,7 +102,10 @@ export async function extractStructuredLabs(
         sourceCountry: lab.sourceCountry ?? metadata?.sourceCountry,
       }));
     } catch (error) {
-      console.warn(`Lab extraction validation attempt ${attempt + 1} failed`, error instanceof Error ? error.message : error);
+      console.warn(
+        `Lab extraction validation attempt ${attempt + 1} failed`,
+        error instanceof Error ? error.message : error,
+      );
     }
   }
 

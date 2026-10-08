@@ -18,7 +18,13 @@ import {
   Wind,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   VOICE_LANGUAGES,
@@ -58,7 +64,10 @@ const stateCopy: Record<VoiceStatus, { label: string; detail: string }> = {
 const waveform = [0.45, 0.72, 0.38, 0.88, 0.58, 1, 0.64, 0.82, 0.42, 0.7, 0.5];
 
 function normalizeHost(host: string) {
-  return host.replace(/^https?:\/\//, "").replace(/^wss?:\/\//, "").replace(/\/$/, "");
+  return host
+    .replace(/^https?:\/\//, "")
+    .replace(/^wss?:\/\//, "")
+    .replace(/\/$/, "");
 }
 
 function getSession(value: unknown): VoiceSession {
@@ -77,9 +86,8 @@ function getSession(value: unknown): VoiceSession {
   const host = typeof candidate.host === "string" ? candidate.host : candidate.workerUrl;
   const name = typeof candidate.name === "string" ? candidate.name : candidate.sessionId;
   const token = typeof candidate.token === "string" ? candidate.token : candidate.capabilityToken;
-  const expiresAt = typeof candidate.expiresAt === "string"
-    ? Date.parse(candidate.expiresAt)
-    : Number.NaN;
+  const expiresAt =
+    typeof candidate.expiresAt === "string" ? Date.parse(candidate.expiresAt) : Number.NaN;
   if (
     typeof host !== "string" ||
     typeof name !== "string" ||
@@ -92,7 +100,10 @@ function getSession(value: unknown): VoiceSession {
     throw new Error("The voice session is missing connection details.");
   }
 
-  if (candidate.locale !== undefined && !VOICE_LANGUAGES.some((language) => language.locale === candidate.locale)) {
+  if (
+    candidate.locale !== undefined &&
+    !VOICE_LANGUAGES.some((language) => language.locale === candidate.locale)
+  ) {
     throw new Error("The voice session returned an unsupported language.");
   }
   return {
@@ -169,7 +180,7 @@ export default function PatientVoiceAgent() {
 
   useEffect(() => {
     void fetch("/api/settings", { cache: "no-store", credentials: "same-origin" })
-      .then((response) => response.ok ? response.json() : null)
+      .then((response) => (response.ok ? response.json() : null))
       .then((data) => setSelectedLocale(voiceLocaleForPreference(data?.preferences?.locale)))
       .catch(() => undefined);
   }, []);
@@ -265,7 +276,9 @@ export default function PatientVoiceAgent() {
   useEffect(() => {
     if (!("speechSynthesis" in window)) {
       setDeviceVoiceAvailable(false);
-      setVoiceSupport(Object.fromEntries(VOICE_LANGUAGES.map((language) => [language.locale, false])));
+      setVoiceSupport(
+        Object.fromEntries(VOICE_LANGUAGES.map((language) => [language.locale, false])),
+      );
       return;
     }
     const updateAvailability = () => {
@@ -279,7 +292,10 @@ export default function PatientVoiceAgent() {
         VOICE_LANGUAGES.map((language) => {
           const locale = language.locale.toLowerCase();
           const base = locale.split("-")[0];
-          return [language.locale, voices.some((voice) => voice === locale || voice.split("-")[0] === base)];
+          return [
+            language.locale,
+            voices.some((voice) => voice === locale || voice.split("-")[0] === base),
+          ];
         }),
       );
       setVoiceSupport(support);
@@ -299,11 +315,14 @@ export default function PatientVoiceAgent() {
       typeof message.text !== "string" ||
       message.locale !== selectedLocale ||
       spokenMessageIdsRef.current.has(message.id)
-    ) return;
+    )
+      return;
     spokenMessageIdsRef.current.add(message.id);
     if (spokenMessageIdsRef.current.size > 200) spokenMessageIdsRef.current.clear();
     if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
-      setLocalError("This device does not provide speech output. You can continue using the visible transcript and typed input.");
+      setLocalError(
+        "This device does not provide speech output. You can continue using the visible transcript and typed input.",
+      );
       return;
     }
     const spoken = message.text.slice(0, 6_000);
@@ -314,11 +333,14 @@ export default function PatientVoiceAgent() {
     utterance.lang = selectedLocale;
     utterance.rate = 1.02;
     const language = selectedLocale.toLowerCase().split("-")[0];
-    utterance.voice = window.speechSynthesis.getVoices().find((voice) =>
-      voice.lang.toLowerCase() === selectedLocale.toLowerCase(),
-    ) ?? window.speechSynthesis.getVoices().find((voice) =>
-      voice.lang.toLowerCase().split("-")[0] === language,
-    ) ?? null;
+    utterance.voice =
+      window.speechSynthesis
+        .getVoices()
+        .find((voice) => voice.lang.toLowerCase() === selectedLocale.toLowerCase()) ??
+      window.speechSynthesis
+        .getVoices()
+        .find((voice) => voice.lang.toLowerCase().split("-")[0] === language) ??
+      null;
     utterance.onstart = () => {
       setBrowserSpeaking(true);
       if (!mutedForTtsRef.current && !isMutedRef.current) {
@@ -345,9 +367,8 @@ export default function PatientVoiceAgent() {
       return;
     }
     const threshold = noiseMode === "noisy" ? 0.2 : 0.16;
-    browserInterruptChunksRef.current = audioLevel > threshold
-      ? browserInterruptChunksRef.current + 1
-      : 0;
+    browserInterruptChunksRef.current =
+      audioLevel > threshold ? browserInterruptChunksRef.current + 1 : 0;
     if (browserInterruptChunksRef.current < (noiseMode === "noisy" ? 8 : 6)) return;
     browserInterruptChunksRef.current = 0;
     window.speechSynthesis.cancel();
@@ -355,10 +376,13 @@ export default function PatientVoiceAgent() {
     sendJSON({ type: "interrupt" });
   }, [audioLevel, browserSpeaking, isMuted, noiseMode, releaseTtsMute, sendJSON]);
 
-  useEffect(() => () => {
-    clearTtsTimers();
-    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-  }, [clearTtsTimers]);
+  useEffect(
+    () => () => {
+      clearTtsTimers();
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    },
+    [clearTtsTimers],
+  );
 
   const beginCall = async () => {
     setLocalError(null);
@@ -399,10 +423,14 @@ export default function PatientVoiceAgent() {
   const active = effectiveStatus !== "idle";
   const currentState = stateCopy[effectiveStatus];
   const displayError = localError || error || outputDeviceError || sessionError;
-  const selectedLanguage = VOICE_LANGUAGES.find((language) => language.locale === selectedLocale) ?? VOICE_LANGUAGES[0];
+  const selectedLanguage =
+    VOICE_LANGUAGES.find((language) => language.locale === selectedLocale) ?? VOICE_LANGUAGES[0];
 
   return (
-    <section className="mx-auto h-full w-full max-w-[1500px] p-2 sm:p-3 lg:p-4" aria-labelledby="voice-agent-title">
+    <section
+      className="mx-auto h-full w-full max-w-[1500px] p-2 sm:p-3 lg:p-4"
+      aria-labelledby="voice-agent-title"
+    >
       <div className="grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)_auto_auto] overflow-hidden rounded-xl border border-slate-300 bg-white">
         <header className="border-b border-slate-200 bg-white px-4 py-3 sm:px-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -410,7 +438,10 @@ export default function PatientVoiceAgent() {
               <div className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-teal-700">
                 Secure patient voice
               </div>
-              <h1 id="voice-agent-title" className="truncate text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">
+              <h1
+                id="voice-agent-title"
+                className="truncate text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl"
+              >
                 Talk through your health record
               </h1>
               <p className="mt-1 hidden text-xs text-slate-500 lg:block">
@@ -423,7 +454,13 @@ export default function PatientVoiceAgent() {
                 <span className="sr-only">Spoken language</span>
                 <span
                   className={`h-2 w-2 shrink-0 rounded-full ${deviceVoiceAvailable === null ? "bg-slate-300" : deviceVoiceAvailable ? "bg-emerald-500" : "bg-rose-500"}`}
-                  title={deviceVoiceAvailable === null ? "Checking installed device voices…" : deviceVoiceAvailable ? "A device voice is installed for this language" : "No device voice installed — transcript still works"}
+                  title={
+                    deviceVoiceAvailable === null
+                      ? "Checking installed device voices…"
+                      : deviceVoiceAvailable
+                        ? "A device voice is installed for this language"
+                        : "No device voice installed — transcript still works"
+                  }
                   aria-hidden="true"
                 />
                 <Select
@@ -435,13 +472,18 @@ export default function PatientVoiceAgent() {
                   }}
                   disabled={active || isLoadingSession}
                 >
-                  <SelectTrigger aria-label="Spoken language" size="sm" className="w-[9.5rem] border-slate-300 bg-white sm:w-[13rem]">
+                  <SelectTrigger
+                    aria-label="Spoken language"
+                    size="sm"
+                    className="w-[9.5rem] border-slate-300 bg-white sm:w-[13rem]"
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {VOICE_LANGUAGES.map((language) => (
                       <SelectItem key={language.locale} value={language.locale}>
-                        {language.label} · {language.nativeLabel}{voiceSupport && !voiceSupport[language.locale] ? " · no device voice" : ""}
+                        {language.label} · {language.nativeLabel}
+                        {voiceSupport && !voiceSupport[language.locale] ? " · no device voice" : ""}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -455,7 +497,11 @@ export default function PatientVoiceAgent() {
                   onValueChange={(value) => setNoiseMode(value as "standard" | "noisy")}
                   disabled={active || isLoadingSession}
                 >
-                  <SelectTrigger aria-label="Room noise" size="sm" className="w-[6.5rem] border-slate-300 bg-white sm:w-[8.5rem]">
+                  <SelectTrigger
+                    aria-label="Room noise"
+                    size="sm"
+                    className="w-[6.5rem] border-slate-300 bg-white sm:w-[8.5rem]"
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -465,7 +511,10 @@ export default function PatientVoiceAgent() {
                 </Select>
               </label>
               <div className="hidden items-center gap-2 border-l border-slate-200 pl-3 font-mono text-[10px] uppercase tracking-wide text-slate-500 xl:flex">
-                <span className={`h-2 w-2 rounded-full ${connected ? "bg-emerald-500" : "bg-slate-300"}`} aria-hidden="true" />
+                <span
+                  className={`h-2 w-2 rounded-full ${connected ? "bg-emerald-500" : "bg-slate-300"}`}
+                  aria-hidden="true"
+                />
                 {connected ? "Connected" : "Not connected"}
               </div>
             </div>
@@ -483,7 +532,9 @@ export default function PatientVoiceAgent() {
               >
                 <div className="relative flex h-16 w-16 items-center justify-center gap-0.5 rounded-full bg-[#173b38] px-3 sm:h-20 sm:w-20 sm:gap-1 sm:px-4 lg:h-24 lg:w-24">
                   {waveform.map((scale, index) => {
-                    const liveHeight = active ? Math.max(10, 14 + audioLevel * 38 * scale) : 10 + scale * 12;
+                    const liveHeight = active
+                      ? Math.max(10, 14 + audioLevel * 38 * scale)
+                      : 10 + scale * 12;
                     return (
                       <span
                         key={index}
@@ -501,8 +552,15 @@ export default function PatientVoiceAgent() {
                 </span>
               </div>
 
-              <h2 className="mt-5 text-base font-semibold text-slate-950 sm:text-lg" aria-live="polite">{currentState.label}</h2>
-              <p className="mt-0.5 hidden max-w-sm text-xs leading-5 text-slate-500 sm:block">{currentState.detail}</p>
+              <h2
+                className="mt-5 text-base font-semibold text-slate-950 sm:text-lg"
+                aria-live="polite"
+              >
+                {currentState.label}
+              </h2>
+              <p className="mt-0.5 hidden max-w-sm text-xs leading-5 text-slate-500 sm:block">
+                {currentState.detail}
+              </p>
 
               <div className="mt-3 flex flex-wrap justify-center gap-2 sm:mt-4">
                 {!active ? (
@@ -512,7 +570,9 @@ export default function PatientVoiceAgent() {
                     disabled={isLoadingSession || startRequested}
                   >
                     {isLoadingSession ? <LoaderCircle className="animate-spin" /> : <Mic />}
-                    {isLoadingSession || startRequested ? "Preparing private session" : "Start voice conversation"}
+                    {isLoadingSession || startRequested
+                      ? "Preparing private session"
+                      : "Start voice conversation"}
                   </Button>
                 ) : (
                   <>
@@ -536,7 +596,10 @@ export default function PatientVoiceAgent() {
               </div>
 
               {isMuted && active && (
-                <p className="mt-2 flex items-center gap-2 text-xs font-medium text-amber-700" role="status">
+                <p
+                  className="mt-2 flex items-center gap-2 text-xs font-medium text-amber-700"
+                  role="status"
+                >
                   <MicOff className="h-4 w-4" /> Your microphone is muted
                 </p>
               )}
@@ -552,18 +615,30 @@ export default function PatientVoiceAgent() {
             <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5 sm:px-5">
               <div>
                 <h2 className="text-sm font-semibold text-slate-900">Conversation</h2>
-                <p className="hidden text-[11px] text-slate-500 sm:block">Voice and typed questions appear here.</p>
+                <p className="hidden text-[11px] text-slate-500 sm:block">
+                  Voice and typed questions appear here.
+                </p>
               </div>
-              <Volume2 className={`h-4 w-4 ${effectiveStatus === "speaking" ? "text-teal-700" : "text-slate-300"}`} aria-hidden="true" />
+              <Volume2
+                className={`h-4 w-4 ${effectiveStatus === "speaking" ? "text-teal-700" : "text-slate-300"}`}
+                aria-hidden="true"
+              />
             </div>
 
-            <ScrollArea className="min-h-0 flex-1 px-4 py-3 sm:px-5" aria-label="Voice agent transcript" role="log" aria-live="polite">
+            <ScrollArea
+              className="min-h-0 flex-1 px-4 py-3 sm:px-5"
+              aria-label="Voice agent transcript"
+              role="log"
+              aria-live="polite"
+            >
               {transcript.length === 0 && !interimTranscript ? (
                 <div className="grid h-full min-h-28 place-items-center text-center">
                   <div className="max-w-xs">
                     <Bot className="mx-auto h-6 w-6 text-slate-400" aria-hidden="true" />
                     <p className="mt-2 text-sm font-medium text-slate-700">No messages yet</p>
-                    <p className="mt-1 text-xs leading-5 text-slate-500">Try “Explain my latest lab results simply.”</p>
+                    <p className="mt-1 text-xs leading-5 text-slate-500">
+                      Try “Explain my latest lab results simply.”
+                    </p>
                   </div>
                 </div>
               ) : (
@@ -571,13 +646,21 @@ export default function PatientVoiceAgent() {
                   {transcript.map((message, index) => {
                     const fromPatient = message.role === "user";
                     return (
-                      <div key={`${message.timestamp}-${index}`} className={`flex ${fromPatient ? "justify-end" : "justify-start"}`}>
-                        <div lang={selectedLocale} className={`max-w-[88%] rounded-lg px-3 py-2 text-sm leading-5 ${
-                          fromPatient
-                            ? "rounded-br-sm bg-[#245b56] text-white"
-                            : "rounded-bl-sm border border-slate-200 bg-slate-50 text-slate-700"
-                        }`}>
-                          <p className={`mb-1 font-mono text-[9px] font-semibold uppercase tracking-widest ${fromPatient ? "text-teal-100" : "text-teal-700"}`}>
+                      <div
+                        key={`${message.timestamp}-${index}`}
+                        className={`flex ${fromPatient ? "justify-end" : "justify-start"}`}
+                      >
+                        <div
+                          lang={selectedLocale}
+                          className={`max-w-[88%] rounded-lg px-3 py-2 text-sm leading-5 ${
+                            fromPatient
+                              ? "rounded-br-sm bg-[#245b56] text-white"
+                              : "rounded-bl-sm border border-slate-200 bg-slate-50 text-slate-700"
+                          }`}
+                        >
+                          <p
+                            className={`mb-1 font-mono text-[9px] font-semibold uppercase tracking-widest ${fromPatient ? "text-teal-100" : "text-teal-700"}`}
+                          >
                             {fromPatient ? "You" : "MediClarity AI"}
                           </p>
                           {message.text}
@@ -588,7 +671,9 @@ export default function PatientVoiceAgent() {
                   {interimTranscript && (
                     <div className="flex justify-end" aria-live="off">
                       <div className="max-w-[88%] rounded-lg rounded-br-sm border border-dashed border-teal-400 bg-teal-50 px-3 py-2 text-sm italic text-teal-900">
-                        <p className="mb-1 font-mono text-[9px] font-semibold uppercase tracking-widest text-teal-700">Hearing now</p>
+                        <p className="mb-1 font-mono text-[9px] font-semibold uppercase tracking-widest text-teal-700">
+                          Hearing now
+                        </p>
                         {interimTranscript}
                       </div>
                     </div>
@@ -599,18 +684,28 @@ export default function PatientVoiceAgent() {
             </ScrollArea>
 
             <form onSubmit={submitText} className="border-t border-slate-200 bg-slate-50 p-3">
-              <label htmlFor="voice-text-fallback" className="sr-only">Type a question for the voice assistant</label>
+              <label htmlFor="voice-text-fallback" className="sr-only">
+                Type a question for the voice assistant
+              </label>
               <div className="flex gap-2">
                 <input
                   id="voice-text-fallback"
                   value={text}
                   onChange={(event) => setText(event.target.value)}
-                  placeholder={connected ? "Type instead of speaking…" : "Connect to type a question"}
+                  placeholder={
+                    connected ? "Type instead of speaking…" : "Connect to type a question"
+                  }
                   disabled={!connected}
                   maxLength={1_000}
                   className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-100"
                 />
-                <Button type="submit" size="icon" className="rounded-md bg-[#173b38] hover:bg-[#245b56]" disabled={!connected || !text.trim()} aria-label="Send typed question">
+                <Button
+                  type="submit"
+                  size="icon"
+                  className="rounded-md bg-[#173b38] hover:bg-[#245b56]"
+                  disabled={!connected || !text.trim()}
+                  aria-label="Send typed question"
+                >
                   <Send />
                 </Button>
               </div>
@@ -619,13 +714,26 @@ export default function PatientVoiceAgent() {
         </div>
 
         {(displayError || reconnectNotice) && (
-          <div className={`flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2 text-xs ${displayError ? "border-rose-200 bg-rose-50 text-rose-900" : "border-sky-200 bg-sky-50 text-sky-900"}`} role="status">
+          <div
+            className={`flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2 text-xs ${displayError ? "border-rose-200 bg-rose-50 text-rose-900" : "border-sky-200 bg-sky-50 text-sky-900"}`}
+            role="status"
+          >
             <span className="flex items-center gap-2">
-              {displayError ? <AlertCircle className="h-4 w-4" /> : <RefreshCw className="h-4 w-4" />}
+              {displayError ? (
+                <AlertCircle className="h-4 w-4" />
+              ) : (
+                <RefreshCw className="h-4 w-4" />
+              )}
               {displayError || "The secure voice channel reconnected."}
             </span>
             {displayError && (
-              <Button type="button" size="sm" variant="outline" className="bg-white" onClick={() => void loadSession(selectedLocale)}>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="bg-white"
+                onClick={() => void loadSession(selectedLocale)}
+              >
                 <RefreshCw /> Try again
               </Button>
             )}
@@ -634,12 +742,24 @@ export default function PatientVoiceAgent() {
 
         <footer className="grid grid-cols-2 border-t border-slate-200 bg-slate-50 text-[10px] leading-4 text-slate-600 sm:text-[11px]">
           <div className="flex gap-2 border-r border-slate-200 px-3 py-2 sm:px-4">
-            <HeartPulse className="mt-0.5 hidden h-3.5 w-3.5 shrink-0 text-teal-700 sm:block" aria-hidden="true" />
-            <p><strong className="text-slate-800">Information only.</strong> This AI does not replace a doctor or diagnosis.</p>
+            <HeartPulse
+              className="mt-0.5 hidden h-3.5 w-3.5 shrink-0 text-teal-700 sm:block"
+              aria-hidden="true"
+            />
+            <p>
+              <strong className="text-slate-800">Information only.</strong> This AI does not replace
+              a doctor or diagnosis.
+            </p>
           </div>
           <div className="flex gap-2 px-3 py-2 sm:px-4">
-            <ShieldAlert className="mt-0.5 hidden h-3.5 w-3.5 shrink-0 text-rose-700 sm:block" aria-hidden="true" />
-            <p><strong className="text-slate-800">Not for emergencies.</strong> Call local emergency services for immediate danger.</p>
+            <ShieldAlert
+              className="mt-0.5 hidden h-3.5 w-3.5 shrink-0 text-rose-700 sm:block"
+              aria-hidden="true"
+            />
+            <p>
+              <strong className="text-slate-800">Not for emergencies.</strong> Call local emergency
+              services for immediate danger.
+            </p>
           </div>
         </footer>
       </div>

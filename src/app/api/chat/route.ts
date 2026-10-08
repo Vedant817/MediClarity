@@ -8,7 +8,8 @@ import Conversation, { IMessage } from "@/models/conversation";
 export const runtime = "nodejs";
 
 const conversationKind = "report-chat";
-const disclaimer = "For information only, not medical advice. A qualified clinician should interpret these results in your full clinical context.";
+const disclaimer =
+  "For information only, not medical advice. A qualified clinician should interpret these results in your full clinical context.";
 
 const systemPrompt = `You are a health information assistant, not a doctor.
 Use the supplied report summary and OCR text as the only source for patient-specific claims.
@@ -18,11 +19,13 @@ Never diagnose, prescribe, recommend changing treatment, or claim certainty abou
 Use simple, clear language. End every response with this exact disclaimer: "${disclaimer}"`;
 
 function toLangChainHistory(messages: IMessage[]) {
-  return messages.slice(-20).map((message) =>
-    message.role === "assistant"
-      ? new AIMessage(message.content)
-      : new HumanMessage(message.content),
-  );
+  return messages
+    .slice(-20)
+    .map((message) =>
+      message.role === "assistant"
+        ? new AIMessage(message.content)
+        : new HumanMessage(message.content),
+    );
 }
 
 export async function GET(req: NextRequest) {
@@ -82,7 +85,7 @@ export async function POST(req: NextRequest) {
           messages: [],
         },
       },
-      { new: true, upsert: true, setDefaultsOnInsert: true }
+      { new: true, upsert: true, setDefaultsOnInsert: true },
     );
 
     const reportSummary = conversation.context?.summary || summary;
@@ -116,7 +119,7 @@ export async function POST(req: NextRequest) {
           },
         },
         $set: { updatedAt: timestamp },
-      }
+      },
     );
 
     return NextResponse.json({ reply, conversationId: conversation._id });

@@ -145,12 +145,12 @@ export type DrivingLab = {
 };
 
 /** Deterministic prompts patients can take to a clinician; no diagnosis generation. */
-export function buildDoctorQuestions(
-  regionLabel: string,
-  labs: DrivingLab[],
-): string[] {
+export function buildDoctorQuestions(regionLabel: string, labs: DrivingLab[]): string[] {
   if (labs.length > 0) {
-    const names = labs.slice(0, 2).map((lab) => lab.test).join(" and ");
+    const names = labs
+      .slice(0, 2)
+      .map((lab) => lab.test)
+      .join(" and ");
     return [
       `What do my ${names} results mean in the context of the rest of my report?`,
       "Should these results be repeated or monitored, and when?",
@@ -171,12 +171,13 @@ export function buildDoctorQuestions(
  * matches. Conservative by design: no match means "no labs shown" rather
  * than a wrong attribution.
  */
-export function matchDrivingLabs(
-  labs: DrivingLab[] | undefined,
-  evidence: string[],
-): DrivingLab[] {
+export function matchDrivingLabs(labs: DrivingLab[] | undefined, evidence: string[]): DrivingLab[] {
   if (!labs || labs.length === 0 || evidence.length === 0) return [];
-  const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const normalize = (value: string) =>
+    value
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
   const specimenTokens = new Set(["arterial", "plasma", "serum", "venous"]);
   const spans = evidence.map(normalize);
   return labs.filter((lab) => {

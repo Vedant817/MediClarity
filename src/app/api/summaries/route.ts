@@ -6,16 +6,24 @@ import { getLLM } from "@/lib/llm";
 import { getEntitlements } from "@/lib/entitlements";
 import { extractReportEnrichment } from "@/lib/report-enrichment";
 
-const isoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
-  const date = new Date(`${value}T00:00:00.000Z`);
-  return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value;
+const isoDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((value) => {
+    const date = new Date(`${value}T00:00:00.000Z`);
+    return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value;
+  });
+const metadataSchema = z
+  .object({
+    sourceLab: z.string().trim().max(160).optional(),
+    sourceCountry: z.string().trim().max(80).optional(),
+    reportDate: isoDateSchema.optional(),
+  })
+  .optional();
+const requestSchema = z.object({
+  text: z.string().trim().min(1).max(200_000),
+  metadata: metadataSchema,
 });
-const metadataSchema = z.object({
-  sourceLab: z.string().trim().max(160).optional(),
-  sourceCountry: z.string().trim().max(80).optional(),
-  reportDate: isoDateSchema.optional(),
-}).optional();
-const requestSchema = z.object({ text: z.string().trim().min(1).max(200_000), metadata: metadataSchema });
 
 const patientFriendlyPrompt = (text: string) => `
 You are a health-information assistant, not a doctor. Explain the supplied medical report in simple language. Do not diagnose, prescribe, or invent facts. When the report does not contain an answer, say so plainly.

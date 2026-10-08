@@ -1,4 +1,8 @@
-import { buildTranscriptRepairPrompt, extractRepairJson, recoverReportPrecautionRequest } from "./transcript-repair";
+import {
+  buildTranscriptRepairPrompt,
+  extractRepairJson,
+  recoverReportPrecautionRequest,
+} from "./transcript-repair";
 
 export type VoiceHistoryMessage = {
   role: "user" | "assistant";

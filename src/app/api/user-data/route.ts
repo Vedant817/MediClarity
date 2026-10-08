@@ -17,41 +17,39 @@ export async function GET() {
   try {
     const { userId } = await auth();
     if (!userId) {
-      return NextResponse.json(
-        { error: "User not authenticated" },
-        { status: 401 },
-      );
+      return NextResponse.json({ error: "User not authenticated" }, { status: 401 });
     }
 
     await connectDB();
 
     const today = new Date().toISOString().split("T")[0];
 
-    const [recentReports, appointments, totalReports, latestAbnormalLabs, activeMedicationCount, quota] =
-      await Promise.all([
-        Report.find({ userId })
-          .select({ summary: 1, createdAt: 1 })
-          .sort({ createdAt: -1 })
-          .limit(5)
-          .lean(),
-        Appointment.find({ patientId: userId })
-          .sort({ date: -1 })
-          .lean<UserAppointment[]>(),
-        Report.countDocuments({ userId }),
-        LabResult.find({ userId, flag: { $in: ["high", "low"] } })
-          .select({ canonicalName: 1, value: 1, unit: 1, flag: 1, date: 1 })
-          .sort({ date: -1 })
-          .limit(3)
-          .lean(),
-        Medication.countDocuments({ userId, status: "active" }),
-        getReportQuota(userId),
-      ]);
+    const [
+      recentReports,
+      appointments,
+      totalReports,
+      latestAbnormalLabs,
+      activeMedicationCount,
+      quota,
+    ] = await Promise.all([
+      Report.find({ userId })
+        .select({ summary: 1, createdAt: 1 })
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .lean(),
+      Appointment.find({ patientId: userId }).sort({ date: -1 }).lean<UserAppointment[]>(),
+      Report.countDocuments({ userId }),
+      LabResult.find({ userId, flag: { $in: ["high", "low"] } })
+        .select({ canonicalName: 1, value: 1, unit: 1, flag: 1, date: 1 })
+        .sort({ date: -1 })
+        .limit(3)
+        .lean(),
+      Medication.countDocuments({ userId, status: "active" }),
+      getReportQuota(userId),
+    ]);
 
     const upcomingAppointments = appointments
-      .filter(
-        (appointment) =>
-          appointment.status === "scheduled" && appointment.date >= today,
-      )
+      .filter((appointment) => appointment.status === "scheduled" && appointment.date >= today)
       .sort((a, b) => a.date.localeCompare(b.date))
       .slice(0, 5);
 
@@ -62,9 +60,8 @@ export async function GET() {
       metrics: {
         totalReports,
         totalAppointments: appointments.length,
-        activeAppointments: appointments.filter(
-          (appointment) => appointment.status === "scheduled",
-        ).length,
+        activeAppointments: appointments.filter((appointment) => appointment.status === "scheduled")
+          .length,
         upcomingAppointments: upcomingAppointments.length,
         completedAppointments: appointments.filter(
           (appointment) => appointment.status === "attended" || appointment.status === "completed",

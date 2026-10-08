@@ -8,15 +8,11 @@
   "vars": {
     "NEXT_ORIGIN": "https://my-mediclarity.vercel.app",
     "ALLOWED_ORIGIN": "https://my-mediclarity.vercel.app",
-    "TOKEN_AUDIENCE": "mediclarity-voice-worker"
+    "TOKEN_AUDIENCE": "mediclarity-voice-worker",
   },
   "durable_objects": {
-    "bindings": [
-      { "name": "PatientVoiceAgent", "class_name": "PatientVoiceAgent" }
-    ]
+    "bindings": [{ "name": "PatientVoiceAgent", "class_name": "PatientVoiceAgent" }],
   },
-  "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["PatientVoiceAgent"] }
-  ],
-  "observability": { "enabled": true }
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PatientVoiceAgent"] }],
+  "observability": { "enabled": true },
 }

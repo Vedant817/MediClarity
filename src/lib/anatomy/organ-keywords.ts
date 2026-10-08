@@ -99,63 +99,357 @@ const KEYWORD_TO_ORGAN: ReadonlyArray<{
   subRegion?: string;
 }> = [
   // Stomach
-  { pattern: /\bgastritis\b/i, organId: "stomach", weight: 3, relatedTo: "stomach-lining health", subRegion: "lining" },
-  { pattern: /\bstomach\b/i, organId: "stomach", weight: 2, relatedTo: "stomach health", subRegion: "antrum" },
-  { pattern: /\bgastric\b/i, organId: "stomach", weight: 2, relatedTo: "stomach health", subRegion: "antrum" },
-  { pattern: /\bulcers?\b/i, organId: "stomach", weight: 2, relatedTo: "stomach-lining health", subRegion: "antrum" },
-  { pattern: /h\.?\s?pylori/i, organId: "stomach", weight: 3, relatedTo: "stomach health", subRegion: "antrum" },
-  { pattern: /\bacidity\b/i, organId: "stomach", weight: 2, relatedTo: "acidity", subRegion: "lining" },
-  { pattern: /\bgerd\b/i, organId: "stomach", weight: 2, relatedTo: "acid reflux", subRegion: "fundus" },
-  { pattern: /acid reflux/i, organId: "stomach", weight: 2, relatedTo: "acid reflux", subRegion: "fundus" },
-  { pattern: /heartburn/i, organId: "stomach", weight: 2, relatedTo: "acid reflux", subRegion: "fundus" },
-  { pattern: /epigastric/i, organId: "stomach", weight: 2, relatedTo: "upper abdominal discomfort", subRegion: "antrum" },
+  {
+    pattern: /\bgastritis\b/i,
+    organId: "stomach",
+    weight: 3,
+    relatedTo: "stomach-lining health",
+    subRegion: "lining",
+  },
+  {
+    pattern: /\bstomach\b/i,
+    organId: "stomach",
+    weight: 2,
+    relatedTo: "stomach health",
+    subRegion: "antrum",
+  },
+  {
+    pattern: /\bgastric\b/i,
+    organId: "stomach",
+    weight: 2,
+    relatedTo: "stomach health",
+    subRegion: "antrum",
+  },
+  {
+    pattern: /\bulcers?\b/i,
+    organId: "stomach",
+    weight: 2,
+    relatedTo: "stomach-lining health",
+    subRegion: "antrum",
+  },
+  {
+    pattern: /h\.?\s?pylori/i,
+    organId: "stomach",
+    weight: 3,
+    relatedTo: "stomach health",
+    subRegion: "antrum",
+  },
+  {
+    pattern: /\bacidity\b/i,
+    organId: "stomach",
+    weight: 2,
+    relatedTo: "acidity",
+    subRegion: "lining",
+  },
+  {
+    pattern: /\bgerd\b/i,
+    organId: "stomach",
+    weight: 2,
+    relatedTo: "acid reflux",
+    subRegion: "fundus",
+  },
+  {
+    pattern: /acid reflux/i,
+    organId: "stomach",
+    weight: 2,
+    relatedTo: "acid reflux",
+    subRegion: "fundus",
+  },
+  {
+    pattern: /heartburn/i,
+    organId: "stomach",
+    weight: 2,
+    relatedTo: "acid reflux",
+    subRegion: "fundus",
+  },
+  {
+    pattern: /epigastric/i,
+    organId: "stomach",
+    weight: 2,
+    relatedTo: "upper abdominal discomfort",
+    subRegion: "antrum",
+  },
   // Nose / sinus
-  { pattern: /\bsinus(?:es)?\b/i, organId: "nose-sinus", weight: 3, relatedTo: "sinus", subRegion: "maxillary-sinus" },
-  { pattern: /\bsinusitis\b/i, organId: "nose-sinus", weight: 3, relatedTo: "sinus health", subRegion: "maxillary-sinus" },
-  { pattern: /\bnasal\b/i, organId: "nose-sinus", weight: 2, relatedTo: "nasal health", subRegion: "nasal-cavity" },
-  { pattern: /nasal cavity/i, organId: "nose-sinus", weight: 2, relatedTo: "nasal health", subRegion: "nasal-cavity" },
-  { pattern: /\bsneezing\b/i, organId: "nose-sinus", weight: 1, relatedTo: "sneezing", subRegion: "nasal-cavity" },
-  { pattern: /congestion/i, organId: "nose-sinus", weight: 1, relatedTo: "congestion", subRegion: "nasal-cavity" },
-  { pattern: /runny nose/i, organId: "nose-sinus", weight: 1, relatedTo: "runny nose", subRegion: "nasal-cavity" },
+  {
+    pattern: /\bsinus(?:es)?\b/i,
+    organId: "nose-sinus",
+    weight: 3,
+    relatedTo: "sinus",
+    subRegion: "maxillary-sinus",
+  },
+  {
+    pattern: /\bsinusitis\b/i,
+    organId: "nose-sinus",
+    weight: 3,
+    relatedTo: "sinus health",
+    subRegion: "maxillary-sinus",
+  },
+  {
+    pattern: /\bnasal\b/i,
+    organId: "nose-sinus",
+    weight: 2,
+    relatedTo: "nasal health",
+    subRegion: "nasal-cavity",
+  },
+  {
+    pattern: /nasal cavity/i,
+    organId: "nose-sinus",
+    weight: 2,
+    relatedTo: "nasal health",
+    subRegion: "nasal-cavity",
+  },
+  {
+    pattern: /\bsneezing\b/i,
+    organId: "nose-sinus",
+    weight: 1,
+    relatedTo: "sneezing",
+    subRegion: "nasal-cavity",
+  },
+  {
+    pattern: /congestion/i,
+    organId: "nose-sinus",
+    weight: 1,
+    relatedTo: "congestion",
+    subRegion: "nasal-cavity",
+  },
+  {
+    pattern: /runny nose/i,
+    organId: "nose-sinus",
+    weight: 1,
+    relatedTo: "runny nose",
+    subRegion: "nasal-cavity",
+  },
   // Head / brain
-  { pattern: /\bheadaches?\b/i, organId: "brain", weight: 2, relatedTo: "headache", subRegion: "cortex" },
-  { pattern: /\bmigraines?\b/i, organId: "brain", weight: 2, relatedTo: "headache health", subRegion: "cortex" },
-  { pattern: /\bvertigo\b/i, organId: "brain", weight: 1, relatedTo: "vertigo", subRegion: "cortex" },
+  {
+    pattern: /\bheadaches?\b/i,
+    organId: "brain",
+    weight: 2,
+    relatedTo: "headache",
+    subRegion: "cortex",
+  },
+  {
+    pattern: /\bmigraines?\b/i,
+    organId: "brain",
+    weight: 2,
+    relatedTo: "headache health",
+    subRegion: "cortex",
+  },
+  {
+    pattern: /\bvertigo\b/i,
+    organId: "brain",
+    weight: 1,
+    relatedTo: "vertigo",
+    subRegion: "cortex",
+  },
   // Kidney
-  { pattern: /\bkidneys?\b/i, organId: "kidney", weight: 2, relatedTo: "kidney health", subRegion: "cortex" },
-  { pattern: /\brenal\b/i, organId: "kidney", weight: 2, relatedTo: "kidney health", subRegion: "cortex" },
-  { pattern: /\bckd\b/i, organId: "kidney", weight: 3, relatedTo: "kidney function", subRegion: "nephron" },
-  { pattern: /kidney stone/i, organId: "kidney", weight: 3, relatedTo: "kidney health", subRegion: "pelvis" },
+  {
+    pattern: /\bkidneys?\b/i,
+    organId: "kidney",
+    weight: 2,
+    relatedTo: "kidney health",
+    subRegion: "cortex",
+  },
+  {
+    pattern: /\brenal\b/i,
+    organId: "kidney",
+    weight: 2,
+    relatedTo: "kidney health",
+    subRegion: "cortex",
+  },
+  {
+    pattern: /\bckd\b/i,
+    organId: "kidney",
+    weight: 3,
+    relatedTo: "kidney function",
+    subRegion: "nephron",
+  },
+  {
+    pattern: /kidney stone/i,
+    organId: "kidney",
+    weight: 3,
+    relatedTo: "kidney health",
+    subRegion: "pelvis",
+  },
   // Liver
-  { pattern: /\bliver\b/i, organId: "liver", weight: 2, relatedTo: "liver health", subRegion: "right-lobe" },
-  { pattern: /\bhepatic\b/i, organId: "liver", weight: 2, relatedTo: "liver health", subRegion: "right-lobe" },
-  { pattern: /\bjaundice\b/i, organId: "liver", weight: 2, relatedTo: "liver health", subRegion: "right-lobe" },
-  { pattern: /fatty liver/i, organId: "liver", weight: 3, relatedTo: "liver health", subRegion: "right-lobe" },
+  {
+    pattern: /\bliver\b/i,
+    organId: "liver",
+    weight: 2,
+    relatedTo: "liver health",
+    subRegion: "right-lobe",
+  },
+  {
+    pattern: /\bhepatic\b/i,
+    organId: "liver",
+    weight: 2,
+    relatedTo: "liver health",
+    subRegion: "right-lobe",
+  },
+  {
+    pattern: /\bjaundice\b/i,
+    organId: "liver",
+    weight: 2,
+    relatedTo: "liver health",
+    subRegion: "right-lobe",
+  },
+  {
+    pattern: /fatty liver/i,
+    organId: "liver",
+    weight: 3,
+    relatedTo: "liver health",
+    subRegion: "right-lobe",
+  },
   // Lung
-  { pattern: /\blungs?\b/i, organId: "lung", weight: 2, relatedTo: "lung health", subRegion: "lower-lobe" },
-  { pattern: /\bpneumonia\b/i, organId: "lung", weight: 3, relatedTo: "lung infection pattern", subRegion: "lower-lobe" },
-  { pattern: /\basthma\b/i, organId: "lung", weight: 2, relatedTo: "breathing health", subRegion: "bronchi" },
-  { pattern: /\bcough(?:ing)?\b/i, organId: "lung", weight: 1, relatedTo: "cough", subRegion: "bronchi" },
-  { pattern: /shortness of breath/i, organId: "lung", weight: 1, relatedTo: "breathlessness", subRegion: "lower-lobe" },
+  {
+    pattern: /\blungs?\b/i,
+    organId: "lung",
+    weight: 2,
+    relatedTo: "lung health",
+    subRegion: "lower-lobe",
+  },
+  {
+    pattern: /\bpneumonia\b/i,
+    organId: "lung",
+    weight: 3,
+    relatedTo: "lung infection pattern",
+    subRegion: "lower-lobe",
+  },
+  {
+    pattern: /\basthma\b/i,
+    organId: "lung",
+    weight: 2,
+    relatedTo: "breathing health",
+    subRegion: "bronchi",
+  },
+  {
+    pattern: /\bcough(?:ing)?\b/i,
+    organId: "lung",
+    weight: 1,
+    relatedTo: "cough",
+    subRegion: "bronchi",
+  },
+  {
+    pattern: /shortness of breath/i,
+    organId: "lung",
+    weight: 1,
+    relatedTo: "breathlessness",
+    subRegion: "lower-lobe",
+  },
   // Heart
-  { pattern: /\bhearts?\b/i, organId: "heart", weight: 2, relatedTo: "heart health", subRegion: "ventricle" },
-  { pattern: /\bcardiac\b/i, organId: "heart", weight: 2, relatedTo: "heart health", subRegion: "ventricle" },
-  { pattern: /chest pain/i, organId: "heart", weight: 1, relatedTo: "chest discomfort", subRegion: "ventricle" },
-  { pattern: /blood pressure/i, organId: "heart", weight: 1, relatedTo: "blood pressure", subRegion: "artery" },
-  { pattern: /\banemia\b/i, organId: "heart", weight: 2, relatedTo: "circulation health", subRegion: "circulation" },
-  { pattern: /\banaemia\b/i, organId: "heart", weight: 2, relatedTo: "circulation health", subRegion: "circulation" },
+  {
+    pattern: /\bhearts?\b/i,
+    organId: "heart",
+    weight: 2,
+    relatedTo: "heart health",
+    subRegion: "ventricle",
+  },
+  {
+    pattern: /\bcardiac\b/i,
+    organId: "heart",
+    weight: 2,
+    relatedTo: "heart health",
+    subRegion: "ventricle",
+  },
+  {
+    pattern: /chest pain/i,
+    organId: "heart",
+    weight: 1,
+    relatedTo: "chest discomfort",
+    subRegion: "ventricle",
+  },
+  {
+    pattern: /blood pressure/i,
+    organId: "heart",
+    weight: 1,
+    relatedTo: "blood pressure",
+    subRegion: "artery",
+  },
+  {
+    pattern: /\banemia\b/i,
+    organId: "heart",
+    weight: 2,
+    relatedTo: "circulation health",
+    subRegion: "circulation",
+  },
+  {
+    pattern: /\banaemia\b/i,
+    organId: "heart",
+    weight: 2,
+    relatedTo: "circulation health",
+    subRegion: "circulation",
+  },
   // Thyroid
-  { pattern: /\bthyroid\b/i, organId: "thyroid", weight: 2, relatedTo: "thyroid health", subRegion: "lobe" },
-  { pattern: /hypothyroid/i, organId: "thyroid", weight: 2, relatedTo: "thyroid function", subRegion: "lobe" },
-  { pattern: /hyperthyroid/i, organId: "thyroid", weight: 2, relatedTo: "thyroid function", subRegion: "lobe" },
+  {
+    pattern: /\bthyroid\b/i,
+    organId: "thyroid",
+    weight: 2,
+    relatedTo: "thyroid health",
+    subRegion: "lobe",
+  },
+  {
+    pattern: /hypothyroid/i,
+    organId: "thyroid",
+    weight: 2,
+    relatedTo: "thyroid function",
+    subRegion: "lobe",
+  },
+  {
+    pattern: /hyperthyroid/i,
+    organId: "thyroid",
+    weight: 2,
+    relatedTo: "thyroid function",
+    subRegion: "lobe",
+  },
   // Pancreas / intestine / bladder / spleen
-  { pattern: /\bdiabetes\b/i, organId: "pancreas", weight: 2, relatedTo: "blood sugar", subRegion: "islets" },
-  { pattern: /\bpancrea/i, organId: "pancreas", weight: 2, relatedTo: "pancreas health", subRegion: "body" },
-  { pattern: /\bintestin(?:e|es)\b/i, organId: "intestine", weight: 2, relatedTo: "intestinal health", subRegion: "large-intestine" },
-  { pattern: /\bcolon\b/i, organId: "intestine", weight: 2, relatedTo: "colon health", subRegion: "large-intestine" },
-  { pattern: /\bcolonoscopy\b/i, organId: "intestine", weight: 2, relatedTo: "colon health", subRegion: "large-intestine" },
-  { pattern: /\bbladder\b/i, organId: "bladder", weight: 2, relatedTo: "bladder health", subRegion: "wall" },
-  { pattern: /\bspleen\b/i, organId: "spleen", weight: 2, relatedTo: "spleen health", subRegion: "body" },
+  {
+    pattern: /\bdiabetes\b/i,
+    organId: "pancreas",
+    weight: 2,
+    relatedTo: "blood sugar",
+    subRegion: "islets",
+  },
+  {
+    pattern: /\bpancrea/i,
+    organId: "pancreas",
+    weight: 2,
+    relatedTo: "pancreas health",
+    subRegion: "body",
+  },
+  {
+    pattern: /\bintestin(?:e|es)\b/i,
+    organId: "intestine",
+    weight: 2,
+    relatedTo: "intestinal health",
+    subRegion: "large-intestine",
+  },
+  {
+    pattern: /\bcolon\b/i,
+    organId: "intestine",
+    weight: 2,
+    relatedTo: "colon health",
+    subRegion: "large-intestine",
+  },
+  {
+    pattern: /\bcolonoscopy\b/i,
+    organId: "intestine",
+    weight: 2,
+    relatedTo: "colon health",
+    subRegion: "large-intestine",
+  },
+  {
+    pattern: /\bbladder\b/i,
+    organId: "bladder",
+    weight: 2,
+    relatedTo: "bladder health",
+    subRegion: "wall",
+  },
+  {
+    pattern: /\bspleen\b/i,
+    organId: "spleen",
+    weight: 2,
+    relatedTo: "spleen health",
+    subRegion: "body",
+  },
 ];
 
 function validOrgan(id: string): id is OrganId {
@@ -171,7 +465,10 @@ export type OrganScore = {
 };
 
 function tokenizeName(name: string): string[] {
-  return name.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  return name
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
 }
 
 /**
@@ -186,7 +483,10 @@ function labMatchWeight(rawName: string, match: string, baseWeight: number): num
     // Plural-tolerant whole-word match: "RBCs" hits "rbc", "TSHs" hits "tsh".
     const tokens = tokenizeName(rawName);
     const token = matchTokens[0];
-    const hit = tokens.includes(token) || tokens.includes(`${token}s`) || (token.endsWith("s") && tokens.includes(token.slice(0, -1)));
+    const hit =
+      tokens.includes(token) ||
+      tokens.includes(`${token}s`) ||
+      (token.endsWith("s") && tokens.includes(token.slice(0, -1)));
     return hit ? baseWeight : null;
   }
   return rawName.toLowerCase().includes(normalized) ? baseWeight : null;
@@ -207,10 +507,7 @@ function evidenceLine(line: string): string {
  *   keyword-backed organs pass at the confidence floor.
  * Returns at most MAX suggestions, strongest first (raw score breaks ties).
  */
-export function suggestOrgans(
-  labs: LabSignal[] = [],
-  text = "",
-): VisualizationSuggestion[] {
+export function suggestOrgans(labs: LabSignal[] = [], text = ""): VisualizationSuggestion[] {
   const safeLabs = Array.isArray(labs) ? labs : [];
   const scores = new Map<OrganId, OrganScore & { winWeight: number; hasKeyword: boolean }>();
   const bump = (
@@ -253,8 +550,11 @@ export function suggestOrgans(
     const lowerCanonical = canonical.toLowerCase();
     const lowerPrinted = printed.toLowerCase();
     const displayName =
-      canonical && printed && lowerCanonical !== lowerPrinted &&
-      !lowerCanonical.includes(lowerPrinted) && !lowerPrinted.includes(lowerCanonical)
+      canonical &&
+      printed &&
+      lowerCanonical !== lowerPrinted &&
+      !lowerCanonical.includes(lowerPrinted) &&
+      !lowerPrinted.includes(lowerCanonical)
         ? `${canonical} / ${printed}`
         : canonical || printed;
     const rawName = `${canonical} ${printed}`.trim();
@@ -289,7 +589,14 @@ export function suggestOrgans(
     entry.pattern.lastIndex = 0;
     const match = entry.pattern.exec(haystack);
     if (match) {
-      bump(entry.organId, entry.weight, entry.relatedTo, entry.subRegion ?? null, `Text: "${match[0].trim()}"`, true);
+      bump(
+        entry.organId,
+        entry.weight,
+        entry.relatedTo,
+        entry.subRegion ?? null,
+        `Text: "${match[0].trim()}"`,
+        true,
+      );
     }
   }
 
@@ -305,7 +612,9 @@ export function suggestOrgans(
       rawScore: score.score,
       keywordBacked: score.hasKeyword,
     }))
-    .filter((s) => s.confidence >= MIN_VISUALIZATION_CONFIDENCE && (s.keywordBacked || s.rawScore >= 3))
+    .filter(
+      (s) => s.confidence >= MIN_VISUALIZATION_CONFIDENCE && (s.keywordBacked || s.rawScore >= 3),
+    )
     .sort((a, b) => b.confidence - a.confidence || b.rawScore - a.rawScore)
     .slice(0, MAX_VISUALIZATIONS_PER_REPORT)
     .map((s) => ({

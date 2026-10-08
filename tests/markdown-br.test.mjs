@@ -9,7 +9,7 @@ import { remarkHtmlBreaks } from "../src/lib/remark-html-breaks.ts";
 test("remarkHtmlBreaks converts inline <br> tags in paragraphs to break elements", () => {
   const markdown = "Line 1<br>Line 2<br/>Line 3<br />Line 4<BR>Line 5";
   const html = ReactDOMServer.renderToStaticMarkup(
-    React.createElement(ReactMarkdown, { remarkPlugins: [remarkGfm, remarkHtmlBreaks] }, markdown)
+    React.createElement(ReactMarkdown, { remarkPlugins: [remarkGfm, remarkHtmlBreaks] }, markdown),
   );
 
   assert.ok(!html.includes("&lt;br"), `Raw br was escaped: ${html}`);
@@ -26,12 +26,15 @@ test("remarkHtmlBreaks properly formats table cells containing <br> bullet point
   ].join("\n");
 
   const html = ReactDOMServer.renderToStaticMarkup(
-    React.createElement(ReactMarkdown, { remarkPlugins: [remarkGfm, remarkHtmlBreaks] }, table)
+    React.createElement(ReactMarkdown, { remarkPlugins: [remarkGfm, remarkHtmlBreaks] }, table),
   );
 
   assert.ok(!html.includes("&lt;br"), `Raw br was escaped in table: ${html}`);
   assert.ok(!html.includes("&lt;br/&gt;"), `Raw br/ was escaped in table: ${html}`);
   assert.ok(html.includes("<table>"), "Should contain table");
-  assert.ok(html.includes("<td>• Keep well-hydrated.<br/>"), `Table cell should contain br element: ${html}`);
+  assert.ok(
+    html.includes("<td>• Keep well-hydrated.<br/>"),
+    `Table cell should contain br element: ${html}`,
+  );
   assert.equal((html.match(/<br\s*\/?>/g) || []).length, 3);
 });

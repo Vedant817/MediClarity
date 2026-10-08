@@ -14,7 +14,15 @@ export const DEFAULT_CLINIC_SCHEDULE: ClinicDay[] = [1, 2, 3, 4, 5].map((weekday
   slots: [...DEFAULT_CLINIC_SLOTS],
 }));
 
-const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const WEEKDAY_NAMES = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+];
 
 export function weekdayUtc(date: string): number {
   return new Date(`${date}T00:00:00.000Z`).getUTCDay();
@@ -32,7 +40,13 @@ function uploadedClinicSchedule(
         .filter(isCanonicalAppointmentTime);
       return { weekday, slots };
     })
-    .filter((entry) => Number.isInteger(entry.weekday) && entry.weekday >= 0 && entry.weekday <= 6 && entry.slots.length > 0);
+    .filter(
+      (entry) =>
+        Number.isInteger(entry.weekday) &&
+        entry.weekday >= 0 &&
+        entry.weekday <= 6 &&
+        entry.slots.length > 0,
+    );
 }
 
 export function hasUploadedClinicSchedule(
@@ -54,7 +68,9 @@ export function configuredSlotsOnDate(schedule: ClinicDay[], date: string): stri
 }
 
 export function clinicDayLabels(schedule: ClinicDay[]): string {
-  const days = [...new Set(schedule.map((entry) => entry.weekday))].sort((left, right) => left - right);
+  const days = [...new Set(schedule.map((entry) => entry.weekday))].sort(
+    (left, right) => left - right,
+  );
   return days.map((day) => WEEKDAY_NAMES[day] ?? String(day)).join(", ");
 }
 

@@ -36,7 +36,11 @@ test("registry CDN urls match the manifest source urls", () => {
     const row = manifest[organId];
     if (row.status !== "local") continue;
     assert.equal(MODEL_REGISTRY[organId].glb, row.url, `${organId} registry/manifest drift`);
-    assert.equal(MODEL_REGISTRY[organId].fallbackGlb, `/models/${row.file}`, `${organId} fallback drift`);
+    assert.equal(
+      MODEL_REGISTRY[organId].fallbackGlb,
+      `/models/${row.file}`,
+      `${organId} fallback drift`,
+    );
   }
 });
 

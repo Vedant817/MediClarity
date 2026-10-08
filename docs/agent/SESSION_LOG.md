@@ -3,6 +3,7 @@
 _Append-only. One dated entry per session, ≤15 lines each._
 
 ## 2026-10-07 — Session 1 (Orchestrator bootstrap)
+
 - Read the full playbook, AGENTS.md, README.md, package.json. No `docs/agent/PROGRESS.md` existed → started at T0.1.
 - Preflight: Node 24.13.1, npm 11.18.0, git identity configured; gitleaks 8.30.1 confirmed present in PATH on 2026-10-08 (checked by the Product Verifier; the earlier claim of "not installed" was wrong — re-verify per session); docker present.
 - Baseline was red because `node_modules` was absent (`ERR_MODULE_NOT_FOUND: zod`). Ran `npm install --legacy-peer-deps` (README-documented) → all gates green: lint 0 errors (1 warning), typecheck clean, `npm test` 146/146 pass, `npm run build` succeeds.

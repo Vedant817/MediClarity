@@ -1,10 +1,17 @@
-const NOISE_ONLY = /^(?:\[?(?:noise|background noise|music|silence|inaudible)\]?|(?:uh+|um+|hmm+|mm+|ah+)[.!?\s]*)$/iu;
-const LAB_TOKEN = /^(?:mc[hvc]|mchc|mpv|rdw|wbc|rbc|plt|hgb|hb|hba1c|t[034]|tsh|hdl|ldl|sgot|sgpt|bun|egfr|mng|ng|pg|ml|mg|dl|iu|mmol|tru|fg)$/i;
-const INTENT_WORD = /\b(reports?|labs?|results?|precautions?|medications?|medicines?|appointments?|hemoglobin|hba1c|thyroid|cholesterol|diabetes|recent|latest)\b/giu;
-const QUESTION_WORD = /\b(what|what's|whats|how|why|should|could|please|tell|explain|based|summarize|discuss)\b/iu;
+const NOISE_ONLY =
+  /^(?:\[?(?:noise|background noise|music|silence|inaudible)\]?|(?:uh+|um+|hmm+|mm+|ah+)[.!?\s]*)$/iu;
+const LAB_TOKEN =
+  /^(?:mc[hvc]|mchc|mpv|rdw|wbc|rbc|plt|hgb|hb|hba1c|t[034]|tsh|hdl|ldl|sgot|sgpt|bun|egfr|mng|ng|pg|ml|mg|dl|iu|mmol|tru|fg)$/i;
+const INTENT_WORD =
+  /\b(reports?|labs?|results?|precautions?|medications?|medicines?|appointments?|hemoglobin|hba1c|thyroid|cholesterol|diabetes|recent|latest)\b/giu;
+const QUESTION_WORD =
+  /\b(what|what's|whats|how|why|should|could|please|tell|explain|based|summarize|discuss)\b/iu;
 
 function tokens(value: string): string[] {
-  return value.split(/[\s,;:/|]+/u).map((token) => token.replace(/[^\p{L}\p{N}%]+/gu, "")).filter(Boolean);
+  return value
+    .split(/[\s,;:/|]+/u)
+    .map((token) => token.replace(/[^\p{L}\p{N}%]+/gu, ""))
+    .filter(Boolean);
 }
 
 export function isHallucinatedLabDump(value: string): boolean {
@@ -24,7 +31,8 @@ export function looksLikeWordSalad(value: string): boolean {
   return intents <= 1;
 }
 
-const INDIC_SCRIPT = /\p{Script=Devanagari}|\p{Script=Gurmukhi}|\p{Script=Bengali}|\p{Script=Tamil}|\p{Script=Telugu}|\p{Script=Gujarati}|\p{Script=Kannada}|\p{Script=Malayalam}/u;
+const INDIC_SCRIPT =
+  /\p{Script=Devanagari}|\p{Script=Gurmukhi}|\p{Script=Bengali}|\p{Script=Tamil}|\p{Script=Telugu}|\p{Script=Gujarati}|\p{Script=Kannada}|\p{Script=Malayalam}/u;
 
 export function spokenRequestScore(value: string): number {
   const text = value.replace(/\s+/g, " ").trim();

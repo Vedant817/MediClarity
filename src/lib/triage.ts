@@ -29,10 +29,15 @@ const emergencyPairs = [
 
 export function hasEmergencySignal(input: TriageInput): boolean {
   const symptoms = input.symptoms.map((symptom) => symptom.toLowerCase());
-  return emergencyPairs.some((pair) => pair.every((term) => symptoms.some((value) => value.includes(term))));
+  return emergencyPairs.some((pair) =>
+    pair.every((term) => symptoms.some((value) => value.includes(term))),
+  );
 }
 
-export function applyDeterministicSafetyRules(input: TriageInput, result: TriageResult): TriageResult {
+export function applyDeterministicSafetyRules(
+  input: TriageInput,
+  result: TriageResult,
+): TriageResult {
   const symptoms = input.symptoms.map((symptom) => symptom.toLowerCase());
   const matchesEmergencyPair = hasEmergencySignal(input);
   if (!matchesEmergencyPair) {
@@ -44,15 +49,21 @@ export function applyDeterministicSafetyRules(input: TriageInput, result: Triage
     urgency: "high",
     timeframe: "Seek emergency care now",
     specialist: pairSpecialist(symptoms),
-    redFlags: Array.from(new Set([
-      "Call your local emergency number now if symptoms are current, severe, worsening, or accompanied by sweating, fainting, confusion, or blue lips.",
-      ...result.redFlags,
-    ])),
-    selfCare: ["Do not drive yourself if symptoms are severe. Follow instructions from local emergency services."],
+    redFlags: Array.from(
+      new Set([
+        "Call your local emergency number now if symptoms are current, severe, worsening, or accompanied by sweating, fainting, confusion, or blue lips.",
+        ...result.redFlags,
+      ]),
+    ),
+    selfCare: [
+      "Do not drive yourself if symptoms are severe. Follow instructions from local emergency services.",
+    ],
     disclaimer: "For information only, not medical advice or a diagnosis.",
   };
 }
 
 function pairSpecialist(symptoms: string[]): string {
-  return symptoms.some((value) => value.includes("chest pain")) ? "Emergency care / Cardiology" : "Emergency care / Neurology";
+  return symptoms.some((value) => value.includes("chest pain"))
+    ? "Emergency care / Cardiology"
+    : "Emergency care / Neurology";
 }
