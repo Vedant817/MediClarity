@@ -30,7 +30,7 @@ _Last updated: 2026-10-08 by Orchestrator (session 1; session began 2026-10-07 a
 | ID | Title | Status | Depends | Branch | Commits | ADRs | Verifiers (T/P/S) | Notes |
 |---|---|---|---|---|---|---|---|---|
 | T0.1 | Agent ledger and ADR scaffolding | DONE | – | task/T0.1-ledger | 3db3aea (merge 8ae08a3) | 0001,0002 | T:n/a (scaffolding), P:PASS-WITH-MINORS, S:n/a | Product Verifier findings F-P1–F-P6 applied in the RECORD commit (2026-10-08) |
-| T0.2 | Update AGENTS.md / README | TODO | T0.1 | | | | | |
+| T0.2 | Update AGENTS.md / README | DONE | T0.1 | task/T0.2-agent-docs | 33cd079 (merge 59c8f3e) | | T:n/a (docs task), P:PASS-WITH-MINORS, S:n/a | Verifier findings F-P8–F-P14 applied in the RECORD commit (2026-10-08) |
 | T0.3 | Node/tooling pinning | TODO | T0.1 | | | | | |
 | T0.4 | GitHub Actions CI | TODO | T0.3 | | | | | |
 | T0.5 | Pre-commit hooks | TODO | T0.3, T0.4 | | | | | |

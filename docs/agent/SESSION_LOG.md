@@ -12,5 +12,6 @@ _Append-only. One dated entry per session, ≤15 lines each._
 - T0.1 committed as 3db3aea and merged --no-ff into phase/p0-bootstrap as 8ae08a3.
 - Environment instability: `node_modules` was externally deleted twice mid-session; mitigation = run install/gates/commit atomically in one command. Recorded as an open risk in PROGRESS.md.
 - Product/Clinical Verifier on T0.1: PASS-WITH-MINORS (findings F-P1–F-P7; F-P7 routed to T0.8). All fixable findings applied in the ledger RECORD commit.
+- T0.2 done: AGENTS.md rewritten to defer to the playbook (N1-based scope rule), README "For agents" section added. Product Verifier: PASS-WITH-MINORS (F-P8–F-P14, all fixed in RECORD commit 33cd079/59c8f3e chain). Ledger row updated with SHAs.
 - HA-001 (branch protection) and HA-002 (push access) queued; work continues unblocked.
-- Next: T0.2 → T0.3 → T0.4.
+- Next: T0.3 → T0.4 → T0.5.

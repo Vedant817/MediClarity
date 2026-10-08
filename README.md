@@ -51,7 +51,7 @@ Plan gates match `src/config/product.ts` and `src/lib/entitlements.ts`. Free acc
 | Auth | `/login`, `/signup` | Clerk |
 | Legal drafts | `/privacy`, `/terms`, `/contact` | Launch drafts, not certification |
 
-Marketing pages (`/`, `/pricing`) describe the same catalog. Coming-soon cards (wearables, predictive analytics, e-prescribing, custom telehealth video, emergency response) are **not** implemented.
+Marketing pages (`/`, `/pricing`) describe the same catalog. Coming-soon cards (wearables, predictive analytics, e-prescribing, custom telehealth video, emergency response) are **not** implemented. See `AGENTS.md` for the permanent exclusions versus the gated-in-scope rule for future work.
 
 ## Stack
 
@@ -75,16 +75,16 @@ cloudflare/voice-agent/    Isolated voice Worker
 ml/                        Optional extraction LoRA starting point (not deployed)
 sample-reports/            Fixture index only; PDFs are local
 scripts/                   Anatomy fetch, provider seed, packet checks
-docs/                      Playbook-ledgered docs: agent/, adr/, architecture/, clinical/, security/
+docs/                      Agent ledger (docs/agent/) and decisions (docs/adr/); architecture/, clinical/, security/ arrive with later playbook phases
 ```
 
 ## For agents
 
 This repo is built by an autonomous Orchestrator agent under `MEDICLARITY_BUILD_PLAYBOOK.md`.
 
-1. Read the **playbook** end to end first, then this file. Precedence: playbook §1 Non-Negotiables > §3 Operating Contract > phase tasks > `AGENTS.md` > this README.
+1. Read the **playbook** end to end first, then `AGENTS.md`, then this file. Precedence: playbook §1 Non-Negotiables > §3 Operating Contract > phase tasks > `AGENTS.md` > this README.
 2. Pick up work from `docs/agent/PROGRESS.md` (the ledger) — do not redo finished tasks. Findings live in `docs/agent/FINDINGS.md`; human-only escalations in `docs/agent/HUMAN_ACTIONS.md`.
-3. Non-negotiables while editing: derive identity server-side (never trust a client-supplied `userId`/`orgId`); never diagnose, prescribe, dose, or triage; never invent reference ranges or LOINC codes (fail closed); keep the information-only disclaimer on every patient-facing AI surface; never commit or log PHI, secrets, `.env`, or `sample-reports/*.pdf`; keep tests, typecheck, lint, and build green on every commit.
+3. Non-negotiables while editing: derive identity server-side (never trust a client-supplied `userId`/`orgId`); never diagnose, prescribe, dose, or triage; never invent reference ranges or LOINC codes (fail closed); keep the information-only disclaimer on every patient-facing AI surface; PHI goes only to processors allowed by the Data Flow Policy; critical values and red flags get conservative "contact your doctor / emergency services (112 in India)" copy, never reassurance; never commit or log PHI, secrets, `.env`, or `sample-reports/*.pdf`; keep tests, typecheck, lint, and build green on every commit.
 4. Gates: `npm run lint && npm run typecheck && npm test`, plus `npm run build` when routes/pages/config change and `npm run voice:test && npm run voice:typecheck` when `cloudflare/voice-agent/**` changes.
 5. Escalate to the human (via `docs/agent/HUMAN_ACTIONS.md`) only for real money, legal/compliance sign-off, real credentials or secrets, production deploys that process real PHI, and external communications. Everything else is a reversible decision — make it, record an ADR in `docs/adr/`, and move on.
 
@@ -203,4 +203,5 @@ Live end-to-end acceptance additionally requires real Clerk sessions, a reachabl
 - General Lab API URLs are checked against private-network addresses, but production deployments should also enforce outbound network policy to close DNS-rebinding and redirect risks.
 - Privacy/terms pages are transparent launch drafts, not legal or regulatory certification.
 - Custom domains, e-prescribing, wearables, predictive analytics, custom telehealth video, and emergency response are not active capabilities.
+- Source: `AGENTS.md` — permanent exclusions are diagnosis, prescribing, dosing, triage-to-disease, e-prescribing, and emergency dispatch; expansion features ship only non-diagnostically, behind flags, with disclaimers and verifier sign-off.
 - Read-aloud depends on voices installed on the user’s device; there is no server TTS fallback yet.

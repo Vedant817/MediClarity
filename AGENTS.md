@@ -18,16 +18,16 @@ Next.js 15, React 19, Clerk, MongoDB/Mongoose, Cloudinary (transitional PHI stor
 - **Never diagnose, prescribe, dose, or triage to a disease.** The product explains documents and tracks values; it says "you have X" never.
 - **Never invent reference ranges** — ranges come only from the source document, otherwise the flag is `unknown` / "not provided by the lab". **Never invent LOINC codes** — codes come only from the curated, reviewed table; unknown analytes get a local code plus provenance.
 - Every patient-facing AI surface (summary, chat, voice, share page, doctor packet, WhatsApp, emails, PDFs, API docs) keeps the information-only disclaimer.
-- Never commit or log `.env`, `.dev.vars`, real patient documents, OCR dumps, PHI, secrets, or `sample-reports/*.pdf`. Gitleaks enforces this.
+- Never commit or log `.env`, `.dev.vars`, real patient documents, OCR dumps, PHI, secrets, or `sample-reports/*.pdf`. Gitleaks gates this from CI and pre-commit once T0.4/T0.5 land; until then, verify your own diff before every commit.
 - Critical values and red-flag symptoms always produce conservative "contact your doctor / emergency services (112 in India)" copy, never reassurance.
 
 ## Out of scope (permanent)
 
-Diagnosis, prescribing, dosing, triage-to-disease, e-prescribing, and emergency dispatch are out of scope and stay out. The P10 expansion features in the playbook (wearables, voice GA, WhatsApp, mobile app, clinician view, referral directory, insurance document structuring, and the like) are **in** scope when built non-diagnostically, behind flags, with disclaimers, verifier sign-off, and eval coverage. Predictive trend insights may ship descriptive-only; the Product/Clinical Verifier may veto anything interpretive.
+Diagnosis, prescribing, dosing, triage-to-disease, e-prescribing, and emergency dispatch are out of scope and stay out. P10 expansion features in the playbook (wearables, voice GA, WhatsApp, mobile app, clinician view, referral directory, insurance document structuring, and the like), along with any other new user-facing feature, are in scope only when built non-diagnostically, behind flags, with disclaimers, verifier sign-off, and eval coverage. Predictive trend insights may ship descriptive-only; the Product/Clinical Verifier may veto anything interpretive. Ideas not listed in the playbook require an ADR before any work starts.
 
 ## Local workflow
 
 - Gates before every commit: `npm run lint && npm run typecheck && npm test` (plus `npm run build` when routes/pages/config change, and `npm run voice:test && npm run voice:typecheck` when `cloudflare/voice-agent/**` changes).
-- If `node_modules` is missing: `npm ci --legacy-peer-deps` (README-documented).
+- If `node_modules` is missing: `npm ci --legacy-peer-deps` (the README documents the `npm install --legacy-peer-deps` form; both take the same flag while the LangChain peer range requires it).
 - Git discipline: one branch per phase, one per task, `--no-ff` merges, Conventional Commits with `Refs: T<n>.<m>`. Details in `docs/adr/0001-branching-model.md`.
 - Escalate to the human (via `docs/agent/HUMAN_ACTIONS.md`) only for real money, legal/compliance sign-off, real credentials or secrets, production deploys that process real PHI, and external communications. Everything else is a reversible decision: make it and record an ADR.
