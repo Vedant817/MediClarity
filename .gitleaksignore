@@ -1,0 +1,13 @@
+# .gitleaksignore — fingerprints of historical findings that are tracked by
+# docs/agent/HUMAN_ACTIONS.md HA-003 (credential rotation) instead of being
+# suppressed forever. Each entry is a pre-existing (2024) commit whose blobs are
+# no longer in HEAD. Once the human rotates the credentials, these entries and
+# the option to purge history can be removed (ADR required for purge).
+
+# HA-003: RESEND_API_KEY committed in server/.env at d28492fb (2024). File no
+# longer in HEAD. Rotate at resend.com/api-keys.
+d28492fb5b75d54f8c92686cc09ef6c4e738b9a3:server/.env:generic-api-key:3
+
+# HA-003: OpenAI-style key committed in image_detection/Report_generator.py at
+# d7cc0eb (2024). File no longer in HEAD. Rotate at platform.openai.com/api-keys.
+d7cc0ebbe86d75e2e32fcd8f8f33bf76c3276301:image_detection/Report_generator.py:openai-api-key:4

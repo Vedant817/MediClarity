@@ -10,7 +10,7 @@ T0.4 requires a green `npm audit --omit=dev --audit-level=high` job (justified e
 
 ## Decision
 
-- **Fix within semver instead of force-upgrading**: `next` 15.5.6→**15.5.27** (exact pin), `postcss` 8.5.3→**8.5.29** (exact pin), and an npm `override` `"sharp": "^0.35.5"` so transitive sharp resolves to the patched release. Audit result: `npm audit --omit=dev --audit-level=high` now exits 0; the remaining `dompurify` finding is **low** (below the gate) and tracked for the next patch bump.
+- **Fix within semver instead of force-upgrading**: `next` `^15.4.6`→**15.5.27** (exact pin), `postcss` `^8.5.3`→**8.5.29** (exact pin), and an npm `override` `"sharp": "^0.35.5"` so transitive sharp resolves to the patched release. Audit result: `npm audit --omit=dev --audit-level=high` now exits 0; the remaining `dompurify` finding is **low** (below the gate) and tracked for the next patch bump.
 - **Exact pins for security-sensitive packages** (`next`, `postcss` via overrides; security-sensitive deps pinned exactly in T0.7 instead of carets) — supply-chain drift control (playbook L-27). Non-security packages keep carets.
 - **Renovate** (`renovate.json`, chosen over Dependabot): grouped weekly minor/patch PR, `rangeStrategy: pin` (preserves exact pins in app code), security-relevant packages (`next`, `sharp`, `postcss`) split into individual fast-track PRs, vulnerability alerts labeled `security` with top priority, timezone Asia/Kolkata, runs before 6am Monday.
 - **Never `pull_request_target`** in workflows (per T0.4 Verify); CI needs no secrets except the automatic `GITHUB_TOKEN` for gitleaks/CodeQL.
@@ -40,4 +40,4 @@ Low. Revert `package.json` pins/overrides to carets and re-run `npm ci`; delete 
 ## Follow-ups (tasks/findings created)
 
 - T0.7 dependency hygiene: full depcheck/knip pass, remaining exact-pin list, ADR for the UI kit consolidation.
-- HA-001 (branch protection) should require the CI checks: `lint`, `typecheck`, `test`, `build`, `audit`, `format`, `secrets`, `Voice agent`, `analyze (javascript-typescript)`.
+- HA-001 (branch protection) should require the CI checks by their **check-run names** (job `name:` where set, else job ID): `lint`, `typecheck`, `test`, `build`, `audit`, `format`, `secrets`, `voice test + typecheck`, `analyze (javascript-typescript)`.

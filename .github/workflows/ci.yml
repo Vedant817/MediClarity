@@ -9,6 +9,9 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   lint:
     name: lint
@@ -57,7 +60,7 @@ jobs:
       # authenticate anyone.
       NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_Y2ktZHVtbXkuY2xlcmsuYWNjb3VudHMuZGV2JA
       CLERK_SECRET_KEY: sk_test_cidummy_cidummy_cidummy_cidummy
-      MONGODB_URI: mongodb://127.0.0.1:27017/mediclarity_ci_dummy
+      MONGO_URI: mongodb://127.0.0.1:27017/mediclarity_ci_dummy
       AUDIT_HASH_SECRET: ci-dummy-audit-hash-secret-32chars
       NEXT_PUBLIC_APP_URL: http://localhost:3000
     steps:
@@ -79,7 +82,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --legacy-peer-deps
-      # Exceptions below --audit-level=high are recorded in ADR-0004.
+      # Production audit gate: fails on any high+ finding. Green by construction —
+      # dependency policy and exceptions are documented in ADR-0004.
       - run: npm audit --omit=dev --audit-level=high
 
   format:
