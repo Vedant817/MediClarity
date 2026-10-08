@@ -4,10 +4,10 @@ MediClarity handles potentially sensitive medical-report content. Treat every up
 
 ## Supported Versions
 
-| Version | Supported |
-| --- | --- |
-| `0.1.x` | Best-effort security fixes for the current resume/MVP branch |
-| `< 0.1.0` | Unsupported |
+| Version   | Supported                                                    |
+| --------- | ------------------------------------------------------------ |
+| `0.1.x`   | Best-effort security fixes for the current resume/MVP branch |
+| `< 0.1.0` | Unsupported                                                  |
 
 ## Current security posture
 

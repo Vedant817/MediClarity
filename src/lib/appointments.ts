@@ -30,11 +30,7 @@ const TERMINAL_STATUSES: ReadonlySet<string> = new Set([
 ]);
 
 /** Outcomes a patient can record for one of their visits. */
-export const PATIENT_SETTABLE_STATUSES = [
-  "attended",
-  "cancelled",
-  "unattended",
-] as const;
+export const PATIENT_SETTABLE_STATUSES = ["attended", "cancelled", "unattended"] as const;
 
 export type PatientSettableStatus = (typeof PATIENT_SETTABLE_STATUSES)[number];
 
@@ -55,7 +51,5 @@ export function isTerminalStatus(status: unknown): boolean {
  */
 export function canTransitionAppointmentStatus(from: unknown, to: unknown): boolean {
   if (from !== "scheduled") return false;
-  return (
-    to === "attended" || to === "cancelled" || to === "unattended"
-  );
+  return to === "attended" || to === "cancelled" || to === "unattended";
 }

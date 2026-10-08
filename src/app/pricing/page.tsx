@@ -22,10 +22,7 @@ export default async function PricingPage({
   const { userId } = await auth();
   if (!userId) redirect(`/login?redirect_url=${encodeURIComponent("/pricing")}`);
 
-  const [{ billing }, entitlements] = await Promise.all([
-    searchParams,
-    getEntitlements(userId),
-  ]);
+  const [{ billing }, entitlements] = await Promise.all([searchParams, getEntitlements(userId)]);
   const currentPlan = entitlements.plan;
   const plans = getPlanDisplay();
 
@@ -46,13 +43,16 @@ export default async function PricingPage({
             Choose the plan that fits your record.
           </h1>
           <p className="mt-4 text-[#526864]">
-            Current plan: <strong className="capitalize">{currentPlan}</strong>.
-            Recurring plans are managed through Stripe.
+            Current plan: <strong className="capitalize">{currentPlan}</strong>. Recurring plans are
+            managed through Stripe.
           </p>
         </div>
 
         {billing === "cancelled" && (
-          <p className="mt-6 border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950" role="status">
+          <p
+            className="mt-6 border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
+            role="status"
+          >
             Checkout was cancelled. No charge was made — pick a plan below whenever you are ready.
           </p>
         )}
@@ -70,7 +70,9 @@ export default async function PricingPage({
                     : "border-[#102c2a]/20 bg-[#fffdf7]"
                 }`}
               >
-                <p className="font-mono text-xs uppercase tracking-widest text-[#0b766e]">{plan.name}</p>
+                <p className="font-mono text-xs uppercase tracking-widest text-[#0b766e]">
+                  {plan.name}
+                </p>
                 <div className="mt-5 flex items-end gap-2">
                   <span className="text-5xl font-semibold tracking-tight">{plan.price}</span>
                   <span className="pb-1 text-sm text-[#687c78]">{plan.suffix}</span>

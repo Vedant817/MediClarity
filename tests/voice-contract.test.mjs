@@ -1,9 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  createVoiceCapability,
-  verifyVoiceServiceRequest,
-} from "../src/lib/voice-auth.ts";
+import { createVoiceCapability, verifyVoiceServiceRequest } from "../src/lib/voice-auth.ts";
 import { verifyConnectionToken } from "../cloudflare/voice-agent/src/auth.ts";
 import { signServiceRequest } from "../cloudflare/voice-agent/src/patient-context.ts";
 
@@ -17,7 +14,12 @@ test.before(() => {
 
 test("Next capability is accepted by the Cloudflare Worker verifier", async () => {
   const now = new Date("2026-09-02T10:00:00.000Z");
-  const { token, claims } = createVoiceCapability("user_contract", "6edfde66-5ed0-4c36-8213-e85db3fdd459", "pa-IN", now);
+  const { token, claims } = createVoiceCapability(
+    "user_contract",
+    "6edfde66-5ed0-4c36-8213-e85db3fdd459",
+    "pa-IN",
+    now,
+  );
   const verified = await verifyConnectionToken(token, capabilitySecret, {
     audience: "mediclarity-voice-worker",
     now: Math.floor(now.getTime() / 1000),
@@ -40,12 +42,18 @@ test("Worker service signature is accepted by the Next context verifier", async 
     nonce,
     body,
   });
-  assert.equal(verifyVoiceServiceRequest({
-    method: "POST",
-    pathname: "/api/voice/context",
-    timestamp,
-    nonce,
-    signature,
-    body,
-  }, now), true);
+  assert.equal(
+    verifyVoiceServiceRequest(
+      {
+        method: "POST",
+        pathname: "/api/voice/context",
+        timestamp,
+        nonce,
+        signature,
+        body,
+      },
+      now,
+    ),
+    true,
+  );
 });

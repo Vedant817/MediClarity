@@ -12,116 +12,142 @@ import { getAvailability, getAvailabilityWindow } from "@/lib/availability";
 import { appointmentTypeIds } from "@/lib/data";
 import { clinicClock, formatSlotTimeLabel, upcomingAppointmentDates } from "@/lib/appointment-slot";
 import {
-    boundedSchedulerMessages,
-    canonicalizeSchedulerResponse,
-    compactSchedulerReports,
-    extractSchedulerTaggedJson,
-    extractSuggestedDoctors,
-    formatSlotHeading,
-    formatVerifiedSlotsForPrompt,
-    guardUnverifiedBookingClaim,
-    matchProviderFromText,
-    capProviderOpenings,
-    replaceRelativeSchedulerDates,
-    resolveRelativeBookingDate,
+  boundedSchedulerMessages,
+  canonicalizeSchedulerResponse,
+  compactSchedulerReports,
+  extractSchedulerTaggedJson,
+  extractSuggestedDoctors,
+  formatSlotHeading,
+  formatVerifiedSlotsForPrompt,
+  guardUnverifiedBookingClaim,
+  matchProviderFromText,
+  capProviderOpenings,
+  replaceRelativeSchedulerDates,
+  resolveRelativeBookingDate,
 } from "@/lib/scheduler-context";
 
 export const runtime = "nodejs";
 const disclaimer = "For information only, not medical advice.";
 const bookingProposalSchema = z.object({
-    providerId: z.string().min(1),
-    providerName: z.string().min(1),
-    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-    time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
-    reason: z.string().trim().min(10).max(500),
-    appointmentType: z.enum(appointmentTypeIds),
+  providerId: z.string().min(1),
+  providerName: z.string().min(1),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
+  reason: z.string().trim().min(10).max(500),
+  appointmentType: z.enum(appointmentTypeIds),
 });
 const rescheduleProposalSchema = z.object({
-    appointmentId: z.string().min(1),
-    providerId: z.string().min(1),
-    providerName: z.string().min(1),
-    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-    time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
+  appointmentId: z.string().min(1),
+  providerId: z.string().min(1),
+  providerName: z.string().min(1),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
 });
 
 export async function POST(req: NextRequest) {
-    const { userId } = await auth();
+  const { userId } = await auth();
 
-    if (!userId) {
-        return NextResponse.json({ error: "User not authenticated" }, { status: 401 });
+  if (!userId) {
+    return NextResponse.json({ error: "User not authenticated" }, { status: 401 });
+  }
+
+  const { messages, conversationId } = await req.json();
+  if (!Array.isArray(messages)) {
+    return NextResponse.json({ error: "Messages must be an array" }, { status: 400 });
+  }
+
+  await connectDB();
+
+  let conversation;
+  if (conversationId) {
+    conversation = await Conversation.findOne({ _id: conversationId, userId, kind: "appointment" });
+    if (!conversation) {
+      return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
     }
+  } else {
+    conversation = new Conversation({
+      userId,
+      kind: "appointment",
+      messages: [],
+    });
+  }
 
-    const { messages, conversationId } = await req.json();
-    if (!Array.isArray(messages)) {
-        return NextResponse.json({ error: "Messages must be an array" }, { status: 400 });
-    }
+  const newUserMessages = messages.filter(
+    (msg: IMessage) =>
+      !conversation.messages.some(
+        (existingMsg: IMessage) =>
+          existingMsg.content === msg.content && existingMsg.role === msg.role,
+      ),
+  );
 
-    await connectDB();
+  conversation.messages.push(...newUserMessages);
 
-    let conversation;
-    if (conversationId) {
-        conversation = await Conversation.findOne({ _id: conversationId, userId, kind: "appointment" });
-        if (!conversation) {
-            return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
-        }
-    } else {
-        conversation = new Conversation({
-            userId,
-            kind: "appointment",
-            messages: []
-        });
-    }
+  const recentReportDocuments = await Report.find({ userId })
+    .select({ summary: 1, reportDate: 1, sourceLab: 1, createdAt: 1 })
+    .sort({ createdAt: -1 })
+    .limit(3)
+    .lean();
+  const recentReports = compactSchedulerReports(recentReportDocuments);
+  const pastAppointments = await Appointment.find({ patientId: userId })
+    .select({ providerId: 1, date: 1, time: 1, reason: 1, status: 1 })
+    .sort({ date: -1 })
+    .limit(20)
+    .lean();
+  const scheduledAppointments = await Appointment.find({ patientId: userId, status: "scheduled" })
+    .select({ providerId: 1, date: 1, time: 1, reason: 1, status: 1 })
+    .sort({ date: 1, time: 1 })
+    .limit(20)
+    .lean();
+  const availableProviders = await Provider.find({ acceptingNewPatients: true })
+    .select({ _id: 0, id: 1, name: 1, specialty: 1, hospital: 1, languages: 1 })
+    .sort({ name: 1 })
+    .limit(50)
+    .lean<
+      Array<{
+        id: string;
+        name: string;
+        specialty: string;
+        hospital?: string;
+        languages?: string[];
+      }>
+    >();
 
-    const newUserMessages = messages.filter((msg: IMessage) =>
-        !conversation.messages.some((existingMsg: IMessage) =>
-            existingMsg.content === msg.content && existingMsg.role === msg.role
-        )
-    );
+  const clock = clinicClock();
+  const upcomingDates = upcomingAppointmentDates(14, new Date(), clock.timeZone);
+  const currentDate = clock.date;
+  const providerAvailability = await Promise.all(
+    availableProviders.map(async (provider) => {
+      const days = await getAvailabilityWindow(provider.id, upcomingDates);
+      const slots = Object.entries(days).flatMap(([date, availability]) =>
+        availability.timeSlots
+          .filter((slot) => slot.available)
+          .map((slot) => ({ date, time: slot.time })),
+      );
+      return { providerId: provider.id, slots };
+    }),
+  );
+  // Keep the prompt small and truthful: only providers with at least one
+  // free slot reach the model, so it can neither invent times nor offer a
+  // slot that is already booked (booked times are excluded by
+  // getAvailabilityWindow and never appear here).
+  const providersWithOpenings = availableProviders.filter((provider) =>
+    providerAvailability.some(
+      (entry) => entry.providerId === provider.id && entry.slots.length > 0,
+    ),
+  );
+  const openAvailability = providerAvailability.filter((entry) => entry.slots.length > 0);
 
-    conversation.messages.push(...newUserMessages);
+  const formattedSlots = formatVerifiedSlotsForPrompt(openAvailability, providersWithOpenings);
+  const rescheduleTargets = scheduledAppointments.map((appointment) => ({
+    appointmentId: String(appointment._id),
+    providerId: appointment.providerId,
+    date: appointment.date,
+    time: appointment.time,
+    reason: appointment.reason,
+    status: appointment.status,
+  }));
 
-    const recentReportDocuments = await Report.find({ userId })
-        .select({ summary: 1, reportDate: 1, sourceLab: 1, createdAt: 1 })
-        .sort({ createdAt: -1 }).limit(3).lean();
-    const recentReports = compactSchedulerReports(recentReportDocuments);
-    const pastAppointments = await Appointment.find({ patientId: userId })
-        .select({ providerId: 1, date: 1, time: 1, reason: 1, status: 1 })
-        .sort({ date: -1 }).limit(20).lean();
-    const scheduledAppointments = await Appointment.find({ patientId: userId, status: "scheduled" })
-        .select({ providerId: 1, date: 1, time: 1, reason: 1, status: 1 })
-        .sort({ date: 1, time: 1 }).limit(20).lean();
-    const availableProviders = await Provider.find({ acceptingNewPatients: true })
-        .select({ _id: 0, id: 1, name: 1, specialty: 1, hospital: 1, languages: 1 })
-        .sort({ name: 1 }).limit(50).lean<Array<{ id: string; name: string; specialty: string; hospital?: string; languages?: string[] }>>();
-
-    const clock = clinicClock();
-    const upcomingDates = upcomingAppointmentDates(14, new Date(), clock.timeZone);
-    const currentDate = clock.date;
-    const providerAvailability = await Promise.all(availableProviders.map(async (provider) => {
-        const days = await getAvailabilityWindow(provider.id, upcomingDates);
-        const slots = Object.entries(days).flatMap(([date, availability]) =>
-            availability.timeSlots.filter((slot) => slot.available).map((slot) => ({ date, time: slot.time })));
-        return { providerId: provider.id, slots };
-    }));
-    // Keep the prompt small and truthful: only providers with at least one
-    // free slot reach the model, so it can neither invent times nor offer a
-    // slot that is already booked (booked times are excluded by
-    // getAvailabilityWindow and never appear here).
-    const providersWithOpenings = availableProviders.filter((provider) =>
-        providerAvailability.some((entry) => entry.providerId === provider.id && entry.slots.length > 0));
-    const openAvailability = providerAvailability.filter((entry) => entry.slots.length > 0);
-
-    const formattedSlots = formatVerifiedSlotsForPrompt(openAvailability, providersWithOpenings);
-    const rescheduleTargets = scheduledAppointments.map((appointment) => ({
-        appointmentId: String(appointment._id),
-        providerId: appointment.providerId,
-        date: appointment.date,
-        time: appointment.time,
-        reason: appointment.reason,
-        status: appointment.status,
-    }));
-
-    const systemInstruction = `You are a highly intelligent medical appointment scheduling assistant for MediClarity.
+  const systemInstruction = `You are a highly intelligent medical appointment scheduling assistant for MediClarity.
         Your primary goal is to help users schedule or reschedule appointments with the most suitable doctors based on their needs, medical history, and preferences.
 
         **User's Medical Context:**
@@ -160,182 +186,247 @@ ${formattedSlots || "None"}
         Remember the entire conversation history to provide contextually relevant responses and maintain continuity.
         `;
 
-    try {
-        const model = getLLM("scheduler");
+  try {
+    const model = getLLM("scheduler");
 
-        const recentConversationMessages = boundedSchedulerMessages(conversation.messages);
-        const langchainMessages = [
-            new SystemMessage(systemInstruction),
-            ...recentConversationMessages.map((msg) => {
-                if (msg.role === "assistant") return new AIMessage(msg.content);
-                if (msg.role === "system") return new SystemMessage(msg.content);
-                return new HumanMessage(msg.content);
-            })
-        ];
+    const recentConversationMessages = boundedSchedulerMessages(conversation.messages);
+    const langchainMessages = [
+      new SystemMessage(systemInstruction),
+      ...recentConversationMessages.map((msg) => {
+        if (msg.role === "assistant") return new AIMessage(msg.content);
+        if (msg.role === "system") return new SystemMessage(msg.content);
+        return new HumanMessage(msg.content);
+      }),
+    ];
 
-        // Resolve the model response before committing HTTP headers. This lets
-        // transient 429/5xx/network failures retry safely instead of breaking
-        // the browser's response stream halfway through a booking turn.
-        const response = await invokeWithRetry(() => model.invoke(langchainMessages));
-        let fullResponse = llmContentToText(response.content).trim();
-        if (!fullResponse) throw new Error("AI provider returned an empty scheduler response");
+    // Resolve the model response before committing HTTP headers. This lets
+    // transient 429/5xx/network failures retry safely instead of breaking
+    // the browser's response stream halfway through a booking turn.
+    const response = await invokeWithRetry(() => model.invoke(langchainMessages));
+    let fullResponse = llmContentToText(response.content).trim();
+    if (!fullResponse) throw new Error("AI provider returned an empty scheduler response");
 
-        const lastUserText = conversation.messages
-            .filter((message: IMessage) => message.role === "user")
-            .slice(-4)
-            .map((message: IMessage) => message.content)
-            .join("\n");
-        let bookingCandidate = extractSchedulerTaggedJson<unknown>(fullResponse, "BOOKING_READY");
-        let rescheduleCandidate = extractSchedulerTaggedJson<unknown>(fullResponse, "RESCHEDULE_READY");
-        if (!bookingCandidate && /appointment details are ready|complete the booking/i.test(fullResponse)) {
-            const corrected = await invokeWithRetry(() => model.invoke([
-                ...langchainMessages,
-                new AIMessage(fullResponse),
-                new SystemMessage(
-                    "FORMAT CORRECTION: Your previous answer said the booking details were ready but omitted a parseable BOOKING_READY payload. Return the same concise user-facing sentence followed immediately by BOOKING_READY and one raw JSON object with providerId, providerName, date, time, reason, and appointmentType. Use only the verified provider and slot data above. Do not use markdown fences and do not claim the appointment is booked.",
-                ),
-            ]));
-            const correctedText = llmContentToText(corrected.content).trim();
-            const correctedCandidate = extractSchedulerTaggedJson<unknown>(correctedText, "BOOKING_READY");
-            if (correctedCandidate) {
-                fullResponse = correctedText;
-                bookingCandidate = correctedCandidate;
-            }
-        }
-        if (!rescheduleCandidate && /reschedule details are ready|select reschedule/i.test(fullResponse)) {
-            const corrected = await invokeWithRetry(() => model.invoke([
-                ...langchainMessages,
-                new AIMessage(fullResponse),
-                new SystemMessage(
-                    "FORMAT CORRECTION: Your previous answer said reschedule details were ready but omitted a parseable RESCHEDULE_READY payload. Return the same concise user-facing sentence followed immediately by RESCHEDULE_READY and one raw JSON object with appointmentId, providerId, providerName, date, and time. The new slot must be in the verified list. Do not use markdown fences and do not claim the visit was moved.",
-                ),
-            ]));
-            const correctedText = llmContentToText(corrected.content).trim();
-            const correctedCandidate = extractSchedulerTaggedJson<unknown>(correctedText, "RESCHEDULE_READY");
-            if (correctedCandidate) {
-                fullResponse = correctedText;
-                rescheduleCandidate = correctedCandidate;
-            }
-        }
-
-        const suggestedDoctors = extractSuggestedDoctors(fullResponse).filter((doctor) =>
-            providersWithOpenings.some((provider) =>
-                provider.id === doctor.id && provider.name === doctor.name && provider.specialty === doctor.specialty));
-
-        const slotIsOpen = (providerId: string, date: string, time: string, excludeAppointmentId?: string) =>
-            openAvailability.some((entry) =>
-                entry.providerId === providerId && entry.slots.some((slot) => slot.date === date && slot.time === time))
-            || Boolean(excludeAppointmentId && scheduledAppointments.some((appointment) =>
-                String(appointment._id) === excludeAppointmentId
-                && appointment.providerId === providerId
-                && appointment.date === date
-                && appointment.time === time));
-
-        let validatedBooking: z.infer<typeof bookingProposalSchema> | undefined;
-        let validatedReschedule: z.infer<typeof rescheduleProposalSchema> | undefined;
-        let prose = replaceRelativeSchedulerDates(fullResponse, currentDate);
-
-        const parsedReschedule = rescheduleProposalSchema.safeParse(rescheduleCandidate);
-        if (rescheduleCandidate && parsedReschedule.success) {
-            const proposal = {
-                ...parsedReschedule.data,
-                date: resolveRelativeBookingDate(lastUserText, parsedReschedule.data.date, currentDate),
-            };
-            const existing = scheduledAppointments.find((appointment) => String(appointment._id) === proposal.appointmentId)
-                ?? scheduledAppointments.find((appointment) =>
-                    appointment.providerId === proposal.providerId && appointment.date === proposal.date)
-                ?? scheduledAppointments.find((appointment) => appointment.date === proposal.date);
-            const provider = providersWithOpenings.find((entry) =>
-                entry.id === proposal.providerId && entry.name === proposal.providerName)
-                ?? availableProviders.find((entry) => entry.id === proposal.providerId)
-                ?? availableProviders.find((entry) => entry.id === existing?.providerId);
-            const appointmentId = existing ? String(existing._id) : proposal.appointmentId;
-            const providerId = provider?.id ?? proposal.providerId;
-            if (existing && provider && slotIsOpen(providerId, proposal.date, proposal.time, appointmentId)) {
-                const live = await getAvailability(providerId, proposal.date, {
-                    excludeAppointmentId: appointmentId,
-                });
-                const open = live[proposal.date]?.timeSlots.some((slot) => slot.time === proposal.time && slot.available);
-                if (open || (existing.providerId === providerId && existing.date === proposal.date && existing.time === proposal.time)) {
-                    validatedReschedule = {
-                        ...proposal,
-                        appointmentId,
-                        providerId,
-                        providerName: provider.name,
-                    };
-                    prose = `Reschedule ${provider.name} to ${formatSlotHeading(proposal.date)} at ${formatSlotTimeLabel(proposal.time)}. Select Reschedule Appointment below to complete the change.`;
-                } else {
-                    prose = `That time is already booked or ${provider.name} does not have a ${formatSlotTimeLabel(proposal.time)} opening on ${formatSlotHeading(proposal.date)}. Your appointment has not been moved.`;
-                }
-            } else {
-                prose = "I could not match that visit to a free slot. Your appointment has not been moved; please name the date and a listed time.";
-            }
-        } else if (rescheduleCandidate) {
-            prose = "I could not validate the reschedule details. Your appointment has not been moved; please confirm the visit, date, and time again.";
-        } else {
-            const parsedBooking = bookingProposalSchema.safeParse(bookingCandidate);
-            if (bookingCandidate && parsedBooking.success) {
-                const proposal = {
-                    ...parsedBooking.data,
-                    date: resolveRelativeBookingDate(lastUserText, parsedBooking.data.date, currentDate),
-                };
-                const provider = providersWithOpenings.find((entry) =>
-                    entry.id === proposal.providerId && entry.name === proposal.providerName);
-                if (provider && slotIsOpen(proposal.providerId, proposal.date, proposal.time)) {
-                    validatedBooking = proposal;
-                    prose = "Your appointment details are ready. Select Schedule Appointment below to complete the booking.";
-                } else {
-                    prose = "I could not validate that provider and time as an available booking. Your appointment has not been booked; please choose another listed slot.";
-                }
-            } else if (bookingCandidate) {
-                prose = "I could not validate all required booking details. Your appointment has not been booked; please confirm the provider, date, time, visit type, and reason again.";
-            } else {
-                prose = guardUnverifiedBookingClaim(fullResponse);
-                prose = replaceRelativeSchedulerDates(prose, currentDate);
-            }
-        }
-
-        const latestUserText = [...conversation.messages].reverse().find((message: IMessage) => message.role === "user")?.content ?? "";
-        const selectedProvider = matchProviderFromText(latestUserText, providersWithOpenings);
-        const slotSource = selectedProvider
-            ? openAvailability.filter((entry) => entry.providerId === selectedProvider.id)
-            : suggestedDoctors.length === 1
-                ? openAvailability.filter((entry) => entry.providerId === suggestedDoctors[0].id)
-                : [];
-        const slotsForUi = validatedBooking || validatedReschedule ? [] : capProviderOpenings(slotSource);
-
-        fullResponse = canonicalizeSchedulerResponse({
-            prose,
-            doctors: suggestedDoctors,
-            slots: slotsForUi,
-            booking: validatedBooking,
-            reschedule: validatedReschedule,
-        });
-        if (!fullResponse.includes(disclaimer)) fullResponse += `\n\n${disclaimer}`;
-
-        conversation.messages.push({
-            role: 'assistant',
-            content: fullResponse,
-            timestamp: new Date()
-        });
-        if (validatedBooking || validatedReschedule) {
-            conversation.consumedProposal = undefined;
-            conversation.markModified("consumedProposal");
-        }
-        await conversation.save();
-
-        return new Response(fullResponse, {
-            headers: {
-                'Content-Type': 'text/plain; charset=utf-8',
-                'X-Conversation-ID': conversation._id.toString()
-            }
-        });
-    } catch (error) {
-        console.error("Error in AI scheduler:", error);
-        const transient = isTransientLLMError(error);
-        return NextResponse.json(
-            { error: transient ? "The scheduling assistant is temporarily busy. Please retry in a moment." : "Failed to generate response" },
-            { status: transient ? 503 : 500 },
-        );
+    const lastUserText = conversation.messages
+      .filter((message: IMessage) => message.role === "user")
+      .slice(-4)
+      .map((message: IMessage) => message.content)
+      .join("\n");
+    let bookingCandidate = extractSchedulerTaggedJson<unknown>(fullResponse, "BOOKING_READY");
+    let rescheduleCandidate = extractSchedulerTaggedJson<unknown>(fullResponse, "RESCHEDULE_READY");
+    if (
+      !bookingCandidate &&
+      /appointment details are ready|complete the booking/i.test(fullResponse)
+    ) {
+      const corrected = await invokeWithRetry(() =>
+        model.invoke([
+          ...langchainMessages,
+          new AIMessage(fullResponse),
+          new SystemMessage(
+            "FORMAT CORRECTION: Your previous answer said the booking details were ready but omitted a parseable BOOKING_READY payload. Return the same concise user-facing sentence followed immediately by BOOKING_READY and one raw JSON object with providerId, providerName, date, time, reason, and appointmentType. Use only the verified provider and slot data above. Do not use markdown fences and do not claim the appointment is booked.",
+          ),
+        ]),
+      );
+      const correctedText = llmContentToText(corrected.content).trim();
+      const correctedCandidate = extractSchedulerTaggedJson<unknown>(
+        correctedText,
+        "BOOKING_READY",
+      );
+      if (correctedCandidate) {
+        fullResponse = correctedText;
+        bookingCandidate = correctedCandidate;
+      }
     }
+    if (
+      !rescheduleCandidate &&
+      /reschedule details are ready|select reschedule/i.test(fullResponse)
+    ) {
+      const corrected = await invokeWithRetry(() =>
+        model.invoke([
+          ...langchainMessages,
+          new AIMessage(fullResponse),
+          new SystemMessage(
+            "FORMAT CORRECTION: Your previous answer said reschedule details were ready but omitted a parseable RESCHEDULE_READY payload. Return the same concise user-facing sentence followed immediately by RESCHEDULE_READY and one raw JSON object with appointmentId, providerId, providerName, date, and time. The new slot must be in the verified list. Do not use markdown fences and do not claim the visit was moved.",
+          ),
+        ]),
+      );
+      const correctedText = llmContentToText(corrected.content).trim();
+      const correctedCandidate = extractSchedulerTaggedJson<unknown>(
+        correctedText,
+        "RESCHEDULE_READY",
+      );
+      if (correctedCandidate) {
+        fullResponse = correctedText;
+        rescheduleCandidate = correctedCandidate;
+      }
+    }
+
+    const suggestedDoctors = extractSuggestedDoctors(fullResponse).filter((doctor) =>
+      providersWithOpenings.some(
+        (provider) =>
+          provider.id === doctor.id &&
+          provider.name === doctor.name &&
+          provider.specialty === doctor.specialty,
+      ),
+    );
+
+    const slotIsOpen = (
+      providerId: string,
+      date: string,
+      time: string,
+      excludeAppointmentId?: string,
+    ) =>
+      openAvailability.some(
+        (entry) =>
+          entry.providerId === providerId &&
+          entry.slots.some((slot) => slot.date === date && slot.time === time),
+      ) ||
+      Boolean(
+        excludeAppointmentId &&
+        scheduledAppointments.some(
+          (appointment) =>
+            String(appointment._id) === excludeAppointmentId &&
+            appointment.providerId === providerId &&
+            appointment.date === date &&
+            appointment.time === time,
+        ),
+      );
+
+    let validatedBooking: z.infer<typeof bookingProposalSchema> | undefined;
+    let validatedReschedule: z.infer<typeof rescheduleProposalSchema> | undefined;
+    let prose = replaceRelativeSchedulerDates(fullResponse, currentDate);
+
+    const parsedReschedule = rescheduleProposalSchema.safeParse(rescheduleCandidate);
+    if (rescheduleCandidate && parsedReschedule.success) {
+      const proposal = {
+        ...parsedReschedule.data,
+        date: resolveRelativeBookingDate(lastUserText, parsedReschedule.data.date, currentDate),
+      };
+      const existing =
+        scheduledAppointments.find(
+          (appointment) => String(appointment._id) === proposal.appointmentId,
+        ) ??
+        scheduledAppointments.find(
+          (appointment) =>
+            appointment.providerId === proposal.providerId && appointment.date === proposal.date,
+        ) ??
+        scheduledAppointments.find((appointment) => appointment.date === proposal.date);
+      const provider =
+        providersWithOpenings.find(
+          (entry) => entry.id === proposal.providerId && entry.name === proposal.providerName,
+        ) ??
+        availableProviders.find((entry) => entry.id === proposal.providerId) ??
+        availableProviders.find((entry) => entry.id === existing?.providerId);
+      const appointmentId = existing ? String(existing._id) : proposal.appointmentId;
+      const providerId = provider?.id ?? proposal.providerId;
+      if (
+        existing &&
+        provider &&
+        slotIsOpen(providerId, proposal.date, proposal.time, appointmentId)
+      ) {
+        const live = await getAvailability(providerId, proposal.date, {
+          excludeAppointmentId: appointmentId,
+        });
+        const open = live[proposal.date]?.timeSlots.some(
+          (slot) => slot.time === proposal.time && slot.available,
+        );
+        if (
+          open ||
+          (existing.providerId === providerId &&
+            existing.date === proposal.date &&
+            existing.time === proposal.time)
+        ) {
+          validatedReschedule = {
+            ...proposal,
+            appointmentId,
+            providerId,
+            providerName: provider.name,
+          };
+          prose = `Reschedule ${provider.name} to ${formatSlotHeading(proposal.date)} at ${formatSlotTimeLabel(proposal.time)}. Select Reschedule Appointment below to complete the change.`;
+        } else {
+          prose = `That time is already booked or ${provider.name} does not have a ${formatSlotTimeLabel(proposal.time)} opening on ${formatSlotHeading(proposal.date)}. Your appointment has not been moved.`;
+        }
+      } else {
+        prose =
+          "I could not match that visit to a free slot. Your appointment has not been moved; please name the date and a listed time.";
+      }
+    } else if (rescheduleCandidate) {
+      prose =
+        "I could not validate the reschedule details. Your appointment has not been moved; please confirm the visit, date, and time again.";
+    } else {
+      const parsedBooking = bookingProposalSchema.safeParse(bookingCandidate);
+      if (bookingCandidate && parsedBooking.success) {
+        const proposal = {
+          ...parsedBooking.data,
+          date: resolveRelativeBookingDate(lastUserText, parsedBooking.data.date, currentDate),
+        };
+        const provider = providersWithOpenings.find(
+          (entry) => entry.id === proposal.providerId && entry.name === proposal.providerName,
+        );
+        if (provider && slotIsOpen(proposal.providerId, proposal.date, proposal.time)) {
+          validatedBooking = proposal;
+          prose =
+            "Your appointment details are ready. Select Schedule Appointment below to complete the booking.";
+        } else {
+          prose =
+            "I could not validate that provider and time as an available booking. Your appointment has not been booked; please choose another listed slot.";
+        }
+      } else if (bookingCandidate) {
+        prose =
+          "I could not validate all required booking details. Your appointment has not been booked; please confirm the provider, date, time, visit type, and reason again.";
+      } else {
+        prose = guardUnverifiedBookingClaim(fullResponse);
+        prose = replaceRelativeSchedulerDates(prose, currentDate);
+      }
+    }
+
+    const latestUserText =
+      [...conversation.messages].reverse().find((message: IMessage) => message.role === "user")
+        ?.content ?? "";
+    const selectedProvider = matchProviderFromText(latestUserText, providersWithOpenings);
+    const slotSource = selectedProvider
+      ? openAvailability.filter((entry) => entry.providerId === selectedProvider.id)
+      : suggestedDoctors.length === 1
+        ? openAvailability.filter((entry) => entry.providerId === suggestedDoctors[0].id)
+        : [];
+    const slotsForUi =
+      validatedBooking || validatedReschedule ? [] : capProviderOpenings(slotSource);
+
+    fullResponse = canonicalizeSchedulerResponse({
+      prose,
+      doctors: suggestedDoctors,
+      slots: slotsForUi,
+      booking: validatedBooking,
+      reschedule: validatedReschedule,
+    });
+    if (!fullResponse.includes(disclaimer)) fullResponse += `\n\n${disclaimer}`;
+
+    conversation.messages.push({
+      role: "assistant",
+      content: fullResponse,
+      timestamp: new Date(),
+    });
+    if (validatedBooking || validatedReschedule) {
+      conversation.consumedProposal = undefined;
+      conversation.markModified("consumedProposal");
+    }
+    await conversation.save();
+
+    return new Response(fullResponse, {
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "X-Conversation-ID": conversation._id.toString(),
+      },
+    });
+  } catch (error) {
+    console.error("Error in AI scheduler:", error);
+    const transient = isTransientLLMError(error);
+    return NextResponse.json(
+      {
+        error: transient
+          ? "The scheduling assistant is temporarily busy. Please retry in a moment."
+          : "Failed to generate response",
+      },
+      { status: transient ? 503 : 500 },
+    );
+  }
 }

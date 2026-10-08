@@ -11,11 +11,11 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const checker = join(root, "scripts", "agent", "check-ledger.mjs");
 
 function runChecker(playbook, progress) {
-  return execFileSync(
-    process.execPath,
-    [checker, "--playbook", playbook, "--progress", progress],
-    { encoding: "utf8", cwd: root, stdio: ["ignore", "pipe", "pipe"] },
-  );
+  return execFileSync(process.execPath, [checker, "--playbook", playbook, "--progress", progress], {
+    encoding: "utf8",
+    cwd: root,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
 }
 
 test("check-ledger: every playbook task ID appears exactly once in PROGRESS.md", () => {
@@ -33,7 +33,10 @@ test("check-ledger: detects a playbook task missing from the ledger", () => {
     const progress = join(scratch, "progress.md");
     writeFileSync(playbook, "## 8. Phases\n\n**T0.1 First task**\n**T0.2 Second task**\n");
     // Ledger deliberately omits T0.2.
-    writeFileSync(progress, "| ID | Title | Status |\n|---|---|---|\n| T0.1 | First task | TODO |\n");
+    writeFileSync(
+      progress,
+      "| ID | Title | Status |\n|---|---|---|\n| T0.1 | First task | TODO |\n",
+    );
     assert.throws(
       () => runChecker(playbook, progress),
       (err) => err.status === 1 && /T0\.2/.test(err.stderr),

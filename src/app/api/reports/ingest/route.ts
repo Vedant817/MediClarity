@@ -24,10 +24,13 @@ import Report from "@/models/report";
 
 export const runtime = "nodejs";
 
-const isoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
-  const date = new Date(`${value}T00:00:00.000Z`);
-  return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value;
-});
+const isoDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((value) => {
+    const date = new Date(`${value}T00:00:00.000Z`);
+    return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value;
+  });
 
 const metadataSchema = z.object({
   sourceLab: z.string().trim().max(160).optional(),
@@ -101,7 +104,10 @@ export async function POST(request: Request) {
     reportDate: optionalFormString(formData, "reportDate"),
   });
   if (!metadata.success) {
-    return Response.json({ error: "Invalid report metadata", details: metadata.error.flatten() }, { status: 400 });
+    return Response.json(
+      { error: "Invalid report metadata", details: metadata.error.flatten() },
+      { status: 400 },
+    );
   }
 
   let bytes: Uint8Array;
@@ -122,29 +128,37 @@ export async function POST(request: Request) {
   try {
     reservation = await reserveReportQuota(userId);
     if (!reservation) {
-      return Response.json({
-        error: "Monthly report limit reached",
-        code: "REPORT_LIMIT_REACHED",
-        upgradeUrl: "/pricing",
-      }, { status: 402 });
+      return Response.json(
+        {
+          error: "Monthly report limit reached",
+          code: "REPORT_LIMIT_REACHED",
+          upgradeUrl: "/pricing",
+        },
+        { status: 402 },
+      );
     }
 
     upload = await uploadReport(file, bytes);
-    const ocr = file.type === "application/pdf"
-      ? await runOcrFromPdfUrl(upload.secure_url)
-      : await runOcrFromImageUrl(upload.secure_url);
+    const ocr =
+      file.type === "application/pdf"
+        ? await runOcrFromPdfUrl(upload.secure_url)
+        : await runOcrFromImageUrl(upload.secure_url);
     const fullText = ((ocr.pages ?? []) as OcrPage[])
       .map((page) => page.markdown || page.text || "")
       .join("\n\n")
       .trim();
     if (!fullText) {
-      return Response.json({ error: "No text could be extracted from the report" }, { status: 422 });
+      return Response.json(
+        { error: "No text could be extracted from the report" },
+        { status: 422 },
+      );
     }
 
     const analysisText = fullText.slice(0, 200_000);
-    const enrichmentPromise = reservation.entitlements.medications || reservation.entitlements.education
-      ? extractReportEnrichment(analysisText)
-      : Promise.resolve({ medications: [], education: [] });
+    const enrichmentPromise =
+      reservation.entitlements.medications || reservation.entitlements.education
+        ? extractReportEnrichment(analysisText)
+        : Promise.resolve({ medications: [], education: [] });
     const [summary, extractedLabs, enrichment] = await Promise.all([
       summarizeReport(analysisText),
       extractStructuredLabs(analysisText, metadata.data),
@@ -169,25 +183,31 @@ export async function POST(request: Request) {
 
     const normalizedLabs = normalizeLabs(extractedLabs, reportDate ?? report.createdAt);
     const savedLabs = normalizedLabs.length
-      ? await LabResult.insertMany(normalizedLabs.map((lab) => ({ ...lab, userId, reportId: report._id })))
+      ? await LabResult.insertMany(
+          normalizedLabs.map((lab) => ({ ...lab, userId, reportId: report._id })),
+        )
       : [];
     const [savedMedications, savedEducation] = await Promise.all([
       reservation.entitlements.medications && enrichment.medications.length
-        ? Medication.insertMany(enrichment.medications.map((medication) => ({
-          ...medication,
-          userId,
-          reportId: report._id,
-          status: "active",
-          source: "ocr",
-        })))
+        ? Medication.insertMany(
+            enrichment.medications.map((medication) => ({
+              ...medication,
+              userId,
+              reportId: report._id,
+              status: "active",
+              source: "ocr",
+            })),
+          )
         : [],
       reservation.entitlements.education && enrichment.education.length
-        ? EducationCard.insertMany(enrichment.education.map((card) => ({
-          ...card,
-          userId,
-          reportId: report._id,
-          locale: "en",
-        })))
+        ? EducationCard.insertMany(
+            enrichment.education.map((card) => ({
+              ...card,
+              userId,
+              reportId: report._id,
+              locale: "en",
+            })),
+          )
         : [],
     ]);
 
@@ -197,18 +217,21 @@ export async function POST(request: Request) {
     }
 
     committed = true;
-    return Response.json({
-      message: "Report processed and saved",
-      report: {
-        id: String(report._id),
-        fileUrl: report.fileUrl,
-        summary: report.summary,
-        ocr: report.ocr,
+    return Response.json(
+      {
+        message: "Report processed and saved",
+        report: {
+          id: String(report._id),
+          fileUrl: report.fileUrl,
+          summary: report.summary,
+          ocr: report.ocr,
+        },
+        labResultCount: savedLabs.length,
+        medicationCount: savedMedications.length,
+        educationCount: savedEducation.length,
       },
-      labResultCount: savedLabs.length,
-      medicationCount: savedMedications.length,
-      educationCount: savedEducation.length,
-    }, { status: 201 });
+      { status: 201 },
+    );
   } catch (error) {
     console.error("Server-owned report ingest failed", error);
     return Response.json({ error: "Report processing failed" }, { status: 500 });
@@ -222,10 +245,7 @@ export async function POST(request: Request) {
           Report.deleteOne({ _id: reportId, userId }),
         ]);
       }
-      await Promise.allSettled([
-        destroyUpload(upload),
-        releaseReportQuota(reservation),
-      ]);
+      await Promise.allSettled([destroyUpload(upload), releaseReportQuota(reservation)]);
     }
   }
 }

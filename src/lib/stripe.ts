@@ -46,7 +46,9 @@ async function assertStripePrice(expectation: CatalogPriceExpectation): Promise<
   const price = await getStripe().prices.retrieve(expectation.id);
   if (!price.active) throw new Error(`${expectation.label} Stripe price is inactive`);
   if (price.currency !== PRODUCT_CATALOG.currency) {
-    throw new Error(`${expectation.label} Stripe price must use ${PRODUCT_CATALOG.currency.toUpperCase()}`);
+    throw new Error(
+      `${expectation.label} Stripe price must use ${PRODUCT_CATALOG.currency.toUpperCase()}`,
+    );
   }
   if (price.unit_amount !== expectation.amount) {
     throw new Error(`${expectation.label} Stripe price amount does not match the product catalog`);
@@ -65,12 +67,28 @@ export function validateBillingCatalog(plan: Exclude<BillingPlan, "free">): Prom
   const existing = catalogValidations.get(cacheKey);
   if (existing) return existing;
 
-  const validation = plan === "pro"
-    ? assertStripePrice({ id: getPriceId("pro"), amount: PRODUCT_CATALOG.pro.monthlyPriceCents, usageType: "licensed", label: "Pro" })
-    : Promise.all([
-        assertStripePrice({ id: getPriceId("lab"), amount: PRODUCT_CATALOG.lab.monthlyPriceCents, usageType: "licensed", label: "Lab base" }),
-        assertStripePrice({ id: process.env.STRIPE_LAB_USAGE_PRICE_ID!, amount: PRODUCT_CATALOG.lab.usagePriceCents, usageType: "metered", label: "Lab usage" }),
-      ]).then(() => undefined);
+  const validation =
+    plan === "pro"
+      ? assertStripePrice({
+          id: getPriceId("pro"),
+          amount: PRODUCT_CATALOG.pro.monthlyPriceCents,
+          usageType: "licensed",
+          label: "Pro",
+        })
+      : Promise.all([
+          assertStripePrice({
+            id: getPriceId("lab"),
+            amount: PRODUCT_CATALOG.lab.monthlyPriceCents,
+            usageType: "licensed",
+            label: "Lab base",
+          }),
+          assertStripePrice({
+            id: process.env.STRIPE_LAB_USAGE_PRICE_ID!,
+            amount: PRODUCT_CATALOG.lab.usagePriceCents,
+            usageType: "metered",
+            label: "Lab usage",
+          }),
+        ]).then(() => undefined);
   catalogValidations.set(cacheKey, validation);
   validation.catch(() => catalogValidations.delete(cacheKey));
   return validation;

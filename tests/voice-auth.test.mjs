@@ -35,7 +35,10 @@ test("authenticates the exact request body and rejects stale or changed requests
   const base = { method: "POST", pathname: "/api/voice/context", timestamp, nonce, signature };
   assert.equal(verifyVoiceServiceRequest({ ...base, body }, now), true);
   assert.equal(verifyVoiceServiceRequest({ ...base, body: `${body} ` }, now), false);
-  assert.equal(verifyVoiceServiceRequest({ ...base, body }, new Date("2026-09-02T10:01:01.000Z")), false);
+  assert.equal(
+    verifyVoiceServiceRequest({ ...base, body }, new Date("2026-09-02T10:01:01.000Z")),
+    false,
+  );
 });
 
 test("requires HTTPS for a deployed voice worker URL", () => {

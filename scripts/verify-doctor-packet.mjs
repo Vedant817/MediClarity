@@ -31,16 +31,38 @@ Questions to ask:
 
 const labs = [
   { test: "Creatinine, Serum", value: 1.9, unit: "mg/dL", refMin: 0.7, refMax: 1.3, flag: "high" },
-  { test: "eGFR (estimated glomerular filtration rate)", value: 38, unit: "mL/min", refMin: 60, refMax: 120, flag: "low" },
+  {
+    test: "eGFR (estimated glomerular filtration rate)",
+    value: 38,
+    unit: "mL/min",
+    refMin: 60,
+    refMax: 120,
+    flag: "low",
+  },
   { test: "Urea, Serum", value: 52, unit: "mg/dL", refMin: 17, refMax: 43, flag: "high" },
-  { test: "BUN (blood urea nitrogen)", value: 24, unit: "mg/dL", refMin: 8, refMax: 20, flag: "high" },
+  {
+    test: "BUN (blood urea nitrogen)",
+    value: 24,
+    unit: "mg/dL",
+    refMin: 8,
+    refMax: 20,
+    flag: "high",
+  },
   { test: "Sodium, Serum", value: 139, unit: "mmol/L", refMin: 136, refMax: 145, flag: "normal" },
-  { test: "Potassium, Serum", value: 4.8, unit: "mmol/L", refMin: 3.5, refMax: 5.1, flag: "normal" },
+  {
+    test: "Potassium, Serum",
+    value: 4.8,
+    unit: "mmol/L",
+    refMin: 3.5,
+    refMax: 5.1,
+    flag: "normal",
+  },
   { test: "Calcium, Serum", value: 8.4, unit: "mg/dL", refMin: 8.6, refMax: 10.0, flag: "low" },
 ];
 
 const pdf = new jsPDF({ unit: "pt", format: "a4" });
 buildDoctorPacket(pdf, { createdAt: new Date("2026-09-16"), summary, labs });
-const out = process.argv[2] ?? "C:/Users/vedan/AppData/Local/Temp/opencode/doctor-packet-verify.pdf";
+const out =
+  process.argv[2] ?? "C:/Users/vedan/AppData/Local/Temp/opencode/doctor-packet-verify.pdf";
 pdf.save(out);
 console.log(`saved ${out} pages=${pdf.getNumberOfPages()}`);

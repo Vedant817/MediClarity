@@ -31,4 +31,5 @@ const MedicationSchema = new Schema<IMedication>(
 
 MedicationSchema.index({ userId: 1, name: 1, status: 1 });
 
-export default mongoose.models.Medication || mongoose.model<IMedication>("Medication", MedicationSchema);
+export default mongoose.models.Medication ||
+  mongoose.model<IMedication>("Medication", MedicationSchema);

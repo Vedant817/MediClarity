@@ -1,12 +1,7 @@
 export const MAX_REPORT_BYTES = 15 * 1024 * 1024;
 export const MAX_UPLOAD_BODY_BYTES = MAX_REPORT_BYTES + 1024 * 1024;
 
-const allowedMimeTypes = new Set([
-  "application/pdf",
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-]);
+const allowedMimeTypes = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp"]);
 
 function hasPrefix(bytes: Uint8Array, prefix: number[]): boolean {
   return prefix.every((value, index) => bytes[index] === value);

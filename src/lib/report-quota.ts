@@ -29,13 +29,23 @@ export type ReportQuotaReservation = {
 export async function reserveReportQuota(userId: string): Promise<ReportQuotaReservation | null> {
   const entitlements = await getEntitlements(userId);
   if (entitlements.maxReportsPerMonth === null) {
-    return { userId, month: currentUtcMonth(), reserved: false, used: 0, limit: null, entitlements };
+    return {
+      userId,
+      month: currentUtcMonth(),
+      reserved: false,
+      used: 0,
+      limit: null,
+      entitlements,
+    };
   }
 
   await connectDB();
   const now = new Date();
   const month = currentUtcMonth(now);
-  const existingReports = await Report.countDocuments({ userId, createdAt: { $gte: utcMonthStart(now) } });
+  const existingReports = await Report.countDocuments({
+    userId,
+    createdAt: { $gte: utcMonthStart(now) },
+  });
 
   // A concurrent first reservation can win the unique upsert. Retrying reads
   // that winner and applies the same atomic limit predicate.
@@ -61,7 +71,10 @@ export async function reserveReportQuota(userId: string): Promise<ReportQuotaRes
         entitlements,
       };
     } catch (error) {
-      if (!(typeof error === "object" && error !== null && "code" in error && error.code === 11000) || attempt === 1) {
+      if (
+        !(typeof error === "object" && error !== null && "code" in error && error.code === 11000) ||
+        attempt === 1
+      ) {
         throw error;
       }
     }
@@ -69,7 +82,9 @@ export async function reserveReportQuota(userId: string): Promise<ReportQuotaRes
   return null;
 }
 
-export async function releaseReportQuota(reservation: ReportQuotaReservation | null): Promise<void> {
+export async function releaseReportQuota(
+  reservation: ReportQuotaReservation | null,
+): Promise<void> {
   if (!reservation?.reserved) return;
   await connectDB();
   await ReportQuota.updateOne(

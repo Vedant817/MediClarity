@@ -89,7 +89,9 @@ const expected = playbookIds.length;
 const uniquePlaybook = playbookSet.size;
 if (expected !== uniquePlaybook) {
   failed = true;
-  console.error(`FAIL: playbook contains duplicate task headings (${expected} headings, ${uniquePlaybook} unique IDs)`);
+  console.error(
+    `FAIL: playbook contains duplicate task headings (${expected} headings, ${uniquePlaybook} unique IDs)`,
+  );
 }
 
 if (failed) process.exit(1);

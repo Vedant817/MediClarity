@@ -11,7 +11,7 @@ export async function POST(request: Request) {
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
-    const body = await request.json().catch(() => ({})) as { locale?: unknown };
+    const body = (await request.json().catch(() => ({}))) as { locale?: unknown };
     const locale = body.locale ?? "en-IN";
     if (!isVoiceLocale(locale)) {
       return NextResponse.json({ error: "Unsupported voice language" }, { status: 400 });
@@ -32,4 +32,3 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Voice service is unavailable" }, { status: 503 });
   }
 }
-

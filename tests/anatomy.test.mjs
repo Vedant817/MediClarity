@@ -52,7 +52,10 @@ test("unknown content returns no suggestions instead of hallucinating", () => {
 
 test("short tokens match whole words only", () => {
   // "ast" in "fasting", "alt" in "cobalt"/"health"/"salt" must not fire.
-  assert.deepEqual(suggestOrgans([{ canonicalName: "Fasting Glucose", flag: "high" }], "").map((s) => s.organId), ["pancreas"]);
+  assert.deepEqual(
+    suggestOrgans([{ canonicalName: "Fasting Glucose", flag: "high" }], "").map((s) => s.organId),
+    ["pancreas"],
+  );
   assert.deepEqual(suggestOrgans([{ canonicalName: "Cobalt", flag: "high" }], ""), []);
   assert.deepEqual(suggestOrgans([{ canonicalName: "Salt", flag: "high" }], ""), []);
   // The stone hearth test from review.
@@ -88,7 +91,10 @@ test("overlapping aliases count once per organ per test", () => {
     "",
   );
   const once = suggestOrgans([{ canonicalName: "Creatinine", value: 2, flag: "high" }], "");
-  assert.deepEqual(twice.map((s) => s.confidence), once.map((s) => s.confidence));
+  assert.deepEqual(
+    twice.map((s) => s.confidence),
+    once.map((s) => s.confidence),
+  );
 });
 
 test("normal labs contribute nothing; lone weak labs stay hidden", () => {
@@ -115,7 +121,9 @@ test("single solid keyword clears the floor; plurals and heartburn work", () => 
   assert.equal(headache[0]?.organId, "brain");
   assert.ok(headache[0].confidence >= MIN_VISUALIZATION_CONFIDENCE);
   assert.equal(suggestOrgans([], "Lungs clear, coughing all night.")[0]?.organId, "lung");
-  const pluralHits = suggestOrgans([], "Kidneys aching, ulcers bothering me.").map((s) => s.organId);
+  const pluralHits = suggestOrgans([], "Kidneys aching, ulcers bothering me.").map(
+    (s) => s.organId,
+  );
   assert.ok(pluralHits.includes("kidney"), `kidney missing from ${pluralHits}`);
   assert.ok(pluralHits.includes("stomach"), `stomach missing from ${pluralHits}`);
   const heartburn = suggestOrgans([], "I have heartburn every night.");
@@ -136,7 +144,10 @@ test("topic and region travel as the winning pair", () => {
 
 test("evidence is capped so the schema contract always holds", () => {
   const longName = `X${"y".repeat(500)}`;
-  const out = suggestOrgans([{ canonicalName: `Creatinine ${longName}`, value: 2, flag: "high" }], "");
+  const out = suggestOrgans(
+    [{ canonicalName: `Creatinine ${longName}`, value: 2, flag: "high" }],
+    "",
+  );
   assert.ok(out.length > 0);
   for (const suggestion of out) {
     assert.equal(visualizationSuggestionSchema.safeParse(suggestion).success, true);

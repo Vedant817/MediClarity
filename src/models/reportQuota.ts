@@ -13,7 +13,8 @@ ReportQuotaSchema.index({ userId: 1, month: 1 }, { unique: true });
 
 export type ReportQuotaRecord = InferSchemaType<typeof ReportQuotaSchema>;
 
-const ReportQuota = (mongoose.models.ReportQuota as Model<ReportQuotaRecord> | undefined)
-  ?? mongoose.model<ReportQuotaRecord>("ReportQuota", ReportQuotaSchema);
+const ReportQuota =
+  (mongoose.models.ReportQuota as Model<ReportQuotaRecord> | undefined) ??
+  mongoose.model<ReportQuotaRecord>("ReportQuota", ReportQuotaSchema);
 
 export default ReportQuota;

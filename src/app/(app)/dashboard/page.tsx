@@ -108,31 +108,46 @@ export default function DashboardPage() {
       <header className="border-b bg-white px-6 py-4">
         <h1 className="text-xl font-semibold">Health Dashboard</h1>
         <p className="text-sm text-gray-500">
-          Welcome back, {user?.firstName || "there"}. Here is your latest health
-          activity.
+          Welcome back, {user?.firstName || "there"}. Here is your latest health activity.
         </p>
       </header>
 
       <main className="space-y-6 p-6">
-        {data?.plan === "free" && data.reportQuota.limit !== null && (
-          data.reportQuota.used >= data.reportQuota.limit ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-950" role="alert">
-              <span><strong>You have used all {data.reportQuota.limit} free report uploads</strong> for this month. Upgrade to keep uploading.</span>
-              <Link className="rounded-md bg-rose-600 px-4 py-2 font-semibold text-white hover:bg-rose-700" href="/pricing">Upgrade plan</Link>
+        {data?.plan === "free" &&
+          data.reportQuota.limit !== null &&
+          (data.reportQuota.used >= data.reportQuota.limit ? (
+            <div
+              className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-950"
+              role="alert"
+            >
+              <span>
+                <strong>You have used all {data.reportQuota.limit} free report uploads</strong> for
+                this month. Upgrade to keep uploading.
+              </span>
+              <Link
+                className="rounded-md bg-rose-600 px-4 py-2 font-semibold text-white hover:bg-rose-700"
+                href="/pricing"
+              >
+                Upgrade plan
+              </Link>
             </div>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-3 border-l-4 border-teal-600 bg-teal-50 px-4 py-3 text-sm text-teal-950">
-              <span><strong>{data.reportQuota.used}/{data.reportQuota.limit}</strong> free report uploads used this month.</span>
-              <Link className="font-semibold underline underline-offset-4" href="/pricing">Compare plans</Link>
+              <span>
+                <strong>
+                  {data.reportQuota.used}/{data.reportQuota.limit}
+                </strong>{" "}
+                free report uploads used this month.
+              </span>
+              <Link className="font-semibold underline underline-offset-4" href="/pricing">
+                Compare plans
+              </Link>
             </div>
-          )
-        )}
+          ))}
         <div className="grid gap-4 md:grid-cols-3">
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-gray-600">
-                Total Reports
-              </CardTitle>
+              <CardTitle className="text-sm font-medium text-gray-600">Total Reports</CardTitle>
             </CardHeader>
             <CardContent className="text-2xl font-semibold">
               {loading ? "--" : (data?.metrics.totalReports ?? 0)}
@@ -152,9 +167,7 @@ export default function DashboardPage() {
 
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-gray-600">
-                Completed Visits
-              </CardTitle>
+              <CardTitle className="text-sm font-medium text-gray-600">Completed Visits</CardTitle>
             </CardHeader>
             <CardContent className="text-2xl font-semibold">
               {loading ? "--" : (data?.metrics.completedAppointments ?? 0)}
@@ -164,24 +177,54 @@ export default function DashboardPage() {
 
         <div className="grid gap-6 lg:grid-cols-2">
           <Card>
-            <CardHeader><CardTitle className="flex items-center gap-2"><Activity className="h-5 w-5 text-rose-600" />Latest abnormal labs</CardTitle></CardHeader>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Activity className="h-5 w-5 text-rose-600" />
+                Latest abnormal labs
+              </CardTitle>
+            </CardHeader>
             <CardContent className="space-y-3">
-              {!loading && (data?.latestAbnormalLabs.length ?? 0) === 0 && <p className="text-sm text-gray-500">No high or low structured results yet.</p>}
+              {!loading && (data?.latestAbnormalLabs.length ?? 0) === 0 && (
+                <p className="text-sm text-gray-500">No high or low structured results yet.</p>
+              )}
               {data?.latestAbnormalLabs.map((lab) => (
-                <div key={lab._id} className="flex items-center justify-between border-b pb-3 text-sm last:border-0">
-                  <div><p className="font-medium">{lab.canonicalName}</p><p className="text-xs text-gray-500">{new Date(lab.date).toLocaleDateString()}</p></div>
-                  <Badge variant="destructive">{lab.value} {lab.unit} · {lab.flag}</Badge>
+                <div
+                  key={lab._id}
+                  className="flex items-center justify-between border-b pb-3 text-sm last:border-0"
+                >
+                  <div>
+                    <p className="font-medium">{lab.canonicalName}</p>
+                    <p className="text-xs text-gray-500">
+                      {new Date(lab.date).toLocaleDateString()}
+                    </p>
+                  </div>
+                  <Badge variant="destructive">
+                    {lab.value} {lab.unit} · {lab.flag}
+                  </Badge>
                 </div>
               ))}
-              <Button asChild variant="outline" className="w-full"><Link href="/dashboard/trends">Open lab trends</Link></Button>
+              <Button asChild variant="outline" className="w-full">
+                <Link href="/dashboard/trends">Open lab trends</Link>
+              </Button>
             </CardContent>
           </Card>
           <Card>
-            <CardHeader><CardTitle className="flex items-center gap-2"><Pill className="h-5 w-5 text-teal-600" />Medication list</CardTitle></CardHeader>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Pill className="h-5 w-5 text-teal-600" />
+                Medication list
+              </CardTitle>
+            </CardHeader>
             <CardContent className="space-y-4">
-              <p className="text-3xl font-semibold">{loading ? "--" : (data?.activeMedicationCount ?? 0)}</p>
-              <p className="text-sm text-gray-500">Active medications extracted from reports or added manually.</p>
-              <Button asChild variant="outline" className="w-full"><Link href="/dashboard/meds">Review medications</Link></Button>
+              <p className="text-3xl font-semibold">
+                {loading ? "--" : (data?.activeMedicationCount ?? 0)}
+              </p>
+              <p className="text-sm text-gray-500">
+                Active medications extracted from reports or added manually.
+              </p>
+              <Button asChild variant="outline" className="w-full">
+                <Link href="/dashboard/meds">Review medications</Link>
+              </Button>
             </CardContent>
           </Card>
         </div>
@@ -196,16 +239,12 @@ export default function DashboardPage() {
             </CardHeader>
             <CardContent className="space-y-3">
               {(data?.upcomingAppointments || []).length === 0 && !loading && (
-                <p className="text-sm text-gray-500">
-                  No upcoming appointments scheduled.
-                </p>
+                <p className="text-sm text-gray-500">No upcoming appointments scheduled.</p>
               )}
 
               {(data?.upcomingAppointments || []).map((appointment) => (
                 <div key={appointment._id} className="rounded-md border p-3">
-                  <p className="font-medium">
-                    {formatProviderId(appointment.providerId)}
-                  </p>
+                  <p className="font-medium">{formatProviderId(appointment.providerId)}</p>
                   <div className="mt-1 flex items-center gap-2 text-sm text-gray-500">
                     <Clock className="h-4 w-4" />
                     <span>
@@ -217,16 +256,12 @@ export default function DashboardPage() {
                       {appointment.time ? ` at ${appointment.time}` : ""}
                     </span>
                   </div>
-                  <p className="mt-2 text-sm text-gray-700">
-                    {appointment.reason}
-                  </p>
+                  <p className="mt-2 text-sm text-gray-700">{appointment.reason}</p>
                 </div>
               ))}
 
               <Button asChild variant="outline" className="w-full">
-                <Link href="/dashboard/appointments">
-                  View appointment timeline
-                </Link>
+                <Link href="/dashboard/appointments">View appointment timeline</Link>
               </Button>
             </CardContent>
           </Card>
@@ -240,9 +275,7 @@ export default function DashboardPage() {
             </CardHeader>
             <CardContent className="space-y-3">
               {recentReportPreview.length === 0 && !loading && (
-                <p className="text-sm text-gray-500">
-                  No reports available yet.
-                </p>
+                <p className="text-sm text-gray-500">No reports available yet.</p>
               )}
 
               {recentReportPreview.map((report, index) => (

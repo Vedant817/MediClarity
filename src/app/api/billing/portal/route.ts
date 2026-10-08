@@ -10,9 +10,14 @@ export async function POST() {
 
   try {
     await connectDB();
-    const subscription = await Subscription.findOne({ userId }).lean<{ stripeCustomerId?: string }>();
+    const subscription = await Subscription.findOne({ userId }).lean<{
+      stripeCustomerId?: string;
+    }>();
     if (!subscription?.stripeCustomerId) {
-      return NextResponse.json({ error: "No billing account exists for this user" }, { status: 404 });
+      return NextResponse.json(
+        { error: "No billing account exists for this user" },
+        { status: 404 },
+      );
     }
 
     const session = await getStripe().billingPortal.sessions.create({

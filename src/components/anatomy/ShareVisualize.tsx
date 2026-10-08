@@ -43,8 +43,8 @@ export default function ShareVisualize({
           />
         ))}
         <p className="text-xs text-slate-500">
-          Areas: {visualizations.map((s) => ORGAN_DISPLAY_NAMES[s.organId]).join(" · ")}. Tap
-          and drag to rotate; scroll to zoom.
+          Areas: {visualizations.map((s) => ORGAN_DISPLAY_NAMES[s.organId]).join(" · ")}. Tap and
+          drag to rotate; scroll to zoom.
         </p>
       </div>
     </section>

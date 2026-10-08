@@ -50,7 +50,16 @@ export async function getPatientVoiceContext(userId: string, voiceLocale?: strin
       .limit(REPORT_LIMIT)
       .lean(),
     LabResult.find({ userId })
-      .select({ canonicalName: 1, value: 1, unit: 1, refMin: 1, refMax: 1, flag: 1, date: 1, _id: 0 })
+      .select({
+        canonicalName: 1,
+        value: 1,
+        unit: 1,
+        refMin: 1,
+        refMax: 1,
+        flag: 1,
+        date: 1,
+        _id: 0,
+      })
       .sort({ date: -1 })
       .limit(LAB_LIMIT)
       .lean(),
@@ -90,16 +99,20 @@ export async function getPatientVoiceContext(userId: string, voiceLocale?: strin
   const displayName = profile
     ? boundedText([profile.firstName, profile.lastName].filter(Boolean).join(" "), 100)
     : null;
-  const providerIds = [...new Set(
-    [...upcomingAppointments, ...appointmentHistory]
-      .map((appointment) => appointment.providerId)
-      .filter(Boolean),
-  )];
+  const providerIds = [
+    ...new Set(
+      [...upcomingAppointments, ...appointmentHistory]
+        .map((appointment) => appointment.providerId)
+        .filter(Boolean),
+    ),
+  ];
   const providers = providerIds.length
-    ? await Provider.find({ id: { $in: providerIds } }).select({ id: 1, name: 1, specialty: 1, _id: 0 }).lean()
+    ? await Provider.find({ id: { $in: providerIds } })
+        .select({ id: 1, name: 1, specialty: 1, _id: 0 })
+        .lean()
     : [];
   const providerById = new Map(providers.map((provider) => [provider.id, provider]));
-  const appointmentDetails = (appointment: typeof appointmentHistory[number]) => {
+  const appointmentDetails = (appointment: (typeof appointmentHistory)[number]) => {
     const provider = providerById.get(appointment.providerId);
     return {
       providerName: boundedText(provider?.name, 160),

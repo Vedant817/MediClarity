@@ -1,14 +1,14 @@
-import mongoose, { Schema, Document } from 'mongoose';
+import mongoose, { Schema, Document } from "mongoose";
 
 export interface IMessage {
-  role: 'user' | 'assistant' | 'system';
+  role: "user" | "assistant" | "system";
   content: string;
   timestamp: Date;
 }
 
 export interface IConversation extends Document {
   userId: string;
-  kind?: 'report-chat' | 'records-chat' | 'appointment';
+  kind?: "report-chat" | "records-chat" | "appointment";
   sessionId?: string;
   context?: {
     summary?: string;
@@ -16,7 +16,7 @@ export interface IConversation extends Document {
   };
   messages: IMessage[];
   consumedProposal?: {
-    kind: 'booking' | 'reschedule';
+    kind: "booking" | "reschedule";
     providerId: string;
     date: string;
     time: string;
@@ -28,30 +28,30 @@ export interface IConversation extends Document {
 }
 
 const MessageSchema = new Schema<IMessage>({
-  role: { 
-    type: String, 
-    required: true, 
-    enum: ['user', 'assistant', 'system'] 
+  role: {
+    type: String,
+    required: true,
+    enum: ["user", "assistant", "system"],
   },
-  content: { 
-    type: String, 
-    required: true 
+  content: {
+    type: String,
+    required: true,
   },
-  timestamp: { 
-    type: Date, 
-    default: Date.now 
-  }
+  timestamp: {
+    type: Date,
+    default: Date.now,
+  },
 });
 
 const ConversationSchema = new Schema<IConversation>({
-  userId: { 
-    type: String, 
-    required: true, 
-    index: true 
+  userId: {
+    type: String,
+    required: true,
+    index: true,
   },
   kind: {
     type: String,
-    enum: ['report-chat', 'records-chat', 'appointment'],
+    enum: ["report-chat", "records-chat", "appointment"],
   },
   sessionId: {
     type: String,
@@ -62,14 +62,14 @@ const ConversationSchema = new Schema<IConversation>({
   },
   messages: [MessageSchema],
   consumedProposal: { type: Schema.Types.Mixed },
-  createdAt: { 
-    type: Date, 
-    default: Date.now 
+  createdAt: {
+    type: Date,
+    default: Date.now,
   },
-  updatedAt: { 
-    type: Date, 
-    default: Date.now 
-  }
+  updatedAt: {
+    type: Date,
+    default: Date.now,
+  },
 });
 
 // Index for efficient querying by userId and createdAt
@@ -78,15 +78,15 @@ ConversationSchema.index(
   { userId: 1, kind: 1, sessionId: 1 },
   {
     unique: true,
-    partialFilterExpression: { sessionId: { $type: 'string' } },
-  }
+    partialFilterExpression: { sessionId: { $type: "string" } },
+  },
 );
 
 // Update the updatedAt timestamp before saving
-ConversationSchema.pre<IConversation>('save', function (next) {
+ConversationSchema.pre<IConversation>("save", function (next) {
   this.updatedAt = new Date(Date.now());
   next();
 });
 
-export default mongoose.models.Conversation || 
-  mongoose.model<IConversation>('Conversation', ConversationSchema);
+export default mongoose.models.Conversation ||
+  mongoose.model<IConversation>("Conversation", ConversationSchema);

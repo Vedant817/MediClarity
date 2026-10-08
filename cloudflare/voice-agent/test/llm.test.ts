@@ -53,4 +53,3 @@ describe("Workers AI voice generation", () => {
     expect(run).toHaveBeenCalledOnce();
   });
 });
-

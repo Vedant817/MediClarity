@@ -38,16 +38,19 @@ export default async function connectDB(): Promise<typeof mongoose> {
   }
 
   if (!cache.promise) {
-    cache.promise = mongoose.connect(MONGODB_URL).then((connected) => {
-      cache.conn = connected;
-      console.log("MongoDB Connected");
-      return connected;
-    }).catch((error) => {
-      cache.promise = null;
-      cache.conn = null;
-      console.error("Database connection error:", error);
-      throw new Error("Failed to connect to MongoDB");
-    });
+    cache.promise = mongoose
+      .connect(MONGODB_URL)
+      .then((connected) => {
+        cache.conn = connected;
+        console.log("MongoDB Connected");
+        return connected;
+      })
+      .catch((error) => {
+        cache.promise = null;
+        cache.conn = null;
+        console.error("Database connection error:", error);
+        throw new Error("Failed to connect to MongoDB");
+      });
   }
 
   return cache.promise;

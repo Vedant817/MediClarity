@@ -1,0 +1,18 @@
+# Build outputs and third-party artifacts
+node_modules/
+.next/
+out/
+build/
+coverage/
+.vercel/
+.playwright-cli/
+mc-wt/
+
+# Lockfiles (npm manages formatting)
+package-lock.json
+
+# Vendored binary-ish assets
+public/models/
+
+# Cloudinary voice worker (separate package)
+cloudflare/voice-agent/node_modules/

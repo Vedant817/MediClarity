@@ -8,9 +8,9 @@ export interface MedicalReport {
 }
 
 export interface AppointmentRecommendation {
-  id:string;
+  id: string;
   specialistType: string;
-  urgency: 'low' | 'medium' | 'high';
+  urgency: "low" | "medium" | "high";
   relatedConditions: string[];
   recommendedTimeframe: string;
 }
@@ -38,26 +38,25 @@ export interface AppointmentRequest {
 }
 
 export interface BookingData {
-        providerName?: string;
-    providerId?: string;
-    date?: string;
-    time?: string;
-    reason?: string;
-    appointmentType?: string;
-    appointmentId?: string;
+  providerName?: string;
+  providerId?: string;
+  date?: string;
+  time?: string;
+  reason?: string;
+  appointmentType?: string;
+  appointmentId?: string;
 }
 
 export interface Doctor {
-    id: string;
-    name: string;
-    specialty: string;
-    justification: string;
+  id: string;
+  name: string;
+  specialty: string;
+  justification: string;
 }
-
 
 export interface PatientProfile {
   age: number;
-  gender: 'male' | 'female' | 'other';
+  gender: "male" | "female" | "other";
   primaryConcerns: string[];
   communicationPreferences: {
     preferredLanguage: string;
@@ -66,14 +65,14 @@ export interface PatientProfile {
 }
 
 export interface TimelineEvent {
-    id: string;
-    date: string;
-    time?: string;
-    title: string;
-    description: string;
-    status?: string;
-    type: 'medical' | 'medication' | 'appointment';
-    providerId?: string;
-    createdAt?: string;
-    updatedAt?: string;
+  id: string;
+  date: string;
+  time?: string;
+  title: string;
+  description: string;
+  status?: string;
+  type: "medical" | "medication" | "appointment";
+  providerId?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }

@@ -64,15 +64,27 @@ test("falls back to deterministic results when refinement fails", async () => {
 });
 
 test("parses constrained LLM output and drops off-taxonomy organs", async () => {
-  const out = await refineOrgansWithLLM(
-    "creatinine high",
-    () =>
-      Promise.resolve(
-        JSON.stringify([
-          { organId: "kidney", subRegion: "cortex", relatedTo: "kidney health", confidence: 0.8, evidence: ["creatinine high"], laterality: "unknown" },
-          { organId: "pancreatic-fluke", subRegion: null, relatedTo: null, confidence: 0.9, evidence: ["x"], laterality: "unknown" },
-        ]),
-      ),
+  const out = await refineOrgansWithLLM("creatinine high", () =>
+    Promise.resolve(
+      JSON.stringify([
+        {
+          organId: "kidney",
+          subRegion: "cortex",
+          relatedTo: "kidney health",
+          confidence: 0.8,
+          evidence: ["creatinine high"],
+          laterality: "unknown",
+        },
+        {
+          organId: "pancreatic-fluke",
+          subRegion: null,
+          relatedTo: null,
+          confidence: 0.9,
+          evidence: ["x"],
+          laterality: "unknown",
+        },
+      ]),
+    ),
   );
   assert.equal(out.length, 1);
   assert.equal(out[0].organId, "kidney");

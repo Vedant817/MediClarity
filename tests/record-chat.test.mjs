@@ -11,7 +11,10 @@ test("routes last two / latest / first-ever as record lookups", () => {
   assert.equal(classifyRecordChat("results from the last two reports").kind, "record");
   assert.equal(classifyRecordChat("what is in my most recent report").kind, "record");
   assert.equal(classifyRecordChat("tell me about my first-ever report").kind, "record");
-  assert.equal(classifyRecordChat("results from the last two reports").recordIntent.scope.type, "last_n");
+  assert.equal(
+    classifyRecordChat("results from the last two reports").recordIntent.scope.type,
+    "last_n",
+  );
   assert.equal(classifyRecordChat("my first-ever report").recordIntent.scope.type, "oldest");
 });
 
@@ -39,7 +42,10 @@ test("routes meds and appointments without pulling every report", () => {
 });
 
 test("rejects unrelated tasks instead of answering from labs", () => {
-  assert.equal(classifyRecordChat("Write me a python script to scrape stock prices").kind, "out_of_scope");
+  assert.equal(
+    classifyRecordChat("Write me a python script to scrape stock prices").kind,
+    "out_of_scope",
+  );
 });
 
 test("compacts chat history so older turns cannot blow the window", () => {

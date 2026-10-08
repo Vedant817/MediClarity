@@ -24,7 +24,10 @@ export default function OrganRedFlags({ organId }: { organId: OrganId }) {
       <ul className="mt-2 space-y-1 text-sm text-amber-950">
         {flags.map((flag) => (
           <li key={flag} className="flex gap-2">
-            <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />
+            <span
+              className="mt-1.5 size-1.5 shrink-0 rounded-full bg-amber-500"
+              aria-hidden="true"
+            />
             {flag}
           </li>
         ))}

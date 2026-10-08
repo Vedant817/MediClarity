@@ -61,12 +61,24 @@ test("long numbered sentences stay paragraphs, not headings", () => {
 });
 
 test("formatPacketValue never joins value and unit with a slash", () => {
-  assert.equal(formatPacketValue({ test: "x", value: "1.9", unit: "mg/dL", flag: "high" }), "1.9 mg/dL");
+  assert.equal(
+    formatPacketValue({ test: "x", value: "1.9", unit: "mg/dL", flag: "high" }),
+    "1.9 mg/dL",
+  );
   assert.equal(formatPacketValue({ test: "x", value: "38", unit: null, flag: "low" }), "38");
 });
 
 test("formatPacketRange uses ASCII dash and handles unknowns", () => {
-  assert.equal(formatPacketRange({ test: "x", value: "1", refMin: 0.7, refMax: 1.3, flag: "high" }), "0.7-1.3");
-  assert.equal(formatPacketRange({ test: "x", value: "1", refMin: null, refMax: null, flag: "normal" }), "-");
-  assert.equal(formatPacketRange({ test: "x", value: "1", refMin: 60, refMax: null, flag: "low" }), "60-?");
+  assert.equal(
+    formatPacketRange({ test: "x", value: "1", refMin: 0.7, refMax: 1.3, flag: "high" }),
+    "0.7-1.3",
+  );
+  assert.equal(
+    formatPacketRange({ test: "x", value: "1", refMin: null, refMax: null, flag: "normal" }),
+    "-",
+  );
+  assert.equal(
+    formatPacketRange({ test: "x", value: "1", refMin: 60, refMax: null, flag: "low" }),
+    "60-?",
+  );
 });

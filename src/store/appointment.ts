@@ -1,4 +1,4 @@
-import { create } from 'zustand';
+import { create } from "zustand";
 
 type AppointmentState = {
   activeStep: number;
@@ -16,20 +16,21 @@ type AppointmentState = {
 
 export const useAppointmentStore = create<AppointmentState>((set) => ({
   activeStep: 0,
-  selectedType: '',
-  selectedDate: '',
-  selectedTime: '',
-  selectedProvider: '',
+  selectedType: "",
+  selectedDate: "",
+  selectedTime: "",
+  selectedProvider: "",
   setActiveStep: (step) => set({ activeStep: step }),
   setSelectedType: (type) => set({ selectedType: type }),
   setSelectedDate: (date) => set({ selectedDate: date }),
   setSelectedTime: (time) => set({ selectedTime: time }),
   setSelectedProvider: (provider) => set({ selectedProvider: provider }),
-  reset: () => set({
-    activeStep: 0,
-    selectedType: '',
-    selectedDate: '',
-    selectedTime: '',
-    selectedProvider: '',
-  }),
+  reset: () =>
+    set({
+      activeStep: 0,
+      selectedType: "",
+      selectedDate: "",
+      selectedTime: "",
+      selectedProvider: "",
+    }),
 }));

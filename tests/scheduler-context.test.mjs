@@ -58,7 +58,8 @@ test("scheduler preserves a valid proposal but does not call it booked", () => {
 });
 
 test("scheduler protocol accepts fenced JSON and removes the complete metadata block", () => {
-  const response = 'Ready.\n\nBOOKING_READY ```json\n{"providerId":"dr-johnson","reason":"regular checkup"}\n```\n\nDisclaimer.';
+  const response =
+    'Ready.\n\nBOOKING_READY ```json\n{"providerId":"dr-johnson","reason":"regular checkup"}\n```\n\nDisclaimer.';
   assert.deepEqual(extractSchedulerTaggedJson(response, "BOOKING_READY"), {
     providerId: "dr-johnson",
     reason: "regular checkup",
@@ -93,17 +94,21 @@ test("scheduler canonicalizes leaked doctor JSON so the UI can render cards", ()
     prose: leaked,
     doctors: extractSuggestedDoctors(leaked),
   });
-  assert.deepEqual(extractSchedulerTaggedJson(canonical, "SUGGESTED_DOCTORS"), [{
-    id: "dr-smith",
-    name: "Dr. Sarah Smith",
-    specialty: "Cardiology",
-    justification: "Heart specialist",
-  }]);
+  assert.deepEqual(extractSchedulerTaggedJson(canonical, "SUGGESTED_DOCTORS"), [
+    {
+      id: "dr-smith",
+      name: "Dr. Sarah Smith",
+      specialty: "Cardiology",
+      justification: "Heart specialist",
+    },
+  ]);
   assert.doesNotMatch(stripSchedulerMetadata(canonical), /\[\{/);
 });
 
 test("scheduler formats cramped slot lists as one time per line", () => {
-  const formatted = formatLooseSlotListing("Here are the slots:\n2026-09-18 10:00 2026-09-18 11:00 2026-09-19 09:00");
+  const formatted = formatLooseSlotListing(
+    "Here are the slots:\n2026-09-18 10:00 2026-09-18 11:00 2026-09-19 09:00",
+  );
   assert.match(formatted, /\*\*Friday, 18 September 2026\*\*/);
   assert.match(formatted, /- 10:00/);
   assert.match(formatted, /- 11:00/);
@@ -112,7 +117,15 @@ test("scheduler formats cramped slot lists as one time per line", () => {
 
 test("scheduler prompt slots are grouped under each provider and date", () => {
   const text = formatVerifiedSlotsForPrompt(
-    [{ providerId: "dr-smith", slots: [{ date: "2026-09-19", time: "10:00" }, { date: "2026-09-19", time: "11:00" }] }],
+    [
+      {
+        providerId: "dr-smith",
+        slots: [
+          { date: "2026-09-19", time: "10:00" },
+          { date: "2026-09-19", time: "11:00" },
+        ],
+      },
+    ],
     [{ id: "dr-smith", name: "Dr. Sarah Smith" }],
   );
   assert.match(text, /Dr\. Sarah Smith \(dr-smith\)/);
@@ -121,8 +134,14 @@ test("scheduler prompt slots are grouped under each provider and date", () => {
 });
 
 test("tomorrow in the user request wins over a today-dated proposal", () => {
-  assert.equal(resolveRelativeBookingDate("book tomorrow at 10 am", "2026-09-18", "2026-09-18"), "2026-09-19");
-  assert.equal(resolveRelativeBookingDate("book today at 10 am", "2026-09-19", "2026-09-18"), "2026-09-18");
+  assert.equal(
+    resolveRelativeBookingDate("book tomorrow at 10 am", "2026-09-18", "2026-09-18"),
+    "2026-09-19",
+  );
+  assert.equal(
+    resolveRelativeBookingDate("book today at 10 am", "2026-09-19", "2026-09-18"),
+    "2026-09-18",
+  );
   assert.equal(resolveRelativeBookingDate("yes please", "2026-09-21", "2026-09-18"), "2026-09-21");
 });
 
@@ -137,20 +156,29 @@ test("provider matching uses the full name and prefers the longer match", () => 
     { id: "dr-smith", name: "Dr. Sarah Smith" },
     { id: "dr-johnson", name: "Dr. Michael Johnson" },
   ];
-  assert.equal(matchProviderFromText("I'd like to schedule with Dr. Michael Johnson.", providers)?.id, "dr-johnson");
+  assert.equal(
+    matchProviderFromText("I'd like to schedule with Dr. Michael Johnson.", providers)?.id,
+    "dr-johnson",
+  );
   assert.equal(matchProviderFromText("I need a liver checkup", providers), undefined);
 });
 
 test("completed bookings retire BOOKING_READY so the schedule card cannot return", () => {
   const confirmation = "This appointment is scheduled with Dr. Sarah Smith on 2026-09-21 at 10:00.";
-  const retired = retireSchedulerActionMessages([
-    { role: "user", content: "Book that slot" },
-    { role: "assistant", content: `Your appointment details are ready.\n\nBOOKING_READY ${JSON.stringify({
-      providerId: "dr-smith",
-      date: "2026-09-18",
-      time: "10:00",
-    })}` },
-  ], confirmation);
+  const retired = retireSchedulerActionMessages(
+    [
+      { role: "user", content: "Book that slot" },
+      {
+        role: "assistant",
+        content: `Your appointment details are ready.\n\nBOOKING_READY ${JSON.stringify({
+          providerId: "dr-smith",
+          date: "2026-09-18",
+          time: "10:00",
+        })}`,
+      },
+    ],
+    confirmation,
+  );
   assert.equal(retired[1].content, confirmation);
   assert.equal(extractSchedulerTaggedJson(retired[1].content, "BOOKING_READY"), null);
 });
@@ -160,16 +188,32 @@ test("only the completed slot is treated as already booked, not a later reschedu
   const moved = { providerId: "dr-smith", date: "2026-09-22", time: "14:00" };
   assert.equal(bookingProposalAlreadyCompleted(original, [], null), false);
   assert.equal(bookingProposalAlreadyCompleted(original, [original], null), true);
-  assert.equal(bookingProposalAlreadyCompleted(moved, [{ providerId: "dr-smith", date: "2026-09-22", time: "15:00" }], null), false);
+  assert.equal(
+    bookingProposalAlreadyCompleted(
+      moved,
+      [{ providerId: "dr-smith", date: "2026-09-22", time: "15:00" }],
+      null,
+    ),
+    false,
+  );
 });
 
 test("retiring a completed booking leaves a later reschedule payload intact", () => {
   const booking = { providerId: "dr-smith", date: "2026-09-18", time: "10:00" };
-  const reschedule = { appointmentId: "abc", providerId: "dr-smith", date: "2026-09-22", time: "14:00", providerName: "Dr. Sarah Smith" };
-  const retired = retireConsumedProposalMessages([
-    { role: "assistant", content: `BOOKING_READY ${JSON.stringify(booking)}` },
-    { role: "assistant", content: `RESCHEDULE_READY ${JSON.stringify(reschedule)}` },
-  ], { ...booking, summary: "Booked." });
+  const reschedule = {
+    appointmentId: "abc",
+    providerId: "dr-smith",
+    date: "2026-09-22",
+    time: "14:00",
+    providerName: "Dr. Sarah Smith",
+  };
+  const retired = retireConsumedProposalMessages(
+    [
+      { role: "assistant", content: `BOOKING_READY ${JSON.stringify(booking)}` },
+      { role: "assistant", content: `RESCHEDULE_READY ${JSON.stringify(reschedule)}` },
+    ],
+    { ...booking, summary: "Booked." },
+  );
   assert.equal(retired[0].content, "Booked.");
   assert.deepEqual(extractSchedulerTaggedJson(retired[1].content, "RESCHEDULE_READY"), reschedule);
 });

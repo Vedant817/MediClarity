@@ -33,13 +33,17 @@ export async function readPublicShare(token: string) {
     tokenHash: hashShareToken(token),
     expiresAt: { $gt: new Date() },
     revokedAt: null,
-  }).lean<IVaultShare & { _id: Types.ObjectId }>().exec();
+  })
+    .lean<IVaultShare & { _id: Types.ObjectId }>()
+    .exec();
   if (!share) return null;
 
   const [report, labs, brand] = await Promise.all([
     Report.findById(share.reportId).select({ userId: 0, ocr: 0 }).lean(),
     LabResult.find({ reportId: share.reportId }).sort({ canonicalName: 1 }).lean(),
-    LabBrand.findOne({ userId: share.ownerId }).select({ organizationName: 1, logoUrl: 1, accentColor: 1 }).lean(),
+    LabBrand.findOne({ userId: share.ownerId })
+      .select({ organizationName: 1, logoUrl: 1, accentColor: 1 })
+      .lean(),
   ]);
   if (!report) return null;
   const visualizations = resolvePublicVisualizations(

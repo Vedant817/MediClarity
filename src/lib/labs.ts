@@ -55,22 +55,83 @@ type Definition = {
 };
 
 const definitions: Definition[] = [
-  { canonicalName: "Hemoglobin", aliases: ["hemoglobin", "haemoglobin", "hb", "hgb"], loinc: "718-7", canonicalUnit: "g/dL" },
-  { canonicalName: "Glucose", aliases: ["glucose", "blood glucose", "fasting glucose", "fasting blood sugar", "fbs"], loinc: "2345-7", canonicalUnit: "mmol/L", conversions: { "mg/dl": { factor: 1 / 18.0182, label: "mg/dL to mmol/L (glucose)" } } },
-  { canonicalName: "Total Cholesterol", aliases: ["cholesterol", "total cholesterol", "cholesterol total"], loinc: "2093-3", canonicalUnit: "mmol/L", conversions: { "mg/dl": { factor: 1 / 38.67, label: "mg/dL to mmol/L (cholesterol)" } } },
-  { canonicalName: "LDL Cholesterol", aliases: ["ldl", "ldl-c", "ldl cholesterol"], loinc: "13457-7", canonicalUnit: "mmol/L", conversions: { "mg/dl": { factor: 1 / 38.67, label: "mg/dL to mmol/L (cholesterol)" } } },
-  { canonicalName: "HDL Cholesterol", aliases: ["hdl", "hdl-c", "hdl cholesterol"], loinc: "2085-9", canonicalUnit: "mmol/L", conversions: { "mg/dl": { factor: 1 / 38.67, label: "mg/dL to mmol/L (cholesterol)" } } },
-  { canonicalName: "Triglycerides", aliases: ["triglyceride", "triglycerides", "tg"], loinc: "2571-8", canonicalUnit: "mmol/L", conversions: { "mg/dl": { factor: 1 / 88.57, label: "mg/dL to mmol/L (triglycerides)" } } },
-  { canonicalName: "Creatinine", aliases: ["creatinine", "serum creatinine"], loinc: "2160-0", canonicalUnit: "µmol/L", conversions: { "mg/dl": { factor: 88.4, label: "mg/dL to µmol/L (creatinine)" } } },
-  { canonicalName: "Vitamin D", aliases: ["vitamin d", "25-oh vitamin d", "25 hydroxy vitamin d", "25(oh)d"], canonicalUnit: "nmol/L", conversions: { "ng/ml": { factor: 2.496, label: "ng/mL to nmol/L (25-hydroxy vitamin D)" } } },
-  { canonicalName: "HbA1c", aliases: ["hba1c", "hemoglobin a1c", "haemoglobin a1c", "glycated hemoglobin"], loinc: "4548-4", canonicalUnit: "%" },
+  {
+    canonicalName: "Hemoglobin",
+    aliases: ["hemoglobin", "haemoglobin", "hb", "hgb"],
+    loinc: "718-7",
+    canonicalUnit: "g/dL",
+  },
+  {
+    canonicalName: "Glucose",
+    aliases: ["glucose", "blood glucose", "fasting glucose", "fasting blood sugar", "fbs"],
+    loinc: "2345-7",
+    canonicalUnit: "mmol/L",
+    conversions: { "mg/dl": { factor: 1 / 18.0182, label: "mg/dL to mmol/L (glucose)" } },
+  },
+  {
+    canonicalName: "Total Cholesterol",
+    aliases: ["cholesterol", "total cholesterol", "cholesterol total"],
+    loinc: "2093-3",
+    canonicalUnit: "mmol/L",
+    conversions: { "mg/dl": { factor: 1 / 38.67, label: "mg/dL to mmol/L (cholesterol)" } },
+  },
+  {
+    canonicalName: "LDL Cholesterol",
+    aliases: ["ldl", "ldl-c", "ldl cholesterol"],
+    loinc: "13457-7",
+    canonicalUnit: "mmol/L",
+    conversions: { "mg/dl": { factor: 1 / 38.67, label: "mg/dL to mmol/L (cholesterol)" } },
+  },
+  {
+    canonicalName: "HDL Cholesterol",
+    aliases: ["hdl", "hdl-c", "hdl cholesterol"],
+    loinc: "2085-9",
+    canonicalUnit: "mmol/L",
+    conversions: { "mg/dl": { factor: 1 / 38.67, label: "mg/dL to mmol/L (cholesterol)" } },
+  },
+  {
+    canonicalName: "Triglycerides",
+    aliases: ["triglyceride", "triglycerides", "tg"],
+    loinc: "2571-8",
+    canonicalUnit: "mmol/L",
+    conversions: { "mg/dl": { factor: 1 / 88.57, label: "mg/dL to mmol/L (triglycerides)" } },
+  },
+  {
+    canonicalName: "Creatinine",
+    aliases: ["creatinine", "serum creatinine"],
+    loinc: "2160-0",
+    canonicalUnit: "µmol/L",
+    conversions: { "mg/dl": { factor: 88.4, label: "mg/dL to µmol/L (creatinine)" } },
+  },
+  {
+    canonicalName: "Vitamin D",
+    aliases: ["vitamin d", "25-oh vitamin d", "25 hydroxy vitamin d", "25(oh)d"],
+    canonicalUnit: "nmol/L",
+    conversions: { "ng/ml": { factor: 2.496, label: "ng/mL to nmol/L (25-hydroxy vitamin D)" } },
+  },
+  {
+    canonicalName: "HbA1c",
+    aliases: ["hba1c", "hemoglobin a1c", "haemoglobin a1c", "glycated hemoglobin"],
+    loinc: "4548-4",
+    canonicalUnit: "%",
+  },
   { canonicalName: "TSH", aliases: ["tsh", "thyroid stimulating hormone"], loinc: "3016-3" },
-  { canonicalName: "Platelets", aliases: ["platelet", "platelets", "platelet count", "plt"], loinc: "777-3" },
-  { canonicalName: "White Blood Cell Count", aliases: ["white blood cell count", "white blood cells", "wbc", "wbc count"], loinc: "6690-2" },
+  {
+    canonicalName: "Platelets",
+    aliases: ["platelet", "platelets", "platelet count", "plt"],
+    loinc: "777-3",
+  },
+  {
+    canonicalName: "White Blood Cell Count",
+    aliases: ["white blood cell count", "white blood cells", "wbc", "wbc count"],
+    loinc: "6690-2",
+  },
 ];
 
 const aliasMap = new Map(
-  definitions.flatMap((definition) => definition.aliases.map((alias) => [alias, definition] as const)),
+  definitions.flatMap((definition) =>
+    definition.aliases.map((alias) => [alias, definition] as const),
+  ),
 );
 
 const labVocabulary: string[] = definitions.flatMap((definition) => [
@@ -87,9 +148,7 @@ const labVocabulary: string[] = definitions.flatMap((definition) => [
 export function mentionsKnownLab(text: string): boolean {
   const lower = text.toLowerCase();
   const tokens = new Set(lower.split(/[^a-z0-9]+/).filter(Boolean));
-  return labVocabulary.some((term) =>
-    term.length > 3 ? lower.includes(term) : tokens.has(term),
-  );
+  return labVocabulary.some((term) => (term.length > 3 ? lower.includes(term) : tokens.has(term)));
 }
 
 const labTermsSortedDesc: string[] = (() => {
@@ -162,13 +221,14 @@ export function normalizeLab(lab: ExtractedLab, fallbackDate = new Date()): Norm
   // A printed numeric range is deterministic and wins over a potentially
   // inconsistent extracted flag. A source flag is used only when no numeric
   // interval was printed; otherwise the state remains explicitly unknown.
-  const flag = refMin != null && value < refMin
-    ? "low"
-    : refMax != null && value > refMax
-      ? "high"
-      : refMin != null || refMax != null
-        ? "normal"
-        : lab.flag ?? "unknown";
+  const flag =
+    refMin != null && value < refMin
+      ? "low"
+      : refMax != null && value > refMax
+        ? "high"
+        : refMin != null || refMax != null
+          ? "normal"
+          : (lab.flag ?? "unknown");
 
   return {
     test: lab.test,
@@ -190,7 +250,8 @@ export function normalizeLab(lab: ExtractedLab, fallbackDate = new Date()): Norm
       refMin: lab.refMin ?? undefined,
       refMax: lab.refMax ?? undefined,
     },
-    referenceRangeSource: lab.refMin != null || lab.refMax != null ? "lab_provided" : "not_provided",
+    referenceRangeSource:
+      lab.refMin != null || lab.refMax != null ? "lab_provided" : "not_provided",
     normalization: {
       version: "2026-08-31",
       aliasMatched: Boolean(definition),
@@ -206,7 +267,10 @@ export function normalizeLabs(labs: ExtractedLab[], fallbackDate = new Date()) {
 }
 
 export function parseJsonArray(text: string): unknown {
-  const unfenced = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  const unfenced = text
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/, "");
   const start = unfenced.indexOf("[");
   const end = unfenced.lastIndexOf("]");
   if (start === -1 || end < start) throw new Error("Model response did not contain a JSON array");

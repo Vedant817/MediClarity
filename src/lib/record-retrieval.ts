@@ -33,13 +33,40 @@ export type RecordQuestionIntent = {
 };
 
 const MONTHS: Record<string, number> = {
-  january: 1, jan: 1, february: 2, feb: 2, march: 3, mar: 3, april: 4, apr: 4,
-  may: 5, june: 6, jun: 6, july: 7, jul: 7, august: 8, aug: 8, september: 9,
-  sep: 9, sept: 9, october: 10, oct: 10, november: 11, nov: 11, december: 12, dec: 12,
+  january: 1,
+  jan: 1,
+  february: 2,
+  feb: 2,
+  march: 3,
+  mar: 3,
+  april: 4,
+  apr: 4,
+  may: 5,
+  june: 6,
+  jun: 6,
+  july: 7,
+  jul: 7,
+  august: 8,
+  aug: 8,
+  september: 9,
+  sep: 9,
+  sept: 9,
+  october: 10,
+  oct: 10,
+  november: 11,
+  nov: 11,
+  december: 12,
+  dec: 12,
 };
 
 const NUMBER_WORDS: Record<string, number> = {
-  two: 2, couple: 2, both: 2, few: 3, three: 3, four: 4, five: 5,
+  two: 2,
+  couple: 2,
+  both: 2,
+  few: 3,
+  three: 3,
+  four: 4,
+  five: 5,
 };
 
 function toIsoDate(value: string | Date | null | undefined): string {
@@ -58,7 +85,10 @@ function parseCount(raw: string): number {
   return 2;
 }
 
-export function reportSortDate(report: { reportDate?: string | Date | null; createdAt?: string | Date | null }): string {
+export function reportSortDate(report: {
+  reportDate?: string | Date | null;
+  createdAt?: string | Date | null;
+}): string {
   return toIsoDate(report.reportDate) || toIsoDate(report.createdAt) || "9999-12-31";
 }
 
@@ -91,45 +121,78 @@ export function buildReportCatalog(reports: ReportIndexEntry[]): CatalogReport[]
 
 export function parseRecordQuestion(question: string): RecordQuestionIntent {
   const text = question.toLowerCase().replace(/[’']/g, "'");
-  const compare = /\b(compar(?:e|ing|ison)|versus|\bvs\.?\b|difference|differ|changed?|trend|over time|across (?:my )?reports?)\b/.test(text);
-  const includeLabHistory = compare || mentionsKnownLab(question) || /\b(all|every|history|trend|over time)\b/.test(text);
+  const compare =
+    /\b(compar(?:e|ing|ison)|versus|\bvs\.?\b|difference|differ|changed?|trend|over time|across (?:my )?reports?)\b/.test(
+      text,
+    );
+  const includeLabHistory =
+    compare || mentionsKnownLab(question) || /\b(all|every|history|trend|over time)\b/.test(text);
 
-  const lastN = text.match(/\b(?:last|latest|recent|previous)\s+(two|three|four|five|couple|few|both|\d+)(?:\s+reports?)?\b/);
+  const lastN = text.match(
+    /\b(?:last|latest|recent|previous)\s+(two|three|four|five|couple|few|both|\d+)(?:\s+reports?)?\b/,
+  );
   if (lastN) {
-    return { scope: { type: "last_n", n: parseCount(lastN[1]) }, compare: compare || parseCount(lastN[1]) > 1, includeLabHistory: true };
+    return {
+      scope: { type: "last_n", n: parseCount(lastN[1]) },
+      compare: compare || parseCount(lastN[1]) > 1,
+      includeLabHistory: true,
+    };
   }
 
   const firstN = text.match(/\b(?:first|oldest|earliest)\s+(two|three|four|five|\d+)\s+reports?\b/);
-  if (firstN) return { scope: { type: "first_n", n: parseCount(firstN[1]) }, compare, includeLabHistory };
+  if (firstN)
+    return { scope: { type: "first_n", n: parseCount(firstN[1]) }, compare, includeLabHistory };
 
-  if (/\b(second[- ]?(?:to[- ]?)?last|2nd[- ]?(?:to[- ]?)?last|second most recent|penultimate|previous report|report before(?: the)? last|before (?:the )?last)\b/.test(text)) {
+  if (
+    /\b(second[- ]?(?:to[- ]?)?last|2nd[- ]?(?:to[- ]?)?last|second most recent|penultimate|previous report|report before(?: the)? last|before (?:the )?last)\b/.test(
+      text,
+    )
+  ) {
     return { scope: { type: "nth_newest", n: 2 }, compare, includeLabHistory };
   }
   if (/\b(third[- ]?(?:to[- ]?)?last|3rd[- ]?(?:to[- ]?)?last|third most recent)\b/.test(text)) {
     return { scope: { type: "nth_newest", n: 3 }, compare, includeLabHistory };
   }
 
-  if (/\b(first[- ]ever(?: report)?|first(?:-ever)? report|oldest(?: report)?|earliest(?: report)?|very first report|initial report|first one I)\b/.test(text)
-    && !/\bfirst (?:two|three|four|five|\d+)\b/.test(text)) {
+  if (
+    /\b(first[- ]ever(?: report)?|first(?:-ever)? report|oldest(?: report)?|earliest(?: report)?|very first report|initial report|first one I)\b/.test(
+      text,
+    ) &&
+    !/\bfirst (?:two|three|four|five|\d+)\b/.test(text)
+  ) {
     return { scope: { type: "oldest" }, compare, includeLabHistory };
   }
 
-  if (/\b(most recent|latest(?: report)?|last report|newest(?: report)?|current report)\b/.test(text)) {
+  if (
+    /\b(most recent|latest(?: report)?|last report|newest(?: report)?|current report)\b/.test(text)
+  ) {
     return { scope: { type: "latest" }, compare, includeLabHistory };
   }
 
-  if (/\b(first and last|oldest and newest|first and most recent|earliest and latest)\b/.test(text)) {
+  if (
+    /\b(first and last|oldest and newest|first and most recent|earliest and latest)\b/.test(text)
+  ) {
     return { scope: { type: "ends" }, compare: true, includeLabHistory: true };
   }
 
   const iso = text.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/);
   if (iso) {
-    return { scope: { type: "date", year: Number(iso[1]), month: Number(iso[2]), day: Number(iso[3]) }, compare, includeLabHistory };
+    return {
+      scope: { type: "date", year: Number(iso[1]), month: Number(iso[2]), day: Number(iso[3]) },
+      compare,
+      includeLabHistory,
+    };
   }
 
-  const monthYear = text.match(/\b(january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sep|sept|october|oct|november|nov|december|dec)\w*\s+(20\d{2})\b/);
+  const monthYear = text.match(
+    /\b(january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sep|sept|october|oct|november|nov|december|dec)\w*\s+(20\d{2})\b/,
+  );
   if (monthYear) {
-    return { scope: { type: "date", year: Number(monthYear[2]), month: MONTHS[monthYear[1]] }, compare, includeLabHistory };
+    return {
+      scope: { type: "date", year: Number(monthYear[2]), month: MONTHS[monthYear[1]] },
+      compare,
+      includeLabHistory,
+    };
   }
 
   const yearOnly = text.match(/\b(?:in |from |during )?(20\d{2})\b/);
@@ -137,7 +200,11 @@ export function parseRecordQuestion(question: string): RecordQuestionIntent {
     return { scope: { type: "date", year: Number(yearOnly[1]) }, compare, includeLabHistory };
   }
 
-  if (/\b(all reports|every report|entire (?:record|history)|whole (?:record|history)|every (?:lab|result))\b/.test(text)) {
+  if (
+    /\b(all reports|every report|entire (?:record|history)|whole (?:record|history)|every (?:lab|result))\b/.test(
+      text,
+    )
+  ) {
     return { scope: { type: "all" }, compare: true, includeLabHistory: true };
   }
 
@@ -145,9 +212,14 @@ export function parseRecordQuestion(question: string): RecordQuestionIntent {
   return { scope: { type: "unspecified" }, compare: false, includeLabHistory };
 }
 
-export function selectReports(catalog: CatalogReport[], intent: RecordQuestionIntent): CatalogReport[] {
+export function selectReports(
+  catalog: CatalogReport[],
+  intent: RecordQuestionIntent,
+): CatalogReport[] {
   if (catalog.length === 0) return [];
-  const newestFirst = [...catalog].sort((left, right) => left.indexFromNewest - right.indexFromNewest);
+  const newestFirst = [...catalog].sort(
+    (left, right) => left.indexFromNewest - right.indexFromNewest,
+  );
   const oldestFirst = catalog;
   const { scope } = intent;
 
@@ -179,11 +251,18 @@ export function describeScope(intent: RecordQuestionIntent): string {
   if (scope.type === "oldest") return "FIRST-EVER report only";
   if (scope.type === "last_n") return `LAST ${scope.n} reports (most recent first)`;
   if (scope.type === "first_n") return `FIRST ${scope.n} reports (oldest first)`;
-  if (scope.type === "nth_newest") return scope.n === 2 ? "SECOND MOST RECENT report only" : `${scope.n}th most recent report only`;
+  if (scope.type === "nth_newest")
+    return scope.n === 2
+      ? "SECOND MOST RECENT report only"
+      : `${scope.n}th most recent report only`;
   if (scope.type === "ends") return "FIRST-EVER and MOST RECENT reports";
   if (scope.type === "all") return "recent reports plus catalog of all dates";
   if (scope.type === "date") {
-    const parts = [String(scope.year), scope.month ? String(scope.month).padStart(2, "0") : null, scope.day ? String(scope.day).padStart(2, "0") : null];
+    const parts = [
+      String(scope.year),
+      scope.month ? String(scope.month).padStart(2, "0") : null,
+      scope.day ? String(scope.day).padStart(2, "0") : null,
+    ];
     return `reports dated ${parts.filter(Boolean).join("-")}`;
   }
   return "MOST RECENT report (question did not name another report)";
@@ -236,39 +315,49 @@ export function formatScopedRecordContext(input: {
   }
 
   sections.push(
-    `REPORT CATALOG (authoritative; ${total} report${total === 1 ? "" : "s"}; oldest is FIRST-EVER, newest is MOST RECENT):\n${
-      input.catalog.map((report) =>
-        `- ${report.label} · ${report.date}${report.sourceLab ? ` · ${report.sourceLab}` : ""} (oldest #${report.indexFromOldest}, newest #${report.indexFromNewest})`
-      ).join("\n")
-    }`,
+    `REPORT CATALOG (authoritative; ${total} report${total === 1 ? "" : "s"}; oldest is FIRST-EVER, newest is MOST RECENT):\n${input.catalog
+      .map(
+        (report) =>
+          `- ${report.label} · ${report.date}${report.sourceLab ? ` · ${report.sourceLab}` : ""} (oldest #${report.indexFromOldest}, newest #${report.indexFromNewest})`,
+      )
+      .join("\n")}`,
   );
   sections.push(`QUESTION SCOPE: ${describeScope(input.intent)}`);
 
   if (input.selected.length === 0) {
-    sections.push("SELECTED REPORTS: none match this question. Reply exactly: Not in report - ask your doctor");
+    sections.push(
+      "SELECTED REPORTS: none match this question. Reply exactly: Not in report - ask your doctor",
+    );
   } else {
     const details = input.selected.map((report) => {
       const labs = (report.labs ?? [])
         .filter((lab) => lab.canonicalName || lab.test)
         .slice(0, 40)
         .map((lab) =>
-          `- ${lab.canonicalName || lab.test}: ${lab.value ?? "?"} ${lab.unit ?? ""} [${lab.flag ?? "unknown"}]`.replace(/\s+/g, " ").trim()
+          `- ${lab.canonicalName || lab.test}: ${lab.value ?? "?"} ${lab.unit ?? ""} [${lab.flag ?? "unknown"}]`
+            .replace(/\s+/g, " ")
+            .trim(),
         );
       const summary = clip((report.summary ?? "").trim() || "No summary stored.", 3_500);
       return `[${report.label} · ${report.date}${report.sourceLab ? ` · ${report.sourceLab}` : ""}]\n${summary}${
         labs.length ? `\nLabs:\n${labs.join("\n")}` : ""
       }`;
     });
-    sections.push(`SELECTED REPORT DETAIL (answer ONLY from these unless the question is how many reports exist):\n${details.join("\n\n")}`);
+    sections.push(
+      `SELECTED REPORT DETAIL (answer ONLY from these unless the question is how many reports exist):\n${details.join("\n\n")}`,
+    );
   }
 
   if (input.intent.includeLabHistory && input.labHistory && input.labHistory.length > 0) {
     sections.push(
-      `LAB HISTORY (dated; use when the question asks what changed or for a named test across time):\n${
-        input.labHistory.slice(0, 80).map((lab) =>
-          `- ${toIsoDate(lab.date) || "undated"} · ${lab.canonicalName || lab.test}: ${lab.value ?? "?"} ${lab.unit ?? ""} [${lab.flag ?? "unknown"}]`.replace(/\s+/g, " ").trim()
-        ).join("\n")
-      }`,
+      `LAB HISTORY (dated; use when the question asks what changed or for a named test across time):\n${input.labHistory
+        .slice(0, 80)
+        .map((lab) =>
+          `- ${toIsoDate(lab.date) || "undated"} · ${lab.canonicalName || lab.test}: ${lab.value ?? "?"} ${lab.unit ?? ""} [${lab.flag ?? "unknown"}]`
+            .replace(/\s+/g, " ")
+            .trim(),
+        )
+        .join("\n")}`,
     );
   }
 
@@ -276,14 +365,20 @@ export function formatScopedRecordContext(input: {
     .map((med) => [med.name, med.dose, med.frequency].filter(Boolean).join(" "))
     .filter(Boolean)
     .slice(0, 20);
-  if (meds.length > 0) sections.push(`ACTIVE MEDICATIONS:\n${meds.map((line) => `- ${line}`).join("\n")}`);
+  if (meds.length > 0)
+    sections.push(`ACTIVE MEDICATIONS:\n${meds.map((line) => `- ${line}`).join("\n")}`);
 
-  const upcoming = (input.upcomingAppointments ?? []).filter((appointment) => appointment.providerId || appointment.reason).slice(0, 5);
+  const upcoming = (input.upcomingAppointments ?? [])
+    .filter((appointment) => appointment.providerId || appointment.reason)
+    .slice(0, 5);
   if (upcoming.length > 0) {
     sections.push(
-      `UPCOMING APPOINTMENTS:\n${upcoming.map((appointment) =>
-        `- ${appointment.providerId || "Provider"} on ${toIsoDate(appointment.date) || "undated"}${appointment.time ? ` at ${appointment.time}` : ""}${appointment.reason ? `: ${appointment.reason}` : ""}`
-      ).join("\n")}`,
+      `UPCOMING APPOINTMENTS:\n${upcoming
+        .map(
+          (appointment) =>
+            `- ${appointment.providerId || "Provider"} on ${toIsoDate(appointment.date) || "undated"}${appointment.time ? ` at ${appointment.time}` : ""}${appointment.reason ? `: ${appointment.reason}` : ""}`,
+        )
+        .join("\n")}`,
     );
   }
 
