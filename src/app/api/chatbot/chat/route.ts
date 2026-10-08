@@ -89,16 +89,14 @@ export async function POST(req: Request) {
     const intent = route.recordIntent;
     const [reportIndex, medications, upcomingAppointments] = await Promise.all([
       route.attachReports
-        ? Report.find({ userId })
-            .select({ reportDate: 1, createdAt: 1, sourceLab: 1 })
-            .lean<
-              Array<{
-                _id: { toString(): string };
-                reportDate?: Date;
-                createdAt?: Date;
-                sourceLab?: string;
-              }>
-            >()
+        ? Report.find({ userId }).select({ reportDate: 1, createdAt: 1, sourceLab: 1 }).lean<
+            Array<{
+              _id: { toString(): string };
+              reportDate?: Date;
+              createdAt?: Date;
+              sourceLab?: string;
+            }>
+          >()
         : Promise.resolve([]),
       route.attachMeds
         ? Medication.find({ userId, status: "active" })
