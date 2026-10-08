@@ -1,0 +1,37 @@
+name: Voice agent
+
+# Runs only when the isolated Cloudflare Worker changes (playbook T0.4).
+
+on:
+  pull_request:
+    paths:
+      - "cloudflare/voice-agent/**"
+      - ".github/workflows/voice.yml"
+  push:
+    branches: [main]
+    paths:
+      - "cloudflare/voice-agent/**"
+
+concurrency:
+  group: voice-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  voice:
+    name: voice test + typecheck
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloudflare/voice-agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: cloudflare/voice-agent/package-lock.json
+      - run: npm install
+      # worker-configuration.d.ts is generated (gitignored) — regenerate for CI (README).
+      - run: npm run cf-typegen
+      - run: npm test
+      - run: npm run typecheck
