@@ -14,5 +14,6 @@ _Append-only. One dated entry per session, ≤15 lines each._
 - Environment instability: `node_modules` was externally deleted twice mid-session; mitigation = run install/gates/commit atomically in one command. Recorded as an open risk in PROGRESS.md.
 - Product/Clinical Verifier on T0.1: PASS-WITH-MINORS (findings F-P1–F-P7; F-P7 routed to T0.8). All fixable findings applied in the ledger RECORD commit.
 - T0.2 done: AGENTS.md rewritten to defer to the playbook (N1-based scope rule), README "For agents" section added. Product Verifier: PASS-WITH-MINORS (F-P8–F-P14, all fixed in RECORD commit 33cd079/59c8f3e chain). Ledger row updated with SHAs.
+- T0.3 done: Node pinning (empirically verified — full suite on Node 22.13.1 with `--experimental-strip-types` and on 24.13.1 without; 152/152 both) + Prettier tooling; repo-wide style commit 445b0c9 (188 files, AST-token-identical except documented NITs); drift/EOL fixed in 7457ef9. Technical Verifier: PASS-WITH-MINORS (F1–F7 all closed). `.git-blame-ignore-revs` carries both style SHAs.
 - HA-001 (branch protection) and HA-002 (push access) queued; work continues unblocked.
-- Next: T0.3 → T0.4 → T0.5.
+- Next: T0.4 → T0.5 → T0.6.

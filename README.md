@@ -106,9 +106,10 @@ Do not commit `.env`, `.dev.vars`, real patient documents, OCR dumps, Playwright
 
 1. Copy `.env.example` to `.env` and configure Clerk, MongoDB, Cloudinary, Mistral, and either Groq or Ollama. Set `AUDIT_HASH_SECRET` to a long random value.
 2. Node: use Node 24 (`.nvmrc`). Minimum supported is Node 22.13.1; the `test` script passes `--experimental-strip-types` so the tests' direct `.ts` imports run on both lines. Install with `npm install --legacy-peer-deps` while the current LangChain peer range requires it.
-3. Run `npm run dev`.
-4. Optional appointments: set `ALLOW_DEVELOPMENT_FIXTURES=true` (never in production) and seed providers with `npx tsx scripts/physicians.ts`.
-5. Optional 3D refresh: `node scripts/fetch-anatomy-models.mjs` (meshes are already vendored under `public/models/`).
+3. Optional, once per clone: `git config blame.ignoreRevsFile .git-blame-ignore-revs` so the T0.3 Prettier reformatting commits are skipped by `git blame`. Formatting check: `npx prettier --check .`.
+4. Run `npm run dev`.
+5. Optional appointments: set `ALLOW_DEVELOPMENT_FIXTURES=true` (never in production) and seed providers with `npx tsx scripts/physicians.ts`.
+6. Optional 3D refresh: `node scripts/fetch-anatomy-models.mjs` (meshes are already vendored under `public/models/`).
 
 ## Patient voice agent
 
@@ -121,7 +122,7 @@ Generate two different random secrets of at least 32 bytes. Put the same values 
 
 ```powershell
 cd cloudflare/voice-agent
-npm install
+npm install --legacy-peer-deps
 npx wrangler secret put VOICE_CAPABILITY_SECRET
 npx wrangler secret put VOICE_SERVICE_SECRET
 npm run cf-typegen
