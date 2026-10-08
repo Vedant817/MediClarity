@@ -75,7 +75,18 @@ cloudflare/voice-agent/    Isolated voice Worker
 ml/                        Optional extraction LoRA starting point (not deployed)
 sample-reports/            Fixture index only; PDFs are local
 scripts/                   Anatomy fetch, provider seed, packet checks
+docs/                      Playbook-ledgered docs: agent/, adr/, architecture/, clinical/, security/
 ```
+
+## For agents
+
+This repo is built by an autonomous Orchestrator agent under `MEDICLARITY_BUILD_PLAYBOOK.md`.
+
+1. Read the **playbook** end to end first, then this file. Precedence: playbook §1 Non-Negotiables > §3 Operating Contract > phase tasks > `AGENTS.md` > this README.
+2. Pick up work from `docs/agent/PROGRESS.md` (the ledger) — do not redo finished tasks. Findings live in `docs/agent/FINDINGS.md`; human-only escalations in `docs/agent/HUMAN_ACTIONS.md`.
+3. Non-negotiables while editing: derive identity server-side (never trust a client-supplied `userId`/`orgId`); never diagnose, prescribe, dose, or triage; never invent reference ranges or LOINC codes (fail closed); keep the information-only disclaimer on every patient-facing AI surface; never commit or log PHI, secrets, `.env`, or `sample-reports/*.pdf`; keep tests, typecheck, lint, and build green on every commit.
+4. Gates: `npm run lint && npm run typecheck && npm test`, plus `npm run build` when routes/pages/config change and `npm run voice:test && npm run voice:typecheck` when `cloudflare/voice-agent/**` changes.
+5. Escalate to the human (via `docs/agent/HUMAN_ACTIONS.md`) only for real money, legal/compliance sign-off, real credentials or secrets, production deploys that process real PHI, and external communications. Everything else is a reversible decision — make it, record an ADR in `docs/adr/`, and move on.
 
 ## Local files that are not in git
 

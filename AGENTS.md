@@ -1,21 +1,33 @@
 # MediClarity agent notes
 
-This repository is a working Next.js 15 health-information product. Do not re-run the historical Agent 0–5 execution plan; those items are implemented or explicitly deferred.
+This repository is built by an autonomous Orchestrator agent. **Read `MEDICLARITY_BUILD_PLAYBOOK.md` end to end before you change anything.** It is the authoritative build plan: phases P0–P13, the Non-Negotiables (§1), the Operating Contract (§3), task specs (§8), and the appendices. `docs/agent/PROGRESS.md` is the task ledger and the source of truth for status; `docs/agent/FINDINGS.md` holds verifier findings; `docs/agent/HUMAN_ACTIONS.md` is the escalation queue. Decisions live in `docs/adr/`.
 
-Read `README.md` first. Product claims, routes, env templates, and gitignore rules live there.
+Precedence when instructions conflict: playbook §1 Non-Negotiables > §3 Operating Contract > phase tasks > this file > `README.md`.
+
+## What this product is
+
+MediClarity is health-information software: it explains lab documents and tracks values over time. It is **not** a diagnostic, prescribing, dosing, triage, or emergency service, and no agent may make it one.
 
 ## Current stack
 
-Next.js 15, Clerk, MongoDB/Mongoose, Cloudinary, Mistral OCR, Groq (or Ollama), Stripe, Cloudflare Workers voice agent. Gemini, Pinecone, LangGraph, and blockchain are not part of the runtime.
+Next.js 15, React 19, Clerk, MongoDB/Mongoose, Cloudinary (transitional PHI storage), Mistral OCR (transitional), Groq or Ollama for LLM paths (Groq is scheduled for removal from all PHI paths in P3), Stripe, Cloudflare Workers voice agent. Gemini, Pinecone, LangGraph, and blockchain are not part of the runtime. Target architecture (§5.2 of the playbook) adds Valkey/BullMQ, self-hosted open-weight inference behind a gateway, S3-compatible India-region storage, envelope encryption with per-tenant DEKs, and an append-only hash-chained audit log.
 
-## Safety while editing
+## Safety while editing (non-negotiable)
 
-- Derive identity with Clerk `auth()` on protected APIs. Never trust a client-supplied `userId`.
-- Do not diagnose, prescribe, or invent lab reference ranges. Source-lab intervals stay authoritative.
-- Every patient-facing AI surface must keep the information-only disclaimer.
-- Never commit `.env`, `.dev.vars`, real patient documents, OCR dumps, or `sample-reports/*.pdf`.
-- Copy `.env.example` and `cloudflare/voice-agent/.dev.vars.example`. Generate Worker types with `npm run cf-typegen` inside `cloudflare/voice-agent`.
+- Derive identity server-side (Clerk `auth()` or its replacement). **Never trust a client-supplied `userId`, `orgId`, or `role`.**
+- **Never diagnose, prescribe, dose, or triage to a disease.** The product explains documents and tracks values; it says "you have X" never.
+- **Never invent reference ranges** — ranges come only from the source document, otherwise the flag is `unknown` / "not provided by the lab". **Never invent LOINC codes** — codes come only from the curated, reviewed table; unknown analytes get a local code plus provenance.
+- Every patient-facing AI surface (summary, chat, voice, share page, doctor packet, WhatsApp, emails, PDFs, API docs) keeps the information-only disclaimer.
+- Never commit or log `.env`, `.dev.vars`, real patient documents, OCR dumps, PHI, secrets, or `sample-reports/*.pdf`. Gitleaks enforces this.
+- Critical values and red-flag symptoms always produce conservative "contact your doctor / emergency services (112 in India)" copy, never reassurance.
 
-## Out of scope unless the user asks
+## Out of scope (permanent)
 
-Wearables, predictive analytics, e-prescribing, custom telehealth video, emergency SOS, and blockchain.
+Diagnosis, prescribing, dosing, triage-to-disease, e-prescribing, and emergency dispatch are out of scope and stay out. The P10 expansion features in the playbook (wearables, voice GA, WhatsApp, mobile app, clinician view, referral directory, insurance document structuring, and the like) are **in** scope when built non-diagnostically, behind flags, with disclaimers, verifier sign-off, and eval coverage. Predictive trend insights may ship descriptive-only; the Product/Clinical Verifier may veto anything interpretive.
+
+## Local workflow
+
+- Gates before every commit: `npm run lint && npm run typecheck && npm test` (plus `npm run build` when routes/pages/config change, and `npm run voice:test && npm run voice:typecheck` when `cloudflare/voice-agent/**` changes).
+- If `node_modules` is missing: `npm ci --legacy-peer-deps` (README-documented).
+- Git discipline: one branch per phase, one per task, `--no-ff` merges, Conventional Commits with `Refs: T<n>.<m>`. Details in `docs/adr/0001-branching-model.md`.
+- Escalate to the human (via `docs/agent/HUMAN_ACTIONS.md`) only for real money, legal/compliance sign-off, real credentials or secrets, production deploys that process real PHI, and external communications. Everything else is a reversible decision: make it and record an ADR.
