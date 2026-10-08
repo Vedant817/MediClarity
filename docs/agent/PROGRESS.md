@@ -1,12 +1,12 @@
 # MediClarity Progress Ledger
-_Last updated: 2026-10-07 by Orchestrator (session 1)_
+_Last updated: 2026-10-08 by Orchestrator (session 1; session began 2026-10-07 and spanned the date boundary)_
 
 ## Current position
 - Phase: P0 Bootstrap & Baseline Audit (branch `phase/p0-bootstrap`)
-- Active task: T0.1 (IN-PROGRESS → DONE after this commit lands; verifier verdict recorded in the RECORD commit)
+- Active task: T0.2 (AGENTS.md / README rewrite) — next
 - Next 3: T0.2, T0.3, T0.4
-- Open risks: `npm install --legacy-peer-deps` required while LangChain peer ranges are unmet (README-documented); gitleaks binary not installed locally (CI enforces; T0.5 documents install); Node 24.13.1 in use (T0.3 pins the minimum).
-- Blocked on human: none yet (HA-001 queued for T0.4 exit: branch protection)
+- Open risks: `npm install --legacy-peer-deps` required while LangChain peer ranges are unmet (README-documented); `node_modules` was externally deleted twice mid-session (environment instability) — gates are now run atomically with the commit; Node 24.13.1 in use (T0.3 pins the minimum).
+- Blocked on human: HA-001 (branch protection), HA-002 (git push access)
 
 ## Milestones
 | Phase | Status | Merged | Tag | Exit review |
@@ -29,7 +29,7 @@ _Last updated: 2026-10-07 by Orchestrator (session 1)_
 ## Tasks
 | ID | Title | Status | Depends | Branch | Commits | ADRs | Verifiers (T/P/S) | Notes |
 |---|---|---|---|---|---|---|---|---|
-| T0.1 | Agent ledger and ADR scaffolding | TODO | – | | | | | |
+| T0.1 | Agent ledger and ADR scaffolding | DONE | – | task/T0.1-ledger | 3db3aea (merge 8ae08a3) | 0001,0002 | T:n/a (scaffolding), P:PASS-WITH-MINORS, S:n/a | Product Verifier findings F-P1–F-P6 applied in the RECORD commit (2026-10-08) |
 | T0.2 | Update AGENTS.md / README | TODO | T0.1 | | | | | |
 | T0.3 | Node/tooling pinning | TODO | T0.1 | | | | | |
 | T0.4 | GitHub Actions CI | TODO | T0.3 | | | | | |
@@ -190,7 +190,7 @@ _Last updated: 2026-10-07 by Orchestrator (session 1)_
 - 2026-10-07 ADR-0002 adopt `MEDICLARITY_BUILD_PLAYBOOK.md` as the authoritative build plan; supersedes the historical Agent 0–5 plan.
 
 ## Coverage baseline (recorded at T0.9)
-- `npm test`: 146 pass (node --test), 0 fail — measured 2026-10-07 on Node 24.13.1.
+- `npm test`: 150 pass / 0 fail (node --test), measured 2026-10-08 on Node 24.13.1. This is the post-T0.1 count: 146 baseline tests + 4 ledger tests added by T0.1. The pre-T0.1 baseline (146) was measured 2026-10-07.
 - Coverage: _to be measured in T0.9_.
 
 ## Session summaries

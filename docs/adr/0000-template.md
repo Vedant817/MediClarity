@@ -29,6 +29,6 @@
 
 <How expensive is it to change course later? Migration steps, data impact.>
 
-## Follow-ups (tasks/tindings created)
+## Follow-ups (tasks/findings created)
 
 <Task IDs or FINDINGS.md entries that this decision creates or affects.>

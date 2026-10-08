@@ -14,6 +14,9 @@ import { fileURLToPath } from "node:url";
 
 const defaultRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
+// Task IDs are only meaningful in the playbook's phase section.
+const PHASE_SECTION_HEADING = "## 8. Phases";
+
 function argValue(name) {
   const argv = process.argv.slice(2);
   const index = argv.indexOf(`--${name}`);
@@ -24,7 +27,7 @@ const playbookPath = argValue("playbook") ?? join(defaultRoot, "MEDICLARITY_BUIL
 const progressPath = argValue("progress") ?? join(defaultRoot, "docs", "agent", "PROGRESS.md");
 
 const headingRe = /\*\*T(\d+\.\d+[a-z]?)(?:\s+[^*\n]+?)?\*\*/g;
-const rowRe = /^\|\s*(T\d+\.\d+)\s*\|/gm;
+const rowRe = /^\|/;
 
 function extractIds(text, regex, groupIsId) {
   const ids = [];
@@ -34,9 +37,31 @@ function extractIds(text, regex, groupIsId) {
   return ids;
 }
 
-const playbookIds = extractIds(readFileSync(playbookPath, "utf8"), headingRe, false);
+// Ledger rows may be written with leading empty cells; the row ID is the first
+// non-empty cell that is exactly a task ID (dependencies in later cells do not
+// count as rows).
+function ledgerRowIds(progressText) {
+  const ids = [];
+  for (const line of progressText.split(/\r?\n/)) {
+    if (!rowRe.test(line)) continue;
+    for (const cell of line.split("|").map((c) => c.trim())) {
+      if (cell === "") continue;
+      if (/^T\d+\.\d+$/.test(cell)) ids.push(cell);
+      break; // only the first non-empty cell can be the row ID
+    }
+  }
+  return ids;
+}
+
+const playbookText = readFileSync(playbookPath, "utf8");
+const sectionStart = playbookText.indexOf(PHASE_SECTION_HEADING);
+if (sectionStart === -1) {
+  console.error(`FAIL: playbook section "${PHASE_SECTION_HEADING}" not found`);
+  process.exit(1);
+}
+const playbookIds = extractIds(playbookText.slice(sectionStart), headingRe, false);
 const progressText = readFileSync(progressPath, "utf8");
-const ledgerIds = extractIds(progressText, rowRe, true);
+const ledgerIds = ledgerRowIds(progressText);
 
 const playbookSet = new Set(playbookIds);
 const ledgerCount = new Map();

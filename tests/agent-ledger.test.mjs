@@ -31,7 +31,7 @@ test("check-ledger: detects a playbook task missing from the ledger", () => {
   try {
     const playbook = join(scratch, "playbook.md");
     const progress = join(scratch, "progress.md");
-    writeFileSync(playbook, "# Playbook\n\n**T0.1 First task**\n**T0.2 Second task**\n");
+    writeFileSync(playbook, "## 8. Phases\n\n**T0.1 First task**\n**T0.2 Second task**\n");
     // Ledger deliberately omits T0.2.
     writeFileSync(progress, "| ID | Title | Status |\n|---|---|---|\n| T0.1 | First task | TODO |\n");
     assert.throws(
@@ -48,7 +48,7 @@ test("check-ledger: detects a duplicate ledger row", () => {
   try {
     const playbook = join(scratch, "playbook.md");
     const progress = join(scratch, "progress.md");
-    writeFileSync(playbook, "**T0.1 Only task**\n");
+    writeFileSync(playbook, "## 8. Phases\n\n**T0.1 Only task**\n");
     writeFileSync(progress, "| T0.1 | Only task | TODO |\n| T0.1 | Only task | TODO |\n");
     assert.throws(
       () => runChecker(playbook, progress),
@@ -64,12 +64,47 @@ test("check-ledger: detects a ledger row with no playbook task", () => {
   try {
     const playbook = join(scratch, "playbook.md");
     const progress = join(scratch, "progress.md");
-    writeFileSync(playbook, "**T0.1 Only task**\n");
+    writeFileSync(playbook, "## 8. Phases\n\n**T0.1 Only task**\n");
     writeFileSync(progress, "| T0.1 | Only task | TODO |\n| T0.99 | Ghost task | TODO |\n");
     assert.throws(
       () => runChecker(playbook, progress),
       (err) => err.status === 1 && /no playbook task/.test(err.stderr),
     );
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+test("check-ledger: row IDs are detected with leading empty cells, dependencies ignored", () => {
+  const scratch = mkdtempSync(join(tmpdir(), "ledger-check-"));
+  try {
+    const playbook = join(scratch, "playbook.md");
+    const progress = join(scratch, "progress.md");
+    writeFileSync(playbook, "## 8. Phases\n\n**T0.1 First task**\n**T0.2 Second task**\n");
+    // Row IDs sit in the second cell; a later cell mentions T0.1 as a dependency.
+    writeFileSync(
+      progress,
+      "| ID | Title | Status | Depends |\n|---|---|---|---|\n|  | T0.1 | First task | TODO | – |\n|  | T0.2 | Second task | TODO | T0.1 |\n",
+    );
+    const stdout = runChecker(playbook, progress);
+    assert.match(stdout, /OK: ledger matches the playbook — 2 tasks/);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+test("check-ledger: bold IDs outside the phase section do not become requirements", () => {
+  const scratch = mkdtempSync(join(tmpdir(), "ledger-check-"));
+  try {
+    const playbook = join(scratch, "playbook.md");
+    const progress = join(scratch, "progress.md");
+    writeFileSync(
+      playbook,
+      "## 1. Rules\n\nSee **T9.9** for the cost model.\n\n## 8. Phases\n\n**T0.1 First task**\n",
+    );
+    writeFileSync(progress, "| T0.1 | First task | TODO |\n");
+    const stdout = runChecker(playbook, progress);
+    assert.match(stdout, /OK: ledger matches the playbook — 1 task/);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
