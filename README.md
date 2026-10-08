@@ -10,46 +10,46 @@ Plan gates match `src/config/product.ts` and `src/lib/entitlements.ts`. Free acc
 
 ### Health record
 
-| Capability | Where | Notes |
-| --- | --- | --- |
-| Upload PDF or photo | `/dashboard/upload` | Cloudinary storage, Mistral OCR, structured lab extraction, summary, meds, education cards |
-| Patient-friendly summary | Report dialog on `/dashboard/reports` | Open-weight LLM via Groq or Ollama; never diagnoses |
-| Structured lab rows | Report dialog, `/dashboard/trends` | Test, value, unit, source reference range, flag, optional LOINC |
-| Lab trends | `/dashboard/trends` | Pro/Lab. Line charts against each test’s own range; abnormal values highlighted |
-| 3D Explain | Report dialog → Visualize tab; also on public share pages | Pro/Lab. Nine illustrated organs, healthy vs affected, red-flag copy, Hindi and simple-language captions. See `ATTRIBUTION.md` |
-| Record chat | `/dashboard/chat` | Answers only from the signed-in user’s reports and labs |
-| Translation + read-aloud | Report dialog | Summaries in English, Hindi, Punjabi, Spanish, Arabic, Portuguese, French. Playback uses the device’s `speechSynthesis` voices |
-| Health dashboard | `/dashboard` | Recent reports, upcoming appointments, latest abnormal labs, medication count, monthly quota |
-| Profile | `/dashboard/profile` | Account snapshot of the same record |
+| Capability               | Where                                                     | Notes                                                                                                                          |
+| ------------------------ | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Upload PDF or photo      | `/dashboard/upload`                                       | Cloudinary storage, Mistral OCR, structured lab extraction, summary, meds, education cards                                     |
+| Patient-friendly summary | Report dialog on `/dashboard/reports`                     | Open-weight LLM via Groq or Ollama; never diagnoses                                                                            |
+| Structured lab rows      | Report dialog, `/dashboard/trends`                        | Test, value, unit, source reference range, flag, optional LOINC                                                                |
+| Lab trends               | `/dashboard/trends`                                       | Pro/Lab. Line charts against each test’s own range; abnormal values highlighted                                                |
+| 3D Explain               | Report dialog → Visualize tab; also on public share pages | Pro/Lab. Nine illustrated organs, healthy vs affected, red-flag copy, Hindi and simple-language captions. See `ATTRIBUTION.md` |
+| Record chat              | `/dashboard/chat`                                         | Answers only from the signed-in user’s reports and labs                                                                        |
+| Translation + read-aloud | Report dialog                                             | Summaries in English, Hindi, Punjabi, Spanish, Arabic, Portuguese, French. Playback uses the device’s `speechSynthesis` voices |
+| Health dashboard         | `/dashboard`                                              | Recent reports, upcoming appointments, latest abnormal labs, medication count, monthly quota                                   |
+| Profile                  | `/dashboard/profile`                                      | Account snapshot of the same record                                                                                            |
 
 ### Care
 
-| Capability | Where | Notes |
-| --- | --- | --- |
-| Voice assistant | `/dashboard/voice` | Talk through the record in 10 Indian languages. Next.js issues a short-lived capability; the Cloudflare Worker runs hybrid STT (Nova-3 for English and Hindi, Whisper otherwise) → Llama → device TTS with barge-in |
-| Medications | `/dashboard/meds` | Pro/Lab. Extracted from reports plus manual entries; OpenFDA label scan for pharmacist-review combination flags |
-| Care direction | `/dashboard/triage` | Pro/Lab. Symptom list → urgency, timeframe, specialist, red flags. Not a diagnosis |
-| Appointments | `/dashboard/appointments` | Real slots from the Provider collection, reminders, attended outcomes on the timeline, AI scheduler chat |
-| Learn | `/dashboard/learn` | Pro/Lab. Short explainers generated from findings in the user’s own reports |
+| Capability      | Where                     | Notes                                                                                                                                                                                                               |
+| --------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Voice assistant | `/dashboard/voice`        | Talk through the record in 10 Indian languages. Next.js issues a short-lived capability; the Cloudflare Worker runs hybrid STT (Nova-3 for English and Hindi, Whisper otherwise) → Llama → device TTS with barge-in |
+| Medications     | `/dashboard/meds`         | Pro/Lab. Extracted from reports plus manual entries; OpenFDA label scan for pharmacist-review combination flags                                                                                                     |
+| Care direction  | `/dashboard/triage`       | Pro/Lab. Symptom list → urgency, timeframe, specialist, red flags. Not a diagnosis                                                                                                                                  |
+| Appointments    | `/dashboard/appointments` | Real slots from the Provider collection, reminders, attended outcomes on the timeline, AI scheduler chat                                                                                                            |
+| Learn           | `/dashboard/learn`        | Pro/Lab. Short explainers generated from findings in the user’s own reports                                                                                                                                         |
 
 ### Share and Lab API
 
-| Capability | Where | Notes |
-| --- | --- | --- |
-| Expiring share links | `/dashboard/reports` → Share | Pro/Lab. Token URL works without login (`/share/[token]`), WhatsApp text, audit log, TTL |
-| Doctor packet PDF | Report dialog | Abnormal labs + summary + questions (jsPDF) |
-| FHIR export | Report dialog | Observation JSON for that report |
-| Lab Structure API | `/dashboard/api-keys`, `POST /api/v1/structure` | Lab plan. `x-api-key`, public `documentUrl` → labs + FHIR + summary. 10 req/min |
-| Lab branding | `/dashboard/lab-brand` | Lab plan. Organization name, logo, accent color on public share pages. Custom domains are not included |
-| Billing | `/pricing`, Settings | Stripe Checkout, customer portal, metered Lab usage |
+| Capability           | Where                                           | Notes                                                                                                  |
+| -------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Expiring share links | `/dashboard/reports` → Share                    | Pro/Lab. Token URL works without login (`/share/[token]`), WhatsApp text, audit log, TTL               |
+| Doctor packet PDF    | Report dialog                                   | Abnormal labs + summary + questions (jsPDF)                                                            |
+| FHIR export          | Report dialog                                   | Observation JSON for that report                                                                       |
+| Lab Structure API    | `/dashboard/api-keys`, `POST /api/v1/structure` | Lab plan. `x-api-key`, public `documentUrl` → labs + FHIR + summary. 10 req/min                        |
+| Lab branding         | `/dashboard/lab-brand`                          | Lab plan. Organization name, logo, accent color on public share pages. Custom domains are not included |
+| Billing              | `/pricing`, Settings                            | Stripe Checkout, customer portal, metered Lab usage                                                    |
 
 ### Account
 
-| Capability | Where | Notes |
-| --- | --- | --- |
-| Settings | `/dashboard/settings` | Voice/summary language, region profile, date format, plan and quota, sign out |
-| Auth | `/login`, `/signup` | Clerk |
-| Legal drafts | `/privacy`, `/terms`, `/contact` | Launch drafts, not certification |
+| Capability   | Where                            | Notes                                                                         |
+| ------------ | -------------------------------- | ----------------------------------------------------------------------------- |
+| Settings     | `/dashboard/settings`            | Voice/summary language, region profile, date format, plan and quota, sign out |
+| Auth         | `/login`, `/signup`              | Clerk                                                                         |
+| Legal drafts | `/privacy`, `/terms`, `/contact` | Launch drafts, not certification                                              |
 
 Marketing pages (`/`, `/pricing`) describe the same catalog. Coming-soon cards (wearables, predictive analytics, e-prescribing, custom telehealth video, emergency response) are **not** implemented. See `AGENTS.md` for the permanent exclusions versus the gated-in-scope rule for future work.
 
@@ -92,20 +92,20 @@ This repo is built by an autonomous Orchestrator agent under `MEDICLARITY_BUILD_
 
 Copy or generate these after clone. Templates that **are** committed show what is required.
 
-| Local file | Create from | Required for |
-| --- | --- | --- |
-| `.env` | `.env.example` | Next.js app |
-| `cloudflare/voice-agent/.dev.vars` | `cloudflare/voice-agent/.dev.vars.example` | Voice worker locally |
-| `cloudflare/voice-agent/worker-configuration.d.ts` | `npm run cf-typegen` in that folder | Worker `typecheck` |
-| `sample-reports/*.pdf` | See `sample-reports/README.md` | Optional click-through fixtures |
-| `ml/data/`, `ml/outputs/` | Your own de-identified JSONL | Optional fine-tune track |
+| Local file                                         | Create from                                | Required for                    |
+| -------------------------------------------------- | ------------------------------------------ | ------------------------------- |
+| `.env`                                             | `.env.example`                             | Next.js app                     |
+| `cloudflare/voice-agent/.dev.vars`                 | `cloudflare/voice-agent/.dev.vars.example` | Voice worker locally            |
+| `cloudflare/voice-agent/worker-configuration.d.ts` | `npm run cf-typegen` in that folder        | Worker `typecheck`              |
+| `sample-reports/*.pdf`                             | See `sample-reports/README.md`             | Optional click-through fixtures |
+| `ml/data/`, `ml/outputs/`                          | Your own de-identified JSONL               | Optional fine-tune track        |
 
 Do not commit `.env`, `.dev.vars`, real patient documents, OCR dumps, Playwright screenshots, or `sample-reports/*.pdf`. Rotate any credential that has ever appeared in Git history; ignoring the file does not invalidate an exposed key.
 
 ## Local setup
 
 1. Copy `.env.example` to `.env` and configure Clerk, MongoDB, Cloudinary, Mistral, and either Groq or Ollama. Set `AUDIT_HASH_SECRET` to a long random value.
-2. Install with `npm install --legacy-peer-deps` while the current LangChain peer range requires it.
+2. Node: use Node 24 (`.nvmrc`). Minimum supported is Node 22.13.1; the `test` script passes `--experimental-strip-types` so the tests' direct `.ts` imports run on both lines. Install with `npm install --legacy-peer-deps` while the current LangChain peer range requires it.
 3. Run `npm run dev`.
 4. Optional appointments: set `ALLOW_DEVELOPMENT_FIXTURES=true` (never in production) and seed providers with `npx tsx scripts/physicians.ts`.
 5. Optional 3D refresh: `node scripts/fetch-anatomy-models.mjs` (meshes are already vendored under `public/models/`).
