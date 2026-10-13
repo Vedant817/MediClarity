@@ -49,7 +49,7 @@ test("pre-commit scans staged secrets with redaction before formatting and gates
   assert.deepEqual(
     h.calls.map(({ args }) => args),
     [
-      ["protect", "--staged", "--redact", "--no-banner"],
+      ["protect", "--staged", "--redact", "--verbose", "--no-banner"],
       ["/installed/lint-staged/cli.js", "--concurrent", "false"],
       ["/installed/npm/npm-cli.js", "run", "typecheck"],
       ["/installed/npm/npm-cli.js", "test"],
