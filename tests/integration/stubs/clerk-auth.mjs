@@ -4,7 +4,7 @@
 // come from the server session and nowhere else (playbook §1 N6), so the test
 // harness controls *what the server believes* rather than what a request claims.
 //
-// tests/integration/loader.mjs redirects `@clerk/nextjs/server` here. Nothing in
+// tests/integration/alias-resolver.mjs redirects `@clerk/nextjs/server` here. Nothing in
 // `src/` may import this stub: src/lib/env.test.mjs asserts that.
 const session = {
   /** When null, `auth()` behaves like an anonymous request. */

@@ -11,15 +11,17 @@
 //     E2E_CLERK_AVAILABLE=1, because CI has no real Clerk credentials. That is
 //     queued as a human action, not silently marked green.
 //
-// The server runs in development mode with the test-only bypass, which the
-// production boot gate refuses (src/lib/env.ts).
+// Every spec needs a Clerk handshake, so all of them skip without credentials.
 import { expect, test } from "@playwright/test";
 
 /** True only where real Clerk credentials are configured for this run. */
-const clerkAvailable = process.env.E2E_CLERK_AVAILABLE === "1";
+const clerkAvailable =
+  Boolean(process.env.E2E_CLERK_AVAILABLE) &&
+  Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
 const needsClerk = "requires real Clerk credentials, queued as a human action (HA-006)";
 
 test.describe("landing page", () => {
+  test.skip(!clerkAvailable, needsClerk);
   test("loads and states that it is not medical advice", async ({ page }) => {
     const response = await page.goto("/");
     expect(response?.status()).toBe(200);
@@ -29,6 +31,7 @@ test.describe("landing page", () => {
     expect(body).toMatch(/not (medical advice|a diagnosis)/i);
   });
 
+  test.skip(!clerkAvailable, needsClerk);
   test("never tells a visitor what condition they have", async ({ page }) => {
     await page.goto("/");
     const body = (await page.textContent("body")) ?? "";
@@ -40,6 +43,7 @@ test.describe("landing page", () => {
     expect(body).not.toMatch(/\b(our|the) (ai|assistant) (diagnoses|prescribes)\b/i);
   });
 
+  test.skip(!clerkAvailable, needsClerk);
   test("makes no invented accuracy or traction claim", async ({ page }) => {
     await page.goto("/");
     const body = (await page.textContent("body")) ?? "";
@@ -50,6 +54,7 @@ test.describe("landing page", () => {
     expect(body).not.toMatch(/\b(trusted by|join)\s+[\d,]+/i);
   });
 
+  test.skip(!clerkAvailable, needsClerk);
   test("has no application console errors on load", async ({ page }) => {
     const errors: string[] = [];
     page.on("console", (message) => {

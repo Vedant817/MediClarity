@@ -79,10 +79,14 @@ jobs:
 
   e2e:
     name: e2e
-    # Browser tests are slow, so they run when the code they exercise changes
-    # and on a nightly schedule rather than on every push.
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'e2e')
+    # Browser tests are slow, so on a pull request they run only when the app
+    # itself changes or when the PR is labelled `e2e`. Pushes to main/phase/**,
+    # the nightly schedule, and manual runs always execute it.
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'e2e')
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-gitleaks

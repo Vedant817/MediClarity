@@ -34,8 +34,6 @@ const ALLOWED = new Set([
   // start; it never reads the ambient configuration of this machine.
   "scripts/agent/verify-boot-gate.mjs",
   "scripts/agent/git-hooks.mjs",
-  // Builds synthetic environments for the e2e server process; it never reads
-  // this machine's application configuration.
   "playwright.config.ts",
   "scripts/agent/hooks-doctor.mjs",
 ]);

@@ -1,6 +1,5 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
-import { serverEnv } from "@/lib/env";
 
 const unprotectedRoute = createRouteMatcher([
   "/",
@@ -62,27 +61,7 @@ const clerkProtected = clerkMiddleware(async (auth, req) => {
   if (!unprotectedRoute(req) && !routeAuthenticatedApi(req)) await auth.protect();
 });
 
-/**
- * T0.9 — the Playwright bypass skips Clerk's middleware entirely.
- *
- * Clerk's middleware performs a live handshake, so an e2e run without real
- * Clerk credentials fails every page with a 400 before any test logic runs.
- * This replacement is selected only when `E2E_TEST_AUTH_BYPASS` is set *and*
- * NODE_ENV is not production: the production boot gate refuses to start with
- * that flag (src/lib/env.ts), so the bypass cannot reach a deployed process.
- *
- * It removes request-level protection, so it must never widen access to real
- * data. It is paired with src/lib/test-auth-bypass.ts, which supplies the only
- * identity the e2e identity can be, and with tests/e2e/bypass-safety.test.mjs,
- * which asserts both properties.
- */
-const e2eBypassActive = serverEnv.E2E_TEST_AUTH_BYPASS && serverEnv.NODE_ENV !== "production";
-
-export default e2eBypassActive
-  ? function middlewareForE2E() {
-      return NextResponse.next();
-    }
-  : clerkProtected;
+export default clerkProtected;
 
 export const config = {
   matcher: [

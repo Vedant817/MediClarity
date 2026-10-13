@@ -1,97 +1,78 @@
-// T0.9 — the test-only sign-in bypass must be impossible in production.
+// T0.9 — regression guard for the property the playbook demands of any test
+// authentication bypass: it must be impossible in production.
 //
-// Playwright needs a signed-in session without real Clerk credentials. That is
-// a dangerous thing to ship, so the properties that make it safe are asserted
-// here rather than trusted: a production process cannot boot with the flag, the
-// resolver throws even if it somehow did, and the bypass supplies identity
-// only — never a tenant filter the route could skip.
+// The first implementation shipped an `E2E_TEST_AUTH_BYPASS` flag that swapped
+// Clerk's middleware for a pass-through. The Technical Verifier showed it was
+// one environment variable from being live on a production build: `next start`
+// with NODE_ENV=development served a production bundle in which dashboard pages
+// went from 404 to 200. Attempts to close that with a build-time marker failed
+// for a mechanical reason: neither Next's `env` config nor a webpack
+// DefinePlugin entry reaches the middleware bundle, which is compiled
+// separately for the edge runtime.
+//
+// So the bypass was removed rather than hardened into something that merely
+// looked safe. These tests pin the consequence: there is no environment variable
+// anywhere in the application that can disable request protection, so the e2e
+// suite needs real Clerk credentials (HA-006) and skips without them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { assertProductionReady, validateServerEnv } from "../../src/lib/env.ts";
-import {
-  E2E_TEST_USER_ID,
-  isTestAuthBypassActive,
-  resolveSessionUserId,
-} from "../../src/lib/test-auth-bypass.ts";
+import { validateServerEnv } from "../../src/lib/env.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const moduleUrl = new URL("../../src/lib/env.ts", import.meta.url).href;
+const read = (...parts) => readFileSync(join(root, ...parts), "utf8");
 
-const PROD = {
-  NODE_ENV: "production",
-  MONGO_URI: "mongodb://127.0.0.1:27017/x",
-  CLERK_SECRET_KEY: "sk_test_" + "a".repeat(32),
-  NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_test_" + "b".repeat(24),
-  AUDIT_HASH_SECRET: "c".repeat(48),
-};
-
-test("the production boot gate refuses the bypass", () => {
-  assert.throws(
-    () => assertProductionReady({ ...PROD, E2E_TEST_AUTH_BYPASS: "true" }),
-    /E2E_TEST_AUTH_BYPASS must never be set in production/,
+test("the middleware always exports Clerk's protection", () => {
+  const middleware = read("src", "middleware.ts");
+  assert.match(middleware, /export default clerkProtected/);
+  assert.match(middleware, /export default clerkMiddleware|const clerkProtected = clerkMiddleware/);
+  // No conditional selection of the middleware may reappear.
+  assert.doesNotMatch(
+    middleware,
+    /export default\s+\w+\s*\?/,
+    "middleware selection must not be conditional",
   );
-  // ...and a complete environment without it still boots, so the check above is
-  // not just failing on something else.
-  assert.doesNotThrow(() => assertProductionReady(PROD));
+  assert.doesNotMatch(
+    middleware,
+    /e2e|E2E|bypass|BYPASS/i,
+    "no test bypass may live in the middleware",
+  );
 });
 
-test("a fresh process with the flag cannot boot in production", () => {
-  const script = `import(${JSON.stringify(moduleUrl)}).then((m) => { m.assertProductionReady(); console.log("BOOT_OK"); }).catch((error) => { console.error("BOOT_FAIL:" + error.message); process.exit(1); });`;
-  const result = spawnSync(process.execPath, ["--experimental-strip-types", "-e", script], {
-    encoding: "utf8",
-    cwd: root,
-    env: { ...process.env, ...PROD, E2E_TEST_AUTH_BYPASS: "true" },
+test("no configuration flag can disable request protection", () => {
+  const env = read("src", "lib", "env.ts");
+  assert.doesNotMatch(env, /E2E_TEST_AUTH_BYPASS/);
+  assert.doesNotMatch(env, /E2E_BYPASS_BUILD/);
+  // A future bypass must not reappear as "just another env var".
+  assert.doesNotMatch(env, /E2E_[A-Z_]*BYPASS/);
+
+  // And the schema has no such key to read.
+  const parsed = validateServerEnv({
+    NODE_ENV: "development",
+    E2E_TEST_AUTH_BYPASS: "true",
+    E2E_BYPASS_BUILD: "true",
   });
-  assert.notEqual(result.status, 0, "a production process must not boot with the bypass set");
-  assert.match(result.stderr, /E2E_TEST_AUTH_BYPASS must never be set in production/);
+  // zod strips unknown keys, so the flag is inert rather than honoured.
+  assert.equal(parsed.ok, true);
+  assert.ok(!("E2E_TEST_AUTH_BYPASS" in parsed.env));
 });
 
-test("the resolver refuses the bypass even when the environment is production", async () => {
-  const before = { bypass: process.env.E2E_TEST_AUTH_BYPASS, nodeEnv: process.env.NODE_ENV };
-  try {
-    process.env.NODE_ENV = "production";
-    process.env.E2E_TEST_AUTH_BYPASS = "true";
-    assert.equal(isTestAuthBypassActive(), false);
-    await assert.rejects(() => resolveSessionUserId(), /must never reach a deployed environment/);
-  } finally {
-    restore(before.bypass, "E2E_TEST_AUTH_BYPASS");
-    restore(before.nodeEnv, "NODE_ENV");
-  }
+test("no route may bypass authentication from configuration", () => {
+  const route = read("src", "app", "api", "reports", "getReports", "route.ts");
+  assert.match(route, /await auth\(\)/, "the route must authorise per request");
+  assert.doesNotMatch(route, /E2E_|NODE_ENV === "test"/);
 });
 
-test("the bypass supplies an identity, not a way to skip the tenant filter", () => {
-  // The resolver returns exactly one fixed identity. Routes still query on it,
-  // so a bypassed request sees that account's data and nobody else's.
-  const source = readFileSync(join(root, "src", "lib", "test-auth-bypass.ts"), "utf8");
-  assert.ok(source.includes("E2E_TEST_USER_ID"), "the identity must be a fixed fixture user");
-  assert.match(
-    E2E_TEST_USER_ID,
-    /^user_e2e_/,
-    "the fixture identity must be recognisably not a real account",
+test("the e2e suite does not claim coverage it cannot run without credentials", () => {
+  const config = read("playwright.config.ts");
+  assert.doesNotMatch(
+    config,
+    /E2E_TEST_AUTH_BYPASS/,
+    "the Playwright config must not enable a bypass; Clerk credentials are required (HA-006)",
   );
+  const spec = read("tests", "e2e", "browser", "smoke.spec.ts");
+  assert.match(spec, /E2E_CLERK_AVAILABLE/);
+  assert.match(spec, /test\.skip/, "tests that need credentials must skip rather than fail");
 });
-
-test("the flag is part of the validated schema, not read raw", () => {
-  assert.equal(validateServerEnv({ NODE_ENV: "test" }).ok, true);
-  assert.equal(validateServerEnv({ NODE_ENV: "test", E2E_TEST_AUTH_BYPASS: "maybe" }).ok, false);
-});
-
-test("no application route uses the bypass outside development", () => {
-  const routes = readFileSync(
-    join(root, "src", "app", "api", "reports", "getReports", "route.ts"),
-    "utf8",
-  );
-  assert.ok(
-    !routes.includes("E2E_TEST_AUTH_BYPASS"),
-    "a route must never reference the bypass flag directly; it goes through resolveSessionUserId",
-  );
-});
-
-function restore(value, key) {
-  if (value === undefined) delete process.env[key];
-  else process.env[key] = value;
-}

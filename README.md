@@ -225,11 +225,12 @@ Live end-to-end acceptance additionally requires real Clerk sessions, a reachabl
 | `npm run coverage`         | Line/branch/function coverage report; no threshold is enforced yet                   | nothing                                              |
 | `npm run deps:check`       | Unused, undeclared, and unresolved dependencies (knip)                               | nothing                                              |
 
-The e2e suite runs the app in development mode with a test-only sign-in bypass
-(`E2E_TEST_AUTH_BYPASS`). That flag is refused by the production boot gate, and
-`src/lib/test-auth-bypass.ts` throws if it is ever active while `NODE_ENV` is
-production, so the bypass cannot reach a deployed environment.
-`tests/e2e/bypass-safety.test.mjs` asserts both properties.
+The e2e suite runs against `next dev` and needs real Clerk credentials. T0.9 originally
+shipped a configuration flag that replaced Clerk middleware with a pass-through;
+the Technical Verifier showed it could be switched on in a production build with
+one environment variable, so it was removed rather than hardened. Every spec
+skips without credentials, and `tests/e2e/bypass-safety.test.mjs` pins the
+absence of any such flag so it cannot come back quietly.
 
 Surfaces that need a live Clerk handshake (pricing, sign-in, upload to result)
 skip themselves unless `E2E_CLERK_AVAILABLE=1` is set, because CI has no real
