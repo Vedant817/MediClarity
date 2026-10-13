@@ -5,10 +5,10 @@ _Last updated: 2026-10-13 by Orchestrator (resume session)_
 ## Current position
 
 - Phase: P0 Bootstrap & Baseline Audit (branch `phase/p0-bootstrap`)
-- Active task: T0.4 local correction accepted by all three verifiers; hosted green/red proof next. T0.5 implemented in sibling worktree, pending independent review and integration.
+- Active task: T0.5 independent review/fixes in sibling worktree. T0.4 correction committed as ab9ff2f and merged as a653e19; hosted proof BLOCKED-HUMAN by GH013 (HA-005).
 - Next 3: T0.5, T0.6, T0.7
-- Open risks: historical credentials require HA-003/004 revocation; branch protection HA-001; hosted corrective CI proof pending; worker production audit has high/critical findings assigned T0.7. Earlier node_modules deletion is historical environment instability, not a current passing-gate claim.
-- Blocked on human: HA-001 (branch protection), HA-003/HA-004 (historical credential revocation). HA-002 push access verified; hosted green/red CI proof pending.
+- Open risks: historical credentials require HA-003/004 revocation; branch protection HA-001; hosted corrective CI proof blocked by GitHub push protection (HA-005); worker production audit has high/critical findings assigned T0.7. Earlier node_modules deletion is historical environment instability, not a current passing-gate claim.
+- Blocked on human: HA-001 (branch protection), HA-003/HA-004 (historical credential revocation). HA-002 credentials verified; actual push rejected by GH013 and requires HA-005 history decision.
 
 ## Milestones
 
