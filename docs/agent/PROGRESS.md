@@ -4,11 +4,12 @@ _Last updated: 2026-10-13 by Orchestrator (resume session)_
 
 ## Current position
 
-- Phase: P0 Bootstrap & Baseline Audit (branch `phase/p0-bootstrap`)
-- Active task: T0.5 independent review/fixes in sibling worktree. T0.4 correction committed as ab9ff2f and merged as a653e19; hosted proof BLOCKED-HUMAN by GH013 (HA-005).
-- Next 3: T0.5, T0.6, T0.7
-- Open risks: historical credentials require HA-003/004 revocation; branch protection HA-001; hosted corrective CI proof blocked by GitHub push protection (HA-005); worker production audit has high/critical findings assigned T0.7. Earlier node_modules deletion is historical environment instability, not a current passing-gate claim.
-- Blocked on human: HA-001 (branch protection), HA-003/HA-004 (historical credential revocation). HA-002 credentials verified; actual push rejected by GH013 and requires HA-005 history decision.
+- Phase: P0 Bootstrap & Baseline Audit (branch `phase/p0-bootstrap`, HEAD 2e1c419)
+- Active task: T0.6 (zod env validation) — next
+- Next 3: T0.6, T0.7, T0.8
+- Open risks: HA-003/HA-004 (real credentials in git history awaiting revocation) and HA-005 (a real push was rejected by GitHub push protection GH013 because an earlier ledger row quoted key fragments; sanitizing unpushed history needs the human's authorization, so the phase branch cannot be pushed yet). Worker production deps carry high/critical audit findings (assigned to T0.7). Hosted CI green/red proof is therefore still pending for T0.4. Sandbox note: this workspace intermittently masks `.git`, which breaks worktree git commands until re-run; it also deleted `node_modules` twice, so gates are run atomically with the commit.
+- Blocked on human: HA-001 (branch protection), HA-003/HA-004 (credential revocation), HA-005 (history-sanitization authorization). HA-002 done.
+- Verifier status: T0.1–T0.3 recorded PASS/PASS-WITH-MINORS; T0.4 IN-REVIEW (local T/P/S round 3 recorded, hosted proof BLOCKED-HUMAN); T0.5 DONE (T PASS-WITH-MINORS, P n/a, System-Design Critic pending its round).
 
 ## Milestones
 
@@ -204,7 +205,7 @@ _Last updated: 2026-10-13 by Orchestrator (resume session)_
 
 ## Coverage baseline (recorded at T0.9)
 
-- `npm test`: 150 pass / 0 fail (node --test), measured 2026-10-08 on Node 24.13.1. This is the post-T0.1 count: 146 baseline tests + 4 ledger tests added by T0.1. The pre-T0.1 baseline (146) was measured 2026-10-07.
+- `npm test`: 165 pass / 0 fail (node --test), measured 2026-10-13 on Node 24.13.1 after T0.5 (161 before the hook/doctor suites were added).
 - Coverage: _to be measured in T0.9_.
 
 ## Session summaries
