@@ -44,3 +44,9 @@ _Append-only. One dated entry per session, ≤15 lines each._
 - Acceptance met: gitleaks detect --log-opts=--all over the full history reports no leaks; the two historical fingerprints stay suppressed and queued as HA-003/HA-004.
 - Commits c49a1f2, 88b8526; merges 4823313 and 63ff6f3.
 - Next: T0.9 (test infrastructure), T0.10 (baseline audit by all verifiers), T0.11 (architecture docs).
+- T0.9 delivered: integration suite (real mongod, mocked Clerk auth, tenant filter proven by mutation), coverage reporting with the baseline recorded, and integration/e2e/coverage CI jobs. The Playwright specs are written and skip cleanly without credentials.
+- T0.9 verifier returned FAIL with a BLOCKER: the e2e sign-in bypass could disable authentication on a production build with one environment variable (dashboard 404 -> 200). Two hardening attempts failed because neither next `env` nor webpack DefinePlugin reaches the middleware bundle. The bypass was REMOVED rather than reshaped; tests/e2e/bypass-safety.test.mjs now pins its absence.
+- Also fixed: a --test glob matching nothing reported 100% coverage and exit 0 (tests/script-globs.test.mjs), a test-*-named security module that ran as a fake test, and several inaccurate comments.
+- Not delivered and recorded: the upload -> result e2e smoke, because ALLOW_DEVELOPMENT_FIXTURES has no consumer in src/ (F4). Browser coverage needs HA-006.
+- Commits bb5928d and 6d60b95; merge 7f15a1a. Gates: 194 unit, 6 integration, coverage 85.39%, build, lint, typecheck, deps:check, prettier all green.
+- Next: T0.10 (baseline audit by all three verifiers), then T0.11 (architecture docs).
