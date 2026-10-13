@@ -1,6 +1,5 @@
 name: Bug report
 description: Something in MediClarity behaves incorrectly or is unavailable
-labels: ["bug"]
 body:
   - type: markdown
     attributes:

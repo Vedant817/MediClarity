@@ -11,13 +11,22 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (...parts) => readFileSync(join(root, ...parts), "utf8");
 
-// Playbook T0.8 lists these; F-P7 is the subset the root .gitignore was missing.
+// The behaviour below is the real gate: every rule is proved with a live
+// `git check-ignore` probe. Asserting the literal spelling of a pattern would
+// reject a strictly better rule (`coverage/` over `/coverage`), so `pattern`
+// here is documentation for a human, not the assertion.
 const REQUIRED_IGNORES = [
   { pattern: ".env*", probe: "server/.env", label: "environment files" },
   {
     pattern: "!.env.example",
     probe: ".env.example",
     label: "the env example stays visible",
+    negated: true,
+  },
+  {
+    pattern: "!.dev.vars.example",
+    probe: "cloudflare/voice-agent/.dev.vars.example",
+    label: "the Worker secrets example stays visible",
     negated: true,
   },
   { pattern: ".dev.vars", probe: "cloudflare/voice-agent/.dev.vars", label: "Worker secrets" },
@@ -33,25 +42,39 @@ const REQUIRED_IGNORES = [
     negated: true,
   },
   {
-    pattern: "eval/private/",
+    pattern: "**/eval/private/",
     probe: "eval/private/golden.json",
     label: "private evaluation material",
   },
+  {
+    pattern: "**/eval/private/",
+    probe: "src/eval/private/x.json",
+    label: "nested private evaluation material",
+  },
   { pattern: "*.pem", probe: "certs/server.pem", label: "keys and certificates" },
-  { pattern: "/coverage", probe: "coverage/lcov.info", label: "coverage output" },
+  { pattern: "*.pem", probe: "a/b/c.pem", label: "nested keys and certificates" },
+  { pattern: "coverage/", probe: "coverage/lcov.info", label: "coverage output" },
+  { pattern: "coverage/", probe: "apps/web/coverage/lcov.info", label: "nested coverage output" },
   { pattern: ".turbo", probe: ".turbo/cache/x", label: "turbo cache" },
-  { pattern: "/mc-wt/", probe: "mc-wt/builder/file", label: "agent worktrees" },
+  { pattern: "mc-wt/", probe: "mc-wt/builder/file", label: "agent worktrees" },
+  { pattern: "mc-wt/", probe: "a/b/mc-wt/x/y", label: "nested agent worktrees" },
   { pattern: "*.safetensors", probe: "models/lab.safetensors", label: "model weights" },
   { pattern: "*.gguf", probe: "models/lab.gguf", label: "quantised model weights" },
+  { pattern: "*.onnx", probe: "models/lab.onnx", label: "ONNX model weights" },
+  {
+    pattern: ".vscode/",
+    probe: "cloudflare/voice-agent/.vscode/settings.json",
+    label: "nested editor settings",
+  },
+  // A legitimate binary fixture must stay committable: an over-broad weight
+  // rule would block it silently, which is its own kind of data loss.
+  {
+    pattern: "no *.bin rule on purpose",
+    probe: "tests/fixtures/tokenizer.bin",
+    label: "binary fixtures stay committable",
+    negated: true,
+  },
 ];
-
-test(".gitignore covers every pattern T0.8 requires", () => {
-  const gitignore = read(".gitignore");
-  const missing = REQUIRED_IGNORES.filter((rule) => !gitignore.includes(rule.pattern)).map(
-    (rule) => `${rule.label} (${rule.pattern})`,
-  );
-  assert.deepEqual(missing, [], `missing .gitignore rules: ${missing.join(", ")}`);
-});
 
 test("the ignore rules actually take effect, and keep the intended exceptions", () => {
   for (const rule of REQUIRED_IGNORES) {
@@ -65,14 +88,22 @@ test("the ignore rules actually take effect, and keep the intended exceptions", 
   }
 });
 
-test("no already-tracked file became ignored", () => {
+test(".gitignore ends with a newline, as .editorconfig requires", () => {
+  const gitignore = readFileSync(join(root, ".gitignore"));
+  assert.equal(gitignore[gitignore.length - 1], 0x0a, ".gitignore is missing its trailing newline");
+});
+
+test("no already-tracked file became ignored", (t) => {
   const result = spawnSync("git", ["ls-files", "-ci", "--exclude-standard"], {
     cwd: root,
     encoding: "utf8",
   });
   if (result.error || result.status !== 0) {
-    // A masked or unreadable .git is an environment condition, not a repo defect.
-    assert.ok(result.error || result.status !== 0);
+    // A masked or unreadable .git is an environment condition, not a repo
+    // defect, but it must never be reported as a passing check either.
+    t.skip(
+      `git unavailable (${result.error?.code ?? `exit ${result.status}`}): tracked-file check not run`,
+    );
     return;
   }
   const tracked = result.stdout.trim();

@@ -1,6 +1,5 @@
 name: Patient-safety concern
 description: A feature, output, or copy may cross a non-negotiable boundary
-labels: ["safety"]
 body:
   - type: markdown
     attributes:
