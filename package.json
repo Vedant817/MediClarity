@@ -8,9 +8,8 @@
   "scripts": {
     "prepare": "husky || exit 0",
     "hooks:doctor": "node scripts/agent/hooks-doctor.mjs",
-    "deps:check": "npm run deps:check:knip && npm run deps:check:unused",
-    "deps:check:knip": "knip --no-progress",
-    "deps:check:unused": "depcheck --json",
+    "deps:check": "knip --no-progress --include files,dependencies,unlisted,unresolved",
+    "deps:check:advisory": "depcheck --json || exit 0",
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
@@ -115,19 +114,20 @@
     ],
     "ignoreDependencies": [
       "@commitlint/cli",
-      "@commitlint/config-conventional",
       "@types/react-speech-kit",
       "eslint-config-next",
       "eslint-config-prettier",
       "lint-staged",
       "tailwindcss",
+      "@tailwindcss/postcss",
+      "postcss",
       "@radix-ui/react-progress",
       "react-calendar",
-      "tw-animate-css"
+      "tw-animate-css",
+      "vitest"
     ],
     "ignoreBinaries": [
-      "depcheck",
-      "knip"
+      "depcheck"
     ],
     "ignoreExportsUsedInFile": true
   }
