@@ -29,3 +29,7 @@ _Append-only. One dated entry per session, ≤15 lines each._
 - Baseline: 152 root tests, root lint/typecheck/build, 30 voice tests/typecheck passed. Root production audit: one low; worker production audit: seven high/one critical, assigned T0.7.
 - T0.5 builder prepared hook runner and tests in an isolated sibling worktree; integration awaits shared hook dependencies.
 - This entry supersedes Session 1's T0.4 DONE claim: local checks are not hosted CI proof. Re-review and hosted acceptance are pending.
+- T0.5 done: husky hooks + lint-staged + commitlint + staged gitleaks, mirrored by the CI gates (1c8a96a, merged 21a3587). Technical Verifier PASS-WITH-MINORS; MAJOR V-1 (worktrees silently ran no hooks) closed with hooks:doctor + 4 tests (20d6439, merged b0c82d5).
+- Incident INC-1: the hook fixture corrupted the main workspace .git/config (core.bare=true); repaired from evidence and the fixture now pins GIT_DIR/GIT_WORK_TREE.
+- Merge commits now need a scope (merge(T0.5): …) because commit-msg runs once hooks are live.
+- Next: T0.6 (zod env validation), T0.7 (dependency hygiene), T0.8 (repo hygiene).
