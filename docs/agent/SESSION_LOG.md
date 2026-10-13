@@ -36,3 +36,7 @@ _Append-only. One dated entry per session, ≤15 lines each._
 - T0.6 done: zod-validated configuration (src/lib/env.ts) with serverEnv/clientEnv, instrumentation boot gate that now exits the process, 13 src files migrated, ESLint rule plus a whole-repo grep test, and a fresh-process boot proof (verify-boot-gate.mjs, 9 cases). Technical Verifier PASS-WITH-MINORS; M-1..M-8 fixed (71141a8).
 - Commits 805c4b9 (feature) and 71141a8 (verifier fixes), merge f722cd7.
 - Next: T0.7 (dependency hygiene), T0.8 (repo hygiene), T0.9 (test infrastructure).
+- T0.7 done: removed 7 unused packages, declared 3 hoisted type-only deps explicitly, added an enforceable knip gate (deps:check exits 0), and upgraded the voice worker off the vulnerable MCP SDK (agents 0.28.0 / @cloudflare/voice 0.5.0) — worker audit 7 high + 1 critical down to 1 high, accepted as an exception in ADR-0008.
+- Commits 1919a89, 57dcd70, 8705ece; merges 41a5028 and 2271218.
+- Technical Verifier PASS-WITH-MINORS. V-DEP-01 (bundle attribution) corrected in ADR-0007; V-DEP-02 (uuid / react-toastify consolidation) recorded as a deferred product decision; V-DEP-03 dead components recorded for cleanup.
+- Next: T0.8 (repo hygiene), T0.9 (test infrastructure), T0.10 (baseline audit tasks).
