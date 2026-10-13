@@ -8,13 +8,15 @@
 !.yarn/releases
 !.yarn/versions
 
-# Build output
-/coverage
-/playwright-report/
-/test-results/
-/blob-report/
-/.next/
-/out/
+# Build output.
+# These are unanchored on purpose: a future workspace package (apps/web/coverage,
+# src/coverage) must be covered too, not just the repository root.
+coverage/
+playwright-report/
+test-results/
+blob-report/
+.next/
+out/
 .build/
 .turbo/
 
@@ -39,14 +41,16 @@ yarn-error.log*
 
 # Secrets and environment
 # Copy from .env.example (and cloudflare/voice-agent/.dev.vars.example).
-# Never commit a real value: the staged scan in .husky/pre-commit and the
-# `secrets` CI job both block it.
+# Never commit a real value: CI's `secrets` job always blocks it, and the
+# staged pre-commit scan blocks it too unless gitleaks is missing locally
+# (ADR-0006), in which case the hook warns loudly and continues.
 .env*
 !.env.example
 .dev.vars
 !.dev.vars.example
 # Private evaluation material (real patient reports, graded transcripts, keys).
-eval/private/
+# `**/` so the rule also covers a future nested eval directory.
+**/eval/private/
 
 # Vercel
 .vercel
@@ -55,9 +59,9 @@ eval/private/
 *.tsbuildinfo
 next-env.d.ts
 
-# Editors / IDEs (workspace settings stay local)
-/.vscode/
-/.idea/
+# Editors / IDEs (workspace settings stay local, at any depth)
+.vscode/
+.idea/
 
 # Local scratch, screenshots, and uploaded fixtures
 /temp
@@ -68,14 +72,16 @@ next-env.d.ts
 /sample-reports/*
 !/sample-reports/README.md
 
-# Local model weights: large binaries, never reviewable in a diff
+# Local model weights: large binaries, never reviewable in a diff.
+# Deliberately not `*.bin`: a tokenizer or test-weight fixture is a legitimate
+# thing to commit, and an over-broad rule would block it silently.
 *.safetensors
 *.gguf
 *.onnx
-*.bin
 
-# Agent worktrees and throwaway clones (one branch per task, built elsewhere)
-/mc-wt/
+# Agent worktrees and throwaway clones (one branch per task, built elsewhere).
+# Unanchored so a worktree directory at any depth is covered.
+mc-wt/
 
 # Local Python artifacts for the optional fine-tune track
 __pycache__/

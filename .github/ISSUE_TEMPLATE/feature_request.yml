@@ -1,6 +1,5 @@
 name: Feature request
 description: Propose a capability for MediClarity, which explains documents and tracks values
-labels: ["enhancement"]
 body:
   - type: markdown
     attributes:

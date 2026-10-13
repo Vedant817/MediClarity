@@ -24,7 +24,7 @@ Maintained by the Orchestrator. These four files are the working state of the bu
 
 ## Architecture and clinical documentation
 
-Created by the T0.10 baseline audit and T0.11 architecture baseline.
+To be created by the T0.10 baseline audit and the T0.11 architecture baseline. Listed here so a reader knows they are coming, not so they are treated as existing.
 
 | Document                       | What it is                                                                                                   | Status          |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------ | --------------- |
