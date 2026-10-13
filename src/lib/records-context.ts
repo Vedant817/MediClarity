@@ -62,7 +62,10 @@ export function buildRecordContext(input: RecordContextInput): string {
   if (past.length > 0) {
     sections.push(
       `PAST REPORTS (newest first, summaries):\n${past
-        .map((report, index) => `[Past report ${index + 1} · ${report.date}]\n${clip(report.summary, 2500)}`)
+        .map(
+          (report, index) =>
+            `[Past report ${index + 1} · ${report.date}]\n${clip(report.summary, 2500)}`,
+        )
         .join("\n\n")}`,
     );
   }

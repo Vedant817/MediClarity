@@ -9,7 +9,10 @@ export async function GET(request: NextRequest) {
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const entitlements = await getEntitlements(userId);
   if (!entitlements.trends) {
-    return NextResponse.json({ error: "Lab trends require Pro", upgradeUrl: "/pricing" }, { status: 402 });
+    return NextResponse.json(
+      { error: "Lab trends require Pro", upgradeUrl: "/pricing" },
+      { status: 402 },
+    );
   }
 
   try {
@@ -17,7 +20,9 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const canonicalName = searchParams.get("test")?.trim();
     const requestedLimit = Number(searchParams.get("limit") ?? 500);
-    const limit = Number.isFinite(requestedLimit) ? Math.min(Math.max(Math.trunc(requestedLimit), 1), 500) : 500;
+    const limit = Number.isFinite(requestedLimit)
+      ? Math.min(Math.max(Math.trunc(requestedLimit), 1), 500)
+      : 500;
     const query = canonicalName ? { userId, canonicalName } : { userId };
     const documents = await LabResult.find(query).sort({ date: -1 }).limit(limit).lean();
 

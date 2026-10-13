@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
-import {
-  extractRepairJson,
-  recoverReportPrecautionRequest,
-} from "../src/transcript-repair";
+import { extractRepairJson, recoverReportPrecautionRequest } from "../src/transcript-repair";
 
 describe("spoken transcript repair", () => {
   it("recovers a garbled last-reports-and-precautions request", () => {
-    const heard = "Three to five or four motrophs. And 10, five, last three or four reports. If nine women tell me the precautions in which I should take?";
+    const heard =
+      "Three to five or four motrophs. And 10, five, last three or four reports. If nine women tell me the precautions in which I should take?";
     expect(recoverReportPrecautionRequest(heard)).toBe(
       "Based on my last three or four reports, what precautions should I take?",
     );

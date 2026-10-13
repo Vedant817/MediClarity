@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { confirmationFor, greetingFor, isVoiceLocale, repeatFor, whisperLanguage } from "../src/languages";
+import {
+  confirmationFor,
+  greetingFor,
+  isVoiceLocale,
+  repeatFor,
+  whisperLanguage,
+} from "../src/languages";
 import {
   cleanVoiceTranscript,
   isHallucinatedLabDump,
@@ -67,11 +73,13 @@ async function openNovaSession(
     "medical prompt",
     keyterms,
   ).createSession({ onUtterance: uttered });
-  await vi.waitFor(() => expect(run).toHaveBeenCalledWith(
-    "@cf/deepgram/nova-3",
-    expect.objectContaining({ encoding: "linear16", language: novaLanguage(locale) }),
-    expect.objectContaining({ websocket: true }),
-  ));
+  await vi.waitFor(() =>
+    expect(run).toHaveBeenCalledWith(
+      "@cf/deepgram/nova-3",
+      expect.objectContaining({ encoding: "linear16", language: novaLanguage(locale) }),
+      expect.objectContaining({ websocket: true }),
+    ),
+  );
   return { session, uttered, socket };
 }
 
@@ -140,17 +148,23 @@ describe("multilingual speech safety", () => {
   it("boosts report and precaution phrases without feeding lab units into Whisper", () => {
     const context: PatientContext = {
       preferences: { locale: "en-IN" },
-      recentReports: [{ sourceLab: "City Lab", summary: "private summary must not enter speech recognition" }],
+      recentReports: [
+        { sourceLab: "City Lab", summary: "private summary must not enter speech recognition" },
+      ],
       recentLabs: [{ test: "Glycated Hemoglobin (HbA1c)", value: 6.1, unit: "%" }],
       activeMedications: [{ name: "Metformin XR", dose: "500 mg" }],
       medicationHistory: [],
-      upcomingAppointments: [{ date: "2026-09-20", providerName: "Dr. Rao", specialty: "Endocrinology" }],
+      upcomingAppointments: [
+        { date: "2026-09-20", providerName: "Dr. Rao", specialty: "Endocrinology" },
+      ],
       appointmentHistory: [],
       recordCounts: { reportCount: 1, labCount: 1, medicationCount: 1, appointmentCount: 1 },
     };
     const prompt = buildMedicalTranscriptionPrompt("en-IN", context);
     const keyterms = buildMedicalKeyterms(context);
-    expect(prompt).toBe("Indian English medical conversation. Preserve exact test names, medicine names, numbers, and units.");
+    expect(prompt).toBe(
+      "Indian English medical conversation. Preserve exact test names, medicine names, numbers, and units.",
+    );
     expect(prompt).not.toContain("private summary");
     expect(keyterms).toContain("precautions");
     expect(keyterms).toContain("recent reports");
@@ -166,17 +180,25 @@ describe("multilingual speech safety", () => {
 
   it("rejects lab-name hallucinations and prefers a real report/precaution request", () => {
     const dump = "MNG, MCH, pg, MCV, MCH, NG, MCH, pg, MCV, FG, MCH, mL, tru, T3, T4, T0.";
-    const salad = "So I can move my using to give you the tools and degree amount of precaution that you take.";
+    const salad =
+      "So I can move my using to give you the tools and degree amount of precaution that you take.";
     const intended = "Based on my recent three or four reports, what precautions should I take?";
     expect(isHallucinatedLabDump(dump)).toBe(true);
     expect(cleanVoiceTranscript(dump)).toBeNull();
     expect(spokenRequestScore(dump)).toBe(0);
     expect(spokenRequestScore(salad)).toBe(0);
     expect(spokenRequestScore(intended)).toBeGreaterThanOrEqual(6);
-    const close = "Can you remove the most three, four latest reports and give those precautions, use of shifting?";
-    expect(resolveNovaTranscript({ transcript: "", confidence: 0.066 })).toBe(voiceRepeatTranscript());
-    expect(resolveNovaTranscript({ transcript: salad, confidence: 0.405 })).toBe(voiceRepeatTranscript());
-    expect(resolveNovaTranscript({ transcript: salad, confidence: 0.405 }, intended)).toBe(intended);
+    const close =
+      "Can you remove the most three, four latest reports and give those precautions, use of shifting?";
+    expect(resolveNovaTranscript({ transcript: "", confidence: 0.066 })).toBe(
+      voiceRepeatTranscript(),
+    );
+    expect(resolveNovaTranscript({ transcript: salad, confidence: 0.405 })).toBe(
+      voiceRepeatTranscript(),
+    );
+    expect(resolveNovaTranscript({ transcript: salad, confidence: 0.405 }, intended)).toBe(
+      intended,
+    );
     expect(resolveNovaTranscript({ transcript: intended, confidence: 0.94 })).toBe(intended);
     expect(resolveNovaTranscript({ transcript: close, confidence: 0.61 })).toBe(close);
     expect(parseVoiceRepeat(voiceRepeatTranscript())).toBe(true);
@@ -185,7 +207,10 @@ describe("multilingual speech safety", () => {
 
   it("uses Indian English and patient-specific medical keyterms", async () => {
     const run = vi.fn();
-    const { session, uttered, socket } = await openNovaSession(run, "en-IN", ["HbA1c", "Metformin XR"]);
+    const { session, uttered, socket } = await openNovaSession(run, "en-IN", [
+      "HbA1c",
+      "Metformin XR",
+    ]);
     speakInto(session);
     socket.emit(novaResult("What was my HbA1c?", 0.94));
     await vi.waitFor(() => expect(uttered).toHaveBeenCalledWith("What was my HbA1c?"));
@@ -198,14 +223,19 @@ describe("multilingual speech safety", () => {
   });
 
   it("does not confirm a low-confidence word salad when Whisper also fails", async () => {
-    const salad = "So I can move my using to give you the tools and degree amount of precaution that you take.";
+    const salad =
+      "So I can move my using to give you the tools and degree amount of precaution that you take.";
     const run = vi.fn();
     const { session, uttered, socket } = await openNovaSession(run);
-    run.mockResolvedValueOnce({ text: "MNG, MCH, pg, MCV, MCH, NG, MCH, pg, MCV, FG, MCH, mL, tru, T3, T4, T0." });
+    run.mockResolvedValueOnce({
+      text: "MNG, MCH, pg, MCV, MCH, NG, MCH, pg, MCV, FG, MCH, mL, tru, T3, T4, T0.",
+    });
     speakInto(session);
     socket.emit({ type: "SpeechStarted" });
     socket.emit(novaResult(salad, 0.405));
-    await vi.waitFor(() => expect(uttered).toHaveBeenCalledWith(voiceRepeatTranscript()), { timeout: 1_500 });
+    await vi.waitFor(() => expect(uttered).toHaveBeenCalledWith(voiceRepeatTranscript()), {
+      timeout: 1_500,
+    });
     expect(run.mock.calls.map(([model]) => model)).toEqual([
       "@cf/deepgram/nova-3",
       "@cf/openai/whisper-large-v3-turbo",
@@ -214,16 +244,23 @@ describe("multilingual speech safety", () => {
   });
 
   it("uses a clearer Whisper transcript instead of confirming a weak Nova guess", async () => {
-    const salad = "So I can move my using to give you the tools and degree amount of precaution that you take.";
+    const salad =
+      "So I can move my using to give you the tools and degree amount of precaution that you take.";
     const run = vi.fn();
     const { session, uttered, socket } = await openNovaSession(run);
-    run.mockResolvedValueOnce({ text: "Based on my recent three or four reports, what precautions should I take?" });
+    run.mockResolvedValueOnce({
+      text: "Based on my recent three or four reports, what precautions should I take?",
+    });
     speakInto(session);
     socket.emit({ type: "SpeechStarted" });
     socket.emit(novaResult(salad, 0.405));
-    await vi.waitFor(() => expect(uttered).toHaveBeenCalledWith(
-      "Based on my recent three or four reports, what precautions should I take?",
-    ), { timeout: 1_500 });
+    await vi.waitFor(
+      () =>
+        expect(uttered).toHaveBeenCalledWith(
+          "Based on my recent three or four reports, what precautions should I take?",
+        ),
+      { timeout: 1_500 },
+    );
     session.close();
   });
 
@@ -253,7 +290,10 @@ describe("multilingual speech safety", () => {
     for (const locale of ["pa-IN", "bn-IN", "ml-IN"] as const) {
       const run = vi.fn().mockResolvedValue({ text: "latest results" });
       const uttered = vi.fn();
-      const session = new WorkersAIHybridTranscriber({ run } as unknown as Ai, locale).createSession({
+      const session = new WorkersAIHybridTranscriber(
+        { run } as unknown as Ai,
+        locale,
+      ).createSession({
         onUtterance: uttered,
       });
       await speakWhisper(session, uttered);
@@ -264,9 +304,11 @@ describe("multilingual speech safety", () => {
   it("keeps a natural pause inside one medical utterance", async () => {
     const run = vi.fn().mockResolvedValue({ text: "What was my hemoglobin level yesterday?" });
     const uttered = vi.fn();
-    const session = new WorkersAIHybridTranscriber({ run } as unknown as Ai, "pa-IN").createSession({
-      onUtterance: uttered,
-    });
+    const session = new WorkersAIHybridTranscriber({ run } as unknown as Ai, "pa-IN").createSession(
+      {
+        onUtterance: uttered,
+      },
+    );
     session.feed(new Int16Array(3_200).fill(12_000).buffer);
     session.feed(new Int16Array(11_200).buffer);
     await new Promise((resolve) => setTimeout(resolve, 30));
@@ -281,12 +323,16 @@ describe("multilingual speech safety", () => {
   it("recognizes quiet speech without treating room silence as speech", async () => {
     const run = vi.fn().mockResolvedValue({ text: "what is my vitamin D" });
     const uttered = vi.fn();
-    const session = new WorkersAIHybridTranscriber({ run } as unknown as Ai, "pa-IN").createSession({
-      onUtterance: uttered,
-    });
+    const session = new WorkersAIHybridTranscriber({ run } as unknown as Ai, "pa-IN").createSession(
+      {
+        onUtterance: uttered,
+      },
+    );
     session.feed(new Int16Array(3_200).fill(800).buffer);
     session.feed(new Int16Array(16_000).buffer);
-    await vi.waitFor(() => expect(uttered).toHaveBeenCalledWith("what is my vitamin D"), { timeout: 500 });
+    await vi.waitFor(() => expect(uttered).toHaveBeenCalledWith("what is my vitamin D"), {
+      timeout: 500,
+    });
     expect(run).toHaveBeenCalledOnce();
     session.close();
   });
@@ -294,7 +340,11 @@ describe("multilingual speech safety", () => {
   it("drops noise-only transcripts but preserves short patient answers", () => {
     expect(cleanVoiceTranscript("[background noise]")).toBeNull();
     expect(cleanVoiceTranscript(" um... ")).toBeNull();
-    expect(cleanVoiceTranscript("MNG, MCH, pg, MCV, MCH, NG, MCH, pg, MCV, FG, MCH, mL, tru, T3, T4, T0.")).toBeNull();
+    expect(
+      cleanVoiceTranscript(
+        "MNG, MCH, pg, MCV, MCH, NG, MCH, pg, MCV, FG, MCH, mL, tru, T3, T4, T0.",
+      ),
+    ).toBeNull();
     expect(cleanVoiceTranscript("no")).toBe("no");
     expect(cleanVoiceTranscript("हाँ")).toBe("हाँ");
   });
@@ -313,19 +363,24 @@ describe("multilingual speech safety", () => {
     });
     session.feed(new Int16Array(3_200).fill(12_000).buffer);
     session.feed(new Int16Array(16_000).buffer);
-    await vi.waitFor(() => expect(uttered).toHaveBeenCalledWith(voiceRepeatTranscript()), { timeout: 2_000 });
+    await vi.waitFor(() => expect(uttered).toHaveBeenCalledWith(voiceRepeatTranscript()), {
+      timeout: 2_000,
+    });
     expect(fatal).not.toHaveBeenCalled();
     session.close();
   });
 
   it("falls back to Whisper after a Nova provider failure", async () => {
     const uttered = vi.fn();
-    const run = vi.fn()
+    const run = vi
+      .fn()
       .mockRejectedValueOnce(new Error("remote binding is not ready"))
       .mockResolvedValueOnce({ text: "What are my latest results?" });
-    const session = new WorkersAIHybridTranscriber({ run } as unknown as Ai, "en-IN").createSession({
-      onUtterance: uttered,
-    });
+    const session = new WorkersAIHybridTranscriber({ run } as unknown as Ai, "en-IN").createSession(
+      {
+        onUtterance: uttered,
+      },
+    );
     session.feed(new Int16Array(3_200).fill(12_000).buffer);
     session.feed(new Int16Array(16_000).buffer);
     await vi.waitFor(() => expect(uttered).toHaveBeenCalledWith("What are my latest results?"), {

@@ -17,7 +17,9 @@ Report content:
 `;
 
 export async function summarizeReport(text: string): Promise<string> {
-  const message = await invokeWithRetry(() => getLLM("summary").invoke(patientFriendlyPrompt(text)));
+  const message = await invokeWithRetry(() =>
+    getLLM("summary").invoke(patientFriendlyPrompt(text)),
+  );
   const summary = llmMessageText(message).trim();
   if (!summary) throw new Error("The model returned an empty summary");
   return summary;

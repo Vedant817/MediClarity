@@ -31,16 +31,17 @@ export async function POST(req: Request) {
         },
         $setOnInsert: { userId, kind: conversationKind, sessionId, messages: [] },
       },
-      { new: true, upsert: true, setDefaultsOnInsert: true }
+      { new: true, upsert: true, setDefaultsOnInsert: true },
     );
 
     // The report context is persisted with the Clerk-owned conversation so
     // records chat remains restart-safe without a second data processor.
-    const dataStatus = typeof summary === "string" && summary.trim()
-      ? "context_saved"
-      : typeof ocr === "string" && ocr.trim()
+    const dataStatus =
+      typeof summary === "string" && summary.trim()
         ? "context_saved"
-        : "no_data";
+        : typeof ocr === "string" && ocr.trim()
+          ? "context_saved"
+          : "no_data";
 
     return NextResponse.json({
       status: "Session initialized",

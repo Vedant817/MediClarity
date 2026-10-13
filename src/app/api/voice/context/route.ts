@@ -10,10 +10,12 @@ import {
 
 export const runtime = "nodejs";
 
-const requestSchema = z.object({
-  sessionId: z.string().uuid(),
-  capabilityToken: z.string().min(64).max(4096),
-}).strict();
+const requestSchema = z
+  .object({
+    sessionId: z.string().uuid(),
+    capabilityToken: z.string().min(64).max(4096),
+  })
+  .strict();
 
 export async function POST(request: NextRequest) {
   const rawBody = await request.text();
@@ -56,7 +58,7 @@ export async function POST(request: NextRequest) {
 
   try {
     await connectDB();
-    if (!await consumeVoiceServiceNonce(nonce)) {
+    if (!(await consumeVoiceServiceNonce(nonce))) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
     const patientContext = await getPatientVoiceContext(capability.sub, capability.locale);

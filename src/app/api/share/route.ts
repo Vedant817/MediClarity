@@ -1,3 +1,4 @@
+import { clientEnv } from "../../../lib/env.ts";
 import { auth } from "@clerk/nextjs/server";
 import { z } from "zod";
 import connectDB from "@/lib/db";
@@ -24,11 +25,16 @@ export async function POST(request: Request) {
 
   const entitlements = await getEntitlements(userId);
   if (!entitlements.share) {
-    return Response.json({ error: "Sharing requires Pro", upgradeUrl: "/pricing" }, { status: 402 });
+    return Response.json(
+      { error: "Sharing requires Pro", upgradeUrl: "/pricing" },
+      { status: 402 },
+    );
   }
 
   await connectDB();
-  const report = await Report.findOne({ _id: parsed.data.reportId, userId }).select({ _id: 1 }).lean();
+  const report = await Report.findOne({ _id: parsed.data.reportId, userId })
+    .select({ _id: 1 })
+    .lean();
   if (!report) return Response.json({ error: "Report not found" }, { status: 404 });
 
   const { token, tokenHash } = createShareToken();
@@ -73,10 +79,13 @@ export async function POST(request: Request) {
       }
     }
   } catch (error) {
-    console.error("Share visualization snapshot failed", error instanceof Error ? error.message : error);
+    console.error(
+      "Share visualization snapshot failed",
+      error instanceof Error ? error.message : error,
+    );
   }
 
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
+  const baseUrl = clientEnv.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
   return Response.json({ url: `${baseUrl}/share/${token}`, expiresAt });
 }
 
@@ -93,6 +102,11 @@ export async function DELETE(request: Request) {
     { new: true },
   );
   if (!share) return Response.json({ error: "Share not found" }, { status: 404 });
-  await writeAuditLog({ actorId: userId, action: "revoke", resourceId: shareId, resourceType: "share" });
+  await writeAuditLog({
+    actorId: userId,
+    action: "revoke",
+    resourceId: shareId,
+    resourceType: "share",
+  });
   return Response.json({ revoked: true });
 }

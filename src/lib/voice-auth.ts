@@ -1,9 +1,5 @@
-import {
-  createHash,
-  createHmac,
-  randomUUID,
-  timingSafeEqual,
-} from "node:crypto";
+import { serverEnv } from "./env.ts";
+import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import mongoose from "mongoose";
 import { isVoiceLocale, type VoiceLocale } from "../config/voice-languages.ts";
 
@@ -23,7 +19,7 @@ export interface VoiceCapabilityClaims {
 }
 
 function requiredSecret(name: "VOICE_CAPABILITY_SECRET" | "VOICE_SERVICE_SECRET") {
-  const value = process.env[name];
+  const value = serverEnv[name];
   if (!value || Buffer.byteLength(value, "utf8") < MIN_SECRET_BYTES) {
     throw new Error(`${name} must be configured with at least ${MIN_SECRET_BYTES} bytes`);
   }
@@ -31,7 +27,7 @@ function requiredSecret(name: "VOICE_CAPABILITY_SECRET" | "VOICE_SERVICE_SECRET"
 }
 
 export function getVoiceWorkerUrl() {
-  const raw = process.env.CLOUDFLARE_VOICE_WORKER_URL;
+  const raw = serverEnv.CLOUDFLARE_VOICE_WORKER_URL;
   if (!raw) throw new Error("CLOUDFLARE_VOICE_WORKER_URL is not configured");
 
   let url: URL;
@@ -41,13 +37,16 @@ export function getVoiceWorkerUrl() {
     throw new Error("CLOUDFLARE_VOICE_WORKER_URL must be a valid URL");
   }
 
-  const localDevelopment = process.env.NODE_ENV !== "production"
-    && (url.hostname === "localhost" || url.hostname === "127.0.0.1");
+  const localDevelopment =
+    serverEnv.NODE_ENV !== "production" &&
+    (url.hostname === "localhost" || url.hostname === "127.0.0.1");
   if (url.protocol !== "https:" && !(localDevelopment && url.protocol === "http:")) {
     throw new Error("CLOUDFLARE_VOICE_WORKER_URL must use HTTPS");
   }
   if (url.username || url.password || url.hash || url.search || url.pathname !== "/") {
-    throw new Error("CLOUDFLARE_VOICE_WORKER_URL must be an origin without credentials, query, path, or fragment");
+    throw new Error(
+      "CLOUDFLARE_VOICE_WORKER_URL must be an origin without credentials, query, path, or fragment",
+    );
   }
   return url.toString();
 }
@@ -88,7 +87,10 @@ export function createVoiceCapability(
   return { token: `${header}.${payload}.${signature}`, claims };
 }
 
-export function verifyVoiceCapability(token: string, now = new Date()): VoiceCapabilityClaims | null {
+export function verifyVoiceCapability(
+  token: string,
+  now = new Date(),
+): VoiceCapabilityClaims | null {
   const parts = token.split(".");
   if (parts.length !== 3) return null;
   const [header, payload, suppliedSignature] = parts;
@@ -99,58 +101,88 @@ export function verifyVoiceCapability(token: string, now = new Date()): VoiceCap
 
   try {
     const parsedHeader = JSON.parse(Buffer.from(header, "base64url").toString("utf8")) as unknown;
-    const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as Partial<VoiceCapabilityClaims>;
+    const claims = JSON.parse(
+      Buffer.from(payload, "base64url").toString("utf8"),
+    ) as Partial<VoiceCapabilityClaims>;
     const nowSeconds = Math.floor(now.getTime() / 1000);
     if (
-      typeof parsedHeader !== "object" || parsedHeader === null
-      || (parsedHeader as { alg?: unknown }).alg !== "HS256"
-      || (parsedHeader as { typ?: unknown }).typ !== "JWT"
-      || typeof claims.sub !== "string" || !claims.sub
-      || typeof claims.sid !== "string" || !claims.sid
-      || claims.aud !== CAPABILITY_AUDIENCE
-      || typeof claims.iat !== "number" || claims.iat > nowSeconds + SERVICE_CLOCK_SKEW_SECONDS
-      || typeof claims.exp !== "number" || claims.exp <= nowSeconds
-      || claims.exp - claims.iat !== CAPABILITY_TTL_SECONDS
-      || typeof claims.jti !== "string" || !claims.jti
-      || !isVoiceLocale(claims.locale)
-    ) return null;
+      typeof parsedHeader !== "object" ||
+      parsedHeader === null ||
+      (parsedHeader as { alg?: unknown }).alg !== "HS256" ||
+      (parsedHeader as { typ?: unknown }).typ !== "JWT" ||
+      typeof claims.sub !== "string" ||
+      !claims.sub ||
+      typeof claims.sid !== "string" ||
+      !claims.sid ||
+      claims.aud !== CAPABILITY_AUDIENCE ||
+      typeof claims.iat !== "number" ||
+      claims.iat > nowSeconds + SERVICE_CLOCK_SKEW_SECONDS ||
+      typeof claims.exp !== "number" ||
+      claims.exp <= nowSeconds ||
+      claims.exp - claims.iat !== CAPABILITY_TTL_SECONDS ||
+      typeof claims.jti !== "string" ||
+      !claims.jti ||
+      !isVoiceLocale(claims.locale)
+    )
+      return null;
     return claims as VoiceCapabilityClaims;
   } catch {
     return null;
   }
 }
 
-export function voiceServiceSignature(method: string, pathname: string, timestamp: string, nonce: string, body: string) {
+export function voiceServiceSignature(
+  method: string,
+  pathname: string,
+  timestamp: string,
+  nonce: string,
+  body: string,
+) {
   const bodyHash = createHash("sha256").update(body, "utf8").digest("hex");
   return createHmac("sha256", requiredSecret("VOICE_SERVICE_SECRET"))
     .update(`${method.toUpperCase()}\n${pathname}\n${timestamp}\n${nonce}\n${bodyHash}`)
     .digest("hex");
 }
 
-export function verifyVoiceServiceRequest(input: {
-  method: string;
-  pathname: string;
-  timestamp: string | null;
-  nonce: string | null;
-  signature: string | null;
-  body: string;
-}, now = new Date()) {
+export function verifyVoiceServiceRequest(
+  input: {
+    method: string;
+    pathname: string;
+    timestamp: string | null;
+    nonce: string | null;
+    signature: string | null;
+    body: string;
+  },
+  now = new Date(),
+) {
   const { timestamp, nonce, signature } = input;
   if (!timestamp || !nonce || !signature) return false;
-  if (!/^\d{10}$/.test(timestamp) || !/^[A-Za-z0-9_-]{16,128}$/.test(nonce) || !/^[a-f0-9]{64}$/.test(signature)) {
+  if (
+    !/^\d{10}$/.test(timestamp) ||
+    !/^[A-Za-z0-9_-]{16,128}$/.test(nonce) ||
+    !/^[a-f0-9]{64}$/.test(signature)
+  ) {
     return false;
   }
   const requestSeconds = Number(timestamp);
   const nowSeconds = Math.floor(now.getTime() / 1000);
   if (Math.abs(nowSeconds - requestSeconds) > SERVICE_CLOCK_SKEW_SECONDS) return false;
-  const expected = voiceServiceSignature(input.method, input.pathname, timestamp, nonce, input.body);
+  const expected = voiceServiceSignature(
+    input.method,
+    input.pathname,
+    timestamp,
+    nonce,
+    input.body,
+  );
   return equalText(signature, expected);
 }
 
 let nonceIndexReady = false;
 
 export async function consumeVoiceServiceNonce(nonce: string, now = new Date()) {
-  const collection = mongoose.connection.collection<{ _id: string; expiresAt: Date }>("voice_request_nonces");
+  const collection = mongoose.connection.collection<{ _id: string; expiresAt: Date }>(
+    "voice_request_nonces",
+  );
   if (!nonceIndexReady) {
     await collection.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
     nonceIndexReady = true;

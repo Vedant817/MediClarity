@@ -7,8 +7,22 @@ test("uses cached owner suggestions when present", () => {
     {
       summary: "unrelated text",
       visualizations: [
-        { organId: "kidney", subRegion: "cortex", relatedTo: "kidney health", confidence: 0.9, evidence: ["Lab: Creatinine (high)"], laterality: "unknown" },
-        { organId: "pancreatic-fluke", subRegion: null, relatedTo: null, confidence: 0.9, evidence: ["x"], laterality: "unknown" },
+        {
+          organId: "kidney",
+          subRegion: "cortex",
+          relatedTo: "kidney health",
+          confidence: 0.9,
+          evidence: ["Lab: Creatinine (high)"],
+          laterality: "unknown",
+        },
+        {
+          organId: "pancreatic-fluke",
+          subRegion: null,
+          relatedTo: null,
+          confidence: 0.9,
+          evidence: ["x"],
+          laterality: "unknown",
+        },
       ],
     },
     [],
@@ -18,10 +32,9 @@ test("uses cached owner suggestions when present", () => {
 });
 
 test("falls back to deterministic mapping without cached data", () => {
-  const out = resolvePublicVisualizations(
-    { summary: "gastritis and acidity" },
-    [{ canonicalName: "Hemoglobin", value: 10, flag: "low" }],
-  );
+  const out = resolvePublicVisualizations({ summary: "gastritis and acidity" }, [
+    { canonicalName: "Hemoglobin", value: 10, flag: "low" },
+  ]);
   assert.ok(out.length > 0);
   assert.equal(out[0].organId, "stomach");
 });

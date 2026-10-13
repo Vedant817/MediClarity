@@ -38,7 +38,11 @@ export async function authenticateAndMeterApiKey(rawKey: string | null, endpoint
     { apiKeyId: apiKey._id, endpoint, windowStart },
     {
       $inc: { count: 1 },
-      $setOnInsert: { expiresAt: new Date(windowStart.getTime() + API_LIMITS.usageWindowRetentionDays * 24 * 60 * 60 * 1000) },
+      $setOnInsert: {
+        expiresAt: new Date(
+          windowStart.getTime() + API_LIMITS.usageWindowRetentionDays * 24 * 60 * 60 * 1000,
+        ),
+      },
     },
     { new: true, upsert: true, setDefaultsOnInsert: true },
   );

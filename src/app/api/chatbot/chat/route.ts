@@ -89,51 +89,60 @@ export async function POST(req: Request) {
     const intent = route.recordIntent;
     const [reportIndex, medications, upcomingAppointments] = await Promise.all([
       route.attachReports
-        ? Report.find({ userId })
-          .select({ reportDate: 1, createdAt: 1, sourceLab: 1 })
-          .lean<Array<{ _id: { toString(): string }; reportDate?: Date; createdAt?: Date; sourceLab?: string }>>()
+        ? Report.find({ userId }).select({ reportDate: 1, createdAt: 1, sourceLab: 1 }).lean<
+            Array<{
+              _id: { toString(): string };
+              reportDate?: Date;
+              createdAt?: Date;
+              sourceLab?: string;
+            }>
+          >()
         : Promise.resolve([]),
       route.attachMeds
         ? Medication.find({ userId, status: "active" })
-          .select({ name: 1, dose: 1, frequency: 1 })
-          .sort({ createdAt: -1 })
-          .limit(20)
-          .lean()
+            .select({ name: 1, dose: 1, frequency: 1 })
+            .sort({ createdAt: -1 })
+            .limit(20)
+            .lean()
         : Promise.resolve([]),
       route.attachAppointments
         ? Appointment.find({ patientId: userId, status: "scheduled", date: { $gte: today } })
-          .select({ providerId: 1, date: 1, time: 1, reason: 1 })
-          .sort({ date: 1 })
-          .limit(5)
-          .lean()
+            .select({ providerId: 1, date: 1, time: 1, reason: 1 })
+            .sort({ date: 1 })
+            .limit(5)
+            .lean()
         : Promise.resolve([]),
     ]);
-    const catalog = buildReportCatalog(reportIndex.map((report) => ({
-      id: String(report._id),
-      date: "",
-      sourceLab: report.sourceLab,
-      reportDate: report.reportDate,
-      createdAt: report.createdAt,
-    })));
+    const catalog = buildReportCatalog(
+      reportIndex.map((report) => ({
+        id: String(report._id),
+        date: "",
+        sourceLab: report.sourceLab,
+        reportDate: report.reportDate,
+        createdAt: report.createdAt,
+      })),
+    );
     const selectedMeta = selectReports(catalog, intent);
     const selectedIds = selectedMeta.map((report) => report.id);
     const [selectedDocs, labHistory] = await Promise.all([
       selectedIds.length
-        ? Report.find({ userId, _id: { $in: selectedIds } }).select({ summary: 1 }).lean<Array<{ _id: { toString(): string }; summary?: string }>>()
+        ? Report.find({ userId, _id: { $in: selectedIds } })
+            .select({ summary: 1 })
+            .lean<Array<{ _id: { toString(): string }; summary?: string }>>()
         : Promise.resolve([]),
       route.attachLabs && (intent.includeLabHistory || selectedIds.length)
         ? LabResult.find(
-          intent.includeLabHistory
-            ? { userId }
-            : { userId, reportId: { $in: selectedIds } },
-        )
-          .select({ reportId: 1, canonicalName: 1, test: 1, value: 1, unit: 1, flag: 1, date: 1 })
-          .sort({ date: -1 })
-          .limit(intent.includeLabHistory ? 80 : 40)
-          .lean()
+            intent.includeLabHistory ? { userId } : { userId, reportId: { $in: selectedIds } },
+          )
+            .select({ reportId: 1, canonicalName: 1, test: 1, value: 1, unit: 1, flag: 1, date: 1 })
+            .sort({ date: -1 })
+            .limit(intent.includeLabHistory ? 80 : 40)
+            .lean()
         : Promise.resolve([]),
     ]);
-    const summaryById = new Map(selectedDocs.map((report) => [String(report._id), report.summary ?? ""]));
+    const summaryById = new Map(
+      selectedDocs.map((report) => [String(report._id), report.summary ?? ""]),
+    );
     const labsByReport = new Map<string, typeof labHistory>();
     for (const lab of labHistory) {
       const reportId = String(lab.reportId ?? "");
@@ -169,23 +178,26 @@ export async function POST(req: Request) {
       })),
       labHistory: intent.includeLabHistory
         ? labHistory.map((lab) => ({
-          canonicalName: lab.canonicalName,
-          test: lab.test,
-          value: lab.value,
-          unit: lab.unit,
-          flag: lab.flag,
-          date: lab.date,
-        }))
+            canonicalName: lab.canonicalName,
+            test: lab.test,
+            value: lab.value,
+            unit: lab.unit,
+            flag: lab.flag,
+            date: lab.date,
+          }))
         : undefined,
     });
 
     const model = getLLM("chat");
     const history = compactChatHistory(conversation.messages).map((message) =>
-      message.role === "assistant" ? new AIMessage(message.content) : new HumanMessage(message.content),
+      message.role === "assistant"
+        ? new AIMessage(message.content)
+        : new HumanMessage(message.content),
     );
-    const payload = route.kind === "general_education"
-      ? `GENERAL QUESTION (do not use patient labs):\n${userMessage.trim()}`
-      : `TURN TYPE: ${route.kind}\n\nMEDICAL-RECORD CONTEXT:\n${recordContext}\n\nUSER QUESTION:\n${userMessage.trim()}`;
+    const payload =
+      route.kind === "general_education"
+        ? `GENERAL QUESTION (do not use patient labs):\n${userMessage.trim()}`
+        : `TURN TYPE: ${route.kind}\n\nMEDICAL-RECORD CONTEXT:\n${recordContext}\n\nUSER QUESTION:\n${userMessage.trim()}`;
     const result = await model.invoke([
       new SystemMessage(systemPromptFor(route.kind)),
       ...history,
@@ -203,7 +215,7 @@ export async function POST(req: Request) {
     console.error("Chat API error:", error);
     return NextResponse.json(
       { error: "Chat failed", reply: "I'm having trouble responding right now. Please try again." },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

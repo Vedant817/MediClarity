@@ -6,7 +6,8 @@ interface ProbeEnv {
 
 export default {
   async fetch(request: Request, env: ProbeEnv): Promise<Response> {
-    if (request.method !== "POST" || !request.body) return new Response("POST a WAV", { status: 405 });
+    if (request.method !== "POST" || !request.body)
+      return new Response("POST a WAV", { status: 405 });
     const language = new URL(request.url).searchParams.get("language") ?? "en-IN";
     const result = await env.AI.run("@cf/deepgram/nova-3", {
       audio: { body: request.body, contentType: "audio/wav" },

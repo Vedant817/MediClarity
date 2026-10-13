@@ -14,14 +14,20 @@ const good = (overrides = {}) => ({
 
 test("keeps valid items when one item is malformed", () => {
   const out = parseLabsLenient(
-    JSON.stringify([good(), { ...good({ test: "Weird" }), flag: "borderline" }, { test: "NoValue" }]),
+    JSON.stringify([
+      good(),
+      { ...good({ test: "Weird" }), flag: "borderline" },
+      { test: "NoValue" },
+    ]),
   );
   assert.equal(out.length, 1);
   assert.equal(out[0].test, "Hemoglobin");
 });
 
 test("normalizes flag casing and whitespace", () => {
-  const out = parseLabsLenient(JSON.stringify([good({ flag: " HIGH " }), good({ test: "B", flag: "Unknown" })]));
+  const out = parseLabsLenient(
+    JSON.stringify([good({ flag: " HIGH " }), good({ test: "B", flag: "Unknown" })]),
+  );
   assert.equal(out.length, 1);
   assert.equal(out[0].flag, "high");
 });

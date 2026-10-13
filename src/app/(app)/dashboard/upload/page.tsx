@@ -1,9 +1,16 @@
-"use client"
+"use client";
 import { useState, ChangeEvent, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Upload, File, CheckCircle, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -12,248 +19,283 @@ import Link from "next/link";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const UploadResults = dynamic(() => import("@/components/UploadResults"), {
-    ssr: false,
-    loading: () => (
-        <div className="space-y-2 p-4" aria-busy="true" aria-label="Loading results">
-            <Skeleton className="h-4 w-40" />
-            <Skeleton className="h-24 w-full" />
-            <Skeleton className="h-10 w-full" />
-        </div>
-    ),
+  ssr: false,
+  loading: () => (
+    <div className="space-y-2 p-4" aria-busy="true" aria-label="Loading results">
+      <Skeleton className="h-4 w-40" />
+      <Skeleton className="h-24 w-full" />
+      <Skeleton className="h-10 w-full" />
+    </div>
+  ),
 });
 
 export default function UploadReportPage() {
-    const router = useRouter();
-    const [file, setFile] = useState<File | null>(null);
-    const [fileUrl, setFileUrl] = useState("");
-    const [statusMessage, setStatusMessage] = useState('');
-    const [uploading, setUploading] = useState(false);
-    const [uploadStatus, setUploadStatus] = useState<string | null>(null);
-    const [ocrResult, setOcrResult] = useState<string | null>(null);
-    const [summary, setSummary] = useState<string | null>(null);
-    const [selectedLang, setSelectedLang] = useState('en');
-    const [translatedSummary, setTranslatedSummary] = useState('');
-    const [translating, setTranslating] = useState(false);
-    const translateRequestRef = useRef(0);
-    const [sourceLab, setSourceLab] = useState('');
-    const [sourceCountry, setSourceCountry] = useState('');
-    const [reportDate, setReportDate] = useState('');
-    const [quotaExhausted, setQuotaExhausted] = useState(false);
+  const router = useRouter();
+  const [file, setFile] = useState<File | null>(null);
+  const [fileUrl, setFileUrl] = useState("");
+  const [statusMessage, setStatusMessage] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [uploadStatus, setUploadStatus] = useState<string | null>(null);
+  const [ocrResult, setOcrResult] = useState<string | null>(null);
+  const [summary, setSummary] = useState<string | null>(null);
+  const [selectedLang, setSelectedLang] = useState("en");
+  const [translatedSummary, setTranslatedSummary] = useState("");
+  const [translating, setTranslating] = useState(false);
+  const translateRequestRef = useRef(0);
+  const [sourceLab, setSourceLab] = useState("");
+  const [sourceCountry, setSourceCountry] = useState("");
+  const [reportDate, setReportDate] = useState("");
+  const [quotaExhausted, setQuotaExhausted] = useState(false);
 
-    const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-        if (!e.target.files) return;
-        const selectedFile = e.target.files[0];
-        setFile(selectedFile);
-        setFileUrl("");
-        setUploadStatus(null);
-        setOcrResult(null);
-        setSummary(null);
-        setTranslatedSummary('');
-        setTranslating(false);
+  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files) return;
+    const selectedFile = e.target.files[0];
+    setFile(selectedFile);
+    setFileUrl("");
+    setUploadStatus(null);
+    setOcrResult(null);
+    setSummary(null);
+    setTranslatedSummary("");
+    setTranslating(false);
+    translateRequestRef.current += 1;
+    setQuotaExhausted(false);
+  };
+
+  const handleUpload = async () => {
+    if (!file) {
+      toast.error("No file selected", {
+        description: "Please select a file to upload.",
+      });
+      return;
+    }
+
+    let limitHit = false;
+    try {
+      setUploading(true);
+      setUploadStatus(null);
+      setQuotaExhausted(false);
+
+      const formData = new FormData();
+      formData.append("file", file);
+      if (sourceLab.trim()) formData.append("sourceLab", sourceLab.trim());
+      if (sourceCountry.trim()) formData.append("sourceCountry", sourceCountry.trim());
+      if (reportDate) formData.append("reportDate", reportDate);
+
+      setStatusMessage("Uploading, reading, and structuring your report…");
+      const response = await fetch("/api/reports/ingest", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const failure = await response.json().catch(() => ({}));
+        if (response.status === 402) {
+          setQuotaExhausted(true);
+          limitHit = true;
+          throw new Error("Free plan limit reached.");
+        }
+        throw new Error(failure.error || "Report processing failed");
+      }
+
+      const data = await response.json();
+      if (!data.report?.fileUrl || !data.report?.summary || !data.report?.ocr) {
+        throw new Error("The server returned an incomplete report");
+      }
+
+      setFileUrl(data.report.fileUrl);
+      setOcrResult(data.report.ocr);
+      setSummary(data.report.summary);
+      setUploadStatus("success");
+      toast.success("Report processed and saved", {
+        description: `${data.labResultCount ?? 0} structured lab result${data.labResultCount === 1 ? "" : "s"} saved.`,
+      });
+    } catch (error) {
+      console.error("Error uploading file:", error);
+      setUploadStatus("error");
+
+      if (limitHit) {
+        toast.error("Free plan limit reached.", {
+          description: "Upgrade to keep uploading reports.",
+          action: {
+            label: "Upgrade plan",
+            onClick: () => router.push("/pricing"),
+          },
+          duration: 8000,
+        });
+      } else {
+        toast.error("Upload failed", {
+          description:
+            error instanceof Error
+              ? error.message
+              : "There was an error uploading your report. Please try again.",
+        });
+      }
+    } finally {
+      setStatusMessage("");
+      setUploading(false);
+      setFile(null);
+    }
+  };
+
+  const handleLanguageChange = useCallback(
+    async (value: string) => {
+      const lang = value;
+      setSelectedLang(lang);
+
+      if (!summary) return;
+      // English is the source language: show it instantly without a model call.
+      if (lang === "en") {
         translateRequestRef.current += 1;
-        setQuotaExhausted(false);
-    };
+        setTranslating(false);
+        setTranslatedSummary(summary);
+        return;
+      }
 
-    const handleUpload = async () => {
-        if (!file) {
-            toast.error("No file selected", {
-                description: "Please select a file to upload.",
-            });
-            return;
-        }
+      const requestId = ++translateRequestRef.current;
+      setTranslating(true);
+      try {
+        const response = await fetch("/api/translate", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ text: summary, targetLang: lang }),
+        });
 
-        let limitHit = false;
-        try {
-            setUploading(true);
-            setUploadStatus(null);
-            setQuotaExhausted(false);
+        const data = await response.json();
+        // Ignore stale responses when the user picked another language mid-flight.
+        if (requestId !== translateRequestRef.current) return;
+        if (response.ok) setTranslatedSummary(data.translatedText);
+      } catch (error) {
+        console.error("Translation error:", error);
+      } finally {
+        if (requestId === translateRequestRef.current) setTranslating(false);
+      }
+    },
+    [summary],
+  );
 
-            const formData = new FormData();
-            formData.append("file", file);
-            if (sourceLab.trim()) formData.append("sourceLab", sourceLab.trim());
-            if (sourceCountry.trim()) formData.append("sourceCountry", sourceCountry.trim());
-            if (reportDate) formData.append("reportDate", reportDate);
+  useEffect(() => {
+    if (summary && selectedLang === "en") {
+      setTranslatedSummary(summary);
+    } else if (summary && selectedLang !== "en") {
+      handleLanguageChange(selectedLang);
+    }
+  }, [summary, selectedLang, handleLanguageChange]);
 
-            setStatusMessage("Uploading, reading, and structuring your report…");
-            const response = await fetch("/api/reports/ingest", {
-                method: "POST",
-                body: formData,
-            });
-
-            if (!response.ok) {
-                const failure = await response.json().catch(() => ({}));
-                if (response.status === 402) {
-                    setQuotaExhausted(true);
-                    limitHit = true;
-                    throw new Error("Free plan limit reached.");
-                }
-                throw new Error(failure.error || "Report processing failed");
-            }
-
-            const data = await response.json();
-            if (!data.report?.fileUrl || !data.report?.summary || !data.report?.ocr) {
-                throw new Error("The server returned an incomplete report");
-            }
-
-            setFileUrl(data.report.fileUrl);
-            setOcrResult(data.report.ocr);
-            setSummary(data.report.summary);
-            setUploadStatus("success");
-            toast.success("Report processed and saved", {
-                description: `${data.labResultCount ?? 0} structured lab result${data.labResultCount === 1 ? "" : "s"} saved.`,
-            });
-        } catch (error) {
-            console.error("Error uploading file:", error);
-            setUploadStatus("error");
-
-            if (limitHit) {
-                toast.error("Free plan limit reached.", {
-                    description: "Upgrade to keep uploading reports.",
-                    action: {
-                        label: "Upgrade plan",
-                        onClick: () => router.push("/pricing"),
-                    },
-                    duration: 8000,
-                });
-            } else {
-                toast.error("Upload failed", {
-                    description: error instanceof Error ? error.message : "There was an error uploading your report. Please try again.",
-                });
-            }
-        } finally {
-            setStatusMessage("");
-            setUploading(false);
-            setFile(null);
-        }
-    };
-
-    const handleLanguageChange = useCallback(async (value: string) => {
-        const lang = value;
-        setSelectedLang(lang);
-
-        if (!summary) return;
-        // English is the source language: show it instantly without a model call.
-        if (lang === 'en') {
-            translateRequestRef.current += 1;
-            setTranslating(false);
-            setTranslatedSummary(summary);
-            return;
-        }
-
-        const requestId = ++translateRequestRef.current;
-        setTranslating(true);
-        try {
-            const response = await fetch('/api/translate', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({ text: summary, targetLang: lang }),
-            });
-
-            const data = await response.json();
-            // Ignore stale responses when the user picked another language mid-flight.
-            if (requestId !== translateRequestRef.current) return;
-            if (response.ok) setTranslatedSummary(data.translatedText);
-        } catch (error) {
-            console.error('Translation error:', error);
-        } finally {
-            if (requestId === translateRequestRef.current) setTranslating(false);
-        }
-    }, [summary]);
-
-    useEffect(() => {
-        if (summary && selectedLang === 'en') {
-            setTranslatedSummary(summary);
-        } else if (summary && selectedLang !== 'en') {
-            handleLanguageChange(selectedLang);
-        }
-    }, [summary, selectedLang, handleLanguageChange]);
-
-    return (
-        <ScrollArea className="h-screen w-full overflow-hidden">
-            <div className="container mx-auto p-4">
-                <h1 className="mb-6 text-2xl font-bold">Upload Medical Reports</h1>
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Upload Report</CardTitle>
-                        <CardDescription>
-                            Upload your medical reports for AI analysis and insights.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div className="rounded-lg border-2 border-dashed border-gray-300 p-6 text-center">
-                            <Input
-                                id="file-upload"
-                                type="file"
-                                className="hidden"
-                                onChange={handleFileChange}
-                                accept="application/pdf,image/jpeg,image/png,image/webp"
-                            />
-                            <label htmlFor="file-upload" className="cursor-pointer">
-                                <div className="flex flex-col items-center justify-center space-y-2">
-                                    <Upload className="h-10 w-10 text-slate-400" />
-                                    <p className="text-sm font-medium">Drag and drop or click to upload</p>
-                                    <p className="text-xs text-gray-500">Support for images and PDF files</p>
-                                </div>
-                            </label>
-                        </div>
-                        <div className="grid gap-3 md:grid-cols-3">
-                            <Input value={sourceLab} onChange={(event) => setSourceLab(event.target.value)} maxLength={160} placeholder="Source lab (optional)" aria-label="Source lab" />
-                            <Input value={sourceCountry} onChange={(event) => setSourceCountry(event.target.value)} maxLength={80} placeholder="Country, e.g. India" aria-label="Source country" />
-                            <Input value={reportDate} onChange={(event) => setReportDate(event.target.value)} type="date" aria-label="Report date" />
-                        </div>
-                        <p className="text-xs text-gray-500">Source metadata keeps results from different labs and countries traceable. Printed reference ranges remain authoritative.</p>
-
-                        {file && (
-                            <div className="flex items-center space-x-2 rounded-md bg-gray-50 p-3">
-                                <File className="h-5 w-5 text-teal-600" />
-                                <span className="flex-1 truncate text-sm">{file.name}</span>
-                                {uploadStatus === "success" && <CheckCircle className="h-5 w-5 text-green-500" />}
-                                {uploadStatus === "error" && <AlertCircle className="h-5 w-5 text-red-500" />}
-                            </div>
-                        )}
-                        {uploading && (
-                            <div className="flex items-center gap-3 rounded-md border border-teal-200 bg-teal-50 p-3">
-                                <span className="h-3 w-3 animate-pulse rounded-full bg-teal-600" aria-hidden="true" />
-                                <p className="text-xs text-teal-900">{statusMessage}</p>
-                            </div>
-                        )}
-                        {quotaExhausted && (
-                            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-950" role="alert">
-                                <span><strong>You have used all free report uploads</strong> for this month. Upgrade to keep uploading.</span>
-                                <Button asChild className="bg-rose-600 font-semibold text-white hover:bg-rose-700">
-                                    <Link href="/pricing">Upgrade plan</Link>
-                                </Button>
-                            </div>
-                        )}
-                        {fileUrl && (
-                            <div className="space-y-2 rounded-md bg-green-50 p-3">
-                                <p className="text-sm font-medium text-green-800">Upload successful!</p>
-                            </div>
-                        )}
-                    </CardContent>
-                    <CardFooter>
-                        <Button
-                            onClick={handleUpload}
-                            disabled={!file || uploading}
-                            className="w-full bg-teal-600 hover:bg-teal-700"
-                        >
-                            {uploading ? statusMessage : "Upload Report"}
-                        </Button>
-                    </CardFooter>
-                    {summary && (
-                        <UploadResults
-                            summary={summary}
-                            translatedSummary={translatedSummary}
-                            selectedLang={selectedLang}
-                            translating={translating}
-                            onLanguageChange={(value) => void handleLanguageChange(value)}
-                            ocrResult={ocrResult}
-                        />
-                    )}
-                </Card>
+  return (
+    <ScrollArea className="h-screen w-full overflow-hidden">
+      <div className="container mx-auto p-4">
+        <h1 className="mb-6 text-2xl font-bold">Upload Medical Reports</h1>
+        <Card>
+          <CardHeader>
+            <CardTitle>Upload Report</CardTitle>
+            <CardDescription>
+              Upload your medical reports for AI analysis and insights.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="rounded-lg border-2 border-dashed border-gray-300 p-6 text-center">
+              <Input
+                id="file-upload"
+                type="file"
+                className="hidden"
+                onChange={handleFileChange}
+                accept="application/pdf,image/jpeg,image/png,image/webp"
+              />
+              <label htmlFor="file-upload" className="cursor-pointer">
+                <div className="flex flex-col items-center justify-center space-y-2">
+                  <Upload className="h-10 w-10 text-slate-400" />
+                  <p className="text-sm font-medium">Drag and drop or click to upload</p>
+                  <p className="text-xs text-gray-500">Support for images and PDF files</p>
+                </div>
+              </label>
             </div>
-        </ScrollArea>
-    );
+            <div className="grid gap-3 md:grid-cols-3">
+              <Input
+                value={sourceLab}
+                onChange={(event) => setSourceLab(event.target.value)}
+                maxLength={160}
+                placeholder="Source lab (optional)"
+                aria-label="Source lab"
+              />
+              <Input
+                value={sourceCountry}
+                onChange={(event) => setSourceCountry(event.target.value)}
+                maxLength={80}
+                placeholder="Country, e.g. India"
+                aria-label="Source country"
+              />
+              <Input
+                value={reportDate}
+                onChange={(event) => setReportDate(event.target.value)}
+                type="date"
+                aria-label="Report date"
+              />
+            </div>
+            <p className="text-xs text-gray-500">
+              Source metadata keeps results from different labs and countries traceable. Printed
+              reference ranges remain authoritative.
+            </p>
+
+            {file && (
+              <div className="flex items-center space-x-2 rounded-md bg-gray-50 p-3">
+                <File className="h-5 w-5 text-teal-600" />
+                <span className="flex-1 truncate text-sm">{file.name}</span>
+                {uploadStatus === "success" && <CheckCircle className="h-5 w-5 text-green-500" />}
+                {uploadStatus === "error" && <AlertCircle className="h-5 w-5 text-red-500" />}
+              </div>
+            )}
+            {uploading && (
+              <div className="flex items-center gap-3 rounded-md border border-teal-200 bg-teal-50 p-3">
+                <span
+                  className="h-3 w-3 animate-pulse rounded-full bg-teal-600"
+                  aria-hidden="true"
+                />
+                <p className="text-xs text-teal-900">{statusMessage}</p>
+              </div>
+            )}
+            {quotaExhausted && (
+              <div
+                className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-950"
+                role="alert"
+              >
+                <span>
+                  <strong>You have used all free report uploads</strong> for this month. Upgrade to
+                  keep uploading.
+                </span>
+                <Button asChild className="bg-rose-600 font-semibold text-white hover:bg-rose-700">
+                  <Link href="/pricing">Upgrade plan</Link>
+                </Button>
+              </div>
+            )}
+            {fileUrl && (
+              <div className="space-y-2 rounded-md bg-green-50 p-3">
+                <p className="text-sm font-medium text-green-800">Upload successful!</p>
+              </div>
+            )}
+          </CardContent>
+          <CardFooter>
+            <Button
+              onClick={handleUpload}
+              disabled={!file || uploading}
+              className="w-full bg-teal-600 hover:bg-teal-700"
+            >
+              {uploading ? statusMessage : "Upload Report"}
+            </Button>
+          </CardFooter>
+          {summary && (
+            <UploadResults
+              summary={summary}
+              translatedSummary={translatedSummary}
+              selectedLang={selectedLang}
+              translating={translating}
+              onLanguageChange={(value) => void handleLanguageChange(value)}
+              ocrResult={ocrResult}
+            />
+          )}
+        </Card>
+      </div>
+    </ScrollArea>
+  );
 }

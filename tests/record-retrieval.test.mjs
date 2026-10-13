@@ -9,12 +9,14 @@ import {
 } from "../src/lib/record-retrieval.ts";
 
 function catalogFromDates(dates) {
-  return buildReportCatalog(dates.map((date, index) => ({
-    id: `r${index + 1}`,
-    date,
-    reportDate: date,
-    sourceLab: `Lab ${index + 1}`,
-  })));
+  return buildReportCatalog(
+    dates.map((date, index) => ({
+      id: `r${index + 1}`,
+      date,
+      reportDate: date,
+      sourceLab: `Lab ${index + 1}`,
+    })),
+  );
 }
 
 const six = catalogFromDates([
@@ -35,20 +37,40 @@ test("catalog labels first-ever and most recent from true date order", () => {
 });
 
 test("parses last two, most recent, and first-ever phrasings", () => {
-  assert.deepEqual(parseRecordQuestion("I wanted to know about my results from the last two reports").scope, { type: "last_n", n: 2 });
-  assert.deepEqual(parseRecordQuestion("what is in the most recent report?").scope, { type: "latest" });
-  assert.deepEqual(parseRecordQuestion("tell me about my first-ever report").scope, { type: "oldest" });
+  assert.deepEqual(
+    parseRecordQuestion("I wanted to know about my results from the last two reports").scope,
+    { type: "last_n", n: 2 },
+  );
+  assert.deepEqual(parseRecordQuestion("what is in the most recent report?").scope, {
+    type: "latest",
+  });
+  assert.deepEqual(parseRecordQuestion("tell me about my first-ever report").scope, {
+    type: "oldest",
+  });
   assert.deepEqual(parseRecordQuestion("what did my first report say").scope, { type: "oldest" });
   assert.deepEqual(parseRecordQuestion("last report hemoglobin").scope, { type: "latest" });
-  assert.deepEqual(parseRecordQuestion("compare my last two reports").scope, { type: "last_n", n: 2 });
+  assert.deepEqual(parseRecordQuestion("compare my last two reports").scope, {
+    type: "last_n",
+    n: 2,
+  });
   assert.equal(parseRecordQuestion("compare my last two reports").compare, true);
-  assert.deepEqual(parseRecordQuestion("the report before last").scope, { type: "nth_newest", n: 2 });
-  assert.deepEqual(parseRecordQuestion("June 2026 labs").scope, { type: "date", year: 2026, month: 6 });
+  assert.deepEqual(parseRecordQuestion("the report before last").scope, {
+    type: "nth_newest",
+    n: 2,
+  });
+  assert.deepEqual(parseRecordQuestion("June 2026 labs").scope, {
+    type: "date",
+    year: 2026,
+    month: 6,
+  });
 });
 
 test("selects last two as the two newest, not the two oldest", () => {
   const selected = selectReports(six, parseRecordQuestion("results from the last two reports"));
-  assert.deepEqual(selected.map((report) => report.date), ["2026-09-10", "2026-07-05"]);
+  assert.deepEqual(
+    selected.map((report) => report.date),
+    ["2026-09-10", "2026-07-05"],
+  );
   assert.ok(selected.every((report) => report.label !== "FIRST-EVER"));
 });
 
@@ -98,5 +120,8 @@ test("no matching dated report forces the not-in-report instruction", () => {
 test("empty catalog does not invent reports", () => {
   const intent = parseRecordQuestion("most recent report");
   assert.deepEqual(selectReports([], intent), []);
-  assert.match(formatScopedRecordContext({ catalog: [], selected: [], intent }), /no uploaded reports/i);
+  assert.match(
+    formatScopedRecordContext({ catalog: [], selected: [], intent }),
+    /no uploaded reports/i,
+  );
 });

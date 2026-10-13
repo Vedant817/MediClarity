@@ -1,3 +1,4 @@
+import { serverEnv } from "./env.ts";
 import { ChatGroq } from "@langchain/groq";
 import { ChatOllama } from "@langchain/ollama";
 
@@ -24,10 +25,14 @@ const taskOptions: Record<LLMTask, { temperature: number; maxTokens: number }> =
   "follow-up": { temperature: 0.3, maxTokens: 500 },
 };
 
-function runtimeSetting(name: string, value: string | undefined, developmentDefault: string): string {
+function runtimeSetting(
+  name: string,
+  value: string | undefined,
+  developmentDefault: string,
+): string {
   const configured = value?.trim();
   if (configured) return configured;
-  if (process.env.NODE_ENV !== "production") return developmentDefault;
+  if (serverEnv.NODE_ENV !== "production") return developmentDefault;
   throw new Error(`${name} must be configured in production`);
 }
 
@@ -37,16 +42,16 @@ function runtimeSetting(name: string, value: string | undefined, developmentDefa
  * every task; set the optional overrides to spread load without paying more.
  */
 export function groqModelForTask(task: LLMTask): string {
-  const base = runtimeSetting("GROQ_MODEL", process.env.GROQ_MODEL, "openai/gpt-oss-20b");
-  if (task === "extract") return process.env.GROQ_EXTRACT_MODEL?.trim() || base;
+  const base = runtimeSetting("GROQ_MODEL", serverEnv.GROQ_MODEL, "openai/gpt-oss-20b");
+  if (task === "extract") return serverEnv.GROQ_EXTRACT_MODEL?.trim() || base;
   if (task === "enrich" || task === "summary" || task === "visualize") {
     const override =
       task === "enrich" || task === "visualize"
-        ? process.env.GROQ_ENRICH_MODEL
-        : process.env.GROQ_SUMMARY_MODEL;
+        ? serverEnv.GROQ_ENRICH_MODEL
+        : serverEnv.GROQ_SUMMARY_MODEL;
     return override?.trim() || base;
   }
-  return process.env.GROQ_CHAT_MODEL?.trim() || base;
+  return serverEnv.GROQ_CHAT_MODEL?.trim() || base;
 }
 
 export function isRateLimitError(error: unknown): boolean {
@@ -54,7 +59,12 @@ export function isRateLimitError(error: unknown): boolean {
     return typeof error === "string" && /429|rate limit/i.test(error);
   }
   const candidate = error as { status?: unknown; code?: unknown; message?: unknown };
-  if (candidate.status === 429 || candidate.code === 429 || candidate.code === "rate_limit_exceeded") return true;
+  if (
+    candidate.status === 429 ||
+    candidate.code === 429 ||
+    candidate.code === "rate_limit_exceeded"
+  )
+    return true;
   return /429|rate limit/i.test(String(candidate.message ?? ""));
 }
 
@@ -67,7 +77,8 @@ export function rateLimitDelayMs(error: unknown, attempt: number): number {
 }
 
 const TRANSIENT_STATUS = new Set([408, 425, 429, 500, 502, 503, 504]);
-const TRANSIENT_MESSAGE = /overload|timeout|temporar|try again|fetch failed|socket hang up|ECONNRESET|ETIMEDOUT|EAI_AGAIN|service unavailable|bad gateway|gateway timeout|internal error/i;
+const TRANSIENT_MESSAGE =
+  /overload|timeout|temporar|try again|fetch failed|socket hang up|ECONNRESET|ETIMEDOUT|EAI_AGAIN|service unavailable|bad gateway|gateway timeout|internal error/i;
 
 /**
  * Retryable provider failures: rate limits plus overloaded/unreachable
@@ -95,7 +106,8 @@ export async function invokeWithRetry<T>(
   options?: { retries?: number; sleep?: (ms: number) => Promise<void> },
 ): Promise<T> {
   const retries = options?.retries ?? 2;
-  const sleep = options?.sleep ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const sleep =
+    options?.sleep ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)));
   let lastError: unknown;
   for (let attempt = 0; attempt <= retries; attempt += 1) {
     try {
@@ -110,11 +122,11 @@ export async function invokeWithRetry<T>(
 }
 
 export function getLLM(task: LLMTask = "chat") {
-  const provider = (process.env.AI_PROVIDER || "groq").trim().toLowerCase();
+  const provider = (serverEnv.AI_PROVIDER || "groq").trim().toLowerCase();
   const options = taskOptions[task];
 
   if (provider === "groq") {
-    const apiKey = process.env.GROQ_API_KEY?.trim();
+    const apiKey = serverEnv.GROQ_API_KEY?.trim();
     if (!apiKey) {
       throw new Error("GROQ_API_KEY is required when AI_PROVIDER=groq");
     }
@@ -129,8 +141,12 @@ export function getLLM(task: LLMTask = "chat") {
 
   if (provider === "ollama") {
     return new ChatOllama({
-      baseUrl: runtimeSetting("OLLAMA_BASE_URL", process.env.OLLAMA_BASE_URL, "http://127.0.0.1:11434"),
-      model: runtimeSetting("OLLAMA_MODEL", process.env.OLLAMA_MODEL, "qwen2.5:7b"),
+      baseUrl: runtimeSetting(
+        "OLLAMA_BASE_URL",
+        serverEnv.OLLAMA_BASE_URL,
+        "http://127.0.0.1:11434",
+      ),
+      model: runtimeSetting("OLLAMA_MODEL", serverEnv.OLLAMA_MODEL, "qwen2.5:7b"),
       temperature: options.temperature,
       numPredict: options.maxTokens,
       maxRetries: 2,

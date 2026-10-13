@@ -1,0 +1,13 @@
+title = "MediClarity gitleaks configuration"
+
+# Use the default gitleaks rules plus the allowlists below. Without [extend]
+# useDefault, a config with only allowlists scans with ZERO rules (no-op).
+[extend]
+useDefault = true
+
+# Only this exact nonexistent CI publishable key is excluded. Never add global
+# path allowlists: directory scans can skip a path before checking its content.
+[[allowlists]]
+description = "CI build needs a format-valid Clerk publishable key or prerendering fails (Clerk validates pk_test_<base64 with dot>$ format). This value decodes to 'ci-dummy.clerk.accounts.dev$' - a non-existent Clerk instance that cannot authenticate anyone."
+regexTarget = "secret"
+regexes = ['''^pk_test_Y2ktZHVtbXkuY2xlcmsuYWNjb3VudHMuZGV2JA$''']

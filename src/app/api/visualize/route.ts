@@ -25,7 +25,10 @@ export async function POST(req: Request) {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (!(await getEntitlements(userId)).trends) {
-    return NextResponse.json({ error: "3D explanations require Pro", upgradeUrl: "/pricing" }, { status: 402 });
+    return NextResponse.json(
+      { error: "3D explanations require Pro", upgradeUrl: "/pricing" },
+      { status: 402 },
+    );
   }
 
   const parsed = requestSchema.safeParse(await req.json().catch(() => null));

@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { stripMarkdownForSpeech, toCaptionExcerpt, toPlainExcerpt } from "../src/lib/summary-excerpt.ts";
+import {
+  stripMarkdownForSpeech,
+  toCaptionExcerpt,
+  toPlainExcerpt,
+} from "../src/lib/summary-excerpt.ts";
 
 test("strips bold, headings, lists and tables", () => {
   const out = toPlainExcerpt(

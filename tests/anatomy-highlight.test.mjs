@@ -15,8 +15,10 @@ test("every organ has highlight info", () => {
     const info = ORGAN_HIGHLIGHT_INFO[organId];
     assert.ok(info, `missing highlight info for ${organId}`);
     assert.ok(info.summary.length > 20, `summary too short for ${organId}`);
-    assert.ok(!/diagnos|you have|disease/i.test(`${info.summary} ${Object.values(info.regions).join(" ")}`),
-      `diagnostic language for ${organId}`);
+    assert.ok(
+      !/diagnos|you have|disease/i.test(`${info.summary} ${Object.values(info.regions).join(" ")}`),
+      `diagnostic language for ${organId}`,
+    );
   }
 });
 
@@ -31,7 +33,10 @@ test("every registered hotspot has a region meaning", () => {
 
 test("getHighlightMeaning falls back to the organ summary", () => {
   assert.equal(getHighlightMeaning("kidney", "cortex"), ORGAN_HIGHLIGHT_INFO.kidney.regions.cortex);
-  assert.equal(getHighlightMeaning("kidney", "no-such-region"), ORGAN_HIGHLIGHT_INFO.kidney.summary);
+  assert.equal(
+    getHighlightMeaning("kidney", "no-such-region"),
+    ORGAN_HIGHLIGHT_INFO.kidney.summary,
+  );
 });
 
 test("matchDrivingLabs matches abnormal labs quoted in evidence", () => {
@@ -41,7 +46,10 @@ test("matchDrivingLabs matches abnormal labs quoted in evidence", () => {
     { test: "Sodium, Serum", value: 139, unit: "mmol/L", flag: "normal" },
   ];
   const matched = matchDrivingLabs(labs, ["Creatinine 1.9 mg/dL", "eGFR 38"]);
-  assert.deepEqual(matched.map((lab) => lab.test), ["Creatinine, Serum", "eGFR"]);
+  assert.deepEqual(
+    matched.map((lab) => lab.test),
+    ["Creatinine, Serum", "eGFR"],
+  );
 });
 
 test("matchDrivingLabs never shows normal labs and never matches without evidence", () => {
@@ -59,7 +67,10 @@ test("matchDrivingLabs handles short spans and avoids false positives", () => {
     { test: "TSH", value: 9.4, unit: "uIU/mL", flag: "high" },
     { test: "Hemoglobin", value: 13.2, unit: "g/dL", flag: "normal" },
   ];
-  assert.deepEqual(matchDrivingLabs(labs, ["TSH 9.4"]).map((lab) => lab.test), ["TSH"]);
+  assert.deepEqual(
+    matchDrivingLabs(labs, ["TSH 9.4"]).map((lab) => lab.test),
+    ["TSH"],
+  );
   assert.deepEqual(matchDrivingLabs(labs, ["patient feels tired"]), []);
 });
 
@@ -68,8 +79,14 @@ test("matchDrivingLabs ignores generic words in multi-word test names", () => {
     { test: "Total Cholesterol", value: 240, unit: "mg/dL", flag: "high" },
     { test: "White Blood Cell Count", value: 14, unit: "10^3/uL", flag: "high" },
   ];
-  assert.deepEqual(matchDrivingLabs(labs, ["total protein was reviewed", "white coating noted"]), []);
-  assert.deepEqual(matchDrivingLabs(labs, ["total cholesterol 240"]).map((lab) => lab.test), ["Total Cholesterol"]);
+  assert.deepEqual(
+    matchDrivingLabs(labs, ["total protein was reviewed", "white coating noted"]),
+    [],
+  );
+  assert.deepEqual(
+    matchDrivingLabs(labs, ["total cholesterol 240"]).map((lab) => lab.test),
+    ["Total Cholesterol"],
+  );
 });
 
 test("matchDrivingLabs does not cross-match sibling analytes", () => {
@@ -78,7 +95,10 @@ test("matchDrivingLabs does not cross-match sibling analytes", () => {
     { test: "LDL Cholesterol", value: 170, unit: "mg/dL", flag: "high" },
     { test: "HDL Cholesterol", value: 35, unit: "mg/dL", flag: "low" },
   ];
-  assert.deepEqual(matchDrivingLabs(labs, ["LDL cholesterol 170"]).map((lab) => lab.test), ["LDL Cholesterol"]);
+  assert.deepEqual(
+    matchDrivingLabs(labs, ["LDL cholesterol 170"]).map((lab) => lab.test),
+    ["LDL Cholesterol"],
+  );
 });
 
 test("stableModelScale fits flat and tall organs without a runtime viewport", () => {

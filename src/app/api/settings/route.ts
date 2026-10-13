@@ -14,7 +14,9 @@ export async function GET() {
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
   await connectDB();
   const preferences = await UserPreference.findOne({ userId }).lean();
-  return Response.json({ preferences: preferences ?? { locale: "en", regionProfile: "GLOBAL", dateFormat: "YYYY-MM-DD" } });
+  return Response.json({
+    preferences: preferences ?? { locale: "en", regionProfile: "GLOBAL", dateFormat: "YYYY-MM-DD" },
+  });
 }
 
 export async function PUT(request: Request) {

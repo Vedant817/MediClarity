@@ -1,8 +1,9 @@
+import { serverEnv } from "./env.ts";
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export function appointmentDateInTimeZone(
   value: Date = new Date(),
-  timeZone = process.env.APPOINTMENT_TIME_ZONE?.trim() || "Asia/Kolkata",
+  timeZone = serverEnv.APPOINTMENT_TIME_ZONE?.trim() || "Asia/Kolkata",
 ): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone,
@@ -10,12 +11,13 @@ export function appointmentDateInTimeZone(
     month: "2-digit",
     day: "2-digit",
   }).formatToParts(value);
-  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((entry) => entry.type === type)?.value;
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((entry) => entry.type === type)?.value;
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
 export function clinicTimeZone(): string {
-  return process.env.APPOINTMENT_TIME_ZONE?.trim() || "Asia/Kolkata";
+  return serverEnv.APPOINTMENT_TIME_ZONE?.trim() || "Asia/Kolkata";
 }
 
 export function appointmentTimeInTimeZone(
@@ -28,7 +30,8 @@ export function appointmentTimeInTimeZone(
     minute: "2-digit",
     hourCycle: "h23",
   }).formatToParts(value);
-  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((entry) => entry.type === type)?.value ?? "00";
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((entry) => entry.type === type)?.value ?? "00";
   return `${part("hour")}:${part("minute")}`;
 }
 
@@ -83,11 +86,16 @@ export function isCanonicalAppointmentDate(value: string): boolean {
   if (!ISO_DATE_PATTERN.test(value)) return false;
   const [year, month, day] = value.split("-").map(Number);
   const parsed = new Date(Date.UTC(year, month - 1, day));
-  return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
+  return (
+    parsed.getUTCFullYear() === year &&
+    parsed.getUTCMonth() === month - 1 &&
+    parsed.getUTCDate() === day
+  );
 }
 
 export function assertCanonicalAppointmentDate(value: string): string {
-  if (!isCanonicalAppointmentDate(value)) throw new Error("Appointment date must be a valid YYYY-MM-DD date");
+  if (!isCanonicalAppointmentDate(value))
+    throw new Error("Appointment date must be a valid YYYY-MM-DD date");
   return value;
 }
 

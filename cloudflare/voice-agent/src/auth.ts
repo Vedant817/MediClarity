@@ -14,7 +14,10 @@ const encoder = new TextEncoder();
 
 function decodeBase64Url(value: string): Uint8Array {
   if (!/^[A-Za-z0-9_-]+$/.test(value)) throw new Error("invalid token encoding");
-  const padded = value.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(value.length / 4) * 4, "=");
+  const padded = value
+    .replace(/-/g, "+")
+    .replace(/_/g, "/")
+    .padEnd(Math.ceil(value.length / 4) * 4, "=");
   const binary = atob(padded);
   return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 }
@@ -28,11 +31,18 @@ function isClaims(value: unknown): value is ConnectionClaims {
   const claims = value as Record<string, unknown>;
   return (
     typeof claims.aud === "string" &&
-    typeof claims.sub === "string" && claims.sub.length > 0 && claims.sub.length <= 160 &&
-    typeof claims.sid === "string" && /^[A-Za-z0-9_-]{16,128}$/.test(claims.sid) &&
-    typeof claims.iat === "number" && Number.isInteger(claims.iat) &&
-    typeof claims.exp === "number" && Number.isInteger(claims.exp) &&
-    typeof claims.jti === "string" && claims.jti.length >= 16 && claims.jti.length <= 128 &&
+    typeof claims.sub === "string" &&
+    claims.sub.length > 0 &&
+    claims.sub.length <= 160 &&
+    typeof claims.sid === "string" &&
+    /^[A-Za-z0-9_-]{16,128}$/.test(claims.sid) &&
+    typeof claims.iat === "number" &&
+    Number.isInteger(claims.iat) &&
+    typeof claims.exp === "number" &&
+    Number.isInteger(claims.exp) &&
+    typeof claims.jti === "string" &&
+    claims.jti.length >= 16 &&
+    claims.jti.length <= 128 &&
     isVoiceLocale(claims.locale)
   );
 }
@@ -44,7 +54,8 @@ export async function verifyConnectionToken(
 ): Promise<ConnectionClaims> {
   if (encoder.encode(secret).byteLength < 32) throw new Error("capability secret is too short");
   const parts = token.split(".");
-  if (parts.length !== 3 || parts.some((part) => part.length === 0)) throw new Error("malformed token");
+  if (parts.length !== 3 || parts.some((part) => part.length === 0))
+    throw new Error("malformed token");
   const [encodedHeader, encodedPayload, encodedSignature] = parts;
   const header = decodeJson(encodedHeader) as Record<string, unknown>;
   if (header.alg !== "HS256" || header.typ !== "JWT") throw new Error("unsupported token header");

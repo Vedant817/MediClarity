@@ -36,7 +36,11 @@ export function getPlanDisplay(): PlanDisplay[] {
       price: formatUsd(PRODUCT_CATALOG.pro.monthlyPriceCents),
       suffix: "per month",
       description: "Build a longitudinal health record.",
-      features: ["Unlimited reports", "Trends and normalized results", "Share, medications, and education"],
+      features: [
+        "Unlimited reports",
+        "Trends and normalized results",
+        "Share, medications, and education",
+      ],
       action: "pro",
     },
     {

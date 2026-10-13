@@ -1,11 +1,12 @@
-import type {
-  Transcriber,
-  TranscriberSession,
-  TranscriberSessionOptions,
-} from "@cloudflare/voice";
+import type { Transcriber, TranscriberSession, TranscriberSessionOptions } from "@cloudflare/voice";
 import { whisperLanguage, type VoiceLocale } from "./languages";
 import type { PatientContext } from "./patient-context";
-import { isHallucinatedLabDump, looksLikeWordSalad, pcm16Rms, spokenRequestScore } from "./transcript-filter";
+import {
+  isHallucinatedLabDump,
+  looksLikeWordSalad,
+  pcm16Rms,
+  spokenRequestScore,
+} from "./transcript-filter";
 
 const SAMPLE_RATE = 16_000;
 const MIN_SPEECH_MS = 180;
@@ -43,16 +44,19 @@ const INTENT_KEYTERMS = [
 const NOVA_LOCALES = new Set<VoiceLocale>(["en-IN", "hi-IN"]);
 
 const MEDICAL_PROMPT: Record<VoiceLocale, string> = {
-  "en-IN": "Indian English medical conversation. Preserve exact test names, medicine names, numbers, and units.",
+  "en-IN":
+    "Indian English medical conversation. Preserve exact test names, medicine names, numbers, and units.",
   "hi-IN": "यह चिकित्सा संबंधी बातचीत है। जाँच, दवा, संख्या और इकाई के नाम ठीक लिखें।",
   "pa-IN": "ਇਹ ਡਾਕਟਰੀ ਗੱਲਬਾਤ ਹੈ। ਟੈਸਟ, ਦਵਾਈ, ਨੰਬਰ ਅਤੇ ਇਕਾਈਆਂ ਦੇ ਨਾਮ ਠੀਕ ਲਿਖੋ।",
   "bn-IN": "এটি চিকিৎসা-সংক্রান্ত কথোপকথন। পরীক্ষা, ওষুধ, সংখ্যা ও এককের নাম ঠিকভাবে লিখুন।",
-  "ta-IN": "இது மருத்துவ உரையாடல். பரிசோதனை, மருந்து, எண் மற்றும் அலகுகளின் பெயர்களைத் துல்லியமாக எழுதவும்.",
+  "ta-IN":
+    "இது மருத்துவ உரையாடல். பரிசோதனை, மருந்து, எண் மற்றும் அலகுகளின் பெயர்களைத் துல்லியமாக எழுதவும்.",
   "te-IN": "ఇది వైద్య సంభాషణ. పరీక్షలు, మందులు, సంఖ్యలు మరియు యూనిట్ల పేర్లను సరిగ్గా రాయండి.",
   "mr-IN": "हे वैद्यकीय संभाषण आहे. चाचणी, औषध, संख्या आणि एककांची नावे अचूक लिहा.",
   "gu-IN": "આ તબીબી વાતચીત છે. તપાસ, દવા, સંખ્યા અને એકમોના નામ બરાબર લખો.",
   "kn-IN": "ಇದು ವೈದ್ಯಕೀಯ ಸಂಭಾಷಣೆ. ಪರೀಕ್ಷೆ, ಔಷಧಿ, ಸಂಖ್ಯೆ ಮತ್ತು ಘಟಕಗಳ ಹೆಸರುಗಳನ್ನು ಸರಿಯಾಗಿ ಬರೆಯಿರಿ.",
-  "ml-IN": "ഇത് ഒരു മെഡിക്കൽ സംഭാഷണമാണ്. പരിശോധന, മരുന്ന്, സംഖ്യ, യൂണിറ്റ് എന്നിവയുടെ പേരുകൾ കൃത്യമായി എഴുതുക.",
+  "ml-IN":
+    "ഇത് ഒരു മെഡിക്കൽ സംഭാഷണമാണ്. പരിശോധന, മരുന്ന്, സംഖ്യ, യൂണിറ്റ് എന്നിവയുടെ പേരുകൾ കൃത്യമായി എഴുതുക.",
 };
 
 function promptTerm(value: string | undefined): string | null {
@@ -97,8 +101,14 @@ export function buildMedicalKeyterms(context?: PatientContext): string[] {
     ...context.activeMedications.map((medication) => medication.name),
     ...context.medicationHistory.map((medication) => medication.name),
     ...context.recentLabs.map((lab) => lab.test),
-    ...context.upcomingAppointments.flatMap((appointment) => [appointment.providerName, appointment.specialty]),
-    ...context.appointmentHistory.flatMap((appointment) => [appointment.providerName, appointment.specialty]),
+    ...context.upcomingAppointments.flatMap((appointment) => [
+      appointment.providerName,
+      appointment.specialty,
+    ]),
+    ...context.appointmentHistory.flatMap((appointment) => [
+      appointment.providerName,
+      appointment.specialty,
+    ]),
     ...context.recentReports.map((report) => report.sourceLab),
   ];
   for (const candidate of candidates) {
@@ -111,10 +121,15 @@ export function isNovaLocale(locale: VoiceLocale): boolean {
   return NOVA_LOCALES.has(locale);
 }
 
-export function buildMedicalTranscriptionPrompt(locale: VoiceLocale, context?: PatientContext): string {
+export function buildMedicalTranscriptionPrompt(
+  locale: VoiceLocale,
+  context?: PatientContext,
+): string {
   if (isNovaLocale(locale)) return MEDICAL_PROMPT[locale];
   const terms: string[] = [];
-  for (const term of buildMedicalKeyterms(context).filter((candidate) => candidate.length >= 5).slice(0, 8)) {
+  for (const term of buildMedicalKeyterms(context)
+    .filter((candidate) => candidate.length >= 5)
+    .slice(0, 8)) {
     const next = `${MEDICAL_PROMPT[locale]} ${terms.length ? `${terms.join(", ")}, ` : ""}${term}.`;
     if (next.length > MAX_PROMPT_CHARACTERS) break;
     terms.push(term);
@@ -154,30 +169,34 @@ export function resolveNovaTranscript(
   const whisperScore = spokenRequestScore(whisperText);
   const confidence = nova.confidence;
   const substantial = (novaText.match(/\p{L}{2,}/gu) ?? []).length >= 4;
-  const novaUsable = novaScore >= 4 || (
-    novaText.length >= 2
-    && !isHallucinatedLabDump(novaText)
-    && !looksLikeWordSalad(novaText)
-    && typeof confidence === "number"
-    && confidence >= NOVA_CONFIDENCE_THRESHOLD
-  ) || (
-    substantial
-    && !isHallucinatedLabDump(novaText)
-    && typeof confidence === "number"
-    && confidence >= NOVA_CONFIRM_MIN_CONFIDENCE
-  );
+  const novaUsable =
+    novaScore >= 4 ||
+    (novaText.length >= 2 &&
+      !isHallucinatedLabDump(novaText) &&
+      !looksLikeWordSalad(novaText) &&
+      typeof confidence === "number" &&
+      confidence >= NOVA_CONFIDENCE_THRESHOLD) ||
+    (substantial &&
+      !isHallucinatedLabDump(novaText) &&
+      typeof confidence === "number" &&
+      confidence >= NOVA_CONFIRM_MIN_CONFIDENCE);
   const whisperUsable = whisperScore >= 4;
 
   if (whisperUsable && whisperScore >= novaScore + 2) return whisperText;
-  if (novaUsable && novaScore >= 6 && (confidence === undefined || confidence >= NOVA_CONFIRM_MIN_CONFIDENCE)) {
+  if (
+    novaUsable &&
+    novaScore >= 6 &&
+    (confidence === undefined || confidence >= NOVA_CONFIRM_MIN_CONFIDENCE)
+  ) {
     return novaText;
   }
-  if (novaUsable && (confidence === undefined || confidence >= NOVA_CONFIDENCE_THRESHOLD)) return novaText;
+  if (novaUsable && (confidence === undefined || confidence >= NOVA_CONFIDENCE_THRESHOLD))
+    return novaText;
   if (
-    novaUsable
-    && typeof confidence === "number"
-    && confidence >= NOVA_CONFIRM_MIN_CONFIDENCE
-    && confidence < NOVA_CONFIDENCE_THRESHOLD
+    novaUsable &&
+    typeof confidence === "number" &&
+    confidence >= NOVA_CONFIRM_MIN_CONFIDENCE &&
+    confidence < NOVA_CONFIDENCE_THRESHOLD
   ) {
     return voiceConfirmationTranscript(novaText);
   }
@@ -199,22 +218,34 @@ export function wavStream(wav: Uint8Array): ReadableStream<Uint8Array> {
 }
 
 function isAbortError(error: unknown): boolean {
-  return error instanceof Error && (error.name === "AbortError" || /aborted|AbortError/i.test(error.message));
+  return (
+    error instanceof Error &&
+    (error.name === "AbortError" || /aborted|AbortError/i.test(error.message))
+  );
 }
 
 function aiErrorMetadata(error: unknown) {
   if (!error || typeof error !== "object") return { kind: typeof error };
-  const candidate = error as { name?: unknown; message?: unknown; code?: unknown; status?: unknown };
-  const message = typeof candidate.message === "string"
-    ? candidate.message
-        .replace(/eyJ[A-Za-z0-9._-]+/g, "[redacted-token]")
-        .replace(/([?&](?:token|key|secret)=)[^&\s]+/gi, "$1[redacted]")
-        .slice(0, 240)
-    : undefined;
+  const candidate = error as {
+    name?: unknown;
+    message?: unknown;
+    code?: unknown;
+    status?: unknown;
+  };
+  const message =
+    typeof candidate.message === "string"
+      ? candidate.message
+          .replace(/eyJ[A-Za-z0-9._-]+/g, "[redacted-token]")
+          .replace(/([?&](?:token|key|secret)=)[^&\s]+/gi, "$1[redacted]")
+          .slice(0, 240)
+      : undefined;
   return {
     name: typeof candidate.name === "string" ? candidate.name : "UnknownError",
     message,
-    code: typeof candidate.code === "string" || typeof candidate.code === "number" ? candidate.code : undefined,
+    code:
+      typeof candidate.code === "string" || typeof candidate.code === "number"
+        ? candidate.code
+        : undefined,
     status: typeof candidate.status === "number" ? candidate.status : undefined,
   };
 }
@@ -233,10 +264,14 @@ function abortableDelay(milliseconds: number, signal: AbortSignal) {
       return;
     }
     const timer = setTimeout(resolve, milliseconds);
-    signal.addEventListener("abort", () => {
-      clearTimeout(timer);
-      reject(signal.reason);
-    }, { once: true });
+    signal.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        reject(signal.reason);
+      },
+      { once: true },
+    );
   });
 }
 
@@ -262,7 +297,8 @@ export function pcm16ToWav(pcm: Uint8Array): Uint8Array {
   const wav = new Uint8Array(44 + pcm.byteLength);
   const view = new DataView(wav.buffer);
   const write = (offset: number, value: string) => {
-    for (let index = 0; index < value.length; index += 1) wav[offset + index] = value.charCodeAt(index);
+    for (let index = 0; index < value.length; index += 1)
+      wav[offset + index] = value.charCodeAt(index);
   };
   write(0, "RIFF");
   view.setUint32(4, 36 + pcm.byteLength, true);
@@ -296,16 +332,20 @@ async function transcribeWhisper(
   initialPrompt: string,
   signal: AbortSignal,
 ): Promise<string> {
-  const result = await ai.run("@cf/openai/whisper-large-v3-turbo", {
-    audio: toBase64(pcm16ToWav(audio)),
-    task: "transcribe",
-    language: whisperLanguage(locale),
-    vad_filter: true,
-    initial_prompt: initialPrompt,
-    beam_size: 5,
-    condition_on_previous_text: false,
-    no_speech_threshold: 0.72,
-  }, { signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]) });
+  const result = await ai.run(
+    "@cf/openai/whisper-large-v3-turbo",
+    {
+      audio: toBase64(pcm16ToWav(audio)),
+      task: "transcribe",
+      language: whisperLanguage(locale),
+      vad_filter: true,
+      initial_prompt: initialPrompt,
+      beam_size: 5,
+      condition_on_previous_text: false,
+      no_speech_threshold: 0.72,
+    },
+    { signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]) },
+  );
   return typeof result.text === "string" ? result.text.trim() : "";
 }
 
@@ -343,7 +383,8 @@ function novaAlternative(result: unknown): NovaAlternative | undefined {
   const channels = (results as { channels?: unknown }).channels;
   if (!Array.isArray(channels) || !channels[0] || typeof channels[0] !== "object") return undefined;
   const alternatives = (channels[0] as { alternatives?: unknown }).alternatives;
-  if (!Array.isArray(alternatives) || !alternatives[0] || typeof alternatives[0] !== "object") return undefined;
+  if (!Array.isArray(alternatives) || !alternatives[0] || typeof alternatives[0] !== "object")
+    return undefined;
   return alternatives[0] as NovaAlternative;
 }
 
@@ -366,14 +407,16 @@ export function parseNovaStreamMessage(data: unknown): {
   const message = data as Record<string, unknown>;
   if (message.type === "SpeechStarted") return { kind: "speech_start", transcript: "" };
   if (message.type !== "Results") return { kind: "ignore", transcript: "" };
-  const channel = message.channel && typeof message.channel === "object"
-    ? message.channel as { alternatives?: NovaAlternative[] }
-    : undefined;
+  const channel =
+    message.channel && typeof message.channel === "object"
+      ? (message.channel as { alternatives?: NovaAlternative[] })
+      : undefined;
   const alternative = channel?.alternatives?.[0] ?? novaAlternative(message);
   const transcript = alternative?.transcript?.trim() ?? "";
   const confidence = alternative ? novaConfidence(alternative) : undefined;
   if (message.speech_final) return { kind: "final", transcript, confidence };
-  if (transcript) return { kind: "interim", transcript, confidence, isFinal: message.is_final === true };
+  if (transcript)
+    return { kind: "interim", transcript, confidence, isFinal: message.is_final === true };
   return { kind: "ignore", transcript: "" };
 }
 
@@ -450,7 +493,11 @@ class NovaStreamingSession implements TranscriberSession {
     this.utteranceChunks.length = 0;
     this.fallback?.close();
     if (this.ws) {
-      try { this.ws.close(); } catch { /* already closed */ }
+      try {
+        this.ws.close();
+      } catch {
+        /* already closed */
+      }
       this.ws = null;
     }
     this.connected = false;
@@ -473,11 +520,11 @@ class NovaStreamingSession implements TranscriberSession {
         mip_opt_out: "true",
       };
       if (this.keyterms.length) input.keyterm = this.keyterms;
-      const response = await this.ai.run(
+      const response = (await this.ai.run(
         "@cf/deepgram/nova-3",
         input as unknown as Ai_Cf_Deepgram_Nova_3_Input,
         { websocket: true } as Record<string, unknown>,
-      ) as { webSocket?: NovaSocket };
+      )) as { webSocket?: NovaSocket };
       if (this.closed) {
         response.webSocket?.accept();
         response.webSocket?.close();
@@ -518,7 +565,8 @@ class NovaStreamingSession implements TranscriberSession {
   private handleMessage(event: { data?: unknown }): void {
     if (this.closed) return;
     try {
-      const data = typeof event.data === "string" ? JSON.parse(event.data) as unknown : event.data;
+      const data =
+        typeof event.data === "string" ? (JSON.parse(event.data) as unknown) : event.data;
       const parsed = parseNovaStreamMessage(data);
       if (parsed.kind === "speech_start") {
         this.heardSpeech = true;
@@ -539,14 +587,20 @@ class NovaStreamingSession implements TranscriberSession {
         const transcript = this.finalizedSegments.join(" ").trim() || parsed.transcript;
         this.finalizedSegments = [];
         const chunks = this.utteranceChunks.splice(0);
-        this.pending = this.pending.then(() => this.finishUtterance(transcript, parsed.confidence, chunks));
+        this.pending = this.pending.then(() =>
+          this.finishUtterance(transcript, parsed.confidence, chunks),
+        );
       }
     } catch {
       /* ignore malformed provider frames */
     }
   }
 
-  private async finishUtterance(transcript: string, confidence: number | undefined, chunks: ArrayBuffer[]): Promise<void> {
+  private async finishUtterance(
+    transcript: string,
+    confidence: number | undefined,
+    chunks: ArrayBuffer[],
+  ): Promise<void> {
     if (this.closed) return;
     const heardSpeech = this.heardSpeech;
     this.heardSpeech = false;
@@ -681,7 +735,13 @@ export class WorkersAIHybridTranscriber implements Transcriber {
 
   createSession(options: TranscriberSessionOptions = {}): TranscriberSession {
     if (isNovaLocale(this.locale)) {
-      return new NovaStreamingSession(this.ai, this.locale, this.initialPrompt, this.keyterms, options);
+      return new NovaStreamingSession(
+        this.ai,
+        this.locale,
+        this.initialPrompt,
+        this.keyterms,
+        options,
+      );
     }
     return new WhisperVadSession(this.ai, this.locale, this.initialPrompt, options);
   }

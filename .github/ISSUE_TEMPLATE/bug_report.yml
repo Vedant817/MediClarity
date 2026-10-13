@@ -1,0 +1,47 @@
+name: Bug report
+description: Something in MediClarity behaves incorrectly or is unavailable
+body:
+  - type: markdown
+    attributes:
+      value: |
+        MediClarity explains lab documents and tracks values over time. It does not
+        diagnose, prescribe, dose, or triage, and it is not an emergency service.
+        If you are in urgent medical need, contact your doctor or emergency services
+        (112 in India).
+
+        **Never paste a real lab report, patient identifier, or any other health
+        information into this form.** Describe the problem in general terms.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What did you observe, in general terms?
+      placeholder: The summary for one report showed a flag instead of the reference range the lab printed on the page.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect instead?
+    validations:
+      required: true
+  - type: input
+    id: surface
+    attributes:
+      label: Where did you see it?
+      description: "Which surface: web app, share page, doctor packet, voice, email, WhatsApp?"
+      placeholder: Web app, /dashboard/reports
+  - type: input
+    id: version
+    attributes:
+      label: App version or commit, if known
+      placeholder: v0.2.0 or a short SHA
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: Confirmations
+      options:
+        - label: I did not include any patient or health information above.
+          required: true
+        - label: I understand this product is informational, not diagnostic.
+          required: true

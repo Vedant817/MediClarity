@@ -13,11 +13,18 @@ function loadGlb(path) {
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
     const bytes = readFileSync(path);
-    loader.parse(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), "", resolve, reject);
+    loader.parse(
+      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+      "",
+      resolve,
+      reject,
+    );
   });
 }
 
-const files = readdirSync(dir).filter((f) => f.endsWith(".glb")).sort();
+const files = readdirSync(dir)
+  .filter((f) => f.endsWith(".glb"))
+  .sort();
 for (const file of files) {
   try {
     const gltf = await loadGlb(new URL(file, dir));
@@ -46,7 +53,9 @@ for (const file of files) {
       const volRatio = (cSize.x * cSize.y * cSize.z) / Math.max(size.x * size.y * size.z, 1e-9);
       const offCenter = cCenter.distanceTo(center);
       if (volRatio < 0.02 || offCenter > Math.max(size.x, size.y, size.z)) {
-        strays.push(`${child.name || child.type} size=${cSize.toArray().map((n) => n.toFixed(2))} center=${cCenter.toArray().map((n) => n.toFixed(2))} meshes=${cMeshes}`);
+        strays.push(
+          `${child.name || child.type} size=${cSize.toArray().map((n) => n.toFixed(2))} center=${cCenter.toArray().map((n) => n.toFixed(2))} meshes=${cMeshes}`,
+        );
       }
     }
     console.log(

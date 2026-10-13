@@ -1,3 +1,4 @@
+import { serverEnv } from "../../../../lib/env.ts";
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import connectDB from "@/lib/db";
@@ -13,7 +14,10 @@ function periodEnd(subscription: Stripe.Subscription): Date | undefined {
   return timestamps.length ? new Date(Math.max(...timestamps) * 1000) : undefined;
 }
 
-async function persistSubscription(subscription: Stripe.Subscription, fallbackUserId?: string | null) {
+async function persistSubscription(
+  subscription: Stripe.Subscription,
+  fallbackUserId?: string | null,
+) {
   const userId = subscription.metadata.clerkUserId || fallbackUserId;
   if (!userId) throw new Error(`Stripe subscription ${subscription.id} has no Clerk user ID`);
 
@@ -42,9 +46,12 @@ async function persistSubscription(subscription: Stripe.Subscription, fallbackUs
 
 export async function POST(request: Request) {
   const signature = request.headers.get("stripe-signature");
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+  const webhookSecret = serverEnv.STRIPE_WEBHOOK_SECRET;
   if (!signature || !webhookSecret) {
-    return NextResponse.json({ error: "Webhook signature configuration is missing" }, { status: 400 });
+    return NextResponse.json(
+      { error: "Webhook signature configuration is missing" },
+      { status: 400 },
+    );
   }
 
   let event: Stripe.Event;

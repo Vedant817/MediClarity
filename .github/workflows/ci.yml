@@ -1,0 +1,187 @@
+name: CI
+
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "playwright.config.ts"
+      - "package.json"
+      - ".github/workflows/ci.yml"
+  push:
+    branches: [main, "phase/**"]
+  schedule:
+    # 02:17 UTC nightly: the e2e job runs here even when nothing changed.
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      # --legacy-peer-deps is required while the LangChain peer range is unmet (README).
+      - run: npm ci --legacy-peer-deps
+      - run: npm run lint
+
+  typecheck:
+    name: typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - run: npm run typecheck
+
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gitleaks
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - run: npm test
+
+  integration:
+    name: integration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gitleaks
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      # Real MongoDB via mongodb-memory-server: it downloads a mongod binary on
+      # first use, which is why this is not part of the `test` job.
+      - run: npm run test:integration
+      - run: npm run deps:check
+
+  e2e:
+    name: e2e
+    # Browser tests are slow, so on a pull request they run only when the app
+    # itself changes or when the PR is labelled `e2e`. Pushes to main/phase/**,
+    # the nightly schedule, and manual runs always execute it.
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'e2e')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gitleaks
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - run: npm run e2e:install
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  coverage:
+    name: coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      # Reported, not gated: no threshold until the baseline is understood
+      # (playbook T0.9).
+      - run: npm run coverage
+
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    env:
+      # Dummy-but-valid values only. No real secrets in CI (T0.4 acceptance).
+      # The Clerk publishable key is format-valid (decodes to ci-dummy.clerk.accounts.dev$)
+      # so prerendering succeeds; it points at a non-existent instance and cannot
+      # authenticate anyone.
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_Y2ktZHVtbXkuY2xlcmsuYWNjb3VudHMuZGV2JA
+      CLERK_SECRET_KEY: sk_test_cidummy_cidummy_cidummy_cidummy
+      MONGO_URI: mongodb://127.0.0.1:27017/mediclarity_ci_dummy
+      AUDIT_HASH_SECRET: ci-dummy-audit-hash-secret-32chars
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - run: npm run build
+
+  audit:
+    name: audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      # Production audit gate: fails on any high+ finding (ADR-0004).
+      - run: npm audit --omit=dev --audit-level=high
+
+  format:
+    name: format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - run: npx prettier --check .
+
+  secrets:
+    name: secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history: gitleaks must scan every commit.
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      # Single source of truth for the pinned scanner (same action as the test job).
+      - uses: ./.github/actions/setup-gitleaks
+      - name: Prove scanner rejects controls and accepts the CI dummy
+        run: node scripts/agent/check-secret-scanner.mjs
+      - name: Scan full history
+        run: gitleaks git --log-opts=--all --redact --no-banner

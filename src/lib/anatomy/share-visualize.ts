@@ -28,7 +28,10 @@ export function resolvePublicVisualizations(
   if (cached.length > 0) {
     const out: VisualizationSuggestion[] = [];
     for (const item of cached) {
-      const parsed = visualizationSuggestionSchema.safeParse({ ...item, laterality: item.laterality ?? "unknown" });
+      const parsed = visualizationSuggestionSchema.safeParse({
+        ...item,
+        laterality: item.laterality ?? "unknown",
+      });
       if (parsed.success) out.push(parsed.data);
       if (out.length >= 3) break;
     }

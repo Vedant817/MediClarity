@@ -2,29 +2,37 @@
   "name": "mediclarity",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=22.13.1 <25"
+  },
   "scripts": {
+    "prepare": "husky || exit 0",
+    "hooks:doctor": "node scripts/agent/hooks-doctor.mjs",
+    "deps:check": "knip --no-progress --include files,dependencies,unlisted,unresolved",
+    "deps:check:advisory": "depcheck --json || exit 0",
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
     "lint": "eslint src scripts",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/*.test.mjs",
+    "format": "prettier --write .",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "voice:dev": "npm --prefix cloudflare/voice-agent run dev",
     "voice:test": "npm --prefix cloudflare/voice-agent test",
     "voice:typecheck": "npm --prefix cloudflare/voice-agent run typecheck",
-    "voice:deploy": "npm --prefix cloudflare/voice-agent run deploy"
+    "voice:deploy": "npm --prefix cloudflare/voice-agent run deploy",
+    "test:integration": "node --import ./tests/integration/register.mjs --experimental-strip-types --test tests/integration/*.test.mjs",
+    "test:e2e": "playwright test",
+    "coverage": "node --experimental-strip-types --test --experimental-test-coverage tests/*.test.mjs tests/e2e/*.test.mjs",
+    "e2e:install": "playwright install --with-deps chromium"
   },
   "dependencies": {
     "@clerk/nextjs": "^6.15.1",
     "@cloudflare/voice": "0.4.0",
-    "@emotion/react": "^11.14.0",
-    "@emotion/styled": "^11.14.0",
     "@langchain/core": "^1.2.9",
     "@langchain/groq": "^1.3.1",
     "@langchain/ollama": "^1.3.0",
     "@mistralai/mistralai": "^1.6.0",
-    "@mui/lab": "^7.0.0-beta.11",
-    "@mui/material": "^7.3.1",
     "@radix-ui/react-alert-dialog": "^1.1.15",
     "@radix-ui/react-dialog": "^1.1.11",
     "@radix-ui/react-progress": "^1.1.4",
@@ -32,7 +40,6 @@
     "@radix-ui/react-select": "^2.2.2",
     "@radix-ui/react-slot": "^1.2.3",
     "@radix-ui/react-tabs": "^1.1.9",
-    "@radix-ui/react-toast": "^1.2.10",
     "@react-three/drei": "^10.7.8",
     "@react-three/fiber": "^9.7.0",
     "agents": "^0.22.0",
@@ -41,13 +48,11 @@
     "clsx": "^2.1.1",
     "jspdf": "^4.2.1",
     "lucide-react": "^0.488.0",
-    "mistral-ts": "^0.5.4",
-    "mongodb": "^6.16.0",
     "mongoose": "^8.13.2",
-    "next": "^15.4.6",
+    "next": "15.5.27",
     "next-themes": "^0.4.6",
     "partysocket": "^1.1.10",
-    "postcss": "^8.5.3",
+    "postcss": "8.5.29",
     "react": "^19.0.0",
     "react-calendar": "^5.1.0",
     "react-dom": "^19.0.0",
@@ -64,18 +69,74 @@
     "zustand": "^5.0.7"
   },
   "devDependencies": {
+    "@commitlint/cli": "21.2.3",
+    "@commitlint/config-conventional": "21.2.3",
     "@eslint/eslintrc": "^3",
+    "@playwright/test": "1.56.1",
     "@tailwindcss/postcss": "^4.1.4",
+    "@types/mdast": "4.0.4",
     "@types/node": "^20",
     "@types/react": "^19.1.2",
     "@types/react-dom": "^19",
     "@types/react-speech-kit": "^3.0.0",
+    "depcheck": "1.4.7",
     "eslint": "^9",
     "eslint-config-next": "15.3.0",
+    "eslint-config-prettier": "^10.1.8",
+    "husky": "9.1.7",
+    "knip": "6.41.0",
+    "lint-staged": "16.4.0",
+    "mongodb-memory-server": "10.2.0",
+    "prettier": "^3.6.2",
     "tailwindcss": "^4.1.4",
-    "typescript": "^5"
+    "three-stdlib": "2.36.1",
+    "typescript": "^5",
+    "unified": "11.0.5"
   },
   "overrides": {
-    "postcss": "$postcss"
+    "postcss": "$postcss",
+    "sharp": "^0.35.5"
+  },
+  "knip": {
+    "entry": [
+      "src/instrumentation.ts",
+      "scripts/**/*.{mjs,ts}",
+      "tests/**/*.test.mjs",
+      "cloudflare/voice-agent/src/**/*.ts",
+      "playwright.config.ts"
+    ],
+    "project": [
+      "src/**/*.{ts,tsx}",
+      "scripts/**/*.{ts,mjs}",
+      "tests/**/*.test.mjs",
+      "cloudflare/voice-agent/**/*.{ts,mjs}",
+      "playwright.config.ts"
+    ],
+    "ignore": [
+      "src/components/AvailabilityCalendar.tsx",
+      "src/components/ui/alert.tsx",
+      "src/components/ui/progress.tsx",
+      "src/components/ui/textarea.tsx",
+      "cloudflare/voice-agent/nova-probe.ts",
+      "cloudflare/voice-agent/vitest.config.ts"
+    ],
+    "ignoreDependencies": [
+      "@commitlint/cli",
+      "@types/react-speech-kit",
+      "eslint-config-next",
+      "eslint-config-prettier",
+      "lint-staged",
+      "tailwindcss",
+      "@tailwindcss/postcss",
+      "postcss",
+      "@radix-ui/react-progress",
+      "react-calendar",
+      "tw-animate-css",
+      "vitest"
+    ],
+    "ignoreBinaries": [
+      "depcheck"
+    ],
+    "ignoreExportsUsedInFile": true
   }
 }

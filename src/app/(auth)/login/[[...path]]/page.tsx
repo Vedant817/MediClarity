@@ -1,8 +1,8 @@
-"use client"
-import React, { Suspense, useEffect } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
-import { SignIn, useUser } from '@clerk/nextjs'
-import { safeRedirectTarget } from '@/lib/redirect'
+"use client";
+import React, { Suspense, useEffect } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { SignIn, useUser } from "@clerk/nextjs";
+import { safeRedirectTarget } from "@/lib/redirect";
 
 const LoginForm = () => {
   const { isSignedIn, user, isLoaded } = useUser();
@@ -17,20 +17,22 @@ const LoginForm = () => {
   }, [isSignedIn, isLoaded, user, router, redirectUrl]);
 
   if (!isLoaded) {
-    return <div className='flex flex-col items-center justify-center h-screen'>Loading...</div>
+    return <div className="flex flex-col items-center justify-center h-screen">Loading...</div>;
   }
 
   return (
-    <div className='flex items-center justify-center h-screen'>
+    <div className="flex items-center justify-center h-screen">
       <SignIn fallbackRedirectUrl={redirectUrl} />
     </div>
-  )
-}
+  );
+};
 
 const Login = () => (
-  <Suspense fallback={<div className='flex flex-col items-center justify-center h-screen'>Loading...</div>}>
+  <Suspense
+    fallback={<div className="flex flex-col items-center justify-center h-screen">Loading...</div>}
+  >
     <LoginForm />
   </Suspense>
-)
+);
 
-export default Login
+export default Login;

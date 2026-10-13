@@ -4,7 +4,13 @@ import { agentInstanceName, connectionTokenFromRequest, verifyConnectionToken } 
 import { fetchPatientContext, type PatientContext } from "./patient-context";
 import { buildClinicalSystemPrompt } from "./prompt";
 import { cleanVoiceTranscript } from "./transcript-filter";
-import { confirmationFor, greetingFor, isVoiceLocale, repeatFor, type VoiceLocale } from "./languages";
+import {
+  confirmationFor,
+  greetingFor,
+  isVoiceLocale,
+  repeatFor,
+  type VoiceLocale,
+} from "./languages";
 import { generateVoiceAnswer, repairSpokenTranscript } from "./workers-ai-llm";
 import {
   buildMedicalKeyterms,
@@ -44,11 +50,16 @@ export class PatientVoiceAgent extends VoiceAgent {
   }
 
   prepareSession(identity: AgentProps, patientContext: PatientContext): void {
-    if (!identity.userId || identity.sessionId !== this.name) throw new Error("invalid session identity");
-    const existing = this.sql<{ user_id: string }>`SELECT user_id FROM patient_session_context WHERE singleton = 1`[0];
-    if (existing && existing.user_id !== identity.userId) throw new Error("session identity cannot change");
+    if (!identity.userId || identity.sessionId !== this.name)
+      throw new Error("invalid session identity");
+    const existing = this.sql<{
+      user_id: string;
+    }>`SELECT user_id FROM patient_session_context WHERE singleton = 1`[0];
+    if (existing && existing.user_id !== identity.userId)
+      throw new Error("session identity cannot change");
     const serialized = JSON.stringify(patientContext);
-    this.sql`INSERT INTO patient_session_context (singleton, user_id, session_id, context_json, updated_at)
+    this
+      .sql`INSERT INTO patient_session_context (singleton, user_id, session_id, context_json, updated_at)
       VALUES (1, ${identity.userId}, ${identity.sessionId}, ${serialized}, ${Date.now()})
       ON CONFLICT(singleton) DO UPDATE SET
         context_json = excluded.context_json,
@@ -108,12 +119,14 @@ export class PatientVoiceAgent extends VoiceAgent {
   }
 
   beforeSynthesize(text: string, connection: Connection): null {
-    connection.send(JSON.stringify({
-      type: "browser_tts",
-      id: crypto.randomUUID(),
-      locale: this.voiceLocale(),
-      text: text.slice(0, 6_000),
-    }));
+    connection.send(
+      JSON.stringify({
+        type: "browser_tts",
+        id: crypto.randomUUID(),
+        locale: this.voiceLocale(),
+        text: text.slice(0, 6_000),
+      }),
+    );
     return null;
   }
 
@@ -209,7 +222,10 @@ export default {
 
     let patientContext: PatientContext;
     try {
-      patientContext = await fetchPatientContext(env, { sessionId: claims.sid, capabilityToken: token });
+      patientContext = await fetchPatientContext(env, {
+        sessionId: claims.sid,
+        capabilityToken: token,
+      });
       const agent = await getAgentByName(env.PatientVoiceAgent, claims.sid);
       await agent.prepareSession({ userId: claims.sub, sessionId: claims.sid }, patientContext);
     } catch {
@@ -222,8 +238,6 @@ export default {
     const sanitizedRequest = new Request(url, request);
     for (const name of ["authorization"]) sanitizedRequest.headers.delete(name);
 
-    return (
-      await routeAgentRequest(sanitizedRequest, env)
-    ) ?? json({ error: "not_found" }, 404);
+    return (await routeAgentRequest(sanitizedRequest, env)) ?? json({ error: "not_found" }, 404);
   },
 } satisfies ExportedHandler<AppEnv>;
