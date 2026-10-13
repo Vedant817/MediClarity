@@ -33,3 +33,6 @@ _Append-only. One dated entry per session, ≤15 lines each._
 - Incident INC-1: the hook fixture corrupted the main workspace .git/config (core.bare=true); repaired from evidence and the fixture now pins GIT_DIR/GIT_WORK_TREE.
 - Merge commits now need a scope (merge(T0.5): …) because commit-msg runs once hooks are live.
 - Next: T0.6 (zod env validation), T0.7 (dependency hygiene), T0.8 (repo hygiene).
+- T0.6 done: zod-validated configuration (src/lib/env.ts) with serverEnv/clientEnv, instrumentation boot gate that now exits the process, 13 src files migrated, ESLint rule plus a whole-repo grep test, and a fresh-process boot proof (verify-boot-gate.mjs, 9 cases). Technical Verifier PASS-WITH-MINORS; M-1..M-8 fixed (71141a8).
+- Commits 805c4b9 (feature) and 71141a8 (verifier fixes), merge f722cd7.
+- Next: T0.7 (dependency hygiene), T0.8 (repo hygiene), T0.9 (test infrastructure).
