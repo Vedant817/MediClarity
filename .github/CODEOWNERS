@@ -1,0 +1,13 @@
+# Code owners
+#
+# One owner for the whole repository: every change is reviewed by the same
+# person, which is the current team shape. The non-negotiables in
+# MEDICLARITY_BUILD_PLAYBOOK.md §1 are not owner-gated on purpose — they apply
+# to every reviewer regardless of ownership.
+#
+# When ownership is delegated, list the narrow path last so the most specific
+# rule wins, for example:
+#
+# /src/app/api/webhooks/** @owner
+
+* @Vedant817
