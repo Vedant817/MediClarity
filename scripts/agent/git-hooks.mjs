@@ -107,7 +107,12 @@ export function runHook(hook, args = [], options = {}) {
 
   switch (hook) {
     case "pre-commit":
-      run("gitleaks", ["protect", "--staged", "--redact", "--no-banner"], "gitleaks", true);
+      run(
+        "gitleaks",
+        ["protect", "--staged", "--redact", "--verbose", "--no-banner"],
+        "gitleaks",
+        true,
+      );
       tool("lint-staged", "lint-staged", ["--concurrent", "false"]);
       script(["run", "typecheck"]);
       script(["test"]);
