@@ -50,3 +50,6 @@ _Append-only. One dated entry per session, ≤15 lines each._
 - Not delivered and recorded: the upload -> result e2e smoke, because ALLOW_DEVELOPMENT_FIXTURES has no consumer in src/ (F4). Browser coverage needs HA-006.
 - Commits bb5928d and 6d60b95; merge 7f15a1a. Gates: 194 unit, 6 integration, coverage 85.39%, build, lint, typecheck, deps:check, prettier all green.
 - Next: T0.10 (baseline audit by all three verifiers), then T0.11 (architecture docs).
+- Integrated P0 into main: phase/p0-bootstrap merged with --no-ff as 41d0f54 after verifying lint, typecheck, 194 unit tests, 6 integration tests, voice 30/30 plus voice typecheck, build, deps:check, npm audit (1 low), prettier, and full-history gitleaks. main and phase/p0-bootstrap now have byte-identical trees.
+- Removed both agent worktrees (mc-wt/T0.4-ci-negative, mc-wt/T0.5-hooks-builder) and the empty mc-wt directory. Neither branch held unmerged work; every branch in the repo is now merged into main.
+- main is NOT pushed: HA-005 (GitHub push protection rejected the earlier push over a key fragment in a ledger row) still needs the human's authorization to sanitize history first.

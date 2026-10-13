@@ -4,12 +4,21 @@ _Last updated: 2026-10-13 by Orchestrator (resume session)_
 
 ## Current position
 
-- Phase: P0 Bootstrap & Baseline Audit (branch `phase/p0-bootstrap`, HEAD 2e1c419)
-- Active task: T0.10 (baseline audit by all three verifiers on the whole repo) — next
+- Phase: P0 Bootstrap & Baseline Audit — phase branch `phase/p0-bootstrap` integrated into `main` (merge 41d0f54)
+- Active task: T0.10 (baseline audit by all three verifiers on the whole repo) — next, on `phase/p0-bootstrap`
 - Next 3: T0.10, T0.11, P1.1
 - Open risks: HA-003/HA-004 (real credentials in git history awaiting revocation) and HA-005 (a real push was rejected by GitHub push protection GH013 because an earlier ledger row quoted key fragments; sanitizing unpushed history needs the human's authorization, so the phase branch cannot be pushed yet). Worker production deps carry high/critical audit findings (assigned to T0.7). Hosted CI green/red proof is therefore still pending for T0.4. Sandbox note: this workspace intermittently masks `.git`, which breaks worktree git commands until re-run; it also deleted `node_modules` twice, so gates are run atomically with the commit.
-- Blocked on human: HA-001 (branch protection), HA-003/HA-004 (credential revocation), HA-005 (history-sanitization authorization), HA-006 (Clerk test credentials for browser e2e). HA-002 done.
+- Blocked on human: HA-001 (branch protection on main), HA-003/HA-004 (credential revocation), HA-005 (history-sanitization authorization; also why main is not pushed), HA-006 (Clerk test credentials for browser e2e). HA-002 done.
 - Verifier status: T0.1–T0.3 recorded PASS/PASS-WITH-MINORS; T0.4 IN-REVIEW (local T/P/S round 3 recorded, hosted proof BLOCKED-HUMAN); T0.5 DONE (T PASS-WITH-MINORS, P n/a, System-Design Critic pending its round).
+
+## Worktrees
+
+None. The two agent worktrees used during T0.4 and T0.5 (`mc-wt/T0.4-ci-negative`,
+`mc-wt/T0.5-hooks-builder`) were removed on 2026-10-13 after verifying that neither
+branch held a commit missing from `phase/p0-bootstrap`. The negative-control worktree
+contained one untracked file, `tests/ci-negative-control.test.mjs`, whose own comment
+marks it a throwaway control that must never merge; it was discarded deliberately, not
+overlooked.
 
 ## Milestones
 
