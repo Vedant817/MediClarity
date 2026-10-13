@@ -12,8 +12,8 @@
     "probe:nova": "wrangler dev --config wrangler.nova-probe.jsonc --port 8788"
   },
   "dependencies": {
-    "@cloudflare/voice": "0.4.0",
-    "agents": "0.22.0",
+    "@cloudflare/voice": "0.5.0",
+    "agents": "0.28.0",
     "ai": "7.0.90",
     "workers-ai-provider": "4.0.0"
   },
