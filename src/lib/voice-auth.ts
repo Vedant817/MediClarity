@@ -1,3 +1,4 @@
+import { serverEnv } from "./env.ts";
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import mongoose from "mongoose";
 import { isVoiceLocale, type VoiceLocale } from "../config/voice-languages.ts";
@@ -18,7 +19,7 @@ export interface VoiceCapabilityClaims {
 }
 
 function requiredSecret(name: "VOICE_CAPABILITY_SECRET" | "VOICE_SERVICE_SECRET") {
-  const value = process.env[name];
+  const value = serverEnv[name];
   if (!value || Buffer.byteLength(value, "utf8") < MIN_SECRET_BYTES) {
     throw new Error(`${name} must be configured with at least ${MIN_SECRET_BYTES} bytes`);
   }
@@ -26,7 +27,7 @@ function requiredSecret(name: "VOICE_CAPABILITY_SECRET" | "VOICE_SERVICE_SECRET"
 }
 
 export function getVoiceWorkerUrl() {
-  const raw = process.env.CLOUDFLARE_VOICE_WORKER_URL;
+  const raw = serverEnv.CLOUDFLARE_VOICE_WORKER_URL;
   if (!raw) throw new Error("CLOUDFLARE_VOICE_WORKER_URL is not configured");
 
   let url: URL;
@@ -37,7 +38,7 @@ export function getVoiceWorkerUrl() {
   }
 
   const localDevelopment =
-    process.env.NODE_ENV !== "production" &&
+    serverEnv.NODE_ENV !== "production" &&
     (url.hostname === "localhost" || url.hostname === "127.0.0.1");
   if (url.protocol !== "https:" && !(localDevelopment && url.protocol === "http:")) {
     throw new Error("CLOUDFLARE_VOICE_WORKER_URL must use HTTPS");

@@ -1,0 +1,232 @@
+// T0.6 - single source of truth for environment configuration.
+//
+// Every server-side read of `process.env` in `src/**` goes through `serverEnv`
+// (and client-visible values through `clientEnv`), so a missing or unsafe
+// variable fails with one clear message instead of an undefined at runtime.
+// ESLint forbids new `process.env` reads outside this file and
+// `src/instrumentation.ts` (see eslint.config.mjs), and
+// `tests/no-stray-env.test.mjs` enforces the same rule for the whole repo.
+//
+// Design notes:
+// - Parsing is lazy and cached: importing this module must never throw, because
+//   `next build` imports it while rendering pages. The boot-critical checks run
+//   explicitly from `src/instrumentation.ts` in production.
+// - The proxy keeps call sites as `serverEnv.MONGO_URI`, so the migration from
+//   `serverEnv.X` stays mechanical and reviewable.
+import { z } from "zod";
+
+const trimmed = z.string().trim();
+const optionalString = trimmed.optional().transform((value) => value || undefined);
+const optionalUrl = trimmed.optional().transform((value) => (value ? value : undefined));
+
+/** Model providers allowed to receive PHI. Groq is transitional until P3 (ADR/data-flow policy). */
+export const PHI_ALLOWED_PROVIDERS = ["groq", "ollama", "gateway"] as const;
+export type PhiAllowedProvider = (typeof PHI_ALLOWED_PROVIDERS)[number];
+
+const serverSchema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+
+    // Boot-critical in production (enforced by assertProductionReady).
+    MONGO_URI: optionalUrl,
+    AUDIT_HASH_SECRET: optionalString,
+    ALLOW_DEVELOPMENT_FIXTURES: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((value) => value === "true"),
+    AI_PROVIDER: z.enum(PHI_ALLOWED_PROVIDERS).default("groq"),
+
+    // Clerk.
+    CLERK_SECRET_KEY: optionalString,
+    NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: optionalString,
+    NEXT_PUBLIC_CLERK_SIGN_IN_URL: optionalString,
+    NEXT_PUBLIC_CLERK_SIGN_UP_URL: optionalString,
+    NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL: optionalString,
+    NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL: optionalString,
+
+    // Cloudinary (transitional PHI storage until T2.8).
+    CLOUDINARY_CLOUD_NAME: optionalString,
+    CLOUDINARY_API_KEY: optionalString,
+    CLOUDINARY_API_SECRET: optionalString,
+
+    // OCR + LLM providers.
+    MISTRAL_API_KEY: optionalString,
+    MISTRAL_OCR_MODEL: optionalString,
+    GROQ_API_KEY: optionalString,
+    GROQ_MODEL: optionalString,
+    GROQ_CHAT_MODEL: optionalString,
+    GROQ_EXTRACT_MODEL: optionalString,
+    GROQ_SUMMARY_MODEL: optionalString,
+    GROQ_ENRICH_MODEL: optionalString,
+    OLLAMA_BASE_URL: optionalString,
+    OLLAMA_MODEL: optionalString,
+
+    // Billing.
+    STRIPE_SECRET_KEY: optionalString,
+    STRIPE_WEBHOOK_SECRET: optionalString,
+    STRIPE_PRO_PRICE_ID: optionalString,
+    STRIPE_LAB_PRICE_ID: optionalString,
+    STRIPE_LAB_USAGE_PRICE_ID: optionalString,
+    STRIPE_LAB_METER_EVENT_NAME: optionalString,
+
+    // Voice channel (shared with the Cloudflare Worker).
+    VOICE_CAPABILITY_SECRET: optionalString,
+    VOICE_SERVICE_SECRET: optionalString,
+    CLOUDFLARE_VOICE_WORKER_URL: optionalString,
+
+    // Product behaviour.
+    APPOINTMENT_TIME_ZONE: trimmed.optional().transform((value) => value || "Asia/Kolkata"),
+  })
+  .superRefine((value, ctx) => {
+    const isProduction = value.NODE_ENV === "production";
+    const requireLength = (
+      key: "AUDIT_HASH_SECRET" | "VOICE_CAPABILITY_SECRET" | "VOICE_SERVICE_SECRET",
+    ) => {
+      const secret = value[key];
+      if (secret && Buffer.byteLength(secret, "utf8") < 32) {
+        ctx.addIssue({
+          code: "custom",
+          path: [key],
+          message: `${key} must be at least 32 bytes (got ${Buffer.byteLength(secret, "utf8")})`,
+        });
+      }
+    };
+
+    requireLength("AUDIT_HASH_SECRET");
+    requireLength("VOICE_CAPABILITY_SECRET");
+    requireLength("VOICE_SERVICE_SECRET");
+
+    if (isProduction && value.ALLOW_DEVELOPMENT_FIXTURES) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["ALLOW_DEVELOPMENT_FIXTURES"],
+        message: "ALLOW_DEVELOPMENT_FIXTURES must not be enabled in production",
+      });
+    }
+    if (isProduction && value.AI_PROVIDER === "groq") {
+      // Not fatal yet: P3 moves PHI inference to self-hosted models (T3.12).
+      // Kept visible here so the transitional state is loud, not silent.
+      console.warn(
+        "[env] AI_PROVIDER=groq is transitional and is scheduled for removal from PHI paths in T3.12.",
+      );
+    }
+  });
+
+export type ServerEnv = z.infer<typeof serverSchema>;
+
+const clientSchema = z.object({
+  NEXT_PUBLIC_APP_URL: optionalUrl,
+  NEXT_PUBLIC_SUPPORT_EMAIL: optionalString,
+});
+
+export type ClientEnv = z.infer<typeof clientSchema>;
+
+function readSource(
+  source?: Record<string, string | undefined>,
+): Record<string, string | undefined> {
+  return source ?? (typeof process === "undefined" ? {} : process.env);
+}
+
+export type ValidationResult = { ok: true; env: ServerEnv } | { ok: false; issues: string[] };
+
+/**
+ * Parse the server environment without throwing.
+ * `source` lets tests pass an explicit environment instead of mutating process.env.
+ */
+export function validateServerEnv(source?: Record<string, string | undefined>): ValidationResult {
+  const result = serverSchema.safeParse(readSource(source));
+  if (result.success) return { ok: true, env: result.data };
+  return {
+    ok: false,
+    issues: result.error.issues.map(
+      (issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`,
+    ),
+  };
+}
+
+/**
+ * Parse and validate the server environment.
+ *
+ * Deliberately *not* cached: tests and scripts mutate `process.env` at runtime,
+ * and a cached snapshot would silently serve stale configuration (that exact
+ * bug broke the per-task model-override tests during T0.6). A ~30-key zod parse
+ * costs microseconds, which is irrelevant next to the network calls that read
+ * these values, so correctness wins.
+ */
+export function getServerEnv(source?: Record<string, string | undefined>): ServerEnv {
+  const result = validateServerEnv(source);
+  if (!result.ok) {
+    throw new Error(
+      `Invalid server environment configuration:\n- ${result.issues.join("\n- ")}\n` +
+        "Copy .env.example and set the missing values (see README local setup).",
+    );
+  }
+  return result.env;
+}
+
+/** Server configuration. Reads are lazy: importing this never throws. */
+export const serverEnv: ServerEnv = new Proxy({} as ServerEnv, {
+  get: (_target, property) => Reflect.get(getServerEnv(), property),
+  has: (_target, property) => Reflect.has(getServerEnv(), property),
+  ownKeys: () => Reflect.ownKeys(getServerEnv()),
+  getOwnPropertyDescriptor: (_target, property) =>
+    Reflect.getOwnPropertyDescriptor(getServerEnv(), property),
+});
+
+/** Values safe to expose to the browser. */
+export function getClientEnv(source?: Record<string, string | undefined>): ClientEnv {
+  const parsed = clientSchema.safeParse(readSource(source));
+  if (parsed.success) return parsed.data;
+  return {} as ClientEnv;
+}
+
+export const clientEnv: ClientEnv = new Proxy({} as ClientEnv, {
+  get: (_target, property) => Reflect.get(getClientEnv(), property),
+  has: (_target, property) => Reflect.has(getClientEnv(), property),
+});
+
+/**
+ * Boot gate used by `src/instrumentation.ts`.
+ *
+ * Two levels of checking, deliberately separated:
+ * 1. Shape/unsafe-value checks live in the schema, so reading one variable can
+ *    never be blocked by an unrelated missing variable (focused tests and
+ *    single-purpose routes stay precise).
+ * 2. Completeness for a production deployment is enforced here, at boot, where
+ *    failing fast actually helps.
+ */
+export function assertProductionReady(source?: Record<string, string | undefined>): ServerEnv {
+  const result = validateServerEnv(source);
+  if (!result.ok) {
+    throw new Error(
+      `Invalid server environment configuration:\n- ${result.issues.join("\n- ")}\n` +
+        "Copy .env.example and set the missing values (see README local setup).",
+    );
+  }
+
+  const env = result.env;
+  if (env.NODE_ENV === "production") {
+    const missing = (
+      [
+        ["MONGO_URI", env.MONGO_URI],
+        ["CLERK_SECRET_KEY", env.CLERK_SECRET_KEY],
+        ["NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY", env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY],
+      ] as const
+    )
+      .filter(([, value]) => !value)
+      .map(([key]) => `${key} is required in production`);
+
+    if (missing.length > 0) {
+      throw new Error(
+        `Incomplete production environment:\n- ${missing.join("\n- ")}\n` +
+          "Set the missing values in the deployment secret store (see docs/agent/HUMAN_ACTIONS.md).",
+      );
+    }
+    if (env.ALLOW_DEVELOPMENT_FIXTURES) {
+      throw new Error(
+        "Unsafe production configuration: ALLOW_DEVELOPMENT_FIXTURES must not be enabled in production.",
+      );
+    }
+  }
+  return env;
+}

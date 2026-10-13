@@ -1,8 +1,9 @@
+import { serverEnv } from "./env.ts";
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export function appointmentDateInTimeZone(
   value: Date = new Date(),
-  timeZone = process.env.APPOINTMENT_TIME_ZONE?.trim() || "Asia/Kolkata",
+  timeZone = serverEnv.APPOINTMENT_TIME_ZONE?.trim() || "Asia/Kolkata",
 ): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone,
@@ -16,7 +17,7 @@ export function appointmentDateInTimeZone(
 }
 
 export function clinicTimeZone(): string {
-  return process.env.APPOINTMENT_TIME_ZONE?.trim() || "Asia/Kolkata";
+  return serverEnv.APPOINTMENT_TIME_ZONE?.trim() || "Asia/Kolkata";
 }
 
 export function appointmentTimeInTimeZone(
