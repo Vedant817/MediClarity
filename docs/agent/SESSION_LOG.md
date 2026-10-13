@@ -18,3 +18,14 @@ _Append-only. One dated entry per session, ≤15 lines each._
 - T0.4 done: CI workflows (lint/typecheck/test/build/audit/format/secrets + voice path-filtered workflow + CodeQL), Renovate, `.gitleaks.toml`, `.gitleaksignore`; dependency audit path (next 15.5.27, postcss 8.5.29 pins + sharp override) so `npm audit --omit=dev --audit-level=high` exits 0; dummy build env verified (Clerk key decodes to ci-dummy.clerk.accounts.dev$). Technical Verifier: FAIL (BLOCKER B-1 rule-less gitleaks config; B-2 two real credentials in 2024 history) → all fixed/queued (HA-003 rotation); control scan proves real-shaped secrets still caught; full-history scan clean against the 2 fingerprinted findings. ADRs 0003 (Node+Prettier policy) and 0004 (dependency audit/update policy) written. HA-001 check names corrected to job names.
 - HA-001 (branch protection), HA-002 (push access), HA-003 (rotate 2 historical credentials) queued; work continues unblocked.
 - Next: T0.5 → T0.6 → T0.7.
+
+## 2026-10-13 — Resume: T0.4 corrective recheck
+
+- Read the entire playbook, agent instructions, README, package, and resume ledger; starting tree clean at 0b1dbb3.
+- Three independent rechecks returned FAIL on committed T0.4: scanner path bypass, incomplete history traversal, required voice check deadlock, and premature DONE status.
+- Removed global path allowlists; added scanner controls and explicit pinned/checksummed full-history CI scan; always emit voice check with conditional worker steps.
+- Tightened scan exposed 20 historical .env.example findings; private credential rotation queued HA-004, exact fingerprints recorded under ADR-0005. Historical revocation remains unverified.
+- Existing Git credentials passed dry-run push; HA-002 access portion closed. Remote green/red CI and branch protection remain pending.
+- Baseline: 152 root tests, root lint/typecheck/build, 30 voice tests/typecheck passed. Root production audit: one low; worker production audit: seven high/one critical, assigned T0.7.
+- T0.5 builder prepared hook runner and tests in an isolated sibling worktree; integration awaits shared hook dependencies.
+- This entry supersedes Session 1's T0.4 DONE claim: local checks are not hosted CI proof. Re-review and hosted acceptance are pending.
