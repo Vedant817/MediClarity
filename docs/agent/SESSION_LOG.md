@@ -40,3 +40,7 @@ _Append-only. One dated entry per session, ≤15 lines each._
 - Commits 1919a89, 57dcd70, 8705ece; merges 41a5028 and 2271218.
 - Technical Verifier PASS-WITH-MINORS. V-DEP-01 (bundle attribution) corrected in ADR-0007; V-DEP-02 (uuid / react-toastify consolidation) recorded as a deferred product decision; V-DEP-03 dead components recorded for cleanup.
 - Next: T0.8 (repo hygiene), T0.9 (test infrastructure), T0.10 (baseline audit tasks).
+- T0.8 done: .gitignore gaps closed (F-P7), plus CODEOWNERS, .editorconfig, a PR template mirroring N1..N11, three issue templates (bug / feature / patient-safety), a docs index, and 7 hygiene tests that prove each ignore rule with a live git check-ignore. Technical Verifier PASS-WITH-MINORS; 11 findings fixed in 88b8526 (root-anchored rules, over-broad *.bin, missing trailing newline, four PR-checklist fidelity gaps, brittle test).
+- Acceptance met: gitleaks detect --log-opts=--all over the full history reports no leaks; the two historical fingerprints stay suppressed and queued as HA-003/HA-004.
+- Commits c49a1f2, 88b8526; merges 4823313 and 63ff6f3.
+- Next: T0.9 (test infrastructure), T0.10 (baseline audit by all verifiers), T0.11 (architecture docs).
