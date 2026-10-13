@@ -6,6 +6,7 @@
     "node": ">=22.13.1 <25"
   },
   "scripts": {
+    "prepare": "husky",
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
@@ -68,6 +69,8 @@
     "zustand": "^5.0.7"
   },
   "devDependencies": {
+    "@commitlint/cli": "21.2.3",
+    "@commitlint/config-conventional": "21.2.3",
     "@eslint/eslintrc": "^3",
     "@tailwindcss/postcss": "^4.1.4",
     "@types/node": "^20",
@@ -77,6 +80,8 @@
     "eslint": "^9",
     "eslint-config-next": "15.3.0",
     "eslint-config-prettier": "^10.1.8",
+    "husky": "9.1.7",
+    "lint-staged": "16.4.0",
     "prettier": "^3.6.2",
     "tailwindcss": "^4.1.4",
     "typescript": "^5"

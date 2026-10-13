@@ -1,0 +1,45 @@
+# 6. Local Git hooks with pinned tools and staged secret scanning
+
+- Status: Accepted
+- Date: 2026-10-13
+- Phase/Task: T0.5
+
+## Context
+
+The playbook requires Husky, lint-staged, commitlint, and a staged gitleaks gate. Local Windows and Linux workflows must use installed tools without downloading missing packages during a commit. Linked worktrees may resolve tools from the main checkout. Independent CI checks remain required because local hooks can be bypassed.
+
+## Decision
+
+- Pin Husky 9.1.7, lint-staged 16.4.0, commitlint CLI and conventional config 21.2.3. All four packages report MIT licenses in their versioned npm metadata, checked 2026-10-13. Lint-staged 17.6.0 was rejected because its minimum Node 22.22.1 contradicts the supported 22.13.1; 16.4.0 requires Node >=20.17. Commitlint requires >=22.12.0 and Husky >=18. The install also updates shared loaders jiti 2.4.2 to 2.6.1 and yaml 2.9.0 to 2.9.1. YAML is also consumed by production `agents`, so this includes a production transitive patch; direct application package versions do not change.
+- `prepare` activates Husky. Keep small hook entrypoints and a shared Node runner that resolves installed binaries directly, including linked-worktree dependencies. Never let hook execution download a missing tool.
+- Pre-commit scans the staged diff with gitleaks and redaction before invoking any formatter or other gate. Then run lint-staged, typecheck, and tests. A scanner execution error, signal, or nonzero result blocks the commit.
+- Only an absent local gitleaks binary may warn loudly and skip scanning, as explicitly required by T0.5. Missing binaries in CI fail closed. This is a local convenience exception; it does not weaken the independent CI scanner.
+- The single real-scanner Git integration test may skip locally when the executable is absent, otherwise it would make the mandated warning-and-skip behavior fail through `npm test`. This is the explicit ADR exception to the no-skipped-tests rule. The same test must fail, never skip, if the binary is absent in CI. All mocked fallback/gate tests and actual Husky commit-message wiring tests remain unconditional.
+- Run lint-staged tasks sequentially so ESLint fixes finish before Prettier formats overlapping files. Scope ESLint to existing source/script files and format supported staged files.
+- Commit-msg validates Conventional Commits. Add the playbook's `merge` and `security` types to the conventional type allowlist. Keep other conventional checks enabled.
+- Pre-push builds. P1 adds eval smoke later; the current hook does not claim that future check exists.
+- CI's test job installs the pinned scanner because real rejection tests exercise actual Git hooks and must not silently skip when the tool is absent.
+
+## Alternatives considered
+
+1. Shell-only hooks invoking npx: shorter, but Windows command wrappers and implicit downloads make execution harder to control.
+2. Ban commits when gitleaks is absent locally: stronger locally, but conflicts with the task's explicit warning-and-skip instruction.
+3. Parallel ESLint/Prettier tasks: faster, but both can edit the same staged file; sequential tasks avoid that race.
+
+## Trade-offs
+
+Every commit runs the typecheck and full unit suite. Every push builds. These cost time but provide the requested local gate. Worktree fallback makes isolated builders usable without copying all dependencies.
+
+## Drawbacks / risks
+
+Git hooks are local and bypassable; branch protection and independent CI are still necessary. Some Git GUIs omit Node or scanner PATH entries; the runner reports missing tooling. Historical credential revocation remains separate from scanner success (ADR-0005).
+
+## Reversibility
+
+Remove the hook entrypoints and prepare script, uninstall the four dev dependencies, and unset `core.hooksPath` locally. No patient data or production configuration changes are involved.
+
+## Follow-ups
+
+- T0.4/HA-001: hosted CI evidence and required-check protection.
+- T0.7: dependency hygiene, including worker production audit findings.
+- P1: add eval smoke to pre-push when the harness exists.

@@ -111,6 +111,12 @@ Do not commit `.env`, `.dev.vars`, real patient documents, OCR dumps, Playwright
 5. Optional appointments: set `ALLOW_DEVELOPMENT_FIXTURES=true` (never in production) and seed providers with `npx tsx scripts/physicians.ts`.
 6. Optional 3D refresh: `node scripts/fetch-anatomy-models.mjs` (meshes are already vendored under `public/models/`).
 
+Git hooks install automatically through `npm ci --legacy-peer-deps` (`prepare` runs Husky). After a dependencies-only installation that disabled lifecycle scripts, run `npm run prepare` once. Check activation with `git config --get core.hooksPath` (expected `.husky/_`).
+
+Install gitleaks before committing: Windows `winget install Gitleaks.Gitleaks`, macOS `brew install gitleaks`, or download a matching binary from the [official releases](https://github.com/gitleaks/gitleaks/releases) and verify its published checksum on Linux. Check with `gitleaks version`. Pre-commit scans staged changes with redacted output, runs ESLint/Prettier on staged files, then typecheck and tests. A missing local scanner produces a loud warning; scanner failures block the commit, and CI requires the scanner. Never treat the warning as proof that secrets were scanned.
+
+Commit messages must use Conventional Commits, for example `feat(labs): preserve the printed unit`, with `Refs: T<n>.<m>` in the body. The playbook's `merge` and `security` types are supported. Pre-push runs the build. Local hooks supplement the independent CI checks; they do not establish hosted CI or production acceptance.
+
 ## Patient voice agent
 
 The voice channel is intentionally split across two runtimes:
