@@ -130,30 +130,40 @@ test("pre-push builds and commit-msg preserves paths with spaces; invalid hooks 
 
 function scratchRepo(run, extraEnv = {}) {
   const scratch = mkdtempSync(join(tmpdir(), "mediclarity hooks "));
-  const git = (...args) =>
-    spawnSync("git", args, {
-      cwd: scratch,
-      encoding: "utf8",
-      env: {
-        ...process.env,
-        HUSKY: "0",
-        GIT_CONFIG_NOSYSTEM: "1",
-        GIT_CONFIG_GLOBAL: join(scratch, "empty-config"),
-        ...extraEnv,
-      },
-    });
+  const baseEnv = {
+    ...process.env,
+    HUSKY: "0",
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_CONFIG_GLOBAL: join(scratch, "empty-config"),
+    ...extraEnv,
+  };
+  const git = (...args) => spawnSync("git", args, { cwd: scratch, encoding: "utf8", env: baseEnv });
   try {
     assert.equal(git("init", "--quiet").status, 0);
-    assert.equal(git("config", "user.email", "hooks@example.invalid").status, 0);
-    assert.equal(git("config", "user.name", "Hook test").status, 0);
-    assert.equal(git("config", "core.hooksPath", ".test-hooks").status, 0);
+    // Never let a git call in this fixture resolve to the checkout that owns it.
+    // `git config` writes would otherwise land in the caller's repository when
+    // directory resolution leaks upward, which has already corrupted a local
+    // .git/config once. Every later call therefore pins GIT_DIR/GIT_WORK_TREE.
+    const gitDir = join(scratch, ".git");
+    const resolved = git("rev-parse", "--absolute-git-dir");
+    assert.equal(resolved.status, 0, `git init did not create a repo: ${resolved.stderr}`);
+    assert.equal(resolve(resolved.stdout.trim()).toLowerCase(), resolve(gitDir).toLowerCase());
+    const isolated = (...args) =>
+      spawnSync("git", args, {
+        cwd: scratch,
+        encoding: "utf8",
+        env: { ...baseEnv, GIT_DIR: gitDir, GIT_WORK_TREE: scratch },
+      });
+    assert.equal(isolated("config", "user.email", "hooks@example.invalid").status, 0);
+    assert.equal(isolated("config", "user.name", "Hook test").status, 0);
+    assert.equal(isolated("config", "core.hooksPath", ".test-hooks").status, 0);
     mkdirSync(join(scratch, ".test-hooks"));
     mkdirSync(join(scratch, "scripts", "agent"), { recursive: true });
     copyFileSync(
       join(root, "scripts", "agent", "git-hooks.mjs"),
       join(scratch, "scripts", "agent", "git-hooks.mjs"),
     );
-    run(scratch, git);
+    run(scratch, isolated);
   } finally {
     // Resolved target is exactly the directory returned by mkdtemp, never a checkout.
     rmSync(scratch, { recursive: true, force: true });
