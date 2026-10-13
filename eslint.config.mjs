@@ -26,12 +26,19 @@ const eslintConfig = [
       "src/lib/dotenv.ts",
       "src/instrumentation.ts",
       "scripts/agent/worker-changes.mjs",
+      // The hook runner must pass the caller's environment through to the
+      // child processes it spawns; it does not read application configuration.
+      "scripts/agent/git-hooks.mjs",
+      // Builds synthetic environments to prove the production boot gate refuses
+      // to start; it never reads this machine's ambient configuration.
+      "scripts/agent/verify-boot-gate.mjs",
     ],
     rules: {
       "no-restricted-syntax": [
         "error",
         {
-          selector: "MemberExpression[object.object.name='process'][object.property.name='env']",
+          selector:
+            "MemberExpression[object.object.name='process'][object.property.name='env'], MemberExpression[object.name='process'][property.name='env']",
           message:
             "Read configuration through serverEnv/clientEnv from src/lib/env.ts. A direct process.env read bypasses validation.",
         },

@@ -11,7 +11,9 @@ import Provider from "../src/models/provider.ts";
  * module. Next.js loads .env itself at runtime; plain node does not.
  */
 function loadLocalEnv() {
-  if (serverEnv.MONGO_URI) return;
+  // Safe to call unconditionally: the loader never overrides a variable that is
+  // already set, so a real environment always wins and this script never needs
+  // to inspect the environment directly (which the ESLint rule forbids).
   loadDotEnvIntoProcess(join(dirname(fileURLToPath(import.meta.url)), "..", ".env"));
 }
 

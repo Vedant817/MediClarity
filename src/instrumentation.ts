@@ -9,7 +9,12 @@ export async function register() {
     assertProductionReady();
   } catch (error) {
     // Fail the boot loudly and with the full reason list; never log values.
-    console.error(error instanceof Error ? error.message : String(error));
-    throw error;
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(message);
+    // Next.js 15 converts a throw here into a non-fatal unhandled rejection: the
+    // server stays alive, keeps the port bound, and answers every request with
+    // 500. A container platform would see a live listener and never roll back, so
+    // an invalid production configuration must terminate the process explicitly.
+    process.exit(1);
   }
 }

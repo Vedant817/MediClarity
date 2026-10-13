@@ -30,6 +30,9 @@ const ALLOWED = new Set([
   "src/instrumentation.ts", // Next.js NEXT_RUNTIME switch, before config loads
   "eslint.config.mjs", // the rule text itself mentions process.env
   "scripts/agent/worker-changes.mjs", // GitHub Actions plumbing, not app config
+  // Builds synthetic environments to prove the production boot gate refuses to
+  // start; it never reads the ambient configuration of this machine.
+  "scripts/agent/verify-boot-gate.mjs",
   "scripts/agent/git-hooks.mjs",
   "scripts/agent/hooks-doctor.mjs",
 ]);

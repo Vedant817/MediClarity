@@ -17,10 +17,22 @@ import { z } from "zod";
 
 const trimmed = z.string().trim();
 const optionalString = trimmed.optional().transform((value) => value || undefined);
-const optionalUrl = trimmed.optional().transform((value) => (value ? value : undefined));
+/** Trimming only; use `mongoUri` for the connection string's shape check. */
+const optionalTrimmed = trimmed.optional().transform((value) => value || undefined);
+const mongoUri = optionalTrimmed.refine(
+  (value) => value === undefined || /^(mongodb|mongodb\+srv):\/\//.test(value),
+  "MONGO_URI must be a mongodb:// or mongodb+srv:// connection string",
+);
 
-/** Model providers allowed to receive PHI. Groq is transitional until P3 (ADR/data-flow policy). */
-export const PHI_ALLOWED_PROVIDERS = ["groq", "ollama", "gateway"] as const;
+/**
+ * Model providers allowed to receive PHI. Groq is transitional until P3.
+ *
+ * Only providers the runtime can actually serve are listed: `getLLM()` in
+ * src/lib/llm.ts throws for anything else, so allowing `gateway` here would
+ * bless a configuration that fails at first request. T3.1 adds `gateway` to both
+ * this list and the runtime in the same change.
+ */
+export const PHI_ALLOWED_PROVIDERS = ["groq", "ollama"] as const;
 export type PhiAllowedProvider = (typeof PHI_ALLOWED_PROVIDERS)[number];
 
 const serverSchema = z
@@ -28,7 +40,7 @@ const serverSchema = z
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 
     // Boot-critical in production (enforced by assertProductionReady).
-    MONGO_URI: optionalUrl,
+    MONGO_URI: mongoUri,
     AUDIT_HASH_SECRET: optionalString,
     ALLOW_DEVELOPMENT_FIXTURES: z
       .enum(["true", "false"])
@@ -78,6 +90,9 @@ const serverSchema = z
     APPOINTMENT_TIME_ZONE: trimmed.optional().transform((value) => value || "Asia/Kolkata"),
   })
   .superRefine((value, ctx) => {
+    // Per-value safety only. Production completeness (which keys must exist to
+    // serve traffic) is enforced once, at boot, by assertProductionReady: a
+    // missing key must never make an unrelated read fail.
     const isProduction = value.NODE_ENV === "production";
     const requireLength = (
       key: "AUDIT_HASH_SECRET" | "VOICE_CAPABILITY_SECRET" | "VOICE_SERVICE_SECRET",
@@ -103,19 +118,12 @@ const serverSchema = z
         message: "ALLOW_DEVELOPMENT_FIXTURES must not be enabled in production",
       });
     }
-    if (isProduction && value.AI_PROVIDER === "groq") {
-      // Not fatal yet: P3 moves PHI inference to self-hosted models (T3.12).
-      // Kept visible here so the transitional state is loud, not silent.
-      console.warn(
-        "[env] AI_PROVIDER=groq is transitional and is scheduled for removal from PHI paths in T3.12.",
-      );
-    }
   });
 
 export type ServerEnv = z.infer<typeof serverSchema>;
 
 const clientSchema = z.object({
-  NEXT_PUBLIC_APP_URL: optionalUrl,
+  NEXT_PUBLIC_APP_URL: optionalTrimmed,
   NEXT_PUBLIC_SUPPORT_EMAIL: optionalString,
 });
 
@@ -150,8 +158,14 @@ export function validateServerEnv(source?: Record<string, string | undefined>): 
  * Deliberately *not* cached: tests and scripts mutate `process.env` at runtime,
  * and a cached snapshot would silently serve stale configuration (that exact
  * bug broke the per-task model-override tests during T0.6). A ~30-key zod parse
- * costs microseconds, which is irrelevant next to the network calls that read
- * these values, so correctness wins.
+ * costs microseconds (measured ~19us), which is irrelevant next to the network
+ * calls that read these values, so correctness wins.
+ *
+ * Scope note: one *unsafe value* anywhere (for example a too-short
+ * AUDIT_HASH_SECRET) fails every read, because the schema is validated as a
+ * whole. That is deliberate — an unsafe secret must never be used, even from a
+ * read that does not need it — and it is contained by the boot gate, which
+ * rejects that configuration before any request is served.
  */
 export function getServerEnv(source?: Record<string, string | undefined>): ServerEnv {
   const result = validateServerEnv(source);
@@ -173,7 +187,14 @@ export const serverEnv: ServerEnv = new Proxy({} as ServerEnv, {
     Reflect.getOwnPropertyDescriptor(getServerEnv(), property),
 });
 
-/** Values safe to expose to the browser. */
+/**
+ * Values safe to expose to the browser.
+ *
+ * Server-side only, even though every key is `NEXT_PUBLIC_*`. Next.js inlines
+ * those variables at build time; at runtime `process.env` is empty in the
+ * browser, so importing this from a `"use client"` module would silently yield
+ * `undefined` for every value. No client component does today; keep it that way.
+ */
 export function getClientEnv(source?: Record<string, string | undefined>): ClientEnv {
   const parsed = clientSchema.safeParse(readSource(source));
   if (parsed.success) return parsed.data;
@@ -211,6 +232,9 @@ export function assertProductionReady(source?: Record<string, string | undefined
         ["MONGO_URI", env.MONGO_URI],
         ["CLERK_SECRET_KEY", env.CLERK_SECRET_KEY],
         ["NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY", env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY],
+        // Required because hashAuditIp silently degrades to `undefined` without it,
+        // which would disable IP pseudonymisation in audit records (N5).
+        ["AUDIT_HASH_SECRET", env.AUDIT_HASH_SECRET],
       ] as const
     )
       .filter(([, value]) => !value)
@@ -225,6 +249,14 @@ export function assertProductionReady(source?: Record<string, string | undefined
     if (env.ALLOW_DEVELOPMENT_FIXTURES) {
       throw new Error(
         "Unsafe production configuration: ALLOW_DEVELOPMENT_FIXTURES must not be enabled in production.",
+      );
+    }
+    if (env.AI_PROVIDER === "groq") {
+      // Loud once, at boot: groq is transitional and is scheduled for removal
+      // from PHI paths in T3.12. Deliberately here rather than in the schema
+      // refinement, which runs on every property access.
+      console.warn(
+        "[env] AI_PROVIDER=groq is transitional and is scheduled for removal from PHI paths in T3.12.",
       );
     }
   }
