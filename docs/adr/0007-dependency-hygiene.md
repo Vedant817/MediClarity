@@ -19,7 +19,7 @@ The dependency list had accumulated: two UI frameworks (MUI with Emotion, and sh
 
 ## Alternatives considered
 
-1. **Remove the unused shadcn primitives too** — why not: they are the installed kit, removing them means reinstalling later and they are referenced by `components.json`; the ignore list records them honestly instead of deleting capability.
+1. **Remove the unused shadcn primitives too** — why not: they are part of the installed kit (`components.json` references no packages at all, so it is not the reason) and removing them means reinstalling later. They are recorded as a cleanup finding instead, with the honest caveat that suppressing `react-calendar` and `@radix-ui/react-progress` keeps four dead components alive until that cleanup runs.
 2. **Use only depcheck** — why not: it cannot distinguish type-only imports from runtime ones and flags transitively hoisted packages as "missing", which would have produced false positives on the three unified/three-stdlib imports. knip as primary avoids that.
 3. **Pin every dependency exactly** — why not: it would freeze legitimate patch updates; ADR-0004's Renovate `rangeStrategy: pin` already produces exact pins in the lockfile for apps, and T0.4 handles the update flow.
 4. **A separate `knip.json`** — why not: the ignore lists only make sense next to the dependency block they qualify; one file to read instead of two.
