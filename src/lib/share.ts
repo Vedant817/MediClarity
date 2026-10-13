@@ -1,3 +1,4 @@
+import { serverEnv } from "./env.ts";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { Types } from "mongoose";
 import connectDB from "@/lib/db";
@@ -20,7 +21,7 @@ export function hashShareToken(token: string): string {
 
 export function hashAuditIp(ip: string | null): string | undefined {
   if (!ip) return undefined;
-  const key = process.env.AUDIT_HASH_SECRET;
+  const key = serverEnv.AUDIT_HASH_SECRET;
   if (!key) return undefined;
   return createHmac("sha256", key).update(ip).digest("hex");
 }

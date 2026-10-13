@@ -1,7 +1,8 @@
+import { clientEnv } from "../../lib/env.ts";
 import Link from "next/link";
 
 export default function ContactPage() {
-  const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim();
+  const supportEmail = clientEnv.NEXT_PUBLIC_SUPPORT_EMAIL?.trim();
   return (
     <main className="min-h-screen bg-[#102321] px-5 py-16 text-[#f7f3e9]">
       <div className="mx-auto max-w-2xl border border-[#f7f3e9]/20 p-7 md:p-10">

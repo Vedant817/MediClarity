@@ -9,6 +9,35 @@ const compat = new FlatCompat({
   baseDirectory: __dirname,
 });
 
-const eslintConfig = [...compat.extends("next/core-web-vitals", "next/typescript", "prettier")];
+const eslintConfig = [
+  ...compat.extends("next/core-web-vitals", "next/typescript", "prettier"),
+  {
+    // T0.6: environment configuration has exactly one source of truth.
+    // src/lib/env.ts is that module; src/instrumentation.ts may read Next.js'
+    // own NEXT_RUNTIME switch before configuration is loaded.
+    files: ["src/**/*.{ts,tsx}", "scripts/**/*.{ts,mjs}"],
+    // src/lib/env.ts is the single configuration module;
+    // src/lib/dotenv.ts is the .env bootstrap that populates it;
+    // src/instrumentation.ts reads Next.js' own NEXT_RUNTIME switch;
+    // scripts/agent/worker-changes.mjs handles GitHub Actions plumbing
+    // (GITHUB_OUTPUT/GITHUB_SHA), which is not application configuration.
+    ignores: [
+      "src/lib/env.ts",
+      "src/lib/dotenv.ts",
+      "src/instrumentation.ts",
+      "scripts/agent/worker-changes.mjs",
+    ],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "MemberExpression[object.object.name='process'][object.property.name='env']",
+          message:
+            "Read configuration through serverEnv/clientEnv from src/lib/env.ts. A direct process.env read bypasses validation.",
+        },
+      ],
+    },
+  },
+];
 
 export default eslintConfig;

@@ -1,3 +1,4 @@
+import { clientEnv } from "../../../lib/env.ts";
 import { auth } from "@clerk/nextjs/server";
 import { z } from "zod";
 import connectDB from "@/lib/db";
@@ -84,7 +85,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
+  const baseUrl = clientEnv.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
   return Response.json({ url: `${baseUrl}/share/${token}`, expiresAt });
 }
 

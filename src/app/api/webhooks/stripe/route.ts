@@ -1,3 +1,4 @@
+import { serverEnv } from "../../../../lib/env.ts";
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import connectDB from "@/lib/db";
@@ -45,7 +46,7 @@ async function persistSubscription(
 
 export async function POST(request: Request) {
   const signature = request.headers.get("stripe-signature");
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+  const webhookSecret = serverEnv.STRIPE_WEBHOOK_SECRET;
   if (!signature || !webhookSecret) {
     return NextResponse.json(
       { error: "Webhook signature configuration is missing" },

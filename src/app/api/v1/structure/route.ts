@@ -1,3 +1,4 @@
+import { serverEnv } from "../../../../lib/env.ts";
 import { z } from "zod";
 import { authenticateAndMeterApiKey } from "@/lib/api-keys";
 import { labToFhirObservation } from "@/lib/fhir";
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
   })
     .select({ stripeCustomerId: 1 })
     .lean<{ stripeCustomerId?: string }>();
-  if (!subscription?.stripeCustomerId || !process.env.STRIPE_LAB_METER_EVENT_NAME) {
+  if (!subscription?.stripeCustomerId || !serverEnv.STRIPE_LAB_METER_EVENT_NAME) {
     return Response.json({ error: "Lab usage billing is not configured" }, { status: 503 });
   }
 

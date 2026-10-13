@@ -1,12 +1,13 @@
+import { serverEnv } from "./env.ts";
 import { Mistral } from "@mistralai/mistralai";
 
-const apiKey = process.env.MISTRAL_API_KEY!;
+const apiKey = serverEnv.MISTRAL_API_KEY!;
 const client = new Mistral({ apiKey });
 
 function ocrModel(): string {
-  const configured = process.env.MISTRAL_OCR_MODEL?.trim();
+  const configured = serverEnv.MISTRAL_OCR_MODEL?.trim();
   if (configured) return configured;
-  if (process.env.NODE_ENV !== "production") return "mistral-ocr-latest";
+  if (serverEnv.NODE_ENV !== "production") return "mistral-ocr-latest";
   throw new Error("MISTRAL_OCR_MODEL must be configured in production");
 }
 

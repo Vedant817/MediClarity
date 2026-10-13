@@ -1,3 +1,4 @@
+import { serverEnv } from "./env.ts";
 export const MAX_REPORT_BYTES = 15 * 1024 * 1024;
 export const MAX_UPLOAD_BODY_BYTES = MAX_REPORT_BYTES + 1024 * 1024;
 
@@ -65,7 +66,7 @@ export function assertOwnedCloudinaryDocumentUrl(value: unknown): URL {
     throw new Error("Document URL must be a MediClarity Cloudinary HTTPS URL");
   }
 
-  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+  const cloudName = serverEnv.CLOUDINARY_CLOUD_NAME;
   if (!cloudName) {
     throw new Error("Cloudinary is not configured");
   }
