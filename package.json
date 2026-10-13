@@ -20,7 +20,11 @@
     "voice:dev": "npm --prefix cloudflare/voice-agent run dev",
     "voice:test": "npm --prefix cloudflare/voice-agent test",
     "voice:typecheck": "npm --prefix cloudflare/voice-agent run typecheck",
-    "voice:deploy": "npm --prefix cloudflare/voice-agent run deploy"
+    "voice:deploy": "npm --prefix cloudflare/voice-agent run deploy",
+    "test:integration": "node --import ./tests/integration/register.mjs --experimental-strip-types --test tests/integration/*.test.mjs",
+    "test:e2e": "playwright test",
+    "coverage": "node --experimental-strip-types --test --experimental-test-coverage tests/*.test.mjs tests/e2e/*.test.mjs",
+    "e2e:install": "playwright install --with-deps chromium"
   },
   "dependencies": {
     "@clerk/nextjs": "^6.15.1",
@@ -68,6 +72,7 @@
     "@commitlint/cli": "21.2.3",
     "@commitlint/config-conventional": "21.2.3",
     "@eslint/eslintrc": "^3",
+    "@playwright/test": "1.56.1",
     "@tailwindcss/postcss": "^4.1.4",
     "@types/mdast": "4.0.4",
     "@types/node": "^20",
@@ -81,6 +86,7 @@
     "husky": "9.1.7",
     "knip": "6.41.0",
     "lint-staged": "16.4.0",
+    "mongodb-memory-server": "10.2.0",
     "prettier": "^3.6.2",
     "tailwindcss": "^4.1.4",
     "three-stdlib": "2.36.1",
@@ -96,13 +102,15 @@
       "src/instrumentation.ts",
       "scripts/**/*.{mjs,ts}",
       "tests/**/*.test.mjs",
-      "cloudflare/voice-agent/src/**/*.ts"
+      "cloudflare/voice-agent/src/**/*.ts",
+      "playwright.config.ts"
     ],
     "project": [
       "src/**/*.{ts,tsx}",
       "scripts/**/*.{ts,mjs}",
       "tests/**/*.test.mjs",
-      "cloudflare/voice-agent/**/*.{ts,mjs}"
+      "cloudflare/voice-agent/**/*.{ts,mjs}",
+      "playwright.config.ts"
     ],
     "ignore": [
       "src/components/AvailabilityCalendar.tsx",

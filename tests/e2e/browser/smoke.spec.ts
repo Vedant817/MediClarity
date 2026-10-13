@@ -1,0 +1,93 @@
+// T0.9 — browser smoke tests.
+//
+// Scope is deliberate and split by what can actually be proven without real
+// credentials:
+//
+//   - Marketing pages (landing) are checked here for the Non-Negotiables that
+//     are visible in the DOM: the information-only disclaimer (N4), no
+//     diagnostic claims (N1), no invented accuracy or traction (N9).
+//   - Pages and flows that need a live Clerk handshake (pricing renders
+//     server-side `auth()`, sign-in, upload -> result) are skipped unless
+//     E2E_CLERK_AVAILABLE=1, because CI has no real Clerk credentials. That is
+//     queued as a human action, not silently marked green.
+//
+// The server runs in development mode with the test-only bypass, which the
+// production boot gate refuses (src/lib/env.ts).
+import { expect, test } from "@playwright/test";
+
+/** True only where real Clerk credentials are configured for this run. */
+const clerkAvailable = process.env.E2E_CLERK_AVAILABLE === "1";
+const needsClerk = "requires real Clerk credentials, queued as a human action (HA-006)";
+
+test.describe("landing page", () => {
+  test("loads and states that it is not medical advice", async ({ page }) => {
+    const response = await page.goto("/");
+    expect(response?.status()).toBe(200);
+
+    const body = await page.textContent("body");
+    expect(body).toMatch(/information only/i);
+    expect(body).toMatch(/not (medical advice|a diagnosis)/i);
+  });
+
+  test("never tells a visitor what condition they have", async ({ page }) => {
+    await page.goto("/");
+    const body = (await page.textContent("body")) ?? "";
+    // N1. The product is allowed to say it does *not* diagnose — that phrasing
+    // appears in its own copy — so this asserts on claims the product makes
+    // about the visitor, not on the word "diagnose" anywhere.
+    expect(body).not.toMatch(/\byou (have|are suffering from|are diagnosed with)\b/i);
+    expect(body).not.toMatch(/\bwe (can )?(diagnose|prescribe|treat)\b/i);
+    expect(body).not.toMatch(/\b(our|the) (ai|assistant) (diagnoses|prescribes)\b/i);
+  });
+
+  test("makes no invented accuracy or traction claim", async ({ page }) => {
+    await page.goto("/");
+    const body = (await page.textContent("body")) ?? "";
+    // N9: an accuracy number needs a source and a citation, so none may appear
+    // on the public page yet.
+    expect(body).not.toMatch(/\d+(\.\d+)?%\s*(accurate|accuracy)/i);
+    expect(body).not.toMatch(/\b(HIPAA|DPDP)\s+compliant\b/i);
+    expect(body).not.toMatch(/\b(trusted by|join)\s+[\d,]+/i);
+  });
+
+  test("has no application console errors on load", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() !== "error") return;
+      const text = message.text();
+      // The CI placeholder publishable key cannot complete Clerk's handshake,
+      // so Clerk's own SDK logs an error. That is the missing credential, not
+      // an application fault, and it is tracked as HA-006.
+      if (/clerk/i.test(text) || /clerk/i.test(message.location().url ?? "")) return;
+      errors.push(text);
+    });
+    await page.goto("/", { waitUntil: "networkidle" });
+    expect(errors, `console errors on the landing page: ${errors.join(" | ")}`).toHaveLength(0);
+  });
+});
+
+test.describe("pricing page", () => {
+  test("renders and keeps the disclaimer", async ({ page }) => {
+    test.skip(!clerkAvailable, needsClerk);
+    const response = await page.goto("/pricing");
+    expect(response?.status()).toBe(200);
+    const body = await page.textContent("body");
+    expect(body).toMatch(/information only/i);
+  });
+
+  test("shows prices without inventing a customer count", async ({ page }) => {
+    test.skip(!clerkAvailable, needsClerk);
+    await page.goto("/pricing");
+    const body = (await page.textContent("body")) ?? "";
+    expect(body).not.toMatch(/\b\d[\d,]*\+?\s*(patients|users|customers)\b/i);
+  });
+});
+
+test.describe("sign-in", () => {
+  test("the login page renders Clerk's sign-in form", async ({ page }) => {
+    test.skip(!clerkAvailable, needsClerk);
+    const response = await page.goto("/login");
+    expect(response?.status()).toBeLessThan(400);
+    await expect(page.locator("input").first()).toBeVisible();
+  });
+});

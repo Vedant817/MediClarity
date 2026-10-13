@@ -46,6 +46,13 @@ const serverSchema = z
       .enum(["true", "false"])
       .optional()
       .transform((value) => value === "true"),
+    // Test-only sign-in bypass for Playwright (T0.9). Never valid in
+    // production: assertProductionReady refuses to boot with it set, and
+    // resolveSessionUserId() throws if it is ever active there.
+    E2E_TEST_AUTH_BYPASS: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((value) => value === "true"),
     AI_PROVIDER: z.enum(PHI_ALLOWED_PROVIDERS).default("groq"),
 
     // Clerk.
@@ -249,6 +256,14 @@ export function assertProductionReady(source?: Record<string, string | undefined
     if (env.ALLOW_DEVELOPMENT_FIXTURES) {
       throw new Error(
         "Unsafe production configuration: ALLOW_DEVELOPMENT_FIXTURES must not be enabled in production.",
+      );
+    }
+    if (env.E2E_TEST_AUTH_BYPASS) {
+      // The Playwright sign-in bypass (T0.9). It supplies an identity in place
+      // of Clerk, so a production deployment carrying it would hand every
+      // unauthenticated request the same account. Refuse to boot instead.
+      throw new Error(
+        "Unsafe production configuration: E2E_TEST_AUTH_BYPASS must never be set in production.",
       );
     }
     if (env.AI_PROVIDER === "groq") {
