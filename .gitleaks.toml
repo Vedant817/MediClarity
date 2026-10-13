@@ -5,18 +5,9 @@ title = "MediClarity gitleaks configuration"
 [extend]
 useDefault = true
 
-# Known-fake, committed-on-purpose CI credentials. These are NOT secrets:
-# each is either format-valid-but-nonexistent or obviously inert text.
+# Only this exact nonexistent CI publishable key is excluded. Never add global
+# path allowlists: directory scans can skip a path before checking its content.
 [[allowlists]]
 description = "CI build needs a format-valid Clerk publishable key or prerendering fails (Clerk validates pk_test_<base64 with dot>$ format). This value decodes to 'ci-dummy.clerk.accounts.dev$' - a non-existent Clerk instance that cannot authenticate anyone."
-paths = ['''\.github/workflows/ci\.yml$''']
 regexTarget = "secret"
-regexes = ['''pk_test_Y2ktZHVtbXkuY2xlcmsuYWNjb3VudHMuZGV2JA''']
-
-# .env.example ships variable names and obviously fake sample values; it is
-# committed by design. Only the literal placeholder values are allowed.
-[[allowlists]]
-description = ".env.example placeholder values (inert sample text, not credentials)"
-paths = ['''\.env\.example$''']
-regexTarget = "secret"
-regexes = ['''your_[a-z_]+_here''', '''sk_test_[a-z0-9]*dummy[a-z0-9_]*''', '''pk_test_[a-z0-9]*dummy[a-z0-9_]*''', '''re_[a-z0-9]*dummy[a-z0-9_]*''']
+regexes = ['''^pk_test_Y2ktZHVtbXkuY2xlcmsuYWNjb3VudHMuZGV2JA$''']

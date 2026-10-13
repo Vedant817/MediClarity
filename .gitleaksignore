@@ -1,8 +1,7 @@
 # .gitleaksignore — fingerprints of historical findings that are tracked by
-# docs/agent/HUMAN_ACTIONS.md HA-003 (credential rotation) instead of being
-# suppressed forever. Each entry is a pre-existing (2024) commit whose blobs are
-# no longer in HEAD. Once the human rotates the credentials, these entries and
-# the option to purge history can be removed (ADR required for purge).
+# docs/agent/HUMAN_ACTIONS.md HA-003/HA-004. Private credentials require rotation.
+# Revocation does not erase historical bytes: retain exact fingerprints until
+# an approved history purge removes them (ADR-0005). New commits remain scanned.
 
 # HA-003: RESEND_API_KEY committed in server/.env at d28492fb (2024). File no
 # longer in HEAD. Rotate at resend.com/api-keys.
@@ -11,3 +10,26 @@ d28492fb5b75d54f8c92686cc09ef6c4e738b9a3:server/.env:generic-api-key:3
 # HA-003: OpenAI-style key committed in image_detection/Report_generator.py at
 # d7cc0eb (2024). File no longer in HEAD. Rotate at platform.openai.com/api-keys.
 d7cc0ebbe86d75e2e32fcd8f8f33bf76c3276301:image_detection/Report_generator.py:openai-api-key:4
+
+# HA-004: pre-existing .env.example disclosures (four historical commits).
+# Exact fingerprints only; rotation and history suppression are separate (ADR-0005).
+6b788f603c15f89c223ad1f2557722c96f70823d:.env.example:generic-api-key:2
+6b788f603c15f89c223ad1f2557722c96f70823d:.env.example:generic-api-key:15
+6b788f603c15f89c223ad1f2557722c96f70823d:.env.example:generic-api-key:16
+6b788f603c15f89c223ad1f2557722c96f70823d:.env.example:generic-api-key:21
+6b788f603c15f89c223ad1f2557722c96f70823d:.env.example:stripe-access-token:3
+74be9b7b5c6cda31c2f329028fce2cfa6b096721:.env.example:stripe-access-token:3
+74be9b7b5c6cda31c2f329028fce2cfa6b096721:.env.example:generic-api-key:2
+74be9b7b5c6cda31c2f329028fce2cfa6b096721:.env.example:generic-api-key:15
+74be9b7b5c6cda31c2f329028fce2cfa6b096721:.env.example:generic-api-key:16
+74be9b7b5c6cda31c2f329028fce2cfa6b096721:.env.example:generic-api-key:21
+25f56f72a5e3f95dc4d8a849b98f129a5b6b0e7b:.env.example:generic-api-key:2
+25f56f72a5e3f95dc4d8a849b98f129a5b6b0e7b:.env.example:generic-api-key:15
+25f56f72a5e3f95dc4d8a849b98f129a5b6b0e7b:.env.example:generic-api-key:16
+25f56f72a5e3f95dc4d8a849b98f129a5b6b0e7b:.env.example:generic-api-key:21
+25f56f72a5e3f95dc4d8a849b98f129a5b6b0e7b:.env.example:stripe-access-token:3
+ca5a78a0f63968641d0fafee766f119b0ccce49b:.env.example:stripe-access-token:3
+ca5a78a0f63968641d0fafee766f119b0ccce49b:.env.example:generic-api-key:2
+ca5a78a0f63968641d0fafee766f119b0ccce49b:.env.example:generic-api-key:15
+ca5a78a0f63968641d0fafee766f119b0ccce49b:.env.example:generic-api-key:16
+ca5a78a0f63968641d0fafee766f119b0ccce49b:.env.example:generic-api-key:21

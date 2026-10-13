@@ -2,16 +2,21 @@ name: CodeQL
 
 on:
   push:
-    branches: [main]
+    branches: [main, "phase/**"]
   pull_request:
   schedule:
     # Weekly, Sundays 03:11 UTC
     - cron: "11 3 * * 0"
 
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   analyze:
     name: analyze (javascript-typescript)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       security-events: write
       actions: read

@@ -1,16 +1,12 @@
 name: Voice agent
 
-# Runs only when the isolated Cloudflare Worker changes (playbook T0.4).
+# Always emit the required check; conditionally run worker steps inside the job.
 
 on:
   pull_request:
-    paths:
-      - "cloudflare/voice-agent/**"
-      - ".github/workflows/voice.yml"
   push:
-    branches: [main]
-    paths:
-      - "cloudflare/voice-agent/**"
+    branches: [main, "phase/**"]
+  workflow_dispatch:
 
 concurrency:
   group: voice-${{ github.ref }}
@@ -23,11 +19,14 @@ jobs:
   voice:
     name: voice test + typecheck
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: cloudflare/voice-agent
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           # The worker intentionally stays on the Node 22 line (its engines allow
@@ -36,9 +35,22 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: cloudflare/voice-agent/package-lock.json
+      - name: Detect worker changes
+        id: changes
+        working-directory: .
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node scripts/agent/worker-changes.mjs
       # npm ci: the worker lockfile is tracked (deterministic installs).
       - run: npm ci
+        if: steps.changes.outputs.worker == 'true'
       # worker-configuration.d.ts is generated (gitignored) — regenerate for CI (README).
       - run: npm run cf-typegen
+        if: steps.changes.outputs.worker == 'true'
       - run: npm test
+        if: steps.changes.outputs.worker == 'true'
       - run: npm run typecheck
+        if: steps.changes.outputs.worker == 'true'
+      - name: No worker changes
+        if: steps.changes.outputs.worker == 'false'
+        run: echo "Worker unchanged; required voice check completed."
