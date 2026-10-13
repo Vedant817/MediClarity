@@ -214,3 +214,24 @@ Live end-to-end acceptance additionally requires real Clerk sessions, a reachabl
 - Custom domains, e-prescribing, wearables, predictive analytics, custom telehealth video, and emergency response are not active capabilities.
 - Source: `AGENTS.md` — permanent exclusions are diagnosis, prescribing, dosing, triage-to-disease, e-prescribing, and emergency dispatch; expansion features ship only non-diagnostically, behind flags, with disclaimers and verifier sign-off.
 - Read-aloud depends on voices installed on the user’s device; there is no server TTS fallback yet.
+
+## Test suites
+
+| Command                    | What it covers                                                                       | Needs                                                |
+| -------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| `npm test`                 | Unit tests (pure functions, safety rules, contract tests)                            | nothing beyond `npm ci`                              |
+| `npm run test:integration` | Route handlers against a real MongoDB, with identity mocked server-side              | downloads a `mongod` binary on first run             |
+| `npm run test:e2e`         | Browser tests (landing page, and the authenticated surfaces where credentials allow) | `npm run e2e:install` once, then a Chromium download |
+| `npm run coverage`         | Line/branch/function coverage report; no threshold is enforced yet                   | nothing                                              |
+| `npm run deps:check`       | Unused, undeclared, and unresolved dependencies (knip)                               | nothing                                              |
+
+The e2e suite runs the app in development mode with a test-only sign-in bypass
+(`E2E_TEST_AUTH_BYPASS`). That flag is refused by the production boot gate, and
+`src/lib/test-auth-bypass.ts` throws if it is ever active while `NODE_ENV` is
+production, so the bypass cannot reach a deployed environment.
+`tests/e2e/bypass-safety.test.mjs` asserts both properties.
+
+Surfaces that need a live Clerk handshake (pricing, sign-in, upload to result)
+skip themselves unless `E2E_CLERK_AVAILABLE=1` is set, because CI has no real
+Clerk credentials. Those tests are tracked as a human action rather than
+silently reported as passing.
