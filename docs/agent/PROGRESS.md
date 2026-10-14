@@ -1,11 +1,11 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-10-13 by Orchestrator (resume session)_
+_Last updated: 2026-10-15 by Orchestrator (resume session): safety BLOCKERs closed, docs/clinical/SURFACES + docs/architecture/{ROUTES,CURRENT} + docs/security/DATA_FLOW_POLICY landed; T0.10 coverage check._
 
 ## Current position
 
 - Phase: P0 Bootstrap & Baseline Audit — phase branch `phase/p0-bootstrap` integrated into `main` (merge 41d0f54)
-- Active task: T0.10 (baseline audit by all three verifiers on the whole repo) — next, on `phase/p0-bootstrap`
+- Active task: T0.11 (CURRENT.md, DATA_FLOW_POLICY v0) shipped alongside T0.10; P0 exits with v0.2.0 tag
 - Next 3: T0.10, T0.11, P1.1
 - Open risks: HA-003/HA-004 (real credentials in git history awaiting revocation) and HA-005 (a real push was rejected by GitHub push protection GH013 because an earlier ledger row quoted key fragments; sanitizing unpushed history needs the human's authorization, so the phase branch cannot be pushed yet). Worker production deps carry high/critical audit findings (assigned to T0.7). Hosted CI green/red proof is therefore still pending for T0.4. Sandbox note: this workspace intermittently masks `.git`, which breaks worktree git commands until re-run; it also deleted `node_modules` twice, so gates are run atomically with the commit.
 - Blocked on human: HA-001 (branch protection on main), HA-003/HA-004 (credential revocation), HA-005 (history-sanitization authorization; also why main is not pushed), HA-006 (Clerk test credentials for browser e2e). HA-002 done.
