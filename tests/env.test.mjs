@@ -170,3 +170,22 @@ test("MONGO_URI must look like a connection string", () => {
     true,
   );
 });
+
+test("instrumentation holds no Node API, so the edge build accepts it", () => {
+  // Next.js compiles instrumentation.ts for the edge runtime too, where it
+  // statically rejects Node APIs. On 2026-10-15 a dev run failed with "A
+  // Node.js API is used (process.exit at line: 18) which is not supported in
+  // the Edge Runtime" for every request. The exit moved to a dynamically
+  // imported module; this test is what keeps it there.
+  const source = readFileSync(new URL("../src/instrumentation.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /process\.exit/, "instrumentation.ts must not call process.exit");
+  assert.doesNotMatch(source, /\brequire\(/, "instrumentation.ts must not use require");
+
+  const boot = readFileSync(new URL("../src/lib/production-boot.ts", import.meta.url), "utf8");
+  assert.match(boot, /process\.exit\(1\)/, "the boot failure must still terminate the process");
+  assert.match(
+    source,
+    /production-boot/,
+    "instrumentation.ts must reach the exit through the dynamic import",
+  );
+});
