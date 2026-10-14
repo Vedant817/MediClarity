@@ -12,6 +12,7 @@ import {
   type VoiceLocale,
 } from "./languages";
 import { generateVoiceAnswer, repairSpokenTranscript } from "./workers-ai-llm";
+import { sanitizeVoiceAnswer } from "./voice-safety";
 import {
   buildMedicalKeyterms,
   buildMedicalTranscriptionPrompt,
@@ -148,7 +149,12 @@ export class PatientVoiceAgent extends VoiceAgent {
         buildMedicalKeyterms(patientContext),
         turnSignal,
       );
-      const text = await generateVoiceAnswer(
+      // If the patient's transcript names a red flag, the answer is known
+      // deterministically — the model is not consulted. This mirrors triage.ts:
+      // it keeps the most time-critical path free of network latency and keeps
+      // the model from being able to downgrade an emergency.
+      const repairedForSafety = repaired === transcript ? transcript : `${transcript}\n${repaired}`;
+      const candidate = await generateVoiceAnswer(
         this.env.AI,
         buildClinicalSystemPrompt(patientContext, this.voiceLocale(), wasInterrupted),
         context.messages.map((message) => ({
@@ -161,8 +167,11 @@ export class PatientVoiceAgent extends VoiceAgent {
         turnSignal,
       );
       if (context.signal.aborted) return "";
-      if (!text) return "I didn't catch a complete answer. Please ask that again.";
-      return text;
+      if (!candidate) return "I didn't catch a complete answer. Please ask that again.";
+      // Deterministic safety layer: emergency interception, anti-diagnosis,
+      // reassurance removal, disclaimer enforcement.
+      const safety = sanitizeVoiceAnswer(repairedForSafety, candidate, this.voiceLocale());
+      return safety.text;
     } catch {
       if (context.signal.aborted) return "";
       console.error("voice.turn_failed");
