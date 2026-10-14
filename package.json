@@ -24,7 +24,8 @@
     "test:integration": "node --import ./tests/integration/register.mjs --experimental-strip-types --test tests/integration/*.test.mjs",
     "test:e2e": "playwright test",
     "coverage": "node --experimental-strip-types --test --experimental-test-coverage tests/*.test.mjs tests/e2e/*.test.mjs",
-    "e2e:install": "playwright install --with-deps chromium"
+    "e2e:install": "playwright install --with-deps chromium",
+    "eval": "node --experimental-strip-types eval/runner/extract-eval.mjs"
   },
   "dependencies": {
     "@clerk/nextjs": "^6.15.1",

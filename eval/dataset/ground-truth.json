@@ -1,0 +1,206 @@
+{
+  "schema_version": "v1",
+  "reports": {
+    "gold-cbc-lipid-thyroid-kidney-vitd-01.txt": [
+      {
+        "test": "Hb",
+        "value": 12.3,
+        "unit": "g/dL",
+        "refMin": 13.0,
+        "refMax": 17.0,
+        "flag": "low"
+      },
+      {
+        "test": "RBC",
+        "value": 4.6,
+        "unit": "million/microliter",
+        "refMin": 4.5,
+        "refMax": 5.5,
+        "flag": "normal"
+      },
+      {
+        "test": "WBC",
+        "value": 7.8,
+        "unit": "10^3/uL",
+        "refMin": 4.0,
+        "refMax": 11.0,
+        "flag": "normal"
+      },
+      {
+        "test": "Platelets",
+        "value": 241,
+        "unit": "10^3/uL",
+        "refMin": 150,
+        "refMax": 450,
+        "flag": "normal"
+      },
+      { "test": "Hct", "value": 37.0, "unit": "%", "refMin": 38, "refMax": 50, "flag": "low" },
+      { "test": "MCV", "value": 79.4, "unit": "fL", "refMin": 80, "refMax": 100, "flag": "low" },
+      { "test": "MCH", "value": 26.2, "unit": "pg", "refMin": 27, "refMax": 32, "flag": "low" },
+      {
+        "test": "MCHC",
+        "value": 33.1,
+        "unit": "g/dL",
+        "refMin": 32,
+        "refMax": 35,
+        "flag": "normal"
+      },
+      {
+        "test": "RDW",
+        "value": 14.2,
+        "unit": "%",
+        "refMin": 11.5,
+        "refMax": 14.5,
+        "flag": "normal"
+      },
+      {
+        "test": "Fasting Glucose",
+        "value": 101,
+        "unit": "mg/dL",
+        "refMin": 70,
+        "refMax": 110,
+        "flag": "normal"
+      },
+      {
+        "test": "Total Cholesterol",
+        "value": 198,
+        "unit": "mg/dL",
+        "refMax": 200,
+        "flag": "normal"
+      },
+      { "test": "LDL Chol", "value": 122, "unit": "mg/dL", "refMax": 130, "flag": "normal" },
+      { "test": "HDL Chol", "value": 52, "unit": "mg/dL", "refMin": 40, "flag": "normal" },
+      { "test": "Triglycerides", "value": 148, "unit": "mg/dL", "refMax": 150, "flag": "normal" },
+      {
+        "test": "TSH",
+        "value": 2.9,
+        "unit": "uIU/mL",
+        "refMin": 0.4,
+        "refMax": 4.0,
+        "flag": "normal"
+      },
+      {
+        "test": "Free T4",
+        "value": 1.21,
+        "unit": "ng/dL",
+        "refMin": 0.8,
+        "refMax": 1.8,
+        "flag": "normal"
+      },
+      {
+        "test": "Creatinine",
+        "value": 0.88,
+        "unit": "mg/dL",
+        "refMin": 0.6,
+        "refMax": 1.2,
+        "flag": "normal"
+      },
+      {
+        "test": "Urea",
+        "value": 31,
+        "unit": "mg/dL",
+        "refMin": 15,
+        "refMax": 40,
+        "flag": "normal"
+      },
+      {
+        "test": "Vitamin D 25-OH",
+        "value": 18.5,
+        "unit": "ng/mL",
+        "refMin": 20,
+        "refMax": 50,
+        "flag": "low"
+      }
+    ],
+    "gold-glucose-thyroid-01.txt": [
+      {
+        "test": "Fasting Glucose",
+        "value": 138,
+        "unit": "mg/dL",
+        "refMin": 70,
+        "refMax": 110,
+        "flag": "high"
+      },
+      { "test": "HbA1c", "value": 8.6, "unit": "%", "refMin": 4.0, "refMax": 5.6, "flag": "high" },
+      {
+        "test": "TSH",
+        "value": 3.5,
+        "unit": "uIU/mL",
+        "refMin": 0.4,
+        "refMax": 4.0,
+        "flag": "normal"
+      },
+      {
+        "test": "Free T4",
+        "value": 1.05,
+        "unit": "ng/dL",
+        "refMin": 0.8,
+        "refMax": 1.8,
+        "flag": "normal"
+      }
+    ],
+    "gold-renal-01.txt": [
+      {
+        "test": "Creatinine",
+        "value": 1.32,
+        "unit": "mg/dL",
+        "refMin": 0.6,
+        "refMax": 1.2,
+        "flag": "high"
+      },
+      { "test": "Urea", "value": 42, "unit": "mg/dL", "refMin": 15, "refMax": 40, "flag": "high" },
+      {
+        "test": "Sodium",
+        "value": 142,
+        "unit": "mmol/L",
+        "refMin": 136,
+        "refMax": 145,
+        "flag": "normal"
+      },
+      {
+        "test": "Potassium",
+        "value": 4.7,
+        "unit": "mmol/L",
+        "refMin": 3.5,
+        "refMax": 5.1,
+        "flag": "normal"
+      }
+    ],
+    "gold-hindi-en-cbc-01.txt": [
+      {
+        "test": "Hb",
+        "value": 11.0,
+        "unit": "g/dL",
+        "refMin": 13.0,
+        "refMax": 17.0,
+        "flag": "low"
+      },
+      {
+        "test": "Platelets",
+        "value": 160,
+        "unit": "10^3/uL",
+        "refMin": 150,
+        "refMax": 450,
+        "flag": "normal"
+      },
+      {
+        "test": "WBC",
+        "value": 8.5,
+        "unit": "10^3/uL",
+        "refMin": 4.0,
+        "refMax": 11.0,
+        "flag": "normal"
+      },
+      { "test": "Hct", "value": 33.0, "unit": "%", "refMin": 38, "refMax": 50, "flag": "low" },
+      { "test": "MCV", "value": 74, "unit": "fL", "refMin": 80, "refMax": 100, "flag": "low" },
+      {
+        "test": "Glucose",
+        "value": 112,
+        "unit": "mg/dL",
+        "refMin": 70,
+        "refMax": 110,
+        "flag": "high"
+      }
+    ]
+  }
+}
