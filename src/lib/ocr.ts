@@ -1,5 +1,6 @@
 import { serverEnv } from "./env.ts";
 import { Mistral } from "@mistralai/mistralai";
+import { fixtureOcrResult, fixturesEnabled } from "./fixtures.ts";
 
 // The client is built on first use rather than at module scope: importing this
 // module must not fail because configuration is incomplete, and a build-time
@@ -22,7 +23,20 @@ function ocrModel(): string {
   throw new Error("MISTRAL_OCR_MODEL must be configured in production");
 }
 
-export async function runOcrFromImageUrl(imageUrl: string) {
+/**
+ * The single return type both branches produce.
+ *
+ * Declared from the vendor client rather than imported, so a fixture response
+ * and a real one are indistinguishable to callers — which is the point: no
+ * call site should need to know which backend answered.
+ */
+type OcrResponse = Awaited<ReturnType<ReturnType<typeof mistralClient>["ocr"]["process"]>>;
+
+export async function runOcrFromImageUrl(imageUrl: string): Promise<OcrResponse> {
+  // T0.12: with fixtures enabled, OCR returns the synthetic document instead of
+  // calling a vendor. Keeps the call site and the return shape identical.
+  if (fixturesEnabled()) return fixtureOcrResult() as unknown as OcrResponse;
+
   const ocrResponse = await mistralClient().ocr.process({
     model: ocrModel(),
     document: {
@@ -34,7 +48,9 @@ export async function runOcrFromImageUrl(imageUrl: string) {
   return ocrResponse;
 }
 
-export async function runOcrFromPdfUrl(pdfUrl: string) {
+export async function runOcrFromPdfUrl(pdfUrl: string): Promise<OcrResponse> {
+  if (fixturesEnabled()) return fixtureOcrResult() as unknown as OcrResponse;
+
   const uploadedPdf = await mistralClient().ocr.process({
     model: ocrModel(),
     document: {

@@ -1,4 +1,4 @@
-import { cloudinary } from "../../../lib/cloudinary";
+import { uploader, type UploadResult } from "../../../lib/cloudinary";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { getReportQuota, quotaExceededResponse } from "@/lib/report-quota";
@@ -10,21 +10,15 @@ import {
 
 export const runtime = "nodejs";
 
-interface CloudinaryUploadResult {
-  secure_url: string;
-  public_id: string;
-  [key: string]: string | number | boolean;
-}
-
 interface CloudinaryResponse {
   success: boolean;
-  result?: CloudinaryUploadResult;
+  result?: UploadResult;
   error?: Error;
 }
 
 const uploadToCloudinary = (fileUri: string, fileName: string): Promise<CloudinaryResponse> => {
   return new Promise((resolve, reject) => {
-    cloudinary.uploader
+    uploader
       .upload(fileUri, {
         invalidate: true,
         resource_type: "auto",
@@ -32,7 +26,7 @@ const uploadToCloudinary = (fileUri: string, fileName: string): Promise<Cloudina
         folder: "med_insight",
         use_filename: true,
       })
-      .then((result: CloudinaryUploadResult) => {
+      .then((result: UploadResult) => {
         resolve({ success: true, result });
       })
       .catch((error: Error) => {

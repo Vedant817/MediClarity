@@ -92,3 +92,6 @@ ml/data/
 ml/datasets/
 ml/outputs/
 ml/predictions.jsonl
+
+# Local fixture uploads (synthetic documents, never committed)
+/.local-fixtures/

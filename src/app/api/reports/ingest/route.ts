@@ -1,6 +1,6 @@
 import { auth } from "@clerk/nextjs/server";
 import { z } from "zod";
-import { cloudinary } from "@/lib/cloudinary";
+import { uploader } from "@/lib/cloudinary";
 import connectDB from "@/lib/db";
 import { extractStructuredLabs } from "@/lib/lab-extraction";
 import { normalizeLabs } from "@/lib/labs";
@@ -55,7 +55,7 @@ function optionalFormString(formData: FormData, name: string): string | undefine
 
 async function uploadReport(file: File, bytes: Uint8Array): Promise<CloudinaryUpload> {
   const dataUri = `data:${file.type};base64,${Buffer.from(bytes).toString("base64")}`;
-  const result = await cloudinary.uploader.upload(dataUri, {
+  const result = await uploader.upload(dataUri, {
     invalidate: true,
     resource_type: "auto",
     filename_override: safeUploadFileName(file.name),
@@ -71,7 +71,7 @@ async function uploadReport(file: File, bytes: Uint8Array): Promise<CloudinaryUp
 
 async function destroyUpload(upload: CloudinaryUpload | null): Promise<void> {
   if (!upload) return;
-  await cloudinary.uploader.destroy(upload.public_id, {
+  await uploader.destroy(upload.public_id, {
     invalidate: true,
     resource_type: upload.resource_type as "image" | "raw" | "video",
   });

@@ -1,4 +1,5 @@
 import { serverEnv } from "./env.ts";
+import { FixtureChatModel, fixturesEnabled } from "./fixtures.ts";
 import { ChatGroq } from "@langchain/groq";
 import { ChatOllama } from "@langchain/ollama";
 
@@ -121,7 +122,23 @@ export async function invokeWithRetry<T>(
   throw lastError;
 }
 
-export function getLLM(task: LLMTask = "chat") {
+/**
+ * The narrow interface every call site actually relies on.
+ *
+ * Declared once so `getLLM()` has one return type whether it returns a real
+ * provider or a fixture. Without this the inferred union of two unrelated model
+ * types leaks into every caller.
+ */
+export interface ChatModel {
+  invoke(input: unknown): Promise<{ content: string }>;
+}
+
+export function getLLM(task: LLMTask = "chat"): ChatModel {
+  // T0.12: development fixtures short-circuit every provider call. They are
+  // refused in production by the boot gate, and FixtureChatModel re-checks that
+  // refusal itself, so an invented value can never be returned as a real result.
+  if (fixturesEnabled()) return new FixtureChatModel(task);
+
   const provider = (serverEnv.AI_PROVIDER || "groq").trim().toLowerCase();
   const options = taskOptions[task];
 
@@ -136,7 +153,7 @@ export function getLLM(task: LLMTask = "chat") {
       model: groqModelForTask(task),
       temperature: options.temperature,
       maxTokens: options.maxTokens,
-    });
+    }) as unknown as ChatModel;
   }
 
   if (provider === "ollama") {
@@ -150,7 +167,7 @@ export function getLLM(task: LLMTask = "chat") {
       temperature: options.temperature,
       numPredict: options.maxTokens,
       maxRetries: 2,
-    });
+    }) as unknown as ChatModel;
   }
 
   throw new Error(`Unsupported AI_PROVIDER "${provider}". Use "groq" or "ollama".`);

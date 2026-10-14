@@ -138,6 +138,18 @@ function readSource(
 export type ValidationResult = { ok: true; env: ServerEnv } | { ok: false; issues: string[] };
 
 /**
+ * Read one variable without validating the whole environment.
+ *
+ * Guards that must explain themselves should not rely on a schema failure to
+ * produce their error: when the environment is invalid *because of* the very
+ * flag being checked, a validating read throws a different message and hides
+ * the cause. Development fixtures use this so their refusal is specific.
+ */
+export function readRawEnv(key: string): string | undefined {
+  return process.env[key];
+}
+
+/**
  * Parse the server environment without throwing.
  * `source` lets tests pass an explicit environment instead of mutating process.env.
  */
