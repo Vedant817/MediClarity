@@ -221,6 +221,10 @@ export function normalizeLab(lab: ExtractedLab, fallbackDate = new Date()): Norm
   // A printed numeric range is deterministic and wins over a potentially
   // inconsistent extracted flag. A source flag is used only when no numeric
   // interval was printed; otherwise the state remains explicitly unknown.
+  // When a numeric range is printed, the flag is recomputed deterministically
+  // from it (N2: never trust a flag printed without a range). When no range
+  // is provided by the source document the flag is `unknown` — never an
+  // extracted flag; a flag without a range would let the model invent one.
   const flag =
     refMin != null && value < refMin
       ? "low"
@@ -228,7 +232,7 @@ export function normalizeLab(lab: ExtractedLab, fallbackDate = new Date()): Norm
         ? "high"
         : refMin != null || refMax != null
           ? "normal"
-          : (lab.flag ?? "unknown");
+          : "unknown";
 
   return {
     test: lab.test,

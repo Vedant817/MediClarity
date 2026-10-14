@@ -60,3 +60,18 @@ test("printed numeric range wins over an inconsistent extracted flag", () => {
   });
   assert.equal(lab.flag, "low");
 });
+
+test("never trusts an extracted flag that has no printed range", () => {
+  // A source document that prints no range leaves the flag unknown.
+  // Trusting the model's `flag` would let it invent a clinical judgement.
+  const lab = normalizeLab({
+    test: "Hemoglobin",
+    value: 9,
+    unit: "g/dL",
+    flag: "low",
+  });
+  assert.equal(lab.flag, "unknown");
+  assert.equal(lab.refMin, undefined);
+  assert.equal(lab.refMax, undefined);
+  assert.equal(lab.referenceRangeSource, "not_provided");
+});
