@@ -6,6 +6,7 @@ import {
   formatPacketValue,
   splitSummaryBlocks,
 } from "../src/lib/doctor-packet.ts";
+import { NO_RANGE_COPY } from "../src/lib/range-display.ts";
 
 test("cleanPacketText maps unicode to WinAnsi-safe ASCII and drops control chars", () => {
   assert.equal(cleanPacketText("0.7–1.3 “quoted” • item"), '0.7-1.3 "quoted" - item');
@@ -73,9 +74,11 @@ test("formatPacketRange uses ASCII dash and handles unknowns", () => {
     formatPacketRange({ test: "x", value: "1", refMin: 0.7, refMax: 1.3, flag: "high" }),
     "0.7-1.3",
   );
+  // The packet says the same thing every patient surface says; a lone "-" reads
+  // as a range too small to bother printing.
   assert.equal(
     formatPacketRange({ test: "x", value: "1", refMin: null, refMax: null, flag: "normal" }),
-    "-",
+    NO_RANGE_COPY,
   );
   assert.equal(
     formatPacketRange({ test: "x", value: "1", refMin: 60, refMax: null, flag: "low" }),

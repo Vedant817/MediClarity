@@ -107,3 +107,35 @@ test("selection agrees with the classifier on every row", () => {
     if (selected.length === 1) assert.equal(selected[0].directive, decision.directive);
   }
 });
+
+test("identical rows are not stacked twice", () => {
+  // A re-imported report must not render the same emergency twice: repetition
+  // is how a patient learns to scroll past an alert.
+  const row = { test: "Hemoglobin", canonicalName: "Hemoglobin", value: 6.1, unit: "g/dL" };
+  assert.equal(selectCriticalLabs([row, { ...row }]).length, 1);
+  // Two genuinely different critical rows both stay.
+  assert.equal(selectCriticalLabs([row, { ...row, value: 5.9 }]).length, 2);
+});
+
+test("a value string that carries its unit reaches the advisory, not silence", () => {
+  const rows = selectCriticalLabs([
+    { test: "Potassium", canonicalName: "Potassium", value: "7.1 mmol/L", unit: null },
+  ]);
+  assert.equal(rows.length, 1, "an escalation-tracked row must never be silently dropped");
+  assert.equal(rows[0].level, "unit-unreadable");
+  assert.match(rows[0].directive, /112/);
+});
+
+test("a fluid-specimen value outside the blood range is advised, not dropped", () => {
+  const rows = selectCriticalLabs([
+    { test: "CSF Glucose", canonicalName: "CSF Glucose", value: 20, unit: "mg/dL" },
+  ]);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].level, "specimen-advisory");
+  assert.match(rows[0].directive, /112/);
+  // An excreted specimen stays out entirely.
+  assert.deepEqual(
+    selectCriticalLabs([{ test: "Urine Potassium", value: 40, unit: "mmol/L" }]),
+    [],
+  );
+});

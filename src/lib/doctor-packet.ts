@@ -6,6 +6,7 @@
  * fonts cannot render.
  */
 import { criticalValueDecision, toFiniteNumber, type CriticalLevel } from "./critical-values.ts";
+import { NO_RANGE_COPY } from "./range-display.ts";
 
 export type PacketBlock =
   | { kind: "heading"; text: string }
@@ -158,11 +159,11 @@ export function formatPacketValue(lab: PacketLab): string {
   return cleanPacketText(`${lab.value}${lab.unit ? ` ${lab.unit}` : ""}`);
 }
 
-/** "13-17" with ASCII dash; unknown bounds become an em-space-free "?". */
+/** "13-17" with ASCII dash; a row with no printed range says so. */
 export function formatPacketRange(lab: PacketLab): string {
   const min = lab.refMin ?? null;
   const max = lab.refMax ?? null;
-  if (min === null && max === null) return "-";
+  if (min === null && max === null) return NO_RANGE_COPY;
   return `${min === null ? "?" : min}-${max === null ? "?" : max}`;
 }
 
@@ -365,13 +366,19 @@ export function buildDoctorPacket(pdf: PacketDoc, report: PacketReport): void {
   if (escalationRows.length > 0) {
     sectionHeading("Values that need prompt clinical attention");
     for (const { lab, directive, level } of escalationRows) {
+      const marker =
+        level === "unit-unreadable"
+          ? " (unit could not be read)"
+          : level === "specimen-advisory"
+            ? " (not compared: non-blood specimen, value flagged for review)"
+            : "";
       paragraph(
         `-  ${cleanPacketText(lab.canonicalName || lab.test)}: ${formatPacketValue({
           test: "",
           value: String(lab.value),
           unit: lab.unit ?? null,
           flag: lab.flag,
-        })}${level === "unit-unreadable" ? " (unit could not be read)" : ""} - ${cleanPacketText(directive)}`,
+        })}${marker} - ${cleanPacketText(directive)}`,
         MARGIN + 6,
       );
     }

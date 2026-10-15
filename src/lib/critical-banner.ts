@@ -18,9 +18,17 @@ export type CriticalLabLike = {
 export type CriticalLab = {
   lab: CriticalLabLike;
   directive: string;
-  /** `critical-*` renders as an emergency; `unit-unreadable` as a check-this row. */
+  /**
+   * `critical-*` renders as an emergency; `unit-unreadable` and
+   * `specimen-advisory` as a "check this row with a clinician" notice.
+   */
   level: CriticalLevel;
 };
+
+/** True for a level that means an emergency directive, not a check-this notice. */
+export function isCriticalLevel(level: CriticalLevel): boolean {
+  return level === "critical-low" || level === "critical-high";
+}
 
 /**
  * The rows that must carry copy, in input order.
@@ -30,18 +38,23 @@ export type CriticalLab = {
  * - the analyte name is the canonical name when there is one, otherwise what was
  *   printed, because the classifier keys on the analyte;
  * - `unit` is passed through as-is, so a unit the classifier cannot read reaches
- *   its non-silent advisory path instead of being normalised here.
+ *   its non-silent advisory path instead of being normalised here;
+ * - identical rows are de-duplicated: a re-imported report must not stack the
+ *   same alert twice, which trains a patient to ignore it.
  */
 export function selectCriticalLabs(labs: CriticalLabLike[] | null | undefined): CriticalLab[] {
   const selected: CriticalLab[] = [];
+  const seen = new Set<string>();
   for (const lab of labs ?? []) {
     const name = lab.canonicalName || lab.test || "";
     const value = toFiniteNumber(lab.value);
     if (value === null) continue;
     const decision = criticalValueDecision(name, value, lab.unit ?? null);
-    if (decision.level !== "none" && decision.directive) {
-      selected.push({ lab, directive: decision.directive, level: decision.level });
-    }
+    if (decision.level === "none" || !decision.directive) continue;
+    const key = `${name.toLowerCase()}|${value}|${lab.unit ?? ""}|${decision.level}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    selected.push({ lab, directive: decision.directive, level: decision.level });
   }
   return selected;
 }
