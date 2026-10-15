@@ -17,6 +17,10 @@ export type RangeLike = {
 export const NO_RANGE_COPY = "Not provided by the lab";
 
 export function formatReferenceRange(lab: RangeLike): string {
+  // `not_provided` is the extractor's explicit finding that the lab printed no
+  // interval; stray bounds on such a row are extraction noise, not a range the
+  // lab printed, so they are never shown.
+  if (lab.referenceRangeSource === "not_provided") return NO_RANGE_COPY;
   const min = lab.refMin ?? null;
   const max = lab.refMax ?? null;
   if (min === null && max === null) return NO_RANGE_COPY;
@@ -27,5 +31,6 @@ export function formatReferenceRange(lab: RangeLike): string {
 
 /** True when the lab printed no interval, so the flag can only be "unknown". */
 export function hasPrintedRange(lab: RangeLike): boolean {
+  if (lab.referenceRangeSource === "not_provided") return false;
   return (lab.refMin ?? null) !== null || (lab.refMax ?? null) !== null;
 }

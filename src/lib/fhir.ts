@@ -23,6 +23,9 @@ export function labToFhirObservation(lab: NormalizedLab) {
     lab.localCode
       ? `No standard code is claimed for this analyte; local code ${lab.localCode}.`
       : "",
+    !validatedLoinc && !legacyLoinc && !lab.localCode
+      ? "No standard code is available for this analyte."
+      : "",
   ]
     .filter(Boolean)
     .join(" ");

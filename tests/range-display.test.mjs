@@ -39,3 +39,11 @@ test("hasPrintedRange agrees with the formatter", () => {
   assert.equal(hasPrintedRange({ refMin: 0 }), true, "a zero lower bound was printed");
   assert.equal(hasPrintedRange({ refMax: 5 }), true);
 });
+
+test("stray bounds on a row the extractor marked not_provided are never shown", () => {
+  // The row records that the lab printed no interval; bounds that appear next to
+  // that mark are extraction noise, and showing them would invent a range.
+  const noisy = { refMin: 4, refMax: 10, referenceRangeSource: "not_provided" };
+  assert.equal(formatReferenceRange(noisy), NO_RANGE_COPY);
+  assert.equal(hasPrintedRange(noisy), false);
+});
