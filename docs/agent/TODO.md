@@ -20,9 +20,16 @@ Tick only after gates green. Each commit ships its own files.
 - P4 CHECK :: share page ships no _id, no file URL, no ObjectId array (5bb1832)
 - P4 CHECK :: information-only notice on dashboard home + profile (2dc9afc)
 - P4 CHECK :: one EMERGENCY_NUMBER_INDIA literal (2672f84)
-- NEXT :: P4 curated rule table for >=60 analytes (WBC/TLC, lactate, calcium,
-  pH, troponin, bilirubin, urea, magnesium, ammonia...) with per-threshold
-  citations — the P4 exit criterion, still 7 rules
+- P4 T4.1 CHECK :: curated analyte table, 73 analytes with reviewed
+  `src/data/analytes.v1.json` + zod loader `src/lib/analyte-table.ts`; 73/73
+  LOINC double-checked (two independent NLM passes), 18 rows carry cited adult
+  critical bounds, name lookup fail-closed; ADR-0009 :: 4011319..8c13029
+- NEXT :: P4 T4.2 fail-closed mapping engine on the table (precedence rules,
+  unmapped rows -> MC-LOCAL provenance); first consumer of findAnalyteByName
+- NEXT :: P4 T4.4 sourced unit conversions (conversions[] is empty in v1; the
+  Mayo FT4 bound waits on ng/dL support)
+- NEXT :: P4 T4.6 table-driven critical values (classifier consumes the cited
+  bounds; documented fallback for creatinine/bilirubin until sources land)
 - NEXT :: P1 T1.4 grow golden set toward 30 reports + OCR/LLM stages in runner
 - NEXT :: P2 identity sweep + tenant filter audit (repository layer)
 - NEXT :: P3 AI gateway + queue + Groq removal from PHI paths
@@ -81,9 +88,13 @@ Accepted risks, recorded deliberately:
   one-edit tolerance was judged more dangerous than the gap it closes.
 - PT seconds on an INR row stays an advisory, not a critical claim: 20 s of
   prothrombin time is not an INR of 20.
-- The rule table stays at 7 analytes until the curated >=60-analyte table with
-  citations lands; the reviews list the dangerous gaps (WBC/TLC, lactate,
-  calcium, pH, troponin) and they are queued above.
+- The classifier's rule table still holds 7 analytes: the curated 73-analyte
+  table with citations landed (T4.1, ADR-0009), but the classifier is wired to
+  it by T4.6, queued above. The reviews' dangerous gaps (WBC/TLC, lactate,
+  calcium, pH, troponin) close there.
+- The curated table states adult bounds only; creatinine, total bilirubin,
+  troponin I, free T4 and PT seconds carry no cited adult bound yet and stay
+  null by design (each row records why).
 
 Still open:
 
