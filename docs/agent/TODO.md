@@ -9,13 +9,20 @@ Tick only after gates green. Each commit ships its own files.
 - P1 T1.3 CHECK :: eval/runner/extract-eval.mjs (`npm run eval`, 4/4 gates) ::
   20225af^
 - P4 CHECK :: critical-value classifier, unit-aware rewrite (c7b7461, 30 tests)
+- P4 CHECK :: classifier reads Indian printout names + units (4561d89, 63 tests)
 - P4 CHECK :: 112 in triage + voice + record-chat emergency copy
 - P4 CHECK :: critical + unreadable-unit banner on reports + share (d21c083)
+- P4 CHECK :: fluid-specimen advisory + deduped alerts + packet copy (3d691b1)
 - P4 CHECK :: critical escalations in the printable doctor packet (2d495fe)
 - P4 CHECK :: LOINC curated table + local-code provenance (8c0fb68)
-- P4 CHECK :: FHIR fails closed on uncurated LOINC (83f83af)
-- P4 CHECK :: missing-range copy ("Not provided by the lab") (2f92314)
+- P4 CHECK :: FHIR fails closed on uncurated LOINC + absent-code note (83f83af, dca9012)
+- P4 CHECK :: missing-range copy ("Not provided by the lab") (2f92314, dca9012)
+- P4 CHECK :: share page ships no _id, no file URL, no ObjectId array (5bb1832)
 - P4 CHECK :: information-only notice on dashboard home + profile (2dc9afc)
+- P4 CHECK :: one EMERGENCY_NUMBER_INDIA literal (2672f84)
+- NEXT :: P4 curated rule table for >=60 analytes (WBC/TLC, lactate, calcium,
+  pH, troponin, bilirubin, urea, magnesium, ammonia...) with per-threshold
+  citations — the P4 exit criterion, still 7 rules
 - NEXT :: P1 T1.4 grow golden set toward 30 reports + OCR/LLM stages in runner
 - NEXT :: P2 identity sweep + tenant filter audit (repository layer)
 - NEXT :: P3 AI gateway + queue + Groq removal from PHI paths
@@ -35,7 +42,8 @@ Tick only after gates green. Each commit ships its own files.
 
 ## Clinical QA findings
 
-Closed 2026-10-15 (c7b7461, d21c083, 2d495fe, 83f83af, 2f92314, 2dc9afc):
+Closed 2026-10-15 round 1 (c7b7461, d21c083, 2d495fe, 83f83af, 2f92314,
+2dc9afc):
 
 - unit-blind critical classifier (B1/B2 reproductions now pinned by tests)
 - critical banner only on one surface; no packet escalation; no advisory for
@@ -44,11 +52,44 @@ Closed 2026-10-15 (c7b7461, d21c083, 2d495fe, 83f83af, 2f92314, 2dc9afc):
 - `—–—` rendered for labs with no printed range on reports + share
 - dashboard home and profile lacked the information-only notice
 
+Closed 2026-10-15 round 2 (4561d89, 3d691b1, 5bb1832, dca9012, 2672f84), two
+independent reviews (technical + clinical) and reproduced end to end:
+
+- RBS/GRBS/PPBS/BSL/"Blood Sugar Random" and K+/Na+/"S. K+"/"Serum Na" never
+  reached a rule, so a glucose of 25 mg/dL produced nothing (BLOCKER)
+- gm/dL, g%, gm/L haemoglobin and 10^3/uL, K/uL, cells/cumm, lakh/cmm
+  platelets downgraded a panic value to the amber advisory (MAJOR)
+- INR printed with its standard "ratio" unit lost its escalation (MAJOR)
+- fluid specimens whose value would be critical in blood were silently
+  dropped (CSF glucose 20 -> no row) (MAJOR)
+- "24 Hrs Creatinine" (any non-"24 h" spelling) escalated a normal urine
+  value; dotted "C.S.F."/"U." defeated the specimen guard (MINOR)
+- borrowed-name rows produced false advisories (Hb electrophoresis/free/fetal,
+  immature platelet fraction, creatinine kinase, glucose-6-phosphate
+  dehydrogenase); the a1c guard could be deleted with all tests green (MINOR)
+- share projection still returned the LabResult `_id` and the report's
+  storage URL / ObjectId array to anonymous recipients (MAJOR)
+- thresholds sat at the loose end (K >6.5, glucose >600, no platelet high
+  bound) and no test pinned a single threshold value (MINOR)
+- stray bounds on a `not_provided` row would print an invented range; packet
+  and patient surfaces disagreed on missing-range copy; FHIR stayed silent
+  when a curated analyte had no code at all (MINOR)
+
+Accepted risks, recorded deliberately:
+
+- OCR misspellings in analyte names (Hemogobin, Creat) are not fuzzy-matched;
+  one-edit tolerance was judged more dangerous than the gap it closes.
+- PT seconds on an INR row stays an advisory, not a critical claim: 20 s of
+  prothrombin time is not an INR of 20.
+- The rule table stays at 7 analytes until the curated >=60-analyte table with
+  citations lands; the reviews list the dangerous gaps (WBC/TLC, lactate,
+  calcium, pH, troponin) and they are queued above.
+
 Still open:
 
 - `/api/v1/structure` and translate routes render no disclaimer audit trail
 - share page free-text `relatedTo` is not sanitised
 - banner alert semantics (m6): the SSR-rendered banner is not announced
-- share banner placement (m9); duplicate 112 constant in `triage.ts` (n3)
+- share banner placement (m9)
 - legacy lab rows are never re-normalized (n2)
 - WhatsApp share text has no disclaimer (P10, n1)
