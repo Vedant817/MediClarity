@@ -9,7 +9,7 @@
 // These are source-level checks, which is weaker than rendering the components:
 // they can see that a call site exists and where it sits, not that it renders.
 // The behavioural half lives in tests/critical-values.test.mjs and
-// tests/critical-banner-view.test.mjs.
+// tests/critical-banner-selection.test.mjs.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -28,11 +28,13 @@ const packet = read("src/lib/doctor-packet.ts");
 test("banner delegates escalation copy to the deterministic classifier", () => {
   // The banner renders; the classifier decides. The decision path is asserted
   // end-to-end in tests/critical-banner-selection.test.mjs — this is the wiring.
-  assert.match(
-    banner,
-    /import \{ selectCriticalLabs, type CriticalLabLike \} from "@\/lib\/critical-banner"/,
-  );
+  assert.match(banner, /import \{[^}]*selectCriticalLabs[^}]*\} from "@\/lib\/critical-banner"/s);
   assert.match(banner, /selectCriticalLabs\(labs\)/);
+  // The red/amber partition must come from the shared predicate, so a new
+  // non-critical level (a specimen advisory) lands in the advisory list rather
+  // than being rendered as an emergency or dropped.
+  assert.match(banner, /isCriticalLevel/);
+  assert.match(banner, /rows\.filter\(\(row\) => isCriticalLevel\(row\.level\)\)/);
   // Thresholds must not be written at the call sites: only the classifier may
   // compare a value against a number.
   assert.doesNotMatch(banner, /(?:value|lab\.value)\s*[<>]=?\s*\d/);
@@ -73,6 +75,20 @@ test("the share query projects the fields the recipient may see", () => {
   assert.match(shareLib, /LabResult\.find\(\{ reportId: share\.reportId \}\)\s*\.select\(\{/);
   assert.match(shareLib, /canonicalName: 1/);
   assert.doesNotMatch(shareLib, /userId: 1/);
+  // An inclusion projection returns `_id` by default, so the share read must
+  // exclude it explicitly: the recipient has no use for a database id.
+  assert.match(shareLib, /_id: 0/);
+  // The original-document storage URL and the internal ObjectId array have no
+  // renderer on this page and must not cross to it.
+  assert.match(shareLib, /fileUrl: 0/);
+  assert.match(shareLib, /labResults: 0/);
+});
+
+test("the share page hands the banner only renderable fields", () => {
+  // The old mapping forwarded String(lab._id) across the server/client
+  // boundary. Keep it out: the banner falls back to a positional key.
+  assert.doesNotMatch(sharePage, /_id: String\(lab\._id\)/);
+  assert.doesNotMatch(sharePage, /key=\{String\(lab\._id\)\}/);
 });
 
 test("the doctor packet carries critical escalation copy", () => {

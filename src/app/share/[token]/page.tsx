@@ -75,18 +75,20 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
               </thead>
               <tbody>
                 {data.labs.map(
-                  (lab: {
-                    _id: unknown;
-                    canonicalName?: string;
-                    test: string;
-                    value: number;
-                    unit?: string;
-                    refMin?: number;
-                    refMax?: number;
-                    referenceRangeSource?: string;
-                    flag: "normal" | "high" | "low" | "unknown";
-                  }) => (
-                    <tr key={String(lab._id)} className="border-t border-slate-100">
+                  (
+                    lab: {
+                      canonicalName?: string;
+                      test: string;
+                      value: number;
+                      unit?: string;
+                      refMin?: number;
+                      refMax?: number;
+                      referenceRangeSource?: string;
+                      flag: "normal" | "high" | "low" | "unknown";
+                    },
+                    index: number,
+                  ) => (
+                    <tr key={`lab-${index}`} className="border-t border-slate-100">
                       <td className="px-5 py-3 font-medium">{lab.canonicalName || lab.test}</td>
                       <td className="px-5 py-3 font-mono">
                         {lab.value} {lab.unit}
@@ -132,9 +134,8 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
         <CriticalValuesBanner
           labs={data.labs.map((lab) => ({
             // Only what the banner renders, crossing the server/client boundary.
-            // Anything else on a lab document (owner id, internal ids, the
-            // extracted original values) stays on the server.
-            _id: String(lab._id),
+            // No internal id either: the recipient has no use for a database id,
+            // and the banner falls back to a positional key.
             test: lab.test,
             canonicalName: lab.canonicalName,
             value: lab.value,

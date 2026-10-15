@@ -40,12 +40,18 @@ export async function readPublicShare(token: string) {
   if (!share) return null;
 
   const [report, labs, brand] = await Promise.all([
-    Report.findById(share.reportId).select({ userId: 0, ocr: 0 }).lean(),
+    // The recipient gets the rendered summary and the visualizations; the
+    // document storage URL and the ObjectId array of lab rows have no renderer
+    // on this page, so they never leave the database.
+    Report.findById(share.reportId).select({ userId: 0, ocr: 0, fileUrl: 0, labResults: 0 }).lean(),
     // Narrow projection: the share page is a public-by-design surface, so the
     // query returns only what a recipient may see. The owner's userId, the
-    // internal ids, and the extracted original values stay in the database.
+    // internal ids, and the extracted original values stay in the database —
+    // `_id: 0` is required because an inclusion projection returns `_id` by
+    // default and the default would ship database ids to the recipient.
     LabResult.find({ reportId: share.reportId })
       .select({
+        _id: 0,
         canonicalName: 1,
         test: 1,
         value: 1,
