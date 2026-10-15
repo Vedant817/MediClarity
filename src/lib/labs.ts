@@ -150,6 +150,16 @@ const labVocabulary: string[] = definitions.flatMap((definition) => [
 ]);
 
 /**
+ * Canonical analyte names the normalizer can produce. The curated LOINC table
+ * must only reference these names; `tests/loinc-curation.test.mjs` asserts the
+ * two never drift apart, because a renamed canonical name would otherwise
+ * silently turn a coded analyte into a local-coded one.
+ */
+export const LAB_CANONICAL_NAMES: readonly string[] = definitions.map(
+  (definition) => definition.canonicalName,
+);
+
+/**
  * Whether free text names a known lab analyte (canonical name or alias).
  * Short tokens match whole words only so "hb" does not fire inside "cub".
  * Used to tell lab-value questions ("do I have low hemoglobin") apart
@@ -228,13 +238,11 @@ export function normalizeLab(lab: ExtractedLab, fallbackDate = new Date()): Norm
   const refMax = lab.refMax == null ? undefined : rounded(lab.refMax * factor);
   const value = rounded(lab.value * factor);
 
-  // A printed numeric range is deterministic and wins over a potentially
-  // inconsistent extracted flag. A source flag is used only when no numeric
-  // interval was printed; otherwise the state remains explicitly unknown.
+  // The printed numeric interval is the only source of the flag.
   // When a numeric range is printed, the flag is recomputed deterministically
-  // from it (N2: never trust a flag printed without a range). When no range
-  // is provided by the source document the flag is `unknown` — never an
-  // extracted flag; a flag without a range would let the model invent one.
+  // from it (N2: never trust a flag printed without a range). When no range is
+  // provided by the source document the flag is `unknown` — never an extracted
+  // flag; a flag without a range would let the model invent one.
   const flag =
     refMin != null && value < refMin
       ? "low"

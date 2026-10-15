@@ -1,4 +1,5 @@
 import mongoose, { Document, Schema } from "mongoose";
+import type { LoincReviewState } from "@/lib/loinc";
 
 export interface ILabResult extends Document {
   userId: string;
@@ -16,7 +17,7 @@ export interface ILabResult extends Document {
   sourceCountry?: string;
   loinc?: string;
   /** P4: review state of `loinc` — see src/lib/loinc.ts. */
-  loincReview?: "provisional_unreviewed" | "clinician_reviewed";
+  loincReview?: LoincReviewState;
   /** P4: assigned when no curated LOINC code exists (never LOINC-shaped). */
   localCode?: string;
   /** P4: why this lab has a standard code, a local code, or neither. */

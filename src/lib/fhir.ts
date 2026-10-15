@@ -1,6 +1,32 @@
 import type { NormalizedLab } from "@/lib/labs";
+// Relative with an explicit extension: this module is imported directly by the
+// node test runner (tests/platform-safety.test.mjs), which has no `@/` alias.
+import { lookupCuratedLoinc } from "./loinc.ts";
 
 export function labToFhirObservation(lab: NormalizedLab) {
+  // Fail closed on the way out as well: a stored code is only emitted as a
+  // standard LOINC coding when it still matches the curated table. A code that
+  // was written before the curated table existed (or by an older alias map) is
+  // not presented as a standard concept — it is reported in the note instead, so
+  // the receiving system sees the gap rather than an unvalidated code.
+  const curated = lookupCuratedLoinc(lab.canonicalName);
+  const validatedLoinc = curated && lab.loinc === curated.loinc ? curated.loinc : undefined;
+  const legacyLoinc = lab.loinc && !validatedLoinc ? lab.loinc : undefined;
+  const unreviewed = validatedLoinc && lab.loincReview !== "clinician_reviewed";
+
+  const note = [
+    `Source: ${lab.sourceLab || lab.source}. Name/LOINC mappings are candidate normalizations and should be validated by the receiving clinical system.`,
+    unreviewed ? "The assigned code is transcribed but unreviewed." : "",
+    legacyLoinc
+      ? `A previously assigned code (${legacyLoinc}) is not in the current curated table and is not emitted as a standard code; this record should be re-normalized.`
+      : "",
+    lab.localCode
+      ? `No standard code is claimed for this analyte; local code ${lab.localCode}.`
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return {
     resourceType: "Observation",
     status: "final",
@@ -16,8 +42,12 @@ export function labToFhirObservation(lab: NormalizedLab) {
       },
     ],
     code: {
-      ...(lab.loinc
-        ? { coding: [{ system: "http://loinc.org", code: lab.loinc, display: lab.canonicalName }] }
+      ...(validatedLoinc
+        ? {
+            coding: [
+              { system: "http://loinc.org", code: validatedLoinc, display: lab.canonicalName },
+            ],
+          }
         : {}),
       text: lab.canonicalName,
     },
@@ -49,10 +79,6 @@ export function labToFhirObservation(lab: NormalizedLab) {
         }
       : {}),
     interpretation: [{ text: lab.flag }],
-    note: [
-      {
-        text: `Source: ${lab.sourceLab || lab.source}. Name/LOINC mappings are candidate normalizations and should be validated by the receiving clinical system.${lab.loincReview === "provisional_unreviewed" ? " The assigned code is unreviewed." : ""}${lab.localCode ? ` No standard code is claimed for this analyte; local code ${lab.localCode}.` : ""}`,
-      },
-    ],
+    note: [{ text: note }],
   };
 }
