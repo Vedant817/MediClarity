@@ -18,6 +18,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { toPlainExcerpt } from "@/lib/summary-excerpt";
+import InformationOnlyNotice from "@/components/InformationOnlyNotice";
 
 type RecentReport = {
   _id: string;
@@ -305,6 +306,7 @@ export default function ProfilePage() {
                 </ul>
               )}
               <SectionLink href="/dashboard/trends">Open lab trends</SectionLink>
+              <InformationOnlyNotice className="mt-3 border border-amber-200 bg-amber-50 p-2 text-[11px] leading-5 text-amber-950" />
             </div>
             <div className="rounded-lg border border-slate-200 p-4">
               <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500">

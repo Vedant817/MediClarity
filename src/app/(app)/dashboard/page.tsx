@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { toPlainExcerpt } from "@/lib/summary-excerpt";
+import InformationOnlyNotice from "@/components/InformationOnlyNotice";
 
 type Report = {
   _id: string;
@@ -206,6 +207,7 @@ export default function DashboardPage() {
               <Button asChild variant="outline" className="w-full">
                 <Link href="/dashboard/trends">Open lab trends</Link>
               </Button>
+              <InformationOnlyNotice />
             </CardContent>
           </Card>
           <Card>
