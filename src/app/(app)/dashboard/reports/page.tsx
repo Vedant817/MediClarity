@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import Markdown from "@/components/Markdown";
 import { toPlainExcerpt } from "@/lib/summary-excerpt";
+import CriticalValuesBanner from "@/components/CriticalValuesBanner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -240,6 +241,7 @@ export default function ReportsPage() {
                   )}
                 </TabsContent>
                 <TabsContent value="labs" className="min-h-0 flex-1 overflow-y-auto pr-1">
+                  <CriticalValuesBanner labs={selectedReport.labs ?? []} />
                   {!selectedReport.labs || selectedReport.labs.length === 0 ? (
                     <p className="border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
                       No structured lab rows were extracted from this report.

@@ -6,6 +6,7 @@ import Markdown from "@/components/Markdown";
 import { readPublicShare, writeAuditLog } from "@/lib/share";
 import { toCaptionExcerpt } from "@/lib/summary-excerpt";
 import ShareVisualize from "@/components/anatomy/ShareVisualize";
+import CriticalValuesBanner from "@/components/CriticalValuesBanner";
 
 export default async function SharedReportPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -126,6 +127,8 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
             <Markdown>{data.report.summary}</Markdown>
           </div>
         </section>
+
+        <CriticalValuesBanner labs={data.labs} />
 
         <p className="border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
           For information only, not medical advice. A qualified clinician should interpret these

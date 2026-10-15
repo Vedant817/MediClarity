@@ -49,7 +49,17 @@ export async function readPublicShare(token: string) {
   if (!report) return null;
   const visualizations = resolvePublicVisualizations(
     { summary: report.summary, visualizations: report.visualizations },
-    labs.map((lab) => ({ canonicalName: lab.canonicalName, test: lab.test, flag: lab.flag })),
+    labs.map((lab) => ({
+      canonicalName: lab.canonicalName,
+      test: lab.test,
+      flag: lab.flag,
+      // P4: the share page needs value + unit to run the critical-value
+      // classifier. Without them a critical value published through a share
+      // link would show no escalation at all, because there would be nothing
+      // to escalate on.
+      value: lab.value,
+      unit: lab.unit,
+    })),
   );
   return { share, report, labs, brand, visualizations };
 }
