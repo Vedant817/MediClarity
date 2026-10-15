@@ -41,7 +41,24 @@ export async function readPublicShare(token: string) {
 
   const [report, labs, brand] = await Promise.all([
     Report.findById(share.reportId).select({ userId: 0, ocr: 0 }).lean(),
-    LabResult.find({ reportId: share.reportId }).sort({ canonicalName: 1 }).lean(),
+    // Narrow projection: the share page is a public-by-design surface, so the
+    // query returns only what a recipient may see. The owner's userId, the
+    // internal ids, and the extracted original values stay in the database.
+    LabResult.find({ reportId: share.reportId })
+      .select({
+        canonicalName: 1,
+        test: 1,
+        value: 1,
+        unit: 1,
+        refMin: 1,
+        refMax: 1,
+        flag: 1,
+        date: 1,
+        sourceLab: 1,
+        referenceRangeSource: 1,
+      })
+      .sort({ canonicalName: 1 })
+      .lean(),
     LabBrand.findOne({ userId: share.ownerId })
       .select({ organizationName: 1, logoUrl: 1, accentColor: 1 })
       .lean(),
@@ -53,12 +70,6 @@ export async function readPublicShare(token: string) {
       canonicalName: lab.canonicalName,
       test: lab.test,
       flag: lab.flag,
-      // P4: the share page needs value + unit to run the critical-value
-      // classifier. Without them a critical value published through a share
-      // link would show no escalation at all, because there would be nothing
-      // to escalate on.
-      value: lab.value,
-      unit: lab.unit,
     })),
   );
   return { share, report, labs, brand, visualizations };

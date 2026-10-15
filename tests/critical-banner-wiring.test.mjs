@@ -5,6 +5,11 @@
 // reachable from the surfaces a patient reads. A safety rule that no component
 // calls is a rule that never fires, and that failure mode leaves no trace in
 // the classifier's own tests.
+//
+// These are source-level checks, which is weaker than rendering the components:
+// they can see that a call site exists and where it sits, not that it renders.
+// The behavioural half lives in tests/critical-values.test.mjs and
+// tests/critical-banner-view.test.mjs.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -14,37 +19,72 @@ function read(path) {
 }
 
 const banner = read("src/components/CriticalValuesBanner.tsx");
+const selectLib = read("src/lib/critical-banner.ts");
 const reportsPage = read("src/app/(app)/dashboard/reports/page.tsx");
 const sharePage = read("src/app/share/[token]/page.tsx");
 const shareLib = read("src/lib/share.ts");
+const packet = read("src/lib/doctor-packet.ts");
 
 test("banner delegates escalation copy to the deterministic classifier", () => {
-  assert.match(banner, /import \{ criticalValueDecision \} from "@\/lib\/critical-values"/);
-  assert.match(banner, /criticalValueDecision\(name, value, lab\.unit \?\? null\)/);
-  // It must never write its own reassurance or invent a threshold.
-  assert.doesNotMatch(banner, /[\d.]\s*[<>]=?\s*/);
+  // The banner renders; the classifier decides. The decision path is asserted
+  // end-to-end in tests/critical-banner-selection.test.mjs — this is the wiring.
+  assert.match(
+    banner,
+    /import \{ selectCriticalLabs, type CriticalLabLike \} from "@\/lib\/critical-banner"/,
+  );
+  assert.match(banner, /selectCriticalLabs\(labs\)/);
+  // Thresholds must not be written at the call sites: only the classifier may
+  // compare a value against a number.
+  assert.doesNotMatch(banner, /(?:value|lab\.value)\s*[<>]=?\s*\d/);
+  assert.doesNotMatch(selectLib, /(?:value|lab\.value)\s*[<>]=?\s*\d/);
+  assert.match(selectLib, /import \{\s*criticalValueDecision,\s*toFiniteNumber,/);
+  assert.match(selectLib, /criticalValueDecision\(name, value, lab\.unit \?\? null\)/);
 });
 
-test("reports page renders the banner above the lab table", () => {
+test("reports page renders the banner above the tabs, not inside one", () => {
   assert.match(
     reportsPage,
     /import CriticalValuesBanner from "@\/components\/CriticalValuesBanner"/,
   );
   assert.match(reportsPage, /<CriticalValuesBanner labs=\{selectedReport\.labs \?\? \[\]\} \/>/);
-  // The banner must come before the table, not after it.
+
+  // The dialog opens on the Summary tab, so a banner inside the Labs tab is
+  // invisible to a patient who never switches tabs. Assert it renders before
+  // the tab list AND before the lab table.
   const bannerAt = reportsPage.indexOf("<CriticalValuesBanner");
-  const tableAt = reportsPage.indexOf('value="labs"');
-  assert.ok(bannerAt > tableAt, "banner should render inside the labs tab");
+  const tabsAt = reportsPage.indexOf("<Tabs");
+  const tableAt = reportsPage.indexOf("<table");
+  assert.ok(bannerAt > 0 && tabsAt > 0 && tableAt > 0, "expected banner, tabs and table");
+  assert.ok(bannerAt < tabsAt, "banner must render above the tab list");
+  assert.ok(bannerAt < tableAt, "banner must render before the lab table");
 });
 
-test("share page renders the banner for the recipient", () => {
+test("share page renders the banner and narrows what crosses to the client", () => {
   assert.match(sharePage, /import CriticalValuesBanner from "@\/components\/CriticalValuesBanner"/);
-  assert.match(sharePage, /<CriticalValuesBanner labs=\{data\.labs\} \/>/);
+  // The share page is public: the prop must be a mapped, narrow object rather
+  // than the raw lab documents (which carry the owner's userId and internals).
+  assert.match(sharePage, /<CriticalValuesBanner\s+labs=\{data\.labs\.map\(/);
+  assert.doesNotMatch(sharePage, /<CriticalValuesBanner labs=\{data\.labs\} \/>/);
 });
 
-test("share payload carries value + unit so the classifier can run", () => {
-  // Without these two fields the banner would receive a name and a flag only,
-  // and a critical value would silently lose its escalation on the share page.
-  assert.match(shareLib, /value: lab\.value/);
-  assert.match(shareLib, /unit: lab\.unit/);
+test("the share query projects the fields the recipient may see", () => {
+  // Without a projection every future field added to LabResult is published to
+  // anonymous share-link holders.
+  assert.match(shareLib, /LabResult\.find\(\{ reportId: share\.reportId \}\)\s*\.select\(\{/);
+  assert.match(shareLib, /canonicalName: 1/);
+  assert.doesNotMatch(shareLib, /userId: 1/);
+});
+
+test("the doctor packet carries critical escalation copy", () => {
+  assert.match(
+    packet,
+    /import \{[^}]*criticalValueDecision[^}]*toFiniteNumber[^}]*\} from "\.\/critical-values\.ts"/,
+  );
+  assert.match(packet, /Values that need prompt clinical attention/);
+  assert.match(
+    packet,
+    /criticalValueDecision\(\s*lab\.canonicalName \|\| lab\.test,\s*numeric,\s*lab\.unit \?\? null,?\s*\)/,
+  );
+  // A packet must not render a value it could not read as if it were a number.
+  assert.match(packet, /toFiniteNumber\(lab\.value\)/);
 });

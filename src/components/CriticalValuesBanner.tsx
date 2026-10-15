@@ -3,52 +3,46 @@
 // P4 — critical-value banner for a single report.
 //
 // A separate component rather than a block inside the reports page: the reports
-// page is already ~350 lines and a patient-safety surface. Keeping this apart
-// means the escalation rule has exactly one place to live, and the share page
-// can reuse it.
+// page is already large, and a patient-safety surface deserves its own file that
+// can be read in one screen and reused by the share page and the doctor packet.
 //
-// It reads a list of stored labs and shows only what the deterministic
-// classifier marks critical. It never computes clinical risk itself — that is
-// what criticalValueDecision is for, and it fails closed (see its tests).
-import { criticalValueDecision } from "@/lib/critical-values";
+// The escalation rule lives in the deterministic classifier and the selection
+// logic lives in `@/lib/critical-banner`, both tested directly. This file only
+// renders what they return.
+import { selectCriticalLabs, type CriticalLabLike } from "@/lib/critical-banner";
 
-/**
- * Structural minimum. Deliberately loose — the two callers pass different
- * shapes (the reports page passes serialised JSON, the share page passes a
- * Mongoose `.lean()` document with more fields), and a critical-value banner
- * must not be blocked by a type that is stricter than what it reads.
- */
-export interface CriticalLab {
-  _id?: unknown;
-  test?: string | null;
-  canonicalName?: string | null;
-  value?: number | string | null;
-  unit?: string | null;
-}
+export default function CriticalValuesBanner({ labs }: { labs: CriticalLabLike[] }) {
+  const rows = selectCriticalLabs(labs);
+  if (rows.length === 0) return null;
 
-export default function CriticalValuesBanner({ labs }: { labs: CriticalLab[] }) {
-  const criticals = (labs ?? [])
-    .map((lab) => {
-      const name = lab.canonicalName || lab.test || "";
-      const value = typeof lab.value === "number" ? lab.value : Number(lab.value);
-      if (!Number.isFinite(value)) return null;
-      const decision = criticalValueDecision(name, value, lab.unit ?? null);
-      return decision.critical ? { lab, directive: decision.directive } : null;
-    })
-    .filter((item): item is { lab: CriticalLab; directive: string | null } => item !== null);
-
-  if (criticals.length === 0) return null;
+  const critical = rows.filter((row) => row.level !== "unit-unreadable");
+  const unreadable = rows.filter((row) => row.level === "unit-unreadable");
 
   return (
-    <div role="alert" aria-live="assertive" className="mb-3 space-y-2">
-      {criticals.map(({ lab, directive }, index) => (
+    <div aria-live="assertive" className="mb-3 space-y-2">
+      {critical.map(({ lab, directive }, index) => (
         <p
           key={lab._id != null ? String(lab._id) : `critical-${index}`}
+          role="alert"
           className="border-2 border-red-400 bg-red-50 p-3 text-sm font-semibold text-red-900"
         >
           {directive}
         </p>
       ))}
+      {unreadable.length > 0 && (
+        <div className="border border-amber-300 bg-amber-50 p-3">
+          <p className="text-sm font-semibold text-amber-950">
+            {unreadable.length === 1
+              ? "One value could not be checked against a critical limit"
+              : `${unreadable.length} values could not be checked against a critical limit`}
+          </p>
+          <ul className="mt-1 list-disc pl-5 text-sm text-amber-950">
+            {unreadable.map(({ lab, directive }, index) => (
+              <li key={lab._id != null ? String(lab._id) : `unreadable-${index}`}>{directive}</li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }
