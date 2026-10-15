@@ -16,9 +16,14 @@
 //   - Where sources disagree, the conservative end is chosen and the basis string
 //     says which value came from which source, so a reviewer can see the choice.
 //
-// Usage: node scripts/agent/build-analyte-table.mjs
-import { readFileSync, writeFileSync } from "node:fs";
+// Usage: node --experimental-strip-types scripts/agent/build-analyte-table.mjs
+// strip-types is required because the object about to be written is validated
+// with the loader's own schema (src/lib/analyte-table.ts) before any write: the
+// generator must not be able to emit a table the runtime refuses to load.
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import prettier from "prettier";
+
+import { parseAnalyteTable } from "../../src/lib/analyte-table.ts";
 
 const SOURCES = {
   MAYO: {
@@ -1145,7 +1150,14 @@ const CURATION = [
   },
 ];
 
-const candidates = JSON.parse(readFileSync(".local-fixtures/loinc-candidates.json", "utf8"));
+const candidateFile = ".local-fixtures/loinc-candidates.json";
+if (!existsSync(candidateFile)) {
+  console.error(
+    `refusing to write: ${candidateFile} is missing. Run scripts/agent/loinc-lookup.mjs first.`,
+  );
+  process.exit(1);
+}
+const candidates = JSON.parse(readFileSync(candidateFile, "utf8"));
 const byKey = new Map(candidates.map((entry) => [entry.slug, entry]));
 
 const analytes = [];
@@ -1159,6 +1171,14 @@ for (const row of CURATION) {
   const match = candidate.matches[0];
   if (!match) {
     problems.push(`${row.slug}: no verified LOINC match in ${candidate.total} results`);
+    continue;
+  }
+  // The lookup spec pins some codes explicitly; a cache that drifted from the
+  // spec must fail loudly instead of silently taking a different candidate.
+  if (candidate.code && match.loinc !== candidate.code) {
+    problems.push(
+      `${row.slug}: the spec pins ${candidate.code} but the lookup selected ${match.loinc}`,
+    );
     continue;
   }
   analytes.push({
@@ -1212,6 +1232,17 @@ const table = {
 if (problems.length) {
   console.error("refusing to write: curation problems");
   for (const problem of problems) console.error(`  - ${problem}`);
+  process.exit(1);
+}
+
+// Final gate: the loader's own schema and structural rules over the exact
+// object about to be written. A generator that can emit an invalid table is
+// how a drifted or hand-edited JSON reaches the runtime (QA round 3).
+try {
+  parseAnalyteTable(table);
+} catch (error) {
+  console.error("refusing to write: the table failed the loader's validation");
+  console.error(`  - ${error instanceof Error ? error.message : String(error)}`);
   process.exit(1);
 }
 

@@ -8,8 +8,10 @@
 //   - A critical bound may exist only together with a citation (sourceRefs that
 //     resolve to a source with a URL), a unit and a basis string. A bound with
 //     no citation is a load-time error, not a warning.
-//   - Aliases must be unique across analytes, so resolving a printed name can
-//     never depend on row order.
+//   - Aliases must be unique across analytes, an alias may not collide with
+//     another analyte's canonical name, and a canonical name shared by several
+//     rows must be claimed as an alias by one of them: resolving a printed name
+//     never depends on row order.
 //
 // The mapping engine (T4.2) uses findAnalyteByName() to turn a printed name into
 // a row. Unknown names return null: the caller then records a local code and
@@ -27,8 +29,8 @@ export const ANALYTE_SPECIMENS = [
 
 const sourceSchema = z.object({
   name: z.string().min(1),
-  url: z.url(),
-  retrieved: z.string().min(4),
+  url: z.url().refine((url) => url.startsWith("https://"), "a citation must be an https URL"),
+  retrieved: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "retrieval date must be YYYY-MM-DD"),
 });
 
 const conversionSchema = z.object({
@@ -104,7 +106,8 @@ export function validateAnalyteTable(table: AnalyteTable): void {
     slug: new Map<string, string>(),
     localCode: new Map<string, string>(),
     loinc: new Map<string, string>(),
-    alias: new Map<string, string>(),
+    alias: new Map<string, { displayName: string; canonicalName: string }>(),
+    canonicalKey: new Map<string, string>(),
   };
 
   for (const analyte of table.analytes) {
@@ -126,9 +129,15 @@ export function validateAnalyteTable(table: AnalyteTable): void {
         );
       }
       seen.loinc.set(analyte.loinc, analyte.displayName);
-      if (!analyte.loincLongName) {
-        throw new AnalyteTableError(`${analyte.localCode}: a LOINC code without its long name`);
+      if (!analyte.loincLongName || !analyte.loincComponent || !analyte.loincProperty) {
+        throw new AnalyteTableError(
+          `${analyte.localCode}: a LOINC code without its long name, component or property`,
+        );
       }
+    } else if (analyte.loincLongName || analyte.loincComponent || analyte.loincProperty) {
+      throw new AnalyteTableError(
+        `${analyte.localCode}: LOINC name, component or property kept without a code`,
+      );
     }
 
     for (const alias of analyte.aliases) {
@@ -137,14 +146,33 @@ export function validateAnalyteTable(table: AnalyteTable): void {
           `${analyte.localCode}: alias "${alias}" is not in normalized form`,
         );
       }
+      // Aliases and canonical names share one lookup namespace; an alias that
+      // equals another row's canonical name would silently re-point that name.
+      const canonicalOwner = seen.canonicalKey.get(alias);
+      if (canonicalOwner !== undefined && canonicalOwner !== analyte.canonicalName) {
+        throw new AnalyteTableError(
+          `alias "${alias}" (${analyte.displayName}) collides with the canonical name ${canonicalOwner}`,
+        );
+      }
       const previous = seen.alias.get(alias);
       if (previous !== undefined) {
         throw new AnalyteTableError(
-          `alias "${alias}" is claimed by ${previous} and ${analyte.displayName}`,
+          `alias "${alias}" is claimed by ${previous.displayName} and ${analyte.displayName}`,
         );
       }
-      seen.alias.set(alias, analyte.displayName);
+      seen.alias.set(alias, {
+        displayName: analyte.displayName,
+        canonicalName: analyte.canonicalName,
+      });
     }
+    const canonicalKey = normalizeAnalyteName(analyte.canonicalName);
+    const keyAliasOwner = seen.alias.get(canonicalKey);
+    if (keyAliasOwner !== undefined && keyAliasOwner.canonicalName !== analyte.canonicalName) {
+      throw new AnalyteTableError(
+        `canonical name "${analyte.canonicalName}" collides with the alias of ${keyAliasOwner.displayName}`,
+      );
+    }
+    seen.canonicalKey.set(canonicalKey, analyte.canonicalName);
 
     const hasBound = analyte.criticalLow !== null || analyte.criticalHigh !== null;
     if (hasBound) {
@@ -161,11 +189,30 @@ export function validateAnalyteTable(table: AnalyteTable): void {
       if (analyte.sourceRefs.length === 0) {
         throw new AnalyteTableError(`${analyte.localCode}: a critical bound with no cited source`);
       }
+      if (analyte.specimen === "urine") {
+        throw new AnalyteTableError(
+          `${analyte.localCode}: a critical bound on a urine row is not supported`,
+        );
+      }
+      for (const bound of [analyte.criticalLow, analyte.criticalHigh]) {
+        if (bound !== null && bound <= 0) {
+          throw new AnalyteTableError(
+            `${analyte.localCode}: a critical bound must be a positive value`,
+          );
+        }
+      }
     }
     for (const ref of analyte.sourceRefs) {
-      if (!(ref in table.sources)) {
+      if (!Object.hasOwn(table.sources, ref)) {
         throw new AnalyteTableError(
           `${analyte.localCode}: sourceRef "${ref}" is not in the source list`,
+        );
+      }
+    }
+    for (const conversion of analyte.conversions) {
+      if (conversion.from === conversion.to) {
+        throw new AnalyteTableError(
+          `${analyte.localCode}: a conversion from ${conversion.from} to itself`,
         );
       }
     }
@@ -184,13 +231,39 @@ export function validateAnalyteTable(table: AnalyteTable): void {
       throw new AnalyteTableError(`${analyte.localCode}: a basis without a bound`);
     }
   }
+
+  // A canonical name shared by several rows (glucose fasting / post-meal /
+  // random) must be bound by one of those rows' aliases, otherwise the bare
+  // name resolves to whichever row happens to sit last in the file.
+  const rowsPerCanonicalKey = new Map<string, Analyte[]>();
+  for (const analyte of table.analytes) {
+    const key = normalizeAnalyteName(analyte.canonicalName);
+    const rows = rowsPerCanonicalKey.get(key) ?? [];
+    rows.push(analyte);
+    rowsPerCanonicalKey.set(key, rows);
+  }
+  for (const [key, rows] of rowsPerCanonicalKey) {
+    if (rows.length > 1 && !rows.some((row) => row.aliases.includes(key))) {
+      throw new AnalyteTableError(
+        `canonical name "${key}" is shared by ${rows.length} analytes with no alias binding it`,
+      );
+    }
+  }
 }
 
-export const analyteTable: AnalyteTable = (() => {
-  const parsed = tableSchema.parse(rawTable);
+/**
+ * Parse and validate a table-shaped value with the loader's full rule set (zod
+ * schema plus the structural rules above). Exported so the build script can run
+ * the runtime's own checks over the exact object it is about to write, and so
+ * tests can drive broken copies through the same path the module uses.
+ */
+export function parseAnalyteTable(raw: unknown): AnalyteTable {
+  const parsed = tableSchema.parse(raw);
   validateAnalyteTable(parsed);
   return parsed;
-})();
+}
+
+export const analyteTable: AnalyteTable = parseAnalyteTable(rawTable);
 
 const byLocalCode = new Map(analyteTable.analytes.map((a) => [a.localCode, a]));
 const byLoinc = new Map(
@@ -200,10 +273,17 @@ const byAlias = new Map<string, Analyte>();
 const byCanonicalName = new Map<string, Analyte[]>();
 for (const analyte of analyteTable.analytes) {
   for (const alias of analyte.aliases) byAlias.set(alias, analyte);
-  byAlias.set(normalizeAnalyteName(analyte.canonicalName), analyte);
   const group = byCanonicalName.get(analyte.canonicalName) ?? [];
   group.push(analyte);
   byCanonicalName.set(analyte.canonicalName, group);
+}
+// A canonical name binds only when no alias already claims the key, so a shared
+// series (glucose) stays on the row whose alias names it, independent of file
+// order. validateAnalyteTable() guarantees that binding exists for every shared
+// canonical name and that no alias collides with a foreign canonical name.
+for (const analyte of analyteTable.analytes) {
+  const key = normalizeAnalyteName(analyte.canonicalName);
+  if (!byAlias.has(key)) byAlias.set(key, analyte);
 }
 
 export function getAnalyteByLocalCode(localCode: string): Analyte | null {

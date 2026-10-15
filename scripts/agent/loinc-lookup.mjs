@@ -8,7 +8,8 @@
 // Usage: node scripts/agent/loinc-lookup.mjs [outFile]
 //   prints one line per analyte: slug  CODE  long-name  (search term + fragment)
 //   and writes the full candidate set to outFile (default .local-fixtures/loinc-candidates.json)
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 
 const API = "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search";
 const DF = ["LONG_COMMON_NAME", "SHORTNAME", "COMPONENT", "PROPERTY"].join(",");
@@ -389,6 +390,11 @@ export const SPEC = [
     term: "troponin I cardiac mass volume serum plasma",
     fragment: "Troponin I.cardiac [Mass/volume]",
   },
+  {
+    slug: "carbon_dioxide",
+    term: "bicarbonate moles volume serum plasma",
+    fragment: "Bicarbonate [Moles/volume] in Serum or Plasma",
+  },
 ];
 
 async function search(term) {
@@ -439,6 +445,9 @@ for (const item of SPEC) {
 }
 
 const outFile = process.argv[2] ?? ".local-fixtures/loinc-candidates.json";
+// A fresh clone has no .local-fixtures/ yet (it is gitignored); create it so the
+// script works before any other tool has written scratch state.
+mkdirSync(dirname(outFile), { recursive: true });
 writeFileSync(outFile, JSON.stringify(out, null, 2));
 console.log(
   `\nwrote ${outFile}; ${out.filter((o) => o.matches.length === 0).length} analytes without a match`,

@@ -18,6 +18,7 @@ import {
   getAnalyteByLocalCode,
   getAnalytesByCanonicalName,
   normalizeAnalyteName,
+  parseAnalyteTable,
   validateAnalyteTable,
 } from "../src/lib/analyte-table.ts";
 
@@ -232,6 +233,22 @@ test("names that share a stem resolve apart, not together", () => {
   assert.equal(findAnalyteByName("FT4")?.localCode, "MC-FT4");
 });
 
+test("canonical-name lookup is explicit and order-independent", () => {
+  // The bare "glucose" key is claimed by MC-GLU-R's alias; the other rows in
+  // the series can never win it, whichever order they appear in the file.
+  // validateAnalyteTable() refuses the table if that binding is lost.
+  assert.equal(findAnalyteByName("Glucose")?.localCode, "MC-GLU-R");
+  assert.equal(findAnalyteByName("A/G Ratio")?.localCode, "MC-AG");
+  for (const analyte of analyteTable.analytes) {
+    const resolved = findAnalyteByName(analyte.canonicalName);
+    assert.equal(
+      resolved?.canonicalName,
+      analyte.canonicalName,
+      `canonical name "${analyte.canonicalName}" resolves outside its group`,
+    );
+  }
+});
+
 test("glucose collection names stay one series and keep their own rows", () => {
   const series = getAnalytesByCanonicalName("Glucose");
   assert.equal(series.length, 3);
@@ -320,6 +337,90 @@ test("the loader refuses a bound that lost its citation", () => {
   }
   assert.throws(() => validateAnalyteTable(unknownRef), AnalyteTableError);
 
+  // A sourceRef that only exists on Object.prototype must not count as a
+  // citation ("toString" in sources is true; Object.hasOwn is not).
+  const protoRef = clone();
+  for (const analyte of protoRef.analytes) {
+    if (analyte.localCode === "MC-K") analyte.sourceRefs = ["toString"];
+  }
+  assert.throws(() => validateAnalyteTable(protoRef), AnalyteTableError);
+
+  // Aliases and canonical names share one lookup namespace: an alias equal to
+  // another row's canonical name would silently re-point that name.
+  const canonicalCollision = clone();
+  for (const analyte of canonicalCollision.analytes) {
+    if (analyte.localCode === "MC-K") analyte.aliases.push("a/g ratio");
+  }
+  assert.throws(() => validateAnalyteTable(canonicalCollision), AnalyteTableError);
+
+  // A LOINC code must arrive with all of its descriptive fields, and those
+  // fields must not linger once the code is gone.
+  const halfCode = clone();
+  for (const analyte of halfCode.analytes) {
+    if (analyte.localCode === "MC-K") analyte.loincComponent = null;
+  }
+  assert.throws(() => validateAnalyteTable(halfCode), AnalyteTableError);
+
+  const orphanedName = clone();
+  for (const analyte of orphanedName.analytes) {
+    if (analyte.localCode === "MC-K") analyte.loinc = null;
+  }
+  assert.throws(() => validateAnalyteTable(orphanedName), AnalyteTableError);
+
+  // Bounds on a urine row, non-positive bounds, and self-conversions are all
+  // shapes the shipped table never uses; a future edit must not sneak one in.
+  const urineBound = clone();
+  for (const analyte of urineBound.analytes) {
+    if (analyte.localCode === "MC-UGLU") {
+      analyte.criticalLow = 0.5;
+      analyte.criticalUnit = "mg/dL";
+      analyte.criticalBasis = "bogus";
+      analyte.sourceRefs = ["MAYO"];
+    }
+  }
+  assert.throws(() => validateAnalyteTable(urineBound), AnalyteTableError);
+
+  const zeroBound = clone();
+  for (const analyte of zeroBound.analytes) {
+    if (analyte.localCode === "MC-K") analyte.criticalLow = 0;
+  }
+  assert.throws(() => validateAnalyteTable(zeroBound), AnalyteTableError);
+
+  const selfConversion = clone();
+  for (const analyte of selfConversion.analytes) {
+    if (analyte.localCode === "MC-K") {
+      analyte.conversions = [{ from: "mmol/L", to: "mmol/L", factor: 1, source: "bogus" }];
+    }
+  }
+  assert.throws(() => validateAnalyteTable(selfConversion), AnalyteTableError);
+
+  // A shared canonical name with no alias binding it would resolve by file
+  // order; glucose must keep its explicit "glucose" -> MC-GLU-R binding.
+  const unboundSeries = clone();
+  for (const analyte of unboundSeries.analytes) {
+    if (analyte.localCode === "MC-GLU-R") {
+      analyte.aliases = analyte.aliases.filter((alias) => alias !== "glucose");
+    }
+  }
+  assert.throws(() => validateAnalyteTable(unboundSeries), AnalyteTableError);
+
   // The untouched copy still passes, so the guard is not rejecting everything.
   validateAnalyteTable(clone());
+});
+
+test("the loader's schema enforces the citation contract", () => {
+  // The build script runs parseAnalyteTable() over the exact object it is
+  // about to write; these are the schema-level rules it relies on.
+  const clone = () => JSON.parse(JSON.stringify(analyteTable));
+
+  const httpSource = clone();
+  httpSource.sources.CLEV.url = "http://clevelandcliniclabs.com/whatever";
+  assert.throws(() => parseAnalyteTable(httpSource));
+
+  const badDate = clone();
+  badDate.sources.CLEV.retrieved = "15/10/2026";
+  assert.throws(() => parseAnalyteTable(badDate));
+
+  // The untouched copy parses through the same entry point the build uses.
+  assert.equal(parseAnalyteTable(clone()).analytes.length, analyteTable.analytes.length);
 });
