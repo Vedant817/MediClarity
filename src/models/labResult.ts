@@ -15,6 +15,12 @@ export interface ILabResult extends Document {
   sourceLab?: string;
   sourceCountry?: string;
   loinc?: string;
+  /** P4: review state of `loinc` — see src/lib/loinc.ts. */
+  loincReview?: "provisional_unreviewed" | "clinician_reviewed";
+  /** P4: assigned when no curated LOINC code exists (never LOINC-shaped). */
+  localCode?: string;
+  /** P4: why this lab has a standard code, a local code, or neither. */
+  codingProvenance?: string;
   original: { test: string; value: number; unit?: string; refMin?: number; refMax?: number };
   referenceRangeSource: "lab_provided" | "not_provided";
   normalization: {
@@ -22,7 +28,12 @@ export interface ILabResult extends Document {
     aliasMatched: boolean;
     unitConverted: boolean;
     conversion?: string;
-    loincMapping: "candidate_alias_map" | "none";
+    /**
+     * `candidate_alias_map` is the retired pre-P4 value and is kept only so rows
+     * written before the curated table still validate on read/update.
+     * New writes are `curated_table` or `none`.
+     */
+    loincMapping: "curated_table" | "none" | "candidate_alias_map";
   };
 }
 
@@ -42,6 +53,13 @@ const LabResultSchema = new Schema<ILabResult>(
     sourceLab: String,
     sourceCountry: String,
     loinc: String,
+    loincReview: {
+      type: String,
+      enum: ["provisional_unreviewed", "clinician_reviewed"],
+      required: false,
+    },
+    localCode: String,
+    codingProvenance: String,
     original: {
       test: { type: String, required: true },
       value: { type: Number, required: true },
@@ -59,7 +77,13 @@ const LabResultSchema = new Schema<ILabResult>(
       aliasMatched: { type: Boolean, required: true },
       unitConverted: { type: Boolean, required: true },
       conversion: String,
-      loincMapping: { type: String, enum: ["candidate_alias_map", "none"], required: true },
+      loincMapping: {
+        type: String,
+        // `candidate_alias_map` is the retired pre-P4 value; rows written before
+        // the curated table must still validate.
+        enum: ["curated_table", "none", "candidate_alias_map"],
+        required: true,
+      },
     },
   },
   { timestamps: true },

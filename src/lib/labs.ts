@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { resolveAnalyteCoding, type LoincReviewState } from "./loinc.ts";
 
 export const extractedLabSchema = z.object({
   test: z.string().trim().min(1).max(160),
@@ -29,6 +30,18 @@ export type NormalizedLab = {
   sourceLab?: string;
   sourceCountry?: string;
   loinc?: string;
+  /**
+   * P4: review state of the standard code above. A code is shown as mapping
+   * provenance, not as a verified fact, until a clinician signs the table off.
+   */
+  loincReview?: LoincReviewState;
+  /**
+   * P4: assigned when no curated LOINC code exists. Never shaped like a LOINC
+   * code, so a downstream system cannot mistake it for one.
+   */
+  localCode?: string;
+  /** Why this lab has a standard code, a local code, or neither. */
+  codingProvenance?: string;
   original: {
     test: string;
     value: number;
@@ -42,14 +55,13 @@ export type NormalizedLab = {
     aliasMatched: boolean;
     unitConverted: boolean;
     conversion?: string;
-    loincMapping: "candidate_alias_map" | "none";
+    loincMapping: "curated_table" | "none";
   };
 };
 
 type Definition = {
   canonicalName: string;
   aliases: string[];
-  loinc?: string;
   canonicalUnit?: string;
   conversions?: Record<string, { factor: number; label: string }>;
 };
@@ -58,73 +70,71 @@ const definitions: Definition[] = [
   {
     canonicalName: "Hemoglobin",
     aliases: ["hemoglobin", "haemoglobin", "hb", "hgb"],
-    loinc: "718-7",
     canonicalUnit: "g/dL",
   },
   {
     canonicalName: "Glucose",
     aliases: ["glucose", "blood glucose", "fasting glucose", "fasting blood sugar", "fbs"],
-    loinc: "2345-7",
     canonicalUnit: "mmol/L",
     conversions: { "mg/dl": { factor: 1 / 18.0182, label: "mg/dL to mmol/L (glucose)" } },
   },
   {
     canonicalName: "Total Cholesterol",
     aliases: ["cholesterol", "total cholesterol", "cholesterol total"],
-    loinc: "2093-3",
     canonicalUnit: "mmol/L",
     conversions: { "mg/dl": { factor: 1 / 38.67, label: "mg/dL to mmol/L (cholesterol)" } },
   },
   {
     canonicalName: "LDL Cholesterol",
     aliases: ["ldl", "ldl-c", "ldl cholesterol"],
-    loinc: "13457-7",
     canonicalUnit: "mmol/L",
     conversions: { "mg/dl": { factor: 1 / 38.67, label: "mg/dL to mmol/L (cholesterol)" } },
   },
   {
     canonicalName: "HDL Cholesterol",
     aliases: ["hdl", "hdl-c", "hdl cholesterol"],
-    loinc: "2085-9",
     canonicalUnit: "mmol/L",
     conversions: { "mg/dl": { factor: 1 / 38.67, label: "mg/dL to mmol/L (cholesterol)" } },
   },
   {
     canonicalName: "Triglycerides",
     aliases: ["triglyceride", "triglycerides", "tg"],
-    loinc: "2571-8",
     canonicalUnit: "mmol/L",
     conversions: { "mg/dl": { factor: 1 / 88.57, label: "mg/dL to mmol/L (triglycerides)" } },
   },
   {
     canonicalName: "Creatinine",
     aliases: ["creatinine", "serum creatinine"],
-    loinc: "2160-0",
     canonicalUnit: "µmol/L",
     conversions: { "mg/dl": { factor: 88.4, label: "mg/dL to µmol/L (creatinine)" } },
   },
   {
     canonicalName: "Vitamin D",
-    aliases: ["vitamin d", "25-oh vitamin d", "25 hydroxy vitamin d", "25(oh)d"],
+    // Printed forms seen on Indian lab printouts, e.g. "Vitamin D 25-OH".
+    aliases: [
+      "vitamin d",
+      "vitamin d 25-oh",
+      "vitamin d 25 oh",
+      "25-oh vitamin d",
+      "25 hydroxy vitamin d",
+      "25(oh)d",
+    ],
     canonicalUnit: "nmol/L",
     conversions: { "ng/ml": { factor: 2.496, label: "ng/mL to nmol/L (25-hydroxy vitamin D)" } },
   },
   {
     canonicalName: "HbA1c",
     aliases: ["hba1c", "hemoglobin a1c", "haemoglobin a1c", "glycated hemoglobin"],
-    loinc: "4548-4",
     canonicalUnit: "%",
   },
-  { canonicalName: "TSH", aliases: ["tsh", "thyroid stimulating hormone"], loinc: "3016-3" },
+  { canonicalName: "TSH", aliases: ["tsh", "thyroid stimulating hormone"] },
   {
     canonicalName: "Platelets",
     aliases: ["platelet", "platelets", "platelet count", "plt"],
-    loinc: "777-3",
   },
   {
     canonicalName: "White Blood Cell Count",
     aliases: ["white blood cell count", "white blood cells", "wbc", "wbc count"],
-    loinc: "6690-2",
   },
 ];
 
@@ -234,6 +244,12 @@ export function normalizeLab(lab: ExtractedLab, fallbackDate = new Date()): Norm
           ? "normal"
           : "unknown";
 
+  const coding = resolveAnalyteCoding({
+    canonicalName: definition?.canonicalName ?? lab.test.trim(),
+    test: lab.test,
+    aliasMatched: Boolean(definition),
+  });
+
   return {
     test: lab.test,
     canonicalName: definition?.canonicalName ?? lab.test.trim(),
@@ -246,7 +262,10 @@ export function normalizeLab(lab: ExtractedLab, fallbackDate = new Date()): Norm
     source: lab.source?.trim() || "ocr",
     sourceLab: lab.sourceLab?.trim() || undefined,
     sourceCountry: lab.sourceCountry?.trim() || undefined,
-    loinc: definition?.loinc,
+    loinc: coding.loinc,
+    loincReview: coding.loincReview,
+    localCode: coding.localCode,
+    codingProvenance: coding.provenance,
     original: {
       test: lab.test,
       value: lab.value,
@@ -261,7 +280,7 @@ export function normalizeLab(lab: ExtractedLab, fallbackDate = new Date()): Norm
       aliasMatched: Boolean(definition),
       unitConverted: shouldConvert,
       conversion: conversion?.label,
-      loincMapping: definition?.loinc ? "candidate_alias_map" : "none",
+      loincMapping: coding.loincMapping,
     },
   };
 }

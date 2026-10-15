@@ -21,6 +21,18 @@ export function labToFhirObservation(lab: NormalizedLab) {
         : {}),
       text: lab.canonicalName,
     },
+    // P4: an analyte with no curated standard code still needs a stable handle
+    // for the receiving system, and it must not look like a LOINC code.
+    ...(lab.localCode
+      ? {
+          identifier: [
+            {
+              system: "https://mediclarity.app/identifier/analyte-local-code",
+              value: lab.localCode,
+            },
+          ],
+        }
+      : {}),
     effectiveDateTime: lab.date.toISOString(),
     valueQuantity: {
       value: lab.value,
@@ -39,7 +51,7 @@ export function labToFhirObservation(lab: NormalizedLab) {
     interpretation: [{ text: lab.flag }],
     note: [
       {
-        text: `Source: ${lab.sourceLab || lab.source}. Name/LOINC mappings are candidate normalizations and should be validated by the receiving clinical system.`,
+        text: `Source: ${lab.sourceLab || lab.source}. Name/LOINC mappings are candidate normalizations and should be validated by the receiving clinical system.${lab.loincReview === "provisional_unreviewed" ? " The assigned code is unreviewed." : ""}${lab.localCode ? ` No standard code is claimed for this analyte; local code ${lab.localCode}.` : ""}`,
       },
     ],
   };
