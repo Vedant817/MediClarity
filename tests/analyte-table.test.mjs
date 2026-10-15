@@ -54,6 +54,7 @@ test("the escalation analytes carry the codes the lookup service returned", () =
     "MC-ALT": "1742-6",
     "MC-BUN": "3094-0",
     "MC-HCT": "4544-3",
+    "MC-HCO3": "1963-8",
   };
   for (const [localCode, loinc] of Object.entries(pinned)) {
     const analyte = getAnalyteByLocalCode(localCode);
@@ -92,28 +93,57 @@ test("the published bounds are the conservative ends of the cited lists", () => 
   // These numbers are the product decision, made from the cited lists and
   // recorded here so a future edit is a deliberate change, not a drift.
   const expected = {
-    "MC-K": { low: 2.5, high: 6.0 },
-    "MC-NA": { low: 120, high: 160 },
-    "MC-GLU-F": { low: 50, high: 500 },
+    "MC-K": { low: 2.9, high: 6.0 },
+    "MC-NA": { low: 120, high: 155 },
+    "MC-GLU-F": { low: 50, high: 400 },
     "MC-HB": { low: 7.0, high: 20.0 },
-    "MC-PLT": { low: 20.0, high: 1000.0 },
+    "MC-PLT": { low: 40.0, high: 1000.0 },
     "MC-WBC": { low: 2.0, high: 30.0 },
     "MC-ANC": { low: 0.5, high: null },
-    "MC-INR": { low: null, high: 5.0 },
+    "MC-INR": { low: null, high: 4.0 },
     "MC-CA": { low: 7.0, high: 12.0 },
     "MC-MG": { low: 1.2, high: 4.7 },
     "MC-PHOS": { low: 1.1, high: null },
-    "MC-LACT": { low: null, high: 4.0 },
+    "MC-LACT": { low: null, high: 3.9 },
     "MC-AST": { low: null, high: 1000 },
     "MC-ALT": { low: null, high: 1000 },
     "MC-BUN": { low: null, high: 100 },
     "MC-HCT": { low: 18, high: 55 },
+    "MC-HCO3": { low: 10, high: 40 },
   };
+  // The unit is half of every bound: a value compared against a bound in a
+  // different unit is not conservative, it is simply wrong. Each bounded row's
+  // criticalUnit is pinned here so a unit swap cannot pass as a value edit.
+  const expectedUnits = {
+    "MC-K": "mmol/L",
+    "MC-NA": "mmol/L",
+    "MC-GLU-F": "mg/dL",
+    "MC-HB": "g/dL",
+    "MC-PLT": "10^3/uL",
+    "MC-WBC": "10^3/uL",
+    "MC-ANC": "10^3/uL",
+    "MC-INR": "ratio",
+    "MC-CA": "mg/dL",
+    "MC-MG": "mg/dL",
+    "MC-PHOS": "mg/dL",
+    "MC-LACT": "mmol/L",
+    "MC-AST": "U/L",
+    "MC-ALT": "U/L",
+    "MC-BUN": "mg/dL",
+    "MC-HCT": "%",
+    "MC-HCO3": "mmol/L",
+  };
+  assert.equal(
+    Object.keys(expectedUnits).length,
+    Object.keys(expected).length,
+    "every pinned bound needs a pinned unit",
+  );
   for (const [localCode, bounds] of Object.entries(expected)) {
     const analyte = getAnalyteByLocalCode(localCode);
     assert.ok(analyte, `${localCode} missing`);
     assert.equal(analyte?.criticalLow, bounds.low, `${localCode} low bound`);
     assert.equal(analyte?.criticalHigh, bounds.high, `${localCode} high bound`);
+    assert.equal(analyte?.criticalUnit, expectedUnits[localCode], `${localCode} bound unit`);
   }
   // Analytes with no cited adult bound must not pretend to have one.
   for (const localCode of ["MC-CREA", "MC-BILI-T", "MC-TNI", "MC-FT4", "MC-PT"]) {
@@ -148,8 +178,11 @@ test("printed names resolve to exactly one analyte", () => {
     ["Uric Acid", "MC-URATE"],
     ["A/G Ratio", "MC-AG"],
     ["Free T4", "MC-FT4"],
+    ["T4 Free", "MC-FT4"],
     ["Total T3", "MC-T3"],
     ["Anti-TPO", "MC-TPO"],
+    ["Bicarbonate", "MC-HCO3"],
+    ["HCO3", "MC-HCO3"],
   ];
   for (const [printed, localCode] of cases) {
     assert.equal(
@@ -173,6 +206,7 @@ test("an unknown printed name stays unknown", () => {
     "Amylase",
     "Homocysteine",
     "Urine Culture",
+    "CO2", // blood-gas rows print pCO2; bare CO2 is deliberately not an alias
     "",
     "   ",
     "Total Leucocyte Count Differential",
@@ -205,7 +239,7 @@ test("glucose collection names stay one series and keep their own rows", () => {
   // The bounds are shared across the series: all three are blood glucose.
   for (const analyte of series) {
     assert.equal(analyte.criticalLow, 50);
-    assert.equal(analyte.criticalHigh, 500);
+    assert.equal(analyte.criticalHigh, 400);
     assert.equal(analyte.criticalUnit, "mg/dL");
   }
 });

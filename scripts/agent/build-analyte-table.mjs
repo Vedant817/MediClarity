@@ -37,12 +37,12 @@ const SOURCES = {
     retrieved: "2026-10-15",
   },
   INTR: {
-    name: "Intermountain Laboratory Services - Laboratory Critical Values",
+    name: "Intermountain Laboratory Services - Laboratory Critical Values (CP0008-A1, 2017)",
     url: "https://www.testmenu.com/Intermountain/TestDirectory/SiteFile?fileName=sidebar%5CCriticalValues-0917.pdf",
     retrieved: "2026-10-15",
   },
   MERIT: {
-    name: "Meritus Health - Laboratory Critical Values (call-back list)",
+    name: "Meritus Health - Laboratory Critical Values (call-back list, August 2018)",
     url: "https://www.meritushealth.com/files/Laboratory-Critical-Values-updated-August-2018.pdf",
     retrieved: "2026-10-15",
   },
@@ -70,9 +70,9 @@ const CURATION = [
     displayUnitIN: "mg/dL",
     criticalUnit: "mg/dL",
     criticalLow: 50,
-    criticalHigh: 500,
+    criticalHigh: 400,
     criticalBasis:
-      "Low: Mayo and Iowa both call <=/< 50 mg/dL. High: Cleveland (outpatient) calls >500 mg/dL, Iowa >450, Mayo >=400; bound set at 500 with the tighter lists recorded here.",
+      "Low: Mayo and Iowa both call <=/< 50 mg/dL. High: Cleveland (outpatient) >500 mg/dL, Iowa >450, Mayo >=400; the conservative end, 400 mg/dL, is used.",
     sourceRefs: ["MAYO", "CLEV", "UIHC"],
   },
   {
@@ -93,7 +93,7 @@ const CURATION = [
     displayUnitIN: "mg/dL",
     criticalUnit: "mg/dL",
     criticalLow: 50,
-    criticalHigh: 500,
+    criticalHigh: 400,
     criticalBasis: "Shares the blood-glucose call-back bounds; see MC-GLU-F.",
     sourceRefs: ["MAYO", "CLEV", "UIHC"],
   },
@@ -119,7 +119,7 @@ const CURATION = [
     displayUnitIN: "mg/dL",
     criticalUnit: "mg/dL",
     criticalLow: 50,
-    criticalHigh: 500,
+    criticalHigh: 400,
     criticalBasis: "Shares the blood-glucose call-back bounds; see MC-GLU-F.",
     sourceRefs: ["MAYO", "CLEV", "UIHC"],
   },
@@ -226,7 +226,7 @@ const CURATION = [
     ucumUnit: "umol/L",
     displayUnitIN: "mg/dL",
     criticalUnit: "mg/dL",
-    note: "No adult call-back bound in the cited lists (Mayo publishes age-banded lows only); the classifier keeps its conservative fallback until a source is added.",
+    note: "No adult call-back bound in the cited lists: Mayo publishes age-banded critical highs only (16-17 years >=10.0 mg/dL) and the other lists have none for adults. The classifier keeps its documented fallback until a source is added.",
   },
   {
     slug: "urea",
@@ -254,6 +254,7 @@ const CURATION = [
     criticalHigh: 100,
     criticalBasis: "Meritus calls BUN >100 mg/dL.",
     sourceRefs: ["MERIT"],
+    note: "Indian labs usually print urea (mg/dL), a different molecule: urea = BUN x 2.14. The urea row has no bound; this bound applies to BUN only.",
   },
   {
     slug: "urate",
@@ -305,9 +306,9 @@ const CURATION = [
     displayUnitIN: "mmol/L",
     criticalUnit: "mmol/L",
     criticalLow: 120,
-    criticalHigh: 160,
+    criticalHigh: 155,
     criticalBasis:
-      "Mayo, Cleveland, Iowa and Meritus all state <=/< 120 low and 160 high; Intermountain's published high of 155 is recorded here as the tighter variant.",
+      "Low: Mayo, Cleveland, Iowa, Intermountain and Meritus all state <=/< 120. High: Mayo, Cleveland, Iowa and Meritus state 160; Intermountain <=155 is the tighter list, so the conservative end 155 mmol/L is used.",
     sourceRefs: ["MAYO", "CLEV", "UIHC", "INTR", "MERIT"],
   },
   {
@@ -334,10 +335,10 @@ const CURATION = [
     ucumUnit: "mmol/L",
     displayUnitIN: "mmol/L",
     criticalUnit: "mmol/L",
-    criticalLow: 2.5,
+    criticalLow: 2.9,
     criticalHigh: 6.0,
     criticalBasis:
-      "High: five lists agree at >=6.0 (Iowa's 6.2 is the loosest). Low: Mayo, Cleveland and Meritus state <=/< 2.5; Iowa 2.8 and Intermountain 2.9 are tighter adult variants.",
+      "High: all five lists escalate at or above 6.0; Iowa's 6.2 is the loosest, so 6.0 is the conservative end. Low: Mayo, Cleveland and Meritus state <=/< 2.5, Iowa 2.8, Intermountain 2.9; the conservative end, 2.9 mmol/L, is used.",
     sourceRefs: ["MAYO", "CLEV", "UIHC", "INTR", "MERIT"],
   },
   {
@@ -391,8 +392,25 @@ const CURATION = [
     criticalLow: 1.1,
     criticalHigh: null,
     criticalBasis:
-      "Low: Cleveland calls <1.1 mg/dL; Mayo, Iowa, Intermountain and Meritus call <=/<1.0. No list publishes a high bound.",
+      "Low: Cleveland lists <1.1 mg/dL under its urgent tier; Mayo, Iowa, Intermountain and Meritus call <=/<1.0 (Iowa notes phosphorus as significant, not critical). No list publishes a high bound.",
     sourceRefs: ["CLEV", "MAYO", "UIHC", "INTR", "MERIT"],
+  },
+  {
+    slug: "carbon_dioxide",
+    localCode: "MC-HCO3",
+    canonicalName: "Bicarbonate",
+    displayName: "Bicarbonate (CO2)",
+    aliases: ["bicarbonate", "hco3", "hco3-", "total co2", "co2 total", "carbon dioxide"],
+    specimen: "serum_or_plasma",
+    scale: "Qn",
+    ucumUnit: "mmol/L",
+    displayUnitIN: "mmol/L",
+    criticalUnit: "mmol/L",
+    criticalLow: 10,
+    criticalHigh: 40,
+    criticalBasis:
+      "Low: Iowa <=10, Intermountain <=10, Meritus <10 and Cleveland <10 (urgent tier) all agree; 10 mmol/L used. High: Intermountain >=40 and Meritus 40 (Iowa 50); the conservative end, 40 mmol/L, is used. Bare 'co2' is deliberately not an alias: in blood-gas rows it means pCO2.",
+    sourceRefs: ["CLEV", "UIHC", "INTR", "MERIT"],
   },
   {
     slug: "bilirubin_total",
@@ -550,7 +568,7 @@ const CURATION = [
     localCode: "MC-FT4",
     canonicalName: "FT4",
     displayName: "Free T4",
-    aliases: ["ft4", "free t4", "ft4 free thyroxine", "free thyroxine"],
+    aliases: ["ft4", "free t4", "t4 free", "ft4 free thyroxine", "free thyroxine"],
     specimen: "serum_or_plasma",
     scale: "Qn",
     ucumUnit: "pmol/L",
@@ -563,7 +581,7 @@ const CURATION = [
     localCode: "MC-FT3",
     canonicalName: "FT3",
     displayName: "Free T3",
-    aliases: ["ft3", "free t3", "free triiodothyronine"],
+    aliases: ["ft3", "free t3", "t3 free", "free triiodothyronine"],
     specimen: "serum_or_plasma",
     scale: "Qn",
     ucumUnit: "pmol/L",
@@ -677,10 +695,10 @@ const CURATION = [
     ucumUnit: "10*3/uL",
     displayUnitIN: "10^3/uL",
     criticalUnit: "10^3/uL",
-    criticalLow: 20.0,
+    criticalLow: 40.0,
     criticalHigh: 1000.0,
     criticalBasis:
-      "High: Mayo, Iowa, Intermountain and Meritus all call >=1000 (x10^3/uL). Low: cited lows range 10 (Iowa) to 40 (Mayo); Intermountain <=20 chosen as the mid-range call-back bound, with Iowa's <=10 as the same-day variant.",
+      "High: Mayo, Iowa, Intermountain and Meritus all call >=1000 (x10^3/uL). Low: cited adult lows span 10 (Iowa) and 20 (Intermountain) to 30 (Meritus) and 40 (Mayo); the conservative end, 40 x10^3/uL, is used.",
     sourceRefs: ["MAYO", "UIHC", "INTR", "MERIT"],
   },
   {
@@ -1047,9 +1065,9 @@ const CURATION = [
     ucumUnit: "1",
     displayUnitIN: "ratio",
     criticalUnit: "ratio",
-    criticalHigh: 5.0,
+    criticalHigh: 4.0,
     criticalBasis:
-      "Mayo, Cleveland and Intermountain all call INR >=/>5.0; Iowa >4.0 and Meritus >=4.5 are tighter call-back variants.",
+      "Mayo, Cleveland and Intermountain call INR >=/>5.0, Meritus >=4.5; Iowa >4.0 is the tightest list, so the conservative end 4.0 is used.",
     sourceRefs: ["MAYO", "CLEV", "INTR", "UIHC", "MERIT"],
   },
   {
@@ -1084,7 +1102,7 @@ const CURATION = [
     localCode: "MC-MG",
     canonicalName: "Magnesium",
     displayName: "Magnesium",
-    aliases: ["magnesium", "serum magnesium", "s magnesium", "mg"],
+    aliases: ["magnesium", "serum magnesium", "s magnesium", "s mg", "mg"],
     specimen: "serum_or_plasma",
     scale: "Qn",
     ucumUnit: "mg/dL",
@@ -1101,14 +1119,15 @@ const CURATION = [
     localCode: "MC-LACT",
     canonicalName: "Lactate",
     displayName: "Lactate",
-    aliases: ["lactate", "lactic acid", "blood lactate", "serum lactate"],
+    aliases: ["lactate", "lactic acid", "blood lactate"],
     specimen: "whole_blood",
     scale: "Qn",
     ucumUnit: "mmol/L",
     displayUnitIN: "mmol/L",
     criticalUnit: "mmol/L",
-    criticalHigh: 4.0,
-    criticalBasis: "Cleveland calls >4.0 mmol/L (main campus); Meritus >3.9, Iowa >5.0.",
+    criticalHigh: 3.9,
+    criticalBasis:
+      "Meritus >3.9, Cleveland >4.0 (main campus), Iowa >5.0 mmol/L; the conservative end, 3.9 mmol/L, is used.",
     sourceRefs: ["CLEV", "MERIT", "UIHC"],
   },
   {
@@ -1181,9 +1200,9 @@ const table = {
     firstPass:
       "NLM Clinical Table Search Service lookup, 2026-10-15 (scripts/agent/loinc-lookup.mjs)",
     secondPass:
-      "Independent blind re-derivation of all 73 codes, 2026-10-15: the second pass was given only analyte labels and specimen/method notes and looked each code up itself. Outcome: all 73 found active; agreement on 71. Magnesium was corrected to the mass/volume concept to match the unit its bounds are stated in. Free T4 and free T3 stay on [Moles/volume] because the table reports pmol/L; the [Mass/volume] alternatives (3024-7, 3051-0) are recorded in the rows' notes.",
+      "Independent blind re-derivation of the 73 codes present on 2026-10-15: the second pass was given only analyte labels and specimen/method notes and looked each code up itself. Outcome: all 73 found active; agreement on 71. Magnesium was corrected to the mass/volume concept to match the unit its bounds are stated in. Free T4 and free T3 stay on [Moles/volume] because the table reports pmol/L; the [Mass/volume] alternatives (3024-7, 3051-0) are recorded in the rows' notes. Bicarbonate (MC-HCO3) was added after that pass and so far carries first-pass fragment verification only; it is queued for the next blind pass (docs/agent/TODO.md).",
     boundsPolicy:
-      "Bounds are stored in criticalUnit, the unit the cited list used. Where lists disagree the conservative end is chosen and criticalBasis names each value.",
+      "Bounds are stored in criticalUnit, the unit the cited list used. Where lists disagree the conservative end is chosen and criticalBasis names each value. Urgent and significant call-back tiers are included alongside critical-tier values; each basis names the tier its source uses. A value is compared inclusively at the bound (<= low or >= high escalates), so a value exactly at a cited limit still escalates.",
     conversions: "conversions[] is empty: sourced unit factors are T4.4's deliverable",
   },
   sources: SOURCES,
