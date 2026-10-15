@@ -121,3 +121,34 @@ test("coding resolution cannot be talked into a code by a canonical name alone",
   assert.match(coding.localCode ?? "", /^MC-LOCAL:/);
   assert.equal(lookupCuratedLoinc("Hemoglobin")?.loinc, "718-7");
 });
+
+test("the stored lab shape accepts both a coded and an uncoded analyte", async () => {
+  const mongoose = (await import("mongoose")).default;
+  const LabResult = (await import("../src/models/labResult.ts")).default;
+  const reportId = new mongoose.Types.ObjectId();
+
+  const coded = normalizeLab({ test: "Hb", value: 12.3, unit: "g/dL", refMin: 13, refMax: 17 });
+  const uncoded = normalizeLab({ test: "Serum Ferritin", value: 18, unit: "ng/mL" });
+
+  const codedDoc = new LabResult({ ...coded, userId: "user_test", reportId });
+  await codedDoc.validate();
+  assert.equal(codedDoc.loinc, "718-7");
+  assert.equal(codedDoc.loincReview, "provisional_unreviewed");
+  assert.equal(codedDoc.normalization.loincMapping, "curated_table");
+
+  const uncodedDoc = new LabResult({ ...uncoded, userId: "user_test", reportId });
+  await uncodedDoc.validate();
+  assert.equal(uncodedDoc.loinc, undefined);
+  assert.match(uncodedDoc.localCode ?? "", /^MC-LOCAL:/);
+  assert.equal(uncodedDoc.normalization.loincMapping, "none");
+
+  // Rows written before the curated table must still be loadable.
+  const legacyDoc = new LabResult({
+    ...coded,
+    userId: "user_test",
+    reportId,
+    normalization: { ...coded.normalization, loincMapping: "candidate_alias_map" },
+  });
+  await legacyDoc.validate();
+  assert.equal(legacyDoc.normalization.loincMapping, "candidate_alias_map");
+});
