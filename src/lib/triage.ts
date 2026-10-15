@@ -21,6 +21,14 @@
 //   3. Attach the emergency number. In India that is 112 (N11), and it was
 //      previously absent from every emergency string in the product.
 import { z } from "zod";
+import { EMERGENCY_NUMBER_INDIA } from "./emergency-number.ts";
+
+/**
+ * The emergency number for India. Playbook §1 N11 requires it by name.
+ * Re-exported here because this module's public surface has always included it;
+ * the literal itself lives only in `./emergency-number.ts`.
+ */
+export { EMERGENCY_NUMBER_INDIA };
 
 export const triageInputSchema = z.object({
   symptoms: z.array(z.string().trim().min(1).max(120)).min(1).max(20),
@@ -42,9 +50,6 @@ export type TriageInput = z.infer<typeof triageInputSchema>;
 export type TriageResult = z.infer<typeof triageResultSchema>;
 
 export const TRIAGE_RULESET_VERSION = "2026-10-14";
-
-/** The emergency number for India. Playbook §1 N11 requires it by name. */
-export const EMERGENCY_NUMBER_INDIA = "112";
 
 /**
  * Single-symptom red flags.
