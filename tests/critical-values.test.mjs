@@ -66,9 +66,10 @@ test("platelets: a dangerous count escalates in any of the units printouts use",
     criticalValueDecision("Platelet count", 0.012, "million/microliter").level,
     "critical-low",
   );
-  // 4.2 million/µL is 4200 x 10^3/µL — a large number in a small unit, and it
+  // 0.25 million/µL is 250 x 10^3/µL — a large number in a small unit, and it
   // must not be read as a raw count.
-  assert.equal(criticalValueDecision("Platelet count", 4.2, "million/microliter").critical, false);
+  assert.equal(criticalValueDecision("Platelet count", 0.25, "million/microliter").critical, false);
+  assert.equal(criticalValueDecision("Platelets", 0.045, "million/uL").critical, false);
 });
 
 test("platelets in the millions (10^6/uL) are converted, not compared raw", () => {
@@ -256,4 +257,175 @@ test("a whole normalized report classifies against the units it stores", () => {
     ["Platelets", "none"],
     ["HbA1c", "none"],
   ]);
+});
+
+// ---------------------------------------------------------------------------
+// QA round 2 (2026-10-15): the unit table was tuned to the tests' spelling of
+// units rather than the units Indian printouts actually use, and several
+// glucose / electrolyte names never reached the classifier at all. Each test
+// below is one of those reproductions.
+// ---------------------------------------------------------------------------
+
+test("Indian glucose printouts escalate: RBS, GRBS, PPBS, BSL, blood sugar", () => {
+  for (const name of ["RBS", "GRBS", "PPBS", "BSL", "Blood Sugar Random", "Random Blood Sugar"]) {
+    assert.equal(criticalValueDecision(name, 25, "mg/dL").level, "critical-low", name);
+  }
+  // 650 mg/dL is in the DKA/HHS range.
+  assert.equal(criticalValueDecision("Blood Sugar Random", 650, "mg/dL").level, "critical-high");
+  // And the normalizer folds them into the one glucose series.
+  const lab = normalizeLabs([{ test: "RBS", value: 25, unit: "mg/dL" }])[0];
+  assert.equal(lab.canonicalName, "Glucose");
+  assert.equal(criticalValueDecision(lab.canonicalName, lab.value, lab.unit).level, "critical-low");
+});
+
+test("electrolyte symbol printouts escalate: K+, Na+, S. K+, Serum Na", () => {
+  assert.equal(criticalValueDecision("K+", 7.8, "mmol/L").level, "critical-high");
+  assert.equal(criticalValueDecision("S. K+", 2.1, "mmol/L").level, "critical-low");
+  assert.equal(criticalValueDecision("Na+", 118, "mmol/L").level, "critical-low");
+  assert.equal(criticalValueDecision("Serum Na", 168, "mmol/L").level, "critical-high");
+  // A bare K is potassium; vitamin K is not.
+  assert.equal(criticalValueDecision("K", 6.5, "mmol/L").level, "critical-high");
+  assert.equal(criticalValueDecision("Vitamin K", 0.5, "ng/mL").level, "none");
+});
+
+test("the units Indian printouts use for haemoglobin are all understood", () => {
+  for (const unit of ["g/dL", "gm/dL", "gm/dl", "g%", "gm%"]) {
+    assert.equal(criticalValueDecision("Haemoglobin", 5, unit).level, "critical-low", unit);
+  }
+  assert.equal(criticalValueDecision("Hemoglobin", 50, "g/L").level, "critical-low");
+  assert.equal(criticalValueDecision("Hemoglobin", 50, "gm/L").level, "critical-low");
+});
+
+test("platelet units beyond the ASCII spelling are understood", () => {
+  for (const unit of ["10^3/uL", "10^3/µL", "10³/µL", "x10^3/µL", "K/uL", "K/µL", "thou/uL"]) {
+    assert.equal(criticalValueDecision("Platelets", 10, unit).level, "critical-low", unit);
+  }
+  assert.equal(criticalValueDecision("Platelets", 250000, "cells/cumm").level, "none");
+  // 0.15 lakh/cmm is 15 x 10^3/µL; 1.2 lakh/cmm (120) is an ordinary count.
+  assert.equal(criticalValueDecision("Platelets", 0.15, "lakh/cmm").level, "critical-low");
+  assert.equal(criticalValueDecision("Platelets", 1.2, "lakh/cmm").level, "none");
+  assert.equal(criticalValueDecision("Platelets", 1200, "10^3/µL").level, "critical-high");
+});
+
+test("INR carries its printed unit as a ratio, and still escalates", () => {
+  for (const unit of [null, "", "ratio", "Ratio", "(ratio)", "index"]) {
+    assert.equal(criticalValueDecision("INR", 6.2, unit).level, "critical-high", String(unit));
+  }
+  assert.equal(criticalValueDecision("INR", 5, "ratio").critical, false);
+  assert.equal(
+    criticalValueDecision("International Normalised Ratio", 6.2, null).level,
+    "critical-high",
+  );
+  // Seconds are prothrombin time, not an INR: advisory, not a critical claim.
+  assert.equal(criticalValueDecision("PT/INR", 30, "sec").level, "unit-unreadable");
+});
+
+test("creatinine abbreviations and Indian units are read", () => {
+  assert.equal(criticalValueDecision("Creat", 12, "mg/dL").level, "critical-high");
+  assert.equal(criticalValueDecision("S. Creat", 12, "mg%").level, "critical-high");
+  assert.equal(criticalValueDecision("Creatinine", 950, "micromol/L").level, "critical-high");
+  assert.equal(criticalValueDecision("Creatinine", 950, "µmol/L").level, "critical-high");
+});
+
+test("specimens that parallel blood get an advisory, not silence", () => {
+  const csf = criticalValueDecision("CSF Glucose", 20, "mg/dL");
+  assert.equal(csf.critical, false, "a fluid value is never a blood critical claim");
+  assert.equal(csf.level, "specimen-advisory");
+  assert.match(csf.directive ?? "", /not blood/i);
+  assert.match(csf.directive ?? "", /112/);
+  assertNeverReassures(csf.directive, "specimen advisory");
+  assert.equal(criticalValueDecision("C.S.F. Glucose", 20, "mg/dL").level, "specimen-advisory");
+  assert.equal(
+    criticalValueDecision("Pleural Fluid Glucose", 20, "mg/dL").level,
+    "specimen-advisory",
+  );
+  // A CSF value that would be ordinary in blood says nothing at all.
+  assert.equal(criticalValueDecision("CSF Glucose", 90, "mg/dL").level, "none");
+  // Excreted specimens are left alone: there is no comparable scale.
+  assert.equal(criticalValueDecision("Urine Glucose", 1000, "mg/dL").level, "none");
+  assert.equal(criticalValueDecision("U. Glucose", 1000, "mg/dL").level, "none");
+});
+
+test("24-hour collections are excluded in every printed spelling", () => {
+  const names = [
+    "24 hr urine creatinine",
+    "24 hrs creatinine",
+    "24hrs creatinine",
+    "24-hour creatinine",
+    "24 hours creatinine",
+    "Creatinine 24 Hours",
+    "Urine Creatinine",
+  ];
+  for (const name of names) {
+    assert.equal(criticalValueDecision(name, 1500, "mg/dL").level, "none", name);
+  }
+  // A plain creatinine is still creatinine.
+  assert.equal(criticalValueDecision("S. Creatinine", 1500, "mg/dL").level, "critical-high");
+});
+
+test("analytes that borrow a critical analyte's name stay out", () => {
+  const rows = [
+    ["Immature Platelet Fraction", 10, "%"],
+    ["Hb Electrophoresis", 12, "%"],
+    ["Free Haemoglobin", 25, "mg/dL"],
+    ["Fetal Haemoglobin", 90, "%"],
+    ["Creatinine Kinase", 5000, "U/L"],
+    ["Creatinine Phosphokinase", 5000, "U/L"],
+    ["Glucose 6 Phosphate Dehydrogenase", 3.2, "U/g Hb"],
+    ["Glycated Hemoglobin", 9.1, "%"],
+    // The a1c guard is the one branch a mutation could silently remove: the
+    // next two rows are what falsifies it.
+    ["Hemoglobin A1c (HbA1c)", 9.4, "%"],
+    ["Hemoglobin A1C", 33, "g/L"],
+  ];
+  for (const [name, value, unit] of rows) {
+    assert.equal(criticalValueDecision(name, value, unit).level, "none", name);
+  }
+});
+
+test("a value string that carries its unit yields its leading number", () => {
+  assert.equal(toFiniteNumber("7.1 mmol/L"), 7.1);
+  assert.equal(toFiniteNumber("12 mg/dL"), 12);
+  assert.equal(toFiniteNumber("not a number"), null);
+  assert.equal(toFiniteNumber(""), null);
+});
+
+test("thresholds are pinned, not just counted", () => {
+  // isCriticalThresholdSet() only counts rules; these assertions pin what each
+  // rule means, so a table edited to a wrong number cannot pass.
+  const boundaries = [
+    ["Hemoglobin", 6.9, "g/dL", "critical-low"],
+    ["Hemoglobin", 7, "g/dL", "none"],
+    ["Hemoglobin", 20.1, "g/dL", "critical-high"],
+    ["Potassium", 6.1, "mmol/L", "critical-high"],
+    ["Potassium", 6, "mmol/L", "none"],
+    ["Sodium", 119.9, "mmol/L", "critical-low"],
+    ["Sodium", 120, "mmol/L", "none"],
+    ["Sodium", 160.1, "mmol/L", "critical-high"],
+    ["Glucose", 39.9, "mg/dL", "critical-low"],
+    ["Glucose", 40, "mg/dL", "none"],
+    ["Glucose", 500.1, "mg/dL", "critical-high"],
+    ["Glucose", 500, "mg/dL", "none"],
+    ["Platelets", 19.9, "10^3/uL", "critical-low"],
+    ["Platelets", 20, "10^3/uL", "none"],
+    ["Platelets", 1000.1, "10^3/uL", "critical-high"],
+    ["INR", 5.01, null, "critical-high"],
+    ["INR", 5, null, "none"],
+    ["Creatinine", 10.1, "mg/dL", "critical-high"],
+    ["Creatinine", 10, "mg/dL", "none"],
+  ];
+  for (const [analyte, value, unit, expected] of boundaries) {
+    assert.equal(
+      criticalValueDecision(analyte, value, unit).level,
+      expected,
+      `${analyte} ${value} ${unit}`,
+    );
+  }
+});
+
+test("a bound the lab printed exactly does not drift across the line", () => {
+  // The normalizer round trip (mg/dL -> mmol/L -> mg/dL) returns values a few
+  // ulps off the printed bound; the tolerance must absorb that and nothing more.
+  assert.equal(criticalValueDecision("Glucose", 500 * (1 + 1e-9), "mg/dL").level, "none");
+  assert.equal(criticalValueDecision("Glucose", 500 * (1 + 1e-4), "mg/dL").level, "critical-high");
 });
