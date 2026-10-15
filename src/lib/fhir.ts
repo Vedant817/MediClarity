@@ -1,18 +1,19 @@
 import type { NormalizedLab } from "@/lib/labs";
 // Relative with an explicit extension: this module is imported directly by the
 // node test runner (tests/platform-safety.test.mjs), which has no `@/` alias.
-import { lookupCuratedLoinc } from "./loinc.ts";
+import { isCuratedCodeFor } from "./loinc.ts";
 
 export function labToFhirObservation(lab: NormalizedLab) {
   // Fail closed on the way out as well: a stored code is only emitted as a
-  // standard LOINC coding when it still matches the curated table. A code that
-  // was written before the curated table existed (or by an older alias map) is
-  // not presented as a standard concept — it is reported in the note instead, so
-  // the receiving system sees the gap rather than an unvalidated code.
-  const curated = lookupCuratedLoinc(lab.canonicalName);
-  const validatedLoinc = curated && lab.loinc === curated.loinc ? curated.loinc : undefined;
+  // standard LOINC coding when it is still the curated code for this canonical
+  // name in the table. A code that was written before the table existed (or by
+  // an older curation) is not presented as a standard concept — it is reported
+  // in the note instead, so the receiving system sees the gap rather than an
+  // unvalidated code.
+  const validatedLoinc =
+    lab.loinc && isCuratedCodeFor(lab.canonicalName, lab.loinc) ? lab.loinc : undefined;
   const legacyLoinc = lab.loinc && !validatedLoinc ? lab.loinc : undefined;
-  const unreviewed = validatedLoinc && lab.loincReview !== "clinician_reviewed";
+  const unreviewed = validatedLoinc && lab.loincReview !== "clinically_reviewed";
 
   const note = [
     `Source: ${lab.sourceLab || lab.source}. Name/LOINC mappings are candidate normalizations and should be validated by the receiving clinical system.`,

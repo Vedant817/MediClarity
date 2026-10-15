@@ -1,217 +1,91 @@
 /**
- * P4 — curated LOINC table.
+ * P4 T4.2 — fail-closed LOINC handoff.
  *
- * Non-negotiable: a LOINC code is never invented or model-supplied. A code may
- * only leave this product when it is written in this file, and an analyte that
- * is not in this file carries no LOINC code at all — it gets a MediClarity
- * local code and a provenance record that says so.
+ * Non-negotiable (N3): a LOINC code may only leave this product when it is
+ * written in the curated analyte table (src/data/analytes.v1.json, loaded and
+ * validated by src/lib/analyte-table.ts). The mapping engine never invents
+ * one, an LLM is never asked for one, and an analyte the table does not carry
+ * gets an explicit MC-UNMAPPED-<hash> local code plus a provenance sentence
+ * instead.
  *
- * Why the codes live here instead of inline next to the aliases: the alias list
- * and the terminology mapping answer different questions ("did we recognise
- * this name?" vs "which standard concept is this?"). Splitting them means a
- * reviewer can sign off the terminology mapping without reading the parser, and
- * `tests/loinc-curation.test.mjs` can assert the two never drift apart.
+ * This module used to carry its own second curated list (`CURATED_LOINC`); T4.2
+ * retires it because two sources of truth had already drifted (its LDL row
+ * carried the "by calculation" code 13457-7 while the table carries the
+ * direct-measurement 2089-1). The table is now the only place a code lives, and
+ * this module only translates a mapping result into the stored coding fields.
  *
- * Review state: every entry is `provisional_unreviewed`. No clinician or
- * terminologist has signed these mappings off yet — that sign-off is queued for
- * a human in docs/agent/HUMAN_ACTIONS.md. The state travels with the value
- * (see `loincReview` on a normalized lab) so no surface has to guess whether a
- * code was checked. `tests/loinc-curation.test.mjs` enforces that an entry
- * cannot claim `clinician_reviewed` without naming the reviewer and the date.
+ * Review state: until the clinical sign-off recorded as HA-007 lands, no code
+ * may be described as clinically reviewed anywhere. The table's own
+ * `review.status` (`double_checked` means every code was re-derived by an
+ * independent pass against the LOINC search service) is mapped onto the
+ * per-lab state so a surface can show how far the checking got without having
+ * to guess.
  */
-
-export type LoincReviewState = "provisional_unreviewed" | "clinician_reviewed";
-
-export type CuratedLoincEntry = {
-  /** Must match a canonical name in src/lib/labs.ts `definitions`. */
-  analyte: string;
-  /** LOINC code, exactly as published, e.g. "718-7". */
-  loinc: string;
-  /** LOINC long common name. Display only; never used for matching. */
-  longCommonName: string;
-  review: {
-    state: LoincReviewState;
-    /** Required when state is `clinician_reviewed`. */
-    reviewer?: string;
-    /** ISO date. Required when state is `clinician_reviewed`. */
-    reviewedOn?: string;
-    note: string;
-  };
-  source: string;
-};
-
-const PROVISIONAL_NOTE =
-  "Code transcribed from the public LOINC listing; the analyte mapping has not been signed off by a clinician or terminologist.";
-
-const SOURCE = "LOINC public listing (loinc.org)";
-
-export const CURATED_LOINC: readonly CuratedLoincEntry[] = [
-  {
-    analyte: "Hemoglobin",
-    loinc: "718-7",
-    longCommonName: "Hemoglobin [Mass/volume] in Blood",
-    review: { state: "provisional_unreviewed", note: PROVISIONAL_NOTE },
-    source: SOURCE,
-  },
-  {
-    analyte: "Glucose",
-    loinc: "2345-7",
-    longCommonName: "Glucose [Mass/volume] in Serum or Plasma",
-    review: { state: "provisional_unreviewed", note: PROVISIONAL_NOTE },
-    source: SOURCE,
-  },
-  {
-    analyte: "Total Cholesterol",
-    loinc: "2093-3",
-    longCommonName: "Cholesterol [Mass/volume] in Serum or Plasma",
-    review: { state: "provisional_unreviewed", note: PROVISIONAL_NOTE },
-    source: SOURCE,
-  },
-  {
-    analyte: "LDL Cholesterol",
-    loinc: "13457-7",
-    longCommonName: "Cholesterol in LDL [Mass/volume] in Serum or Plasma by calculation",
-    review: { state: "provisional_unreviewed", note: PROVISIONAL_NOTE },
-    source: SOURCE,
-  },
-  {
-    analyte: "HDL Cholesterol",
-    loinc: "2085-9",
-    longCommonName: "Cholesterol in HDL [Mass/volume] in Serum or Plasma",
-    review: { state: "provisional_unreviewed", note: PROVISIONAL_NOTE },
-    source: SOURCE,
-  },
-  {
-    analyte: "Triglycerides",
-    loinc: "2571-8",
-    longCommonName: "Triglyceride [Mass/volume] in Serum or Plasma",
-    review: { state: "provisional_unreviewed", note: PROVISIONAL_NOTE },
-    source: SOURCE,
-  },
-  {
-    analyte: "Creatinine",
-    loinc: "2160-0",
-    longCommonName: "Creatinine [Mass/volume] in Serum or Plasma",
-    review: { state: "provisional_unreviewed", note: PROVISIONAL_NOTE },
-    source: SOURCE,
-  },
-  {
-    analyte: "HbA1c",
-    loinc: "4548-4",
-    longCommonName: "Hemoglobin A1c/Hemoglobin.total in Blood",
-    review: { state: "provisional_unreviewed", note: PROVISIONAL_NOTE },
-    source: SOURCE,
-  },
-  {
-    analyte: "TSH",
-    loinc: "3016-3",
-    longCommonName: "Thyrotropin [Units/volume] in Serum or Plasma",
-    review: { state: "provisional_unreviewed", note: PROVISIONAL_NOTE },
-    source: SOURCE,
-  },
-  {
-    analyte: "Platelets",
-    loinc: "777-3",
-    longCommonName: "Platelets [#/volume] in Blood by Automated count",
-    review: { state: "provisional_unreviewed", note: PROVISIONAL_NOTE },
-    source: SOURCE,
-  },
-  {
-    analyte: "White Blood Cell Count",
-    loinc: "6690-2",
-    longCommonName: "Leukocytes [#/volume] in Blood by Automated count",
-    review: { state: "provisional_unreviewed", note: PROVISIONAL_NOTE },
-    source: SOURCE,
-  },
-  // Deliberately absent: Vitamin D (25-OH). Its canonical unit conversion is
-  // still under review and no code is claimed rather than claiming a wrong one.
-];
-
-const byAnalyte = new Map(CURATED_LOINC.map((entry) => [entry.analyte, entry] as const));
-
-/** LOINC short code shape: 1-5 digits, a dash, one check digit. */
-export const LOINC_PATTERN = /^\d{1,5}-\d$/;
-
-export function lookupCuratedLoinc(analyte: string): CuratedLoincEntry | undefined {
-  return byAnalyte.get(analyte);
-}
+import { analyteTable, getAnalytesByCanonicalName } from "./analyte-table.ts";
+import type { AnalyteMapping } from "./analyte-mapper.ts";
 
 /**
- * Prefix for codes MediClarity assigns to analytes with no curated LOINC code.
- * The prefix is deliberately not shaped like a LOINC code so it can never be
- * mistaken for one by a downstream system.
+ * `clinically_reviewed` is the only state a human can grant. `double_checked`
+ * is a data-verification state, not clinical sign-off, and must never be
+ * presented as one.
  */
-export const LOCAL_CODE_PREFIX = "MC-LOCAL";
-
-function slug(value: string) {
-  const clean = value
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  return (clean || "analyte").slice(0, 28);
-}
-
-/** FNV-1a (32-bit). Deterministic, dependency-free, identical on client and server. */
-function fnv1a(value: string) {
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < value.length; index += 1) {
-    hash ^= value.charCodeAt(index);
-    hash = Math.imul(hash, 0x01000193) >>> 0;
-  }
-  return hash.toString(16).padStart(8, "0");
-}
-
-/**
- * Local code for an analyte with no reviewed standard code. Stable for a given
- * name so the same analyte always reports the same code, and derived only from
- * the name so it can never encode patient data.
- */
-export function localAnalyteCode(name: string): string {
-  const normalized = name.trim().toLowerCase().replace(/[._]/g, " ").replace(/\s+/g, " ");
-  return `${LOCAL_CODE_PREFIX}:${slug(normalized)}-${fnv1a(normalized)}`;
-}
+export type LoincReviewState = "provisional_unreviewed" | "double_checked" | "clinically_reviewed";
 
 export type AnalyteCoding = {
-  /** Present only when a curated, transcribed code exists. */
+  /** Present only when the mapping engine matched a curated row that carries a code. */
   loinc?: string;
-  /** Present only when no curated code exists. */
+  /** Present only when no standard code exists. Never shaped like a LOINC code. */
   localCode?: string;
-  loincMapping: "curated_table" | "none";
+  /** Which coding pass produced this: only `curated_v1` can carry a code. */
+  loincMapping: "curated_v1" | "none";
   /** Review state of the standard code, when one was assigned. */
   loincReview?: LoincReviewState;
   /** Where the code came from, or why none was assigned. */
   provenance: string;
 };
 
+/** LOINC short code shape: 1-5 digits, a dash, one check digit. */
+export const LOINC_PATTERN = /^\d{1,5}-\d$/;
+
 /**
- * The single entry point that decides whether an analyte gets a standard code.
- * Anything model-supplied is irrelevant: only the curated table can produce a
- * LOINC code, and an unrecognised analyte always yields a local code instead.
+ * The table-wide review state, expressed as the per-lab state.
+ * `clinically_reviewed` is the only table status that means a human signed the
+ * mapping off; `draft` / `single_checked` collapse to `provisional_unreviewed`.
  */
-export function resolveAnalyteCoding(input: {
-  /** Canonical name after alias resolution. */
-  canonicalName: string;
-  /** The name as printed on the document, used for the local code. */
-  test: string;
-  /** Whether an alias matched a known analyte. */
-  aliasMatched: boolean;
-}): AnalyteCoding {
-  const entry = input.aliasMatched ? lookupCuratedLoinc(input.canonicalName) : undefined;
-  if (entry) {
+export function tableReviewState(): LoincReviewState {
+  if (analyteTable.review.status === "clinically_reviewed") return "clinically_reviewed";
+  if (analyteTable.review.status === "double_checked") return "double_checked";
+  return "provisional_unreviewed";
+}
+
+/**
+ * The single entry point that turns a mapping result into stored coding fields.
+ * A code can only appear here because `mapPrintedName` matched a table row that
+ * carries one; nothing else in this function can produce a code.
+ */
+export function codingForMapping(mapping: AnalyteMapping): AnalyteCoding {
+  if (mapping.analyte && mapping.loinc) {
     return {
-      loinc: entry.loinc,
-      loincMapping: "curated_table",
-      loincReview: entry.review.state,
-      provenance: `${entry.source}; review: ${entry.review.state}`,
+      loinc: mapping.loinc,
+      loincMapping: "curated_v1",
+      loincReview: tableReviewState(),
+      provenance: mapping.provenance,
     };
   }
-  const localCode = localAnalyteCode(input.aliasMatched ? input.canonicalName : input.test);
   return {
-    localCode,
+    localCode: mapping.localCode,
     loincMapping: "none",
-    provenance: input.aliasMatched
-      ? "Known analyte with no curated standard code; MediClarity local code assigned."
-      : "Analyte not in the curated vocabulary; MediClarity local code assigned and no standard code claimed.",
+    provenance: mapping.provenance,
   };
+}
+
+/**
+ * Whether a stored code is still the curated code for a canonical name. Used on
+ * the way out (FHIR) so a code written by an older curation is reported as a
+ * provenance note instead of being presented as a standard concept. A canonical
+ * name may legitimately carry several codes (glucose fasting / post-meal /
+ * random), so membership in the group is the check.
+ */
+export function isCuratedCodeFor(canonicalName: string, loinc: string): boolean {
+  return getAnalytesByCanonicalName(canonicalName).some((analyte) => analyte.loinc === loinc);
 }

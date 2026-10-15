@@ -102,7 +102,7 @@ export async function POST(request: Request) {
       summary: llmMessageText(summaryMessage).trim(),
       provenance: {
         normalizedAt: new Date().toISOString(),
-        normalizationVersion: labs[0]?.normalization.version ?? "2026-08-31",
+        normalizationVersion: labs[0]?.normalization.version ?? "2026-10-15",
         warning: "Candidate name and LOINC mappings require validation before clinical use.",
       },
       usageEventId: reportEventId,

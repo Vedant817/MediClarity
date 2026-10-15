@@ -7,7 +7,7 @@
     "flag is always the expected flag AFTER deterministic review of the printed interval. A printed flag with no printed interval must normalize to unknown; a printed flag that contradicts a printed interval must be recomputed from the interval.",
     "loinc asserts the exact curated code; localCode: true asserts that no standard code is claimed and a MediClarity local code is assigned.",
     "gap marks a printed name the vocabulary does not recognise yet, and asserts the desired end state instead of today behaviour. A gapped row is reported separately and cannot fail the run - but the runner fails on a stale gap, so closing one forces the expectation to be tightened.",
-    "Intentional non-coding (no gap, by design): Vitamin D 25-OH is recognised but deliberately carries no standard code until its mapping is reviewed; VLDL Chol, ESR, TIBC, Transferrin Saturation and Fasting Insulin are accepted as local-code analytes today."
+    "Intentional non-coding (no gap, by design): Transferrin Saturation and Fasting Insulin are accepted as local-code analytes today; every other analyte printed on these reports is coded or explicitly local-coded by the curated table (T4.2 closed the earlier vocabulary gaps)."
   ],
   "reports": {
     "gold-cbc-lipid-thyroid-kidney-vitd-01.txt": [
@@ -27,11 +27,9 @@
         "refMin": 4.5,
         "refMax": 5.5,
         "flag": "normal",
-        "localCode": true,
-        "gap": "Vocabulary gap: RBC has no alias, so it is neither recognised nor coded.",
+        "loinc": "789-8",
         "expect": {
-          "canonicalName": "Red Blood Cell Count",
-          "loinc": "789-8"
+          "canonicalName": "RBC"
         }
       },
       {
@@ -59,11 +57,9 @@
         "refMin": 38,
         "refMax": 50,
         "flag": "low",
-        "localCode": true,
-        "gap": "Vocabulary gap: Hct has no alias.",
+        "loinc": "4544-3",
         "expect": {
-          "canonicalName": "Hematocrit",
-          "loinc": "4544-3"
+          "canonicalName": "Hematocrit"
         }
       },
       {
@@ -73,11 +69,9 @@
         "refMin": 80,
         "refMax": 100,
         "flag": "low",
-        "localCode": true,
-        "gap": "Vocabulary gap: MCV has no alias.",
+        "loinc": "787-2",
         "expect": {
-          "canonicalName": "Mean Corpuscular Volume (MCV)",
-          "loinc": "787-2"
+          "canonicalName": "MCV"
         }
       },
       {
@@ -87,11 +81,9 @@
         "refMin": 27,
         "refMax": 32,
         "flag": "low",
-        "localCode": true,
-        "gap": "Vocabulary gap: MCH has no alias.",
+        "loinc": "785-6",
         "expect": {
-          "canonicalName": "Mean Corpuscular Hemoglobin (MCH)",
-          "loinc": "785-6"
+          "canonicalName": "MCH"
         }
       },
       {
@@ -101,11 +93,9 @@
         "refMin": 32,
         "refMax": 35,
         "flag": "normal",
-        "localCode": true,
-        "gap": "Vocabulary gap: MCHC has no alias.",
+        "loinc": "786-4",
         "expect": {
-          "canonicalName": "Mean Corpuscular Hemoglobin Concentration (MCHC)",
-          "loinc": "786-4"
+          "canonicalName": "MCHC"
         }
       },
       {
@@ -115,11 +105,9 @@
         "refMin": 11.5,
         "refMax": 14.5,
         "flag": "normal",
-        "localCode": true,
-        "gap": "Vocabulary gap: RDW has no alias.",
+        "loinc": "788-0",
         "expect": {
-          "canonicalName": "Red Cell Distribution Width (RDW)",
-          "loinc": "788-0"
+          "canonicalName": "RDW"
         }
       },
       {
@@ -129,7 +117,7 @@
         "refMin": 70,
         "refMax": 110,
         "flag": "normal",
-        "loinc": "2345-7",
+        "loinc": "1558-6",
         "expect": {
           "value": 5.6054434,
           "unit": "mmol/L",
@@ -156,11 +144,9 @@
         "unit": "mg/dL",
         "refMax": 130,
         "flag": "normal",
-        "localCode": true,
-        "gap": "Printed name LDL Chol is not an alias, so the row is uncoded and never converted to mmol/L.",
+        "loinc": "2089-1",
         "expect": {
           "canonicalName": "LDL Cholesterol",
-          "loinc": "13457-7",
           "value": 3.1549004,
           "unit": "mmol/L",
           "refMax": 3.3617792
@@ -172,11 +158,9 @@
         "unit": "mg/dL",
         "refMin": 40,
         "flag": "normal",
-        "localCode": true,
-        "gap": "Printed name HDL Chol is not an alias.",
+        "loinc": "2085-9",
         "expect": {
           "canonicalName": "HDL Cholesterol",
-          "loinc": "2085-9",
           "value": 1.3447117,
           "unit": "mmol/L",
           "refMin": 1.0343936
@@ -211,11 +195,9 @@
         "refMin": 0.8,
         "refMax": 1.8,
         "flag": "normal",
-        "localCode": true,
-        "gap": "Vocabulary gap: Free T4 has no alias.",
+        "loinc": "14920-3",
         "expect": {
-          "canonicalName": "Free T4",
-          "loinc": "3024-7"
+          "canonicalName": "FT4"
         }
       },
       {
@@ -240,10 +222,9 @@
         "refMin": 15,
         "refMax": 40,
         "flag": "normal",
-        "localCode": true,
-        "gap": "Vocabulary gap: Urea has no alias.",
+        "loinc": "3091-6",
         "expect": {
-          "canonicalName": "Blood Urea"
+          "canonicalName": "Urea"
         }
       },
       {
@@ -253,7 +234,7 @@
         "refMin": 20,
         "refMax": 50,
         "flag": "low",
-        "localCode": true,
+        "loinc": "62292-8",
         "expect": {
           "value": 46.176,
           "unit": "nmol/L",
@@ -270,7 +251,7 @@
         "refMin": 70,
         "refMax": 110,
         "flag": "high",
-        "loinc": "2345-7",
+        "loinc": "1558-6",
         "expect": {
           "value": 7.6589226,
           "unit": "mmol/L",
@@ -303,11 +284,9 @@
         "refMin": 0.8,
         "refMax": 1.8,
         "flag": "normal",
-        "localCode": true,
-        "gap": "Vocabulary gap: Free T4 has no alias.",
+        "loinc": "14920-3",
         "expect": {
-          "canonicalName": "Free T4",
-          "loinc": "3024-7"
+          "canonicalName": "FT4"
         }
       }
     ],
@@ -334,10 +313,9 @@
         "refMin": 15,
         "refMax": 40,
         "flag": "high",
-        "localCode": true,
-        "gap": "Vocabulary gap: Urea has no alias.",
+        "loinc": "3091-6",
         "expect": {
-          "canonicalName": "Blood Urea"
+          "canonicalName": "Urea"
         }
       },
       {
@@ -347,11 +325,9 @@
         "refMin": 136,
         "refMax": 145,
         "flag": "normal",
-        "localCode": true,
-        "gap": "Vocabulary gap: Sodium has no alias.",
+        "loinc": "2951-2",
         "expect": {
-          "canonicalName": "Sodium",
-          "loinc": "2951-2"
+          "canonicalName": "Sodium"
         }
       },
       {
@@ -361,11 +337,9 @@
         "refMin": 3.5,
         "refMax": 5.1,
         "flag": "normal",
-        "localCode": true,
-        "gap": "Vocabulary gap: Potassium has no alias.",
+        "loinc": "2823-3",
         "expect": {
-          "canonicalName": "Potassium",
-          "loinc": "2823-3"
+          "canonicalName": "Potassium"
         }
       }
     ],
@@ -404,11 +378,9 @@
         "refMin": 38,
         "refMax": 50,
         "flag": "low",
-        "localCode": true,
-        "gap": "Vocabulary gap: Hct has no alias.",
+        "loinc": "4544-3",
         "expect": {
-          "canonicalName": "Hematocrit",
-          "loinc": "4544-3"
+          "canonicalName": "Hematocrit"
         }
       },
       {
@@ -418,11 +390,9 @@
         "refMin": 80,
         "refMax": 100,
         "flag": "low",
-        "localCode": true,
-        "gap": "Vocabulary gap: MCV has no alias.",
+        "loinc": "787-2",
         "expect": {
-          "canonicalName": "Mean Corpuscular Volume (MCV)",
-          "loinc": "787-2"
+          "canonicalName": "MCV"
         }
       },
       {
@@ -447,13 +417,11 @@
         "value": 18,
         "unit": "ng/mL",
         "flag": "unknown",
-        "localCode": true,
         "flagReason": "No interval printed on this printout, so the flag stays unknown.",
+        "loinc": "2276-4",
         "expect": {
-          "canonicalName": "Ferritin",
-          "loinc": "2276-4"
-        },
-        "gap": "Vocabulary gap: Ferritin has no alias."
+          "canonicalName": "Ferritin"
+        }
       },
       {
         "test": "TIBC",
@@ -462,7 +430,7 @@
         "refMin": 250,
         "refMax": 450,
         "flag": "normal",
-        "localCode": true,
+        "loinc": "2500-7",
         "flagReason": "The printout says LOW but prints 250-450; the printed interval wins over the printed flag."
       },
       {
@@ -490,11 +458,9 @@
         "refMin": 4.5,
         "refMax": 5.5,
         "flag": "low",
-        "localCode": true,
-        "gap": "Vocabulary gap: RBC has no alias, so it is neither recognised nor coded.",
+        "loinc": "789-8",
         "expect": {
-          "canonicalName": "Red Blood Cell Count",
-          "loinc": "789-8"
+          "canonicalName": "RBC"
         }
       },
       {
@@ -531,11 +497,9 @@
         "refMin": 0.8,
         "refMax": 1.8,
         "flag": "normal",
-        "localCode": true,
-        "gap": "Vocabulary gap: Free T4 has no alias.",
+        "loinc": "14920-3",
         "expect": {
-          "canonicalName": "Free T4",
-          "loinc": "3024-7"
+          "canonicalName": "FT4"
         }
       }
     ],
@@ -577,11 +541,9 @@
         "refMin": 40,
         "refMax": 60,
         "flag": "low",
-        "localCode": true,
-        "gap": "Printed name HDL Chol is not an alias.",
+        "loinc": "2085-9",
         "expect": {
           "canonicalName": "HDL Cholesterol",
-          "loinc": "2085-9",
           "value": 0.87923455,
           "unit": "mmol/L",
           "refMin": 1.0343936,
@@ -595,11 +557,9 @@
         "refMin": 50,
         "refMax": 130,
         "flag": "high",
-        "localCode": true,
-        "gap": "Printed name LDL Chol is not an alias, so the row is uncoded and never converted to mmol/L.",
+        "loinc": "2089-1",
         "expect": {
           "canonicalName": "LDL Cholesterol",
-          "loinc": "13457-7",
           "value": 4.4220326,
           "unit": "mmol/L",
           "refMax": 3.3617792,
@@ -613,7 +573,10 @@
         "refMin": 10,
         "refMax": 30,
         "flag": "high",
-        "localCode": true
+        "loinc": "2091-7",
+        "expect": {
+          "canonicalName": "VLDL Cholesterol"
+        }
       },
       {
         "test": "hs-CRP",
@@ -622,11 +585,9 @@
         "refMin": 0,
         "refMax": 3,
         "flag": "high",
-        "localCode": true,
-        "gap": "Vocabulary gap: hs-CRP has no alias.",
+        "loinc": "30522-7",
         "expect": {
-          "canonicalName": "hs-CRP",
-          "loinc": "30522-7"
+          "canonicalName": "hs-CRP"
         }
       },
       {
@@ -636,7 +597,7 @@
         "refMin": 0,
         "refMax": 20,
         "flag": "high",
-        "localCode": true
+        "loinc": "4537-7"
       }
     ],
     "gold-glycemic-platelets-01.txt": [
@@ -647,7 +608,7 @@
         "refMin": 70,
         "refMax": 110,
         "flag": "high",
-        "loinc": "2345-7",
+        "loinc": "1558-6",
         "expect": {
           "value": 9.3239058,
           "unit": "mmol/L",
@@ -697,7 +658,7 @@
         "refMin": 20,
         "refMax": 50,
         "flag": "low",
-        "localCode": true,
+        "loinc": "62292-8",
         "expect": {
           "value": 24.4608,
           "unit": "nmol/L",

@@ -30,11 +30,12 @@ export interface ILabResult extends Document {
     unitConverted: boolean;
     conversion?: string;
     /**
-     * `candidate_alias_map` is the retired pre-P4 value and is kept only so rows
-     * written before the curated table still validate on read/update.
-     * New writes are `curated_table` or `none`.
+     * `curated_table` (pre-T4.2 coding) and `candidate_alias_map` (pre-P4)
+     * are retired values, kept only so rows written before the table-driven
+     * mapper still validate on read/update. New writes are `curated_v1` or
+     * `none`.
      */
-    loincMapping: "curated_table" | "none" | "candidate_alias_map";
+    loincMapping: "curated_v1" | "none" | "curated_table" | "candidate_alias_map";
   };
 }
 
@@ -56,7 +57,14 @@ const LabResultSchema = new Schema<ILabResult>(
     loinc: String,
     loincReview: {
       type: String,
-      enum: ["provisional_unreviewed", "clinician_reviewed"],
+      // `clinician_reviewed` is the legacy spelling of `clinically_reviewed`; it
+      // is kept only so rows written before T4.2 still validate on update.
+      enum: [
+        "provisional_unreviewed",
+        "double_checked",
+        "clinically_reviewed",
+        "clinician_reviewed",
+      ],
       required: false,
     },
     localCode: String,
@@ -80,9 +88,9 @@ const LabResultSchema = new Schema<ILabResult>(
       conversion: String,
       loincMapping: {
         type: String,
-        // `candidate_alias_map` is the retired pre-P4 value; rows written before
-        // the curated table must still validate.
-        enum: ["curated_table", "none", "candidate_alias_map"],
+        // `curated_table` and `candidate_alias_map` are retired values; rows
+        // written before the table-driven mapper must still validate.
+        enum: ["curated_v1", "none", "curated_table", "candidate_alias_map"],
         required: true,
       },
     },

@@ -19,8 +19,8 @@
 // move in the strict direction.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { analyteTable } from "../../src/lib/analyte-table.ts";
 import { normalizeLabs } from "../../src/lib/labs.ts";
-import { CURATED_LOINC } from "../../src/lib/loinc.ts";
 
 const TOLERANCE = 0.01;
 
@@ -32,7 +32,7 @@ function withinTolerance(actual, expected, tol = TOLERANCE) {
   );
 }
 
-const curatedCodes = new Set(CURATED_LOINC.map((entry) => entry.loinc));
+const curatedCodes = new Set(analyteTable.analytes.map((analyte) => analyte.loinc).filter(Boolean));
 
 /** Whether an entry asserts anything about coding (today, or in the wanted end state). */
 function wantsCode(entry) {
@@ -101,7 +101,7 @@ function scoreEntry(entry, actual) {
   const wantLocalCode = expect.localCode ?? entry.localCode;
   if (wantLoinc) {
     if (actual.loinc !== wantLoinc) issues.push(`loinc ${actual.loinc} vs ${wantLoinc}`);
-    if (actual.normalization.loincMapping !== "curated_table") {
+    if (actual.normalization.loincMapping !== "curated_v1") {
       issues.push(`loincMapping ${actual.normalization.loincMapping}`);
     }
     if (actual.localCode) issues.push(`local code ${actual.localCode} alongside a standard code`);
@@ -111,7 +111,7 @@ function scoreEntry(entry, actual) {
     if (actual.normalization.loincMapping !== "none") {
       issues.push(`loincMapping ${actual.normalization.loincMapping} without a code`);
     }
-    if (!/^MC-LOCAL:/.test(actual.localCode ?? "")) issues.push("missing local code");
+    if (!/^MC-UNMAPPED-/.test(actual.localCode ?? "")) issues.push("missing local code");
   }
   // Non-negotiable: only curated codes may ever be emitted.
   if (actual.loinc && !curatedCodes.has(actual.loinc)) {
