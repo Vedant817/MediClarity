@@ -32,10 +32,17 @@ Tick only after gates green. Each commit ships its own files.
   tests), da2c0d9 (wired into normalizeLab/coding/FHIR/eval; `CURATED_LOINC`
   retired; the eval dataset's 13 tracked gaps closed), b8f2483 (replay-from-
   `original` re-normalization migration, dry-run default; ADR-0010)
+- P4 T4.6 CHECK :: table-driven critical values :: bd80465, 43656f6
+  - the classifier resolves the printed name through the T4.2 mapper and
+    applies the curated row's cited bound (most conservative across a series)
+  - new rules: WBC, ANC, lactate, calcium, bicarbonate, hematocrit, magnesium,
+    phosphorus, ALT, AST, BUN; creatinine keeps a documented fallback
+  - audit hooks fail if a bounded row is unowned or its unit disagrees
+  - a lab-printed critical/panic marker survives to banner, share and packet
+- NEXT :: P4 T4.3 LOINC + mapping provenance in API/FHIR/packet outputs
 - NEXT :: P4 T4.4 sourced unit conversions (conversions[] is empty in v1; the
   Mayo FT4 bound waits on ng/dL support)
-- NEXT :: P4 T4.6 table-driven critical values (classifier consumes the cited
-  bounds; documented fallback for creatinine/bilirubin until sources land)
+- NEXT :: P4 T4.5 range provenance and multi-band flag semantics
 - NEXT :: P1 T1.4 grow golden set toward 30 reports + OCR/LLM stages in runner
 - NEXT :: P2 identity sweep + tenant filter audit (repository layer)
 - NEXT :: P3 AI gateway + queue + Groq removal from PHI paths
