@@ -61,6 +61,85 @@ test("a curated conversion stores the canonical unit, its UCUM form and the tren
   assert.equal(plain.canonicalValue, undefined);
 });
 
+test("a printed range text is parsed and converted, and kept verbatim", () => {
+  const lab = normalizeLab({
+    test: "Fasting Glucose",
+    value: 110,
+    unit: "mg/dL",
+    refText: "70-99 mg/dL",
+  });
+  assert.equal(lab.refText, "70-99 mg/dL");
+  assert.ok(Math.abs(lab.refMin - 70 / 18.0182) < 1e-6);
+  assert.ok(Math.abs(lab.refMax - 99 / 18.0182) < 1e-6);
+  assert.equal(lab.flag, "high");
+});
+
+test("an ambiguous printed range falls back to the numeric fields, never a guess", () => {
+  const lab = normalizeLab({
+    test: "Hemoglobin",
+    value: 14,
+    unit: "g/dL",
+    refText: "13-17, 12-16",
+    refMin: 13,
+    refMax: 17,
+  });
+  assert.equal(lab.refMin, 13);
+  assert.equal(lab.refMax, 17);
+  assert.equal(lab.refText, "13-17, 12-16");
+});
+
+test("a multi-band range resolves only from a printed age or sex", () => {
+  const base = {
+    test: "Potassium",
+    value: 6,
+    unit: "mmol/L",
+    refText: "Adult: 4.0-5.6; Child: 3.5-5.0",
+  };
+  const adult = normalizeLab({ ...base, patientAge: 30 });
+  assert.equal(adult.bandLabel, "Adult");
+  assert.equal(adult.refMin, 4);
+  assert.equal(adult.refMax, 5.6);
+  assert.equal(adult.flag, "high");
+
+  const unresolved = normalizeLab(base);
+  assert.equal(unresolved.bandLabel, undefined);
+  assert.equal(unresolved.flag, "unknown", "several bands with no patient data: no flag");
+  assert.equal(unresolved.refBands?.length, 2);
+});
+
+test("the printed flag is provenance: kept, never trusted, discrepancy shown", () => {
+  const lab = normalizeLab({
+    test: "Hemoglobin",
+    value: 14,
+    unit: "g/dL",
+    refMin: 13,
+    refMax: 17,
+    flag: "low",
+  });
+  assert.equal(lab.flag, "normal", "the computed flag comes from the range");
+  assert.equal(lab.flagAsPrinted, "low");
+  assert.equal(lab.flagDiscrepancy, true);
+
+  const agreeing = normalizeLab({
+    test: "Hemoglobin",
+    value: 12,
+    unit: "g/dL",
+    refMin: 13,
+    refMax: 17,
+    flag: "low",
+  });
+  assert.equal(agreeing.flag, "low");
+  assert.equal(agreeing.flagDiscrepancy, false);
+});
+
+test("a printed qualitative range yields no numeric flag", () => {
+  const lab = normalizeLab({ test: "HIV", value: 1, refText: "Non-reactive" });
+  assert.equal(lab.refText, "Non-reactive");
+  assert.equal(lab.refMin, undefined);
+  assert.equal(lab.refMax, undefined);
+  assert.equal(lab.flag, "unknown");
+});
+
 test("rejects an ambiguous international date and uses the explicit fallback", () => {
   const fallback = new Date("2026-08-31T00:00:00.000Z");
   const lab = normalizeLab({ test: "Hb", value: 13, reportDate: "01/02/2026" }, fallback);

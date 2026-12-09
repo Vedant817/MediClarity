@@ -14,6 +14,16 @@ export interface ILabResult extends Document {
   canonicalValue?: number;
   refMin?: number;
   refMax?: number;
+  /** P4 T4.5: the printed range cell, verbatim. */
+  refText?: string;
+  /** P4 T4.5: every band of a multi-band cell. */
+  refBands?: Array<{ label: string; text: string; min?: number; max?: number }>;
+  /** P4 T4.5: the band selected from a printed age/sex. */
+  bandLabel?: string;
+  /** P4 T4.5: the document's own flag (provenance only). */
+  flagAsPrinted?: "normal" | "high" | "low";
+  /** P4 T4.5: the printed flag disagrees with the computed one. */
+  flagDiscrepancy?: boolean;
   flag: "normal" | "high" | "low" | "unknown";
   date: Date;
   source: string;
@@ -59,6 +69,18 @@ const LabResultSchema = new Schema<ILabResult>(
     canonicalValue: { type: Number, required: false },
     refMin: Number,
     refMax: Number,
+    refText: String,
+    refBands: [
+      {
+        label: String,
+        text: String,
+        min: Number,
+        max: Number,
+      },
+    ],
+    bandLabel: String,
+    flagAsPrinted: { type: String, enum: ["normal", "high", "low"], required: false },
+    flagDiscrepancy: Boolean,
     flag: { type: String, enum: ["normal", "high", "low", "unknown"], required: true, index: true },
     date: { type: Date, required: true, default: Date.now, index: true },
     source: { type: String, required: true, default: "ocr" },

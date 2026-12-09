@@ -11,6 +11,8 @@
 export type RangeLike = {
   refMin?: number | null;
   refMax?: number | null;
+  /** The printed range cell, verbatim (T4.5). */
+  refText?: string | null;
   referenceRangeSource?: string | null;
 };
 
@@ -21,6 +23,9 @@ export function formatReferenceRange(lab: RangeLike): string {
   // interval; stray bounds on such a row are extraction noise, not a range the
   // lab printed, so they are never shown.
   if (lab.referenceRangeSource === "not_provided") return NO_RANGE_COPY;
+  // The document's own text is the most faithful form, units and bands
+  // included; it was never invented because it is copied verbatim.
+  if (lab.refText?.trim()) return lab.refText.trim();
   const min = lab.refMin ?? null;
   const max = lab.refMax ?? null;
   if (min === null && max === null) return NO_RANGE_COPY;

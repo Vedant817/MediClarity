@@ -87,6 +87,10 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
                       original?: { value: number; unit?: string; refMin?: number; refMax?: number };
                       refMin?: number;
                       refMax?: number;
+                      refText?: string | null;
+                      bandLabel?: string | null;
+                      flagAsPrinted?: "normal" | "high" | "low" | null;
+                      flagDiscrepancy?: boolean;
                       referenceRangeSource?: string;
                       flag: "normal" | "high" | "low" | "unknown";
                     },
@@ -118,6 +122,11 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
                         className={`px-5 py-3 font-semibold ${lab.flag === "normal" ? "text-teal-700" : lab.flag === "unknown" ? "text-slate-500" : "text-rose-700"}`}
                       >
                         {lab.flag}
+                        {lab.flagDiscrepancy ? (
+                          <div className="text-[10px] font-normal text-slate-500">
+                            lab printed: {lab.flagAsPrinted}
+                          </div>
+                        ) : null}
                       </td>
                     </tr>
                   ),

@@ -9,6 +9,27 @@ import { test } from "node:test";
 
 import { NO_RANGE_COPY, formatReferenceRange, hasPrintedRange } from "../src/lib/range-display.ts";
 
+test("the printed range text is shown verbatim when the lab provided one", () => {
+  assert.equal(
+    formatReferenceRange({
+      refMin: 3.88,
+      refMax: 5.49,
+      refText: "70-99 mg/dL",
+      referenceRangeSource: "lab_provided",
+    }),
+    "70-99 mg/dL",
+  );
+  // An explicit not_provided still wins over stray text: the extractor said the
+  // lab printed no interval.
+  assert.equal(
+    formatReferenceRange({
+      refText: "70-99",
+      referenceRangeSource: "not_provided",
+    }),
+    NO_RANGE_COPY,
+  );
+});
+
 test("no printed interval says so, instead of a dash", () => {
   assert.equal(formatReferenceRange({}), NO_RANGE_COPY);
   assert.equal(formatReferenceRange({ refMin: null, refMax: null }), NO_RANGE_COPY);

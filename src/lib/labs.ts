@@ -11,6 +11,7 @@ import { analyteTable } from "./analyte-table.ts";
 import { mapPrintedName } from "./analyte-mapper.ts";
 import { codingForMapping, type LoincReviewState } from "./loinc.ts";
 import { toUcumUnit } from "./ucum.ts";
+import { parsePrintedRange, selectBand } from "./range-parse.ts";
 
 export const extractedLabSchema = z.object({
   test: z.string().trim().min(1).max(160),
@@ -18,7 +19,12 @@ export const extractedLabSchema = z.object({
   unit: z.string().trim().max(40).nullish(),
   refMin: z.number().finite().nullish(),
   refMax: z.number().finite().nullish(),
+  /** The printed reference-range cell, verbatim, when the report has one. */
+  refText: z.string().trim().max(200).nullish(),
   flag: z.enum(["normal", "high", "low"]).nullish(),
+  /** The patient's age and sex only when the report itself prints them. */
+  patientAge: z.number().int().min(0).max(120).nullish(),
+  patientSex: z.enum(["male", "female"]).nullish(),
   /**
    * True only when the report itself prints a critical / panic marker on this
    * row. It can add escalation, never remove it; it is not a diagnosis.
@@ -58,6 +64,16 @@ export type NormalizedLab = {
   refMin?: number;
   refMax?: number;
   flag: "normal" | "high" | "low" | "unknown";
+  /** The flag the document itself printed, captured but never trusted alone. */
+  flagAsPrinted?: "normal" | "high" | "low";
+  /** True when the printed flag disagrees with the one computed from the range. */
+  flagDiscrepancy?: boolean;
+  /** The printed range cell, verbatim. */
+  refText?: string;
+  /** Every band in a multi-band cell, kept even when one is selected. */
+  refBands?: Array<{ label: string; text: string; min?: number; max?: number }>;
+  /** The band selected because the document printed the patient's age/sex. */
+  bandLabel?: string;
   date: Date;
   source: string;
   sourceLab?: string;
@@ -193,8 +209,21 @@ export function normalizeLab(lab: ExtractedLab, fallbackDate = new Date()): Norm
   const canonicalUnit = row?.ucumUnit;
   const shouldConvert = Boolean(conversion && canonicalUnit);
   const factor = conversion?.factor ?? 1;
-  const refMin = lab.refMin == null ? undefined : rounded(lab.refMin * factor);
-  const refMax = lab.refMax == null ? undefined : rounded(lab.refMax * factor);
+
+  // T4.5: the printed range text, when the document provides it, is the source
+  // of the bounds; the model's numeric fields are only a fallback. A multi-band
+  // cell is resolved only when the document printed the patient's age or sex.
+  const parsedRange = parsePrintedRange(lab.refText ?? "");
+  const band = parsedRange.bands
+    ? selectBand(parsedRange.bands, { age: lab.patientAge, sex: lab.patientSex })
+    : null;
+  const parsedMin = band?.min ?? parsedRange.min;
+  const parsedMax = band?.max ?? parsedRange.max;
+  const sourceMin = parsedMin ?? lab.refMin;
+  const sourceMax = parsedMax ?? lab.refMax;
+
+  const refMin = sourceMin == null ? undefined : rounded(sourceMin * factor);
+  const refMax = sourceMax == null ? undefined : rounded(sourceMax * factor);
   const value = rounded(lab.value * factor);
   const unit = shouldConvert ? canonicalUnit : originalUnit;
   const ucumUnit = toUcumUnit(unit) ?? undefined;
@@ -206,19 +235,30 @@ export function normalizeLab(lab: ExtractedLab, fallbackDate = new Date()): Norm
       ? value
       : undefined;
 
+  // A multi-band cell with no printed age/sex cannot be reduced to one range:
+  // the flag is unknown, every band stays visible in refText/refBands.
+  const bandUnresolved = Boolean(parsedRange.bands && !band);
+
   // The printed numeric interval is the only source of the flag.
   // When a numeric range is printed, the flag is recomputed deterministically
   // from it (N2: never trust a flag printed without a range). When no range is
   // provided by the source document the flag is `unknown` — never an extracted
   // flag; a flag without a range would let the model invent one.
-  const flag =
-    refMin != null && value < refMin
+  const flag = bandUnresolved
+    ? "unknown"
+    : refMin != null && value < refMin
       ? "low"
       : refMax != null && value > refMax
         ? "high"
         : refMin != null || refMax != null
           ? "normal"
           : "unknown";
+
+  // The document's own flag is provenance, not a source of truth: it is kept so
+  // a disagreement can be shown, and it never changes the computed flag.
+  const flagAsPrinted = lab.flag ?? undefined;
+  const flagDiscrepancy =
+    flagAsPrinted !== undefined && flag !== "unknown" && flagAsPrinted !== flag;
 
   const coding = codingForMapping(mapping);
 
@@ -231,7 +271,12 @@ export function normalizeLab(lab: ExtractedLab, fallbackDate = new Date()): Norm
     canonicalValue,
     refMin,
     refMax,
+    refText: parsedRange.refText || undefined,
+    refBands: parsedRange.bands,
+    bandLabel: band?.label,
     flag,
+    flagAsPrinted,
+    flagDiscrepancy,
     date: finiteDate(lab.reportDate, fallbackDate),
     source: lab.source?.trim() || "ocr",
     sourceLab: lab.sourceLab?.trim() || undefined,

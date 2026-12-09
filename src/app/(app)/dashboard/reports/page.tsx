@@ -28,6 +28,10 @@ type Lab = {
   original?: { value: number; unit?: string | null; refMin?: number; refMax?: number } | null;
   refMin?: number;
   refMax?: number;
+  refText?: string | null;
+  bandLabel?: string | null;
+  flagAsPrinted?: "normal" | "high" | "low" | null;
+  flagDiscrepancy?: boolean;
   flag: "normal" | "high" | "low" | "unknown";
   sourceLab?: string;
   labMarkedCritical?: boolean | null;
@@ -294,6 +298,11 @@ export default function ReportsPage() {
                                 className={`px-4 py-2 font-semibold ${lab.flag === "normal" ? "text-teal-700" : lab.flag === "unknown" ? "text-slate-500" : "text-rose-700"}`}
                               >
                                 {lab.flag}
+                                {lab.flagDiscrepancy ? (
+                                  <div className="text-[10px] font-normal text-slate-500">
+                                    lab printed: {lab.flagAsPrinted}
+                                  </div>
+                                ) : null}
                               </td>
                             </tr>
                           ))}
