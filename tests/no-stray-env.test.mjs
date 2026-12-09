@@ -13,6 +13,7 @@ const SKIP_DIRS = new Set([
   ".next",
   "out",
   "coverage",
+  ".local-fixtures", // gitignored local scratch written by scripts/agent probes
   ".vercel",
   "mc-wt",
   "dist",
