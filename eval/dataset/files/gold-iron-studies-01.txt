@@ -1,0 +1,20 @@
+SAMPLE PATHOLOGY LAB - SYNTHETIC GOLD RECORD 5
+Patient: FIXTURE PATIENT         Report Date: 2026-09-21
+
+IRON STUDIES
+Serum Ferritin 18 ng/mL                 (no range printed)
+TIBC 410 ug/dL 250-450 LOW
+Transferrin Saturation 15 % 20-50
+
+CBC (repeat)
+Hb 10.4 g/dL 13.0-17.0
+RBC 4.1 mill/cumm 4.5-5.5
+WBC 6.2 10^3/uL 4.0-11.0
+Platelets 302 10^3/uL 150-450
+
+THYROID
+TSH 5.90 uIU/mL 0.4-4.0
+Free T4 1.02 ng/dL 0.8-1.8
+
+Notes: Ferritin has no reference interval printed on this printout.
+End of synthetic report.

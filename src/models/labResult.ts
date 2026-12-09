@@ -1,4 +1,5 @@
 import mongoose, { Document, Schema } from "mongoose";
+import type { LoincReviewState } from "@/lib/loinc";
 
 export interface ILabResult extends Document {
   userId: string;
@@ -15,6 +16,12 @@ export interface ILabResult extends Document {
   sourceLab?: string;
   sourceCountry?: string;
   loinc?: string;
+  /** P4: review state of `loinc` — see src/lib/loinc.ts. */
+  loincReview?: LoincReviewState;
+  /** P4: assigned when no curated LOINC code exists (never LOINC-shaped). */
+  localCode?: string;
+  /** P4: why this lab has a standard code, a local code, or neither. */
+  codingProvenance?: string;
   original: { test: string; value: number; unit?: string; refMin?: number; refMax?: number };
   referenceRangeSource: "lab_provided" | "not_provided";
   normalization: {
@@ -22,7 +29,13 @@ export interface ILabResult extends Document {
     aliasMatched: boolean;
     unitConverted: boolean;
     conversion?: string;
-    loincMapping: "candidate_alias_map" | "none";
+    /**
+     * `curated_table` (pre-T4.2 coding) and `candidate_alias_map` (pre-P4)
+     * are retired values, kept only so rows written before the table-driven
+     * mapper still validate on read/update. New writes are `curated_v1` or
+     * `none`.
+     */
+    loincMapping: "curated_v1" | "none" | "curated_table" | "candidate_alias_map";
   };
 }
 
@@ -42,6 +55,20 @@ const LabResultSchema = new Schema<ILabResult>(
     sourceLab: String,
     sourceCountry: String,
     loinc: String,
+    loincReview: {
+      type: String,
+      // `clinician_reviewed` is the legacy spelling of `clinically_reviewed`; it
+      // is kept only so rows written before T4.2 still validate on update.
+      enum: [
+        "provisional_unreviewed",
+        "double_checked",
+        "clinically_reviewed",
+        "clinician_reviewed",
+      ],
+      required: false,
+    },
+    localCode: String,
+    codingProvenance: String,
     original: {
       test: { type: String, required: true },
       value: { type: Number, required: true },
@@ -59,7 +86,13 @@ const LabResultSchema = new Schema<ILabResult>(
       aliasMatched: { type: Boolean, required: true },
       unitConverted: { type: Boolean, required: true },
       conversion: String,
-      loincMapping: { type: String, enum: ["candidate_alias_map", "none"], required: true },
+      loincMapping: {
+        type: String,
+        // `curated_table` and `candidate_alias_map` are retired values; rows
+        // written before the table-driven mapper must still validate.
+        enum: ["curated_v1", "none", "curated_table", "candidate_alias_map"],
+        required: true,
+      },
     },
   },
   { timestamps: true },

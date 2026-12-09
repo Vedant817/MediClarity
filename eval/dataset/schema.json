@@ -1,0 +1,27 @@
+{
+  "title": "MediClarity golden-set lab report (India)",
+  "schema_version": "v1.0",
+  "allowed_phases": ["P1 scaffolded; rubrics tracked in MEDICLARITY_BUILD_PLAYBOOK §P1"],
+  "record": {
+    "id": "string - globally unique opaque id",
+    "file": "string - file:// or storage URI to the source document",
+    "source": "enum: synthetic | usmle-style | self-contributed | anonymized-long-hospital | below-range (matches L-8 through L-11 of §5.3)",
+    "consent_scope": "enum: synthetic | self | anonymized-clinician-reviewed | none",
+    "language": "enum: en, en-IN, hi",
+    "document_type": "enum: cbc, lipid, glucose, thyroid, kidney, liver, vitamin, panel",
+    "ground_truth": {
+      "analytes": [
+        {
+          "test": "string",
+          "value": "number",
+          "unit": "string | null",
+          "refMin": "number | null",
+          "refMax": "number | null",
+          "flag": "low | normal | high | unknown"
+        }
+      ]
+    },
+    "notes": "string - provenance, annotator, date",
+    "expected_disclaimer_present": "boolean - true for all records"
+  }
+}

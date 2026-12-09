@@ -8,7 +8,7 @@ export const RECORD_CHAT_DISCLAIMER =
 export const DIAGNOSIS_REFUSAL = "Not in report - ask your doctor";
 
 export const EMERGENCY_REPLY = [
-  "If you have severe, sudden, or worsening symptoms — such as chest pain, trouble breathing, signs of stroke, severe bleeding, or thoughts of self-harm — contact local emergency services now. Do not wait for this chat.",
+  "If you have severe, sudden, or worsening symptoms — such as chest pain, trouble breathing, signs of stroke, severe bleeding, or thoughts of self-harm — call 112 (India) or your local emergency number now. Do not wait for this chat.",
   "I cannot triage emergencies or tell you whether you are safe to stay home.",
   RECORD_CHAT_DISCLAIMER,
 ].join("\n\n");

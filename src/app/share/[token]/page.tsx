@@ -6,7 +6,8 @@ import Markdown from "@/components/Markdown";
 import { readPublicShare, writeAuditLog } from "@/lib/share";
 import { toCaptionExcerpt } from "@/lib/summary-excerpt";
 import ShareVisualize from "@/components/anatomy/ShareVisualize";
-
+import CriticalValuesBanner from "@/components/CriticalValuesBanner";
+import { formatReferenceRange } from "@/lib/range-display";
 export default async function SharedReportPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const data = await readPublicShare(token);
@@ -74,23 +75,26 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
               </thead>
               <tbody>
                 {data.labs.map(
-                  (lab: {
-                    _id: unknown;
-                    canonicalName?: string;
-                    test: string;
-                    value: number;
-                    unit?: string;
-                    refMin?: number;
-                    refMax?: number;
-                    flag: "normal" | "high" | "low" | "unknown";
-                  }) => (
-                    <tr key={String(lab._id)} className="border-t border-slate-100">
+                  (
+                    lab: {
+                      canonicalName?: string;
+                      test: string;
+                      value: number;
+                      unit?: string;
+                      refMin?: number;
+                      refMax?: number;
+                      referenceRangeSource?: string;
+                      flag: "normal" | "high" | "low" | "unknown";
+                    },
+                    index: number,
+                  ) => (
+                    <tr key={`lab-${index}`} className="border-t border-slate-100">
                       <td className="px-5 py-3 font-medium">{lab.canonicalName || lab.test}</td>
                       <td className="px-5 py-3 font-mono">
                         {lab.value} {lab.unit}
                       </td>
                       <td className="px-5 py-3 font-mono text-slate-600">
-                        {lab.refMin ?? "—"}–{lab.refMax ?? "—"}
+                        {formatReferenceRange(lab)}
                       </td>
                       <td
                         className={`px-5 py-3 font-semibold ${lab.flag === "normal" ? "text-teal-700" : lab.flag === "unknown" ? "text-slate-500" : "text-rose-700"}`}
@@ -126,6 +130,18 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
             <Markdown>{data.report.summary}</Markdown>
           </div>
         </section>
+
+        <CriticalValuesBanner
+          labs={data.labs.map((lab) => ({
+            // Only what the banner renders, crossing the server/client boundary.
+            // No internal id either: the recipient has no use for a database id,
+            // and the banner falls back to a positional key.
+            test: lab.test,
+            canonicalName: lab.canonicalName,
+            value: lab.value,
+            unit: lab.unit,
+          }))}
+        />
 
         <p className="border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
           For information only, not medical advice. A qualified clinician should interpret these

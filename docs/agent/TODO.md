@@ -1,0 +1,115 @@
+# MediClarity master in-flight todo (P0..P13)
+
+Tick only after gates green. Each commit ships its own files.
+
+- P0 T0.10 CHECK :: docs/architecture/ROUTES.md + coverage probe :: b527de8
+- P0 T0.11 CHECK :: CURRENT.md + DATA_FLOW_POLICY v0 :: b527de8
+- P1 T1.1 CHECK :: eval/dataset/schema.json :: e6cafce
+- P1 T1.2 CHECK :: 4 synthetic golden reports :: eval/dataset/files/
+- P1 T1.3 CHECK :: eval/runner/extract-eval.mjs (`npm run eval`, 4/4 gates) ::
+  20225af^
+- P4 CHECK :: critical-value classifier, unit-aware rewrite (c7b7461, 30 tests)
+- P4 CHECK :: classifier reads Indian printout names + units (4561d89, 63 tests)
+- P4 CHECK :: 112 in triage + voice + record-chat emergency copy
+- P4 CHECK :: critical + unreadable-unit banner on reports + share (d21c083)
+- P4 CHECK :: fluid-specimen advisory + deduped alerts + packet copy (3d691b1)
+- P4 CHECK :: critical escalations in the printable doctor packet (2d495fe)
+- P4 CHECK :: LOINC curated table + local-code provenance (8c0fb68)
+- P4 CHECK :: FHIR fails closed on uncurated LOINC + absent-code note (83f83af, dca9012)
+- P4 CHECK :: missing-range copy ("Not provided by the lab") (2f92314, dca9012)
+- P4 CHECK :: share page ships no _id, no file URL, no ObjectId array (5bb1832)
+- P4 CHECK :: information-only notice on dashboard home + profile (2dc9afc)
+- P4 CHECK :: one EMERGENCY_NUMBER_INDIA literal (2672f84)
+- P4 T4.1 CHECK :: curated analyte table, 74 analytes with reviewed
+  `src/data/analytes.v1.json` + zod loader `src/lib/analyte-table.ts`; 73/73
+  LOINC double-checked (two independent NLM passes; bicarbonate awaits the
+  next pass, ADR-0010), 19 rows carry cited adult critical bounds, name lookup
+  fail-closed; loader hardening + self-validating generator :: 1243963,
+  4011319..8c13029; ADR-0009
+- P4 T4.2 CHECK :: fail-closed mapping engine on the table — alias-first with
+  ordered context overrides, bounded transform closure (24 candidates),
+  unmapped rows -> MC-UNMAPPED-<fnv1a32> + provenance :: dd5b745 (10 mapper
+  tests), da2c0d9 (wired into normalizeLab/coding/FHIR/eval; `CURATED_LOINC`
+  retired; the eval dataset's 13 tracked gaps closed), b8f2483 (replay-from-
+  `original` re-normalization migration, dry-run default; ADR-0010)
+- NEXT :: P4 T4.4 sourced unit conversions (conversions[] is empty in v1; the
+  Mayo FT4 bound waits on ng/dL support)
+- NEXT :: P4 T4.6 table-driven critical values (classifier consumes the cited
+  bounds; documented fallback for creatinine/bilirubin until sources land)
+- NEXT :: P1 T1.4 grow golden set toward 30 reports + OCR/LLM stages in runner
+- NEXT :: P2 identity sweep + tenant filter audit (repository layer)
+- NEXT :: P3 AI gateway + queue + Groq removal from PHI paths
+- NEXT :: P4 banner on dashboard "Latest abnormal labs" + trends + Explain tab
+- NEXT :: P4 voice critical-value handling in the Cloudflare worker
+- NEXT :: P4 conversion provenance shown in the reports table (m7)
+- NEXT :: P4 share page free-text `relatedTo` sanitisation
+- NEXT :: P5 observability
+- NEXT :: P6 monetisation
+- NEXT :: P7 B2B + rate limits
+- NEXT :: P8 interop
+- NEXT :: P9 scale
+- NEXT :: P10 expansion (flags)
+- NEXT :: P11 compliance
+- NEXT :: P12 GTM
+- NEXT :: P13 final audit
+
+## Clinical QA findings
+
+Closed 2026-10-15 round 1 (c7b7461, d21c083, 2d495fe, 83f83af, 2f92314,
+2dc9afc):
+
+- unit-blind critical classifier (B1/B2 reproductions now pinned by tests)
+- critical banner only on one surface; no packet escalation; no advisory for
+  an unreadable unit
+- FHIR emitted unvalidated legacy LOINC codes
+- `—–—` rendered for labs with no printed range on reports + share
+- dashboard home and profile lacked the information-only notice
+
+Closed 2026-10-15 round 2 (4561d89, 3d691b1, 5bb1832, dca9012, 2672f84), two
+independent reviews (technical + clinical) and reproduced end to end:
+
+- RBS/GRBS/PPBS/BSL/"Blood Sugar Random" and K+/Na+/"S. K+"/"Serum Na" never
+  reached a rule, so a glucose of 25 mg/dL produced nothing (BLOCKER)
+- gm/dL, g%, gm/L haemoglobin and 10^3/uL, K/uL, cells/cumm, lakh/cmm
+  platelets downgraded a panic value to the amber advisory (MAJOR)
+- INR printed with its standard "ratio" unit lost its escalation (MAJOR)
+- fluid specimens whose value would be critical in blood were silently
+  dropped (CSF glucose 20 -> no row) (MAJOR)
+- "24 Hrs Creatinine" (any non-"24 h" spelling) escalated a normal urine
+  value; dotted "C.S.F."/"U." defeated the specimen guard (MINOR)
+- borrowed-name rows produced false advisories (Hb electrophoresis/free/fetal,
+  immature platelet fraction, creatinine kinase, glucose-6-phosphate
+  dehydrogenase); the a1c guard could be deleted with all tests green (MINOR)
+- share projection still returned the LabResult `_id` and the report's
+  storage URL / ObjectId array to anonymous recipients (MAJOR)
+- thresholds sat at the loose end (K >6.5, glucose >600, no platelet high
+  bound) and no test pinned a single threshold value (MINOR)
+- stray bounds on a `not_provided` row would print an invented range; packet
+  and patient surfaces disagreed on missing-range copy; FHIR stayed silent
+  when a curated analyte had no code at all (MINOR)
+
+Accepted risks, recorded deliberately:
+
+- OCR misspellings in analyte names (Hemogobin, Creat) are not fuzzy-matched;
+  one-edit tolerance was judged more dangerous than the gap it closes.
+- PT seconds on an INR row stays an advisory, not a critical claim: 20 s of
+  prothrombin time is not an INR of 20.
+- The classifier's rule table still holds 7 analytes: the curated 74-analyte
+  table with citations landed (T4.1/T4.2, ADR-0009/0010), but the classifier is
+  wired to it by T4.6, queued above. The reviews' dangerous gaps (WBC/TLC,
+  lactate, calcium, pH, troponin) close there.
+- The curated table states adult bounds only; creatinine, total bilirubin,
+  troponin I, free T4 and PT seconds carry no cited adult bound yet and stay
+  null by design (each row records why).
+
+Still open:
+
+- `/api/v1/structure` and translate routes render no disclaimer audit trail
+- share page free-text `relatedTo` is not sanitised
+- banner alert semantics (m6): the SSR-rendered banner is not announced
+- share banner placement (m9)
+- legacy lab rows: re-normalization tooling landed (T4.2, ADR-0010; dry-run
+  default, refuses production); no stored environment has been re-normalized
+  yet — the dev Atlas run needs `--allow-non-local`, production needs a
+  human-arranged window (n2 closed as tooling)
+- WhatsApp share text has no disclaimer (P10, n1)

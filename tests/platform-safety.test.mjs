@@ -62,9 +62,17 @@ test("emergency symptom pairs override a falsely reassuring model response", () 
   });
 
   assert.equal(result.urgency, "high");
-  assert.equal(result.timeframe, "Seek emergency care now");
-  assert.match(result.redFlags[0], /emergency number/i);
+  // The copy is now specific rather than the bare "Seek emergency care now":
+  // it must name the emergency number, because a patient told only "seek
+  // emergency care" does not always know which number that means.
+  assert.match(result.timeframe, /^Seek emergency care now/);
+  assert.match(result.timeframe, /\b112\b/);
+  assert.ok(
+    result.redFlags.some((flag) => /chest pain|breathing/i.test(flag)),
+    "the escalated answer must name what the patient actually reported",
+  );
   assert.match(result.disclaimer, /not medical advice/i);
+  assert.doesNotMatch(result.selfCare.join(" "), /rest/i);
 });
 
 test("FHIR observations retain source provenance and candidate LOINC coding", () => {

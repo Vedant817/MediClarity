@@ -5,6 +5,8 @@
  * unicode dashes/quotes, and emphasis markers that WinAnsi PDF
  * fonts cannot render.
  */
+import { criticalValueDecision, toFiniteNumber, type CriticalLevel } from "./critical-values.ts";
+import { NO_RANGE_COPY } from "./range-display.ts";
 
 export type PacketBlock =
   | { kind: "heading"; text: string }
@@ -157,11 +159,11 @@ export function formatPacketValue(lab: PacketLab): string {
   return cleanPacketText(`${lab.value}${lab.unit ? ` ${lab.unit}` : ""}`);
 }
 
-/** "13-17" with ASCII dash; unknown bounds become an em-space-free "?". */
+/** "13-17" with ASCII dash; a row with no printed range says so. */
 export function formatPacketRange(lab: PacketLab): string {
   const min = lab.refMin ?? null;
   const max = lab.refMax ?? null;
-  if (min === null && max === null) return "-";
+  if (min === null && max === null) return NO_RANGE_COPY;
   return `${min === null ? "?" : min}-${max === null ? "?" : max}`;
 }
 
@@ -342,6 +344,46 @@ export function buildDoctorPacket(pdf: PacketDoc, report: PacketReport): void {
 
   sectionHeading("Abnormal structured results");
   const labs = report.labs ?? [];
+
+  // P4: a value outside a critical limit must carry conservative escalation copy
+  // in the packet too. A doctor reading a printed packet has no browser and no
+  // banner, so the deterministic classifier's directive is written into the
+  // document itself. Rows whose unit could not be read are included as a
+  // check-this-row note rather than silently dropped.
+  const escalationRows: Array<{ lab: PacketLabRow; directive: string; level: CriticalLevel }> = [];
+  for (const lab of labs) {
+    const numeric = toFiniteNumber(lab.value);
+    if (numeric === null) continue;
+    const decision = criticalValueDecision(
+      lab.canonicalName || lab.test,
+      numeric,
+      lab.unit ?? null,
+    );
+    if (decision.level !== "none" && decision.directive) {
+      escalationRows.push({ lab, directive: decision.directive, level: decision.level });
+    }
+  }
+  if (escalationRows.length > 0) {
+    sectionHeading("Values that need prompt clinical attention");
+    for (const { lab, directive, level } of escalationRows) {
+      const marker =
+        level === "unit-unreadable"
+          ? " (unit could not be read)"
+          : level === "specimen-advisory"
+            ? " (not compared: non-blood specimen, value flagged for review)"
+            : "";
+      paragraph(
+        `-  ${cleanPacketText(lab.canonicalName || lab.test)}: ${formatPacketValue({
+          test: "",
+          value: String(lab.value),
+          unit: lab.unit ?? null,
+          flag: lab.flag,
+        })}${marker} - ${cleanPacketText(directive)}`,
+        MARGIN + 6,
+      );
+    }
+  }
+
   const abnormal = labs.filter((lab) => lab.flag === "high" || lab.flag === "low");
   if (abnormal.length === 0) {
     paragraph("No abnormal structured rows available.");

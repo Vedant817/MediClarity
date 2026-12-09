@@ -8,6 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import Markdown from "@/components/Markdown";
 import { toPlainExcerpt } from "@/lib/summary-excerpt";
+import CriticalValuesBanner from "@/components/CriticalValuesBanner";
+import { formatReferenceRange } from "@/lib/range-display";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -208,6 +210,7 @@ export default function ReportsPage() {
               >
                 View Full Report Here
               </a>
+              <CriticalValuesBanner labs={selectedReport.labs ?? []} />
               <Tabs
                 value={dialogTab}
                 onValueChange={setDialogTab}
@@ -265,7 +268,7 @@ export default function ReportsPage() {
                                 {lab.value} {lab.unit}
                               </td>
                               <td className="px-4 py-2 font-mono text-slate-600">
-                                {lab.refMin ?? "—"}–{lab.refMax ?? "—"}
+                                {formatReferenceRange(lab)}
                               </td>
                               <td
                                 className={`px-4 py-2 font-semibold ${lab.flag === "normal" ? "text-teal-700" : lab.flag === "unknown" ? "text-slate-500" : "text-rose-700"}`}

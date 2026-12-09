@@ -95,3 +95,6 @@ ml/predictions.jsonl
 
 # Local fixture uploads (synthetic documents, never committed)
 /.local-fixtures/
+
+# Eval private data must never be committed
+eval/private/

@@ -1,0 +1,58 @@
+// P1 T1.3 — the eval runner is part of the gate, not a side script.
+//
+// A golden set that nobody runs is documentation. This test executes the runner
+// exactly as CI would (`npm run eval`) and fails the suite when a gate fails, so
+// a regression in normalization or in the coding rules cannot merge while the
+// JSON report sits unread.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { test } from "node:test";
+
+const runner = spawnSync(
+  process.execPath,
+  ["--experimental-strip-types", "eval/runner/extract-eval.mjs"],
+  { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+);
+
+test("the eval runner runs and its gates pass", () => {
+  assert.equal(
+    runner.status,
+    0,
+    `runner exited ${runner.status}\n${runner.stdout?.slice(-2000)}\n${runner.stderr?.slice(-2000)}`,
+  );
+});
+
+test("the eval report is machine-readable and covers the dataset", () => {
+  const start = runner.stdout.indexOf("{");
+  assert.ok(start >= 0, "runner did not print a JSON report");
+  const report = JSON.parse(runner.stdout.slice(start));
+
+  assert.equal(report.verdict, "PASS");
+  assert.equal(report.stages.extraction.startsWith("not run"), true);
+  assert.ok(report.aggregate.reports_total >= 7, "dataset should keep growing");
+  assert.equal(report.aggregate.total_dropped, 0);
+  assert.equal(report.aggregate.flag_accuracy, 1);
+  assert.equal(report.aggregate.coding_accuracy, 1);
+  assert.equal(report.aggregate.stale_gaps, 0);
+  for (const value of Object.values(report.gates)) assert.equal(value, true);
+});
+
+test("no lab is coded outside the curated table", () => {
+  const start = runner.stdout.indexOf("{");
+  const report = JSON.parse(runner.stdout.slice(start));
+  // The runner asserts this per entry; this is the run-level restatement.
+  assert.equal(report.gates.coding_accuracy_100pct, true);
+  assert.ok(report.aggregate.total_local_coded > 0, "uncoded analytes must get local codes");
+  assert.ok(report.aggregate.total_coded > 0, "curated analytes must get standard codes");
+});
+
+test("documented recognition gaps stay visible instead of turning green", () => {
+  const start = runner.stdout.indexOf("{");
+  const report = JSON.parse(runner.stdout.slice(start));
+  // Open gaps are reported, and every one of them carries a reason.
+  assert.equal(report.aggregate.known_gaps, report.known_gaps.length);
+  for (const gap of report.known_gaps) {
+    assert.ok(gap.gap.length > 20, `gap for ${gap.test} needs a reason`);
+    assert.ok(gap.issues.length > 0, `gap for ${gap.test} must state what differs`);
+  }
+});

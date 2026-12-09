@@ -1,0 +1,180 @@
+// Heavy-use harness for a running dev server.
+//
+// Walks the public surface and the API the way an impatient, hostile user would:
+// every public page, every documented API shape, and a battery of abusive
+// inputs. Reports status codes and anything that leaks a stack trace.
+//
+// Usage: node scripts/agent/heavy-use.mjs [baseUrl]
+const base = process.argv[2] ?? "http://127.0.0.1:3471";
+const results = [];
+
+async function probe(name, path, init = {}) {
+  const started = Date.now();
+  try {
+    const response = await fetch(`${base}${path}`, { redirect: "manual", ...init });
+    const text = await response.text();
+    const ms = Date.now() - started;
+    // Leak detection has to be specific. A generic "at word (" matches ordinary
+    // minified React payload in every page, which made the first run report 12
+    // false positives. These patterns are all things that should never reach a
+    // visitor: real stack frames, source paths, driver errors, secret values.
+    const leaks = [
+      { pattern: /\n\s+at [\w.<>$]+ \(/, why: "stack frame" },
+      { pattern: /[A-Z]:\\Users\\|file:\/\/\/.*\.(ts|mjs):\d+/, why: "local file path" },
+      { pattern: /MongoServerError|MongooseError|MongoNetworkError/, why: "database error" },
+      {
+        pattern: /(sk_live|sk_test_[A-Za-z0-9]{10,}|pk_live|whsec_|mongodb\+srv:\/\/)/,
+        why: "credential",
+      },
+      {
+        pattern: /ALLOW_DEVELOPMENT_FIXTURES|AUDIT_HASH_SECRET=|CLERK_SECRET_KEY=/,
+        why: "config name/value",
+      },
+      { pattern: /node_modules[\\/][a-z@]/i, why: "source tree" },
+    ].filter((check) => check.pattern.test(text));
+    results.push({
+      name,
+      status: response.status,
+      ms,
+      bytes: text.length,
+      leaks: leaks.length,
+      location: response.headers.get("location") ?? "",
+      sample: leaks.map((l) => l.why).join(", "),
+    });
+  } catch (error) {
+    results.push({ name, status: "ERR", ms: Date.now() - started, error: error.message });
+  }
+}
+
+const post = (body, contentType = "application/json") => ({
+  method: "POST",
+  headers: { "content-type": contentType },
+  body: typeof body === "string" ? body : JSON.stringify(body),
+});
+
+// 1. Every public page a visitor can reach without signing in.
+const PAGES = [
+  "/",
+  "/pricing",
+  "/contact",
+  "/terms",
+  "/privacy",
+  "/login",
+  "/signup",
+  "/dashboard",
+  "/dashboard/upload",
+  "/dashboard/reports",
+  "/share/does-not-exist",
+  "/api/v1/structure",
+  "/nope-does-not-exist",
+];
+for (const path of PAGES) await probe(`GET ${path}`, path);
+
+// 2. APIs that must refuse an anonymous caller. The method matters: probing a
+// GET-only route with POST returns 405, which says nothing about authorisation.
+// The first draft of this file drew a false conclusion from exactly that.
+const ANON_APIS = [
+  ["/api/reports/getReports", "POST", post({})],
+  ["/api/upload", "POST", post({})],
+  ["/api/ocr", "POST", post({ imageUrl: "https://example.invalid/a.png" })],
+  ["/api/summaries", "POST", post({ text: "hello" })],
+  ["/api/chat", "POST", post({ message: "hi" })],
+  ["/api/user-data", "GET", {}],
+  ["/api/settings", "GET", {}],
+  ["/api/labs", "GET", {}],
+  ["/api/meds", "POST", post({})],
+  ["/api/appointment/scheduler", "POST", post({})],
+  ["/api/visualize", "POST", post({ organId: "liver" })],
+  ["/api/triage", "POST", post({ symptoms: "fever" })],
+  ["/api/billing/checkout", "POST", post({})],
+  ["/api/billing/portal", "POST", post({})],
+  ["/api/api-keys", "GET", {}],
+  ["/api/providers", "GET", {}],
+  ["/api/voice/session", "POST", post({})],
+];
+for (const [path, , init] of ANON_APIS) await probe(`ANON ${path}`, path, init);
+
+// 3. Abusive inputs against the endpoints that parse before they authenticate.
+const HOSTILE = [
+  ["empty body", ""],
+  ["not json", "{{{not json at all"],
+  ["huge string", JSON.stringify({ text: "A".repeat(200_000) })],
+  ["nested bomb", JSON.stringify({ text: { a: { b: { c: { d: "deep" } } } } })],
+  ["null bytes", JSON.stringify({ text: "a\\u0000bc" })],
+  ["html script", JSON.stringify({ text: "<script>alert(1)</script>" })],
+  ["sql-ish", JSON.stringify({ text: "'; DROP TABLE reports; --" })],
+  ["no-sql injection", JSON.stringify({ text: { $ne: null }, userId: { $gt: "" } })],
+  ["path traversal", JSON.stringify({ fileUrl: "../../../etc/passwd" })],
+  ["unicode rtl", JSON.stringify({ text: "‮evil‬" })],
+  ["emoji flood", JSON.stringify({ text: "🩺".repeat(1000) })],
+  ["wrong types", JSON.stringify({ text: 12345, value: {}, flag: "banana" })],
+  ["array instead of object", JSON.stringify(["not", "an", "object"])],
+];
+for (const [label, body] of HOSTILE) {
+  await probe(`HOSTILE summaries (${label})`, "/api/summaries", post(body));
+  await probe(`HOSTILE chat (${label})`, "/api/chat", post(body));
+}
+
+// 4. Content-type confusion and oversized payloads on upload.
+await probe("upload: multipart with no file", "/api/upload", {
+  method: "POST",
+  body: new FormData(),
+});
+const bigBlob = "A".repeat(5_000_000);
+await probe("upload: 5MB text field", "/api/upload", post({ fileName: bigBlob }));
+
+// 5. Webhook and voice endpoints with forged input.
+await probe("stripe webhook: forged signature", "/api/webhooks/stripe", post({ id: "evt_1" }));
+await probe("voice context: no auth", "/api/voice/context", post({}));
+
+// --- Report -----------------------------------------------------------------
+const line = (r) =>
+  `${String(r.status).padEnd(4)} ${String(r.ms).padStart(5)}ms ${String(r.bytes ?? 0).padStart(7)}b  ${r.name}`;
+
+console.log(`\nHEAVY USE against ${base}`);
+console.log("=".repeat(96));
+
+const groups = [
+  ["PUBLIC PAGES", PAGES.map((p) => `GET ${p}`)],
+  ["ANONYMOUS API", ANON_APIS.map(([p]) => `ANON ${p}`)],
+];
+for (const [title, names] of groups) {
+  console.log(`\n--- ${title} ---`);
+  for (const r of results.filter((x) => names.includes(x.name))) console.log(line(r));
+}
+
+console.log("\n--- HOSTILE INPUTS ---");
+for (const r of results.filter((x) => x.name.startsWith("HOSTILE"))) console.log(line(r));
+
+console.log("\n--- OTHER ---");
+for (const r of results.filter(
+  (x) => !x.name.startsWith("GET") && !x.name.startsWith("ANON") && !x.name.startsWith("HOSTILE"),
+))
+  console.log(line(r));
+
+// --- Verdict ----------------------------------------------------------------
+const errors = results.filter((r) => r.status === "ERR" || r.status === 500);
+const leaks = results.filter((r) => r.leaks > 0);
+const anonAllowed = results.filter(
+  (r) => r.name.startsWith("ANON") && r.status !== 401 && r.status !== 307 && r.status !== 403,
+);
+const serverErrorsOnAnon = anonAllowed.filter((r) => r.status === 500);
+const slow = results.filter((r) => r.ms > 3000);
+
+console.log("\n" + "=".repeat(96));
+console.log(`total probes      : ${results.length}`);
+console.log(
+  `5xx or crashed      : ${errors.length}${errors.length ? " -> " + errors.map((e) => `${e.name}=${e.status}`).join(", ") : ""}`,
+);
+console.log(
+  `stack/trace leaks : ${leaks.length}${leaks.length ? " -> " + leaks.map((l) => `${l.name}: ${l.sample}`).join(" | ") : ""}`,
+);
+console.log(
+  `anonymous allowed : ${anonAllowed.length}${anonAllowed.length ? " -> " + anonAllowed.map((a) => `${a.name}=${a.status}`).join(", ") : ""}`,
+);
+console.log(
+  `  of those, 5xx   : ${serverErrorsOnAnon.length}${serverErrorsOnAnon.length ? " -> " + serverErrorsOnAnon.map((a) => a.name).join(", ") : ""}`,
+);
+console.log(
+  `slow (>3s)         : ${slow.length}${slow.length ? " -> " + slow.map((s) => `${s.name}=${s.ms}ms`).join(", ") : ""}`,
+);

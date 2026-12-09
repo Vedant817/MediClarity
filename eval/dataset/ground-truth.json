@@ -1,0 +1,671 @@
+{
+  "schema_version": "v4",
+  "notes": [
+    "Ground truth for eval/runner/extract-eval.mjs. One entry per lab row printed on the matching file in eval/dataset/files/.",
+    "test/value/unit/refMin/refMax are the row AS PRINTED - i.e. the input the normalizer receives from the extraction stage.",
+    "expect.* is the expected normalized output: value, unit, refMin, refMax, canonicalName, and the code. Missing keys default to the printed row.",
+    "flag is always the expected flag AFTER deterministic review of the printed interval. A printed flag with no printed interval must normalize to unknown; a printed flag that contradicts a printed interval must be recomputed from the interval.",
+    "loinc asserts the exact curated code; localCode: true asserts that no standard code is claimed and a MediClarity local code is assigned.",
+    "gap marks a printed name the vocabulary does not recognise yet, and asserts the desired end state instead of today behaviour. A gapped row is reported separately and cannot fail the run - but the runner fails on a stale gap, so closing one forces the expectation to be tightened.",
+    "Intentional non-coding (no gap, by design): Transferrin Saturation and Fasting Insulin are accepted as local-code analytes today; every other analyte printed on these reports is coded or explicitly local-coded by the curated table (T4.2 closed the earlier vocabulary gaps)."
+  ],
+  "reports": {
+    "gold-cbc-lipid-thyroid-kidney-vitd-01.txt": [
+      {
+        "test": "Hb",
+        "value": 12.3,
+        "unit": "g/dL",
+        "refMin": 13,
+        "refMax": 17,
+        "flag": "low",
+        "loinc": "718-7"
+      },
+      {
+        "test": "RBC",
+        "value": 4.6,
+        "unit": "mill/cumm",
+        "refMin": 4.5,
+        "refMax": 5.5,
+        "flag": "normal",
+        "loinc": "789-8",
+        "expect": {
+          "canonicalName": "RBC"
+        }
+      },
+      {
+        "test": "WBC",
+        "value": 7.8,
+        "unit": "10^3/uL",
+        "refMin": 4,
+        "refMax": 11,
+        "flag": "normal",
+        "loinc": "6690-2"
+      },
+      {
+        "test": "Platelets",
+        "value": 241,
+        "unit": "10^3/uL",
+        "refMin": 150,
+        "refMax": 450,
+        "flag": "normal",
+        "loinc": "777-3"
+      },
+      {
+        "test": "Hct",
+        "value": 37,
+        "unit": "%",
+        "refMin": 38,
+        "refMax": 50,
+        "flag": "low",
+        "loinc": "4544-3",
+        "expect": {
+          "canonicalName": "Hematocrit"
+        }
+      },
+      {
+        "test": "MCV",
+        "value": 79.4,
+        "unit": "fL",
+        "refMin": 80,
+        "refMax": 100,
+        "flag": "low",
+        "loinc": "787-2",
+        "expect": {
+          "canonicalName": "MCV"
+        }
+      },
+      {
+        "test": "MCH",
+        "value": 26.2,
+        "unit": "pg",
+        "refMin": 27,
+        "refMax": 32,
+        "flag": "low",
+        "loinc": "785-6",
+        "expect": {
+          "canonicalName": "MCH"
+        }
+      },
+      {
+        "test": "MCHC",
+        "value": 33.1,
+        "unit": "g/dL",
+        "refMin": 32,
+        "refMax": 35,
+        "flag": "normal",
+        "loinc": "786-4",
+        "expect": {
+          "canonicalName": "MCHC"
+        }
+      },
+      {
+        "test": "RDW",
+        "value": 14.2,
+        "unit": "%",
+        "refMin": 11.5,
+        "refMax": 14.5,
+        "flag": "normal",
+        "loinc": "788-0",
+        "expect": {
+          "canonicalName": "RDW"
+        }
+      },
+      {
+        "test": "Fasting Glucose",
+        "value": 101,
+        "unit": "mg/dL",
+        "refMin": 70,
+        "refMax": 110,
+        "flag": "normal",
+        "loinc": "1558-6",
+        "expect": {
+          "value": 5.6054434,
+          "unit": "mmol/L",
+          "refMin": 3.8849608,
+          "refMax": 6.1049383
+        }
+      },
+      {
+        "test": "Total Cholesterol",
+        "value": 198,
+        "unit": "mg/dL",
+        "refMax": 200,
+        "flag": "normal",
+        "loinc": "2093-3",
+        "expect": {
+          "value": 5.1202483,
+          "unit": "mmol/L",
+          "refMax": 5.1719679
+        }
+      },
+      {
+        "test": "LDL Chol",
+        "value": 122,
+        "unit": "mg/dL",
+        "refMax": 130,
+        "flag": "normal",
+        "loinc": "2089-1",
+        "expect": {
+          "canonicalName": "LDL Cholesterol",
+          "value": 3.1549004,
+          "unit": "mmol/L",
+          "refMax": 3.3617792
+        }
+      },
+      {
+        "test": "HDL Chol",
+        "value": 52,
+        "unit": "mg/dL",
+        "refMin": 40,
+        "flag": "normal",
+        "loinc": "2085-9",
+        "expect": {
+          "canonicalName": "HDL Cholesterol",
+          "value": 1.3447117,
+          "unit": "mmol/L",
+          "refMin": 1.0343936
+        }
+      },
+      {
+        "test": "Triglycerides",
+        "value": 148,
+        "unit": "mg/dL",
+        "refMax": 150,
+        "flag": "normal",
+        "loinc": "2571-8",
+        "expect": {
+          "value": 1.6709947,
+          "unit": "mmol/L",
+          "refMax": 1.6935757
+        }
+      },
+      {
+        "test": "TSH",
+        "value": 2.9,
+        "unit": "uIU/mL",
+        "refMin": 0.4,
+        "refMax": 4,
+        "flag": "normal",
+        "loinc": "3016-3"
+      },
+      {
+        "test": "Free T4",
+        "value": 1.21,
+        "unit": "ng/dL",
+        "refMin": 0.8,
+        "refMax": 1.8,
+        "flag": "normal",
+        "loinc": "14920-3",
+        "expect": {
+          "canonicalName": "FT4"
+        }
+      },
+      {
+        "test": "Creatinine",
+        "value": 0.88,
+        "unit": "mg/dL",
+        "refMin": 0.6,
+        "refMax": 1.2,
+        "flag": "normal",
+        "loinc": "2160-0",
+        "expect": {
+          "value": 77.792,
+          "unit": "µmol/L",
+          "refMin": 53.04,
+          "refMax": 106.08
+        }
+      },
+      {
+        "test": "Urea",
+        "value": 31,
+        "unit": "mg/dL",
+        "refMin": 15,
+        "refMax": 40,
+        "flag": "normal",
+        "loinc": "3091-6",
+        "expect": {
+          "canonicalName": "Urea"
+        }
+      },
+      {
+        "test": "Vitamin D 25-OH",
+        "value": 18.5,
+        "unit": "ng/mL",
+        "refMin": 20,
+        "refMax": 50,
+        "flag": "low",
+        "loinc": "62292-8",
+        "expect": {
+          "value": 46.176,
+          "unit": "nmol/L",
+          "refMin": 49.92,
+          "refMax": 124.8
+        }
+      }
+    ],
+    "gold-glucose-thyroid-01.txt": [
+      {
+        "test": "Fasting Glucose",
+        "value": 138,
+        "unit": "mg/dL",
+        "refMin": 70,
+        "refMax": 110,
+        "flag": "high",
+        "loinc": "1558-6",
+        "expect": {
+          "value": 7.6589226,
+          "unit": "mmol/L",
+          "refMin": 3.8849608,
+          "refMax": 6.1049383
+        }
+      },
+      {
+        "test": "HbA1c",
+        "value": 8.6,
+        "unit": "%",
+        "refMin": 4,
+        "refMax": 5.6,
+        "flag": "high",
+        "loinc": "4548-4"
+      },
+      {
+        "test": "TSH",
+        "value": 3.5,
+        "unit": "uIU/mL",
+        "refMin": 0.4,
+        "refMax": 4,
+        "flag": "normal",
+        "loinc": "3016-3"
+      },
+      {
+        "test": "Free T4",
+        "value": 1.05,
+        "unit": "ng/dL",
+        "refMin": 0.8,
+        "refMax": 1.8,
+        "flag": "normal",
+        "loinc": "14920-3",
+        "expect": {
+          "canonicalName": "FT4"
+        }
+      }
+    ],
+    "gold-renal-01.txt": [
+      {
+        "test": "Creatinine",
+        "value": 1.32,
+        "unit": "mg/dL",
+        "refMin": 0.6,
+        "refMax": 1.2,
+        "flag": "high",
+        "loinc": "2160-0",
+        "expect": {
+          "value": 116.688,
+          "unit": "µmol/L",
+          "refMin": 53.04,
+          "refMax": 106.08
+        }
+      },
+      {
+        "test": "Urea",
+        "value": 42,
+        "unit": "mg/dL",
+        "refMin": 15,
+        "refMax": 40,
+        "flag": "high",
+        "loinc": "3091-6",
+        "expect": {
+          "canonicalName": "Urea"
+        }
+      },
+      {
+        "test": "Sodium",
+        "value": 142,
+        "unit": "mmol/L",
+        "refMin": 136,
+        "refMax": 145,
+        "flag": "normal",
+        "loinc": "2951-2",
+        "expect": {
+          "canonicalName": "Sodium"
+        }
+      },
+      {
+        "test": "Potassium",
+        "value": 4.7,
+        "unit": "mmol/L",
+        "refMin": 3.5,
+        "refMax": 5.1,
+        "flag": "normal",
+        "loinc": "2823-3",
+        "expect": {
+          "canonicalName": "Potassium"
+        }
+      }
+    ],
+    "gold-hindi-en-cbc-01.txt": [
+      {
+        "test": "Hb",
+        "value": 11,
+        "unit": "g/dL",
+        "refMin": 13,
+        "refMax": 17,
+        "flag": "low",
+        "loinc": "718-7"
+      },
+      {
+        "test": "Platelets",
+        "value": 160,
+        "unit": "10^3/uL",
+        "refMin": 150,
+        "refMax": 450,
+        "flag": "normal",
+        "loinc": "777-3"
+      },
+      {
+        "test": "WBC",
+        "value": 8.5,
+        "unit": "10^3/uL",
+        "refMin": 4,
+        "refMax": 11,
+        "flag": "normal",
+        "loinc": "6690-2"
+      },
+      {
+        "test": "Hct",
+        "value": 33,
+        "unit": "%",
+        "refMin": 38,
+        "refMax": 50,
+        "flag": "low",
+        "loinc": "4544-3",
+        "expect": {
+          "canonicalName": "Hematocrit"
+        }
+      },
+      {
+        "test": "MCV",
+        "value": 74,
+        "unit": "fL",
+        "refMin": 80,
+        "refMax": 100,
+        "flag": "low",
+        "loinc": "787-2",
+        "expect": {
+          "canonicalName": "MCV"
+        }
+      },
+      {
+        "test": "Glucose",
+        "value": 112,
+        "unit": "mg/dL",
+        "refMin": 70,
+        "refMax": 110,
+        "flag": "high",
+        "loinc": "2345-7",
+        "expect": {
+          "value": 6.2159372,
+          "unit": "mmol/L",
+          "refMin": 3.8849608,
+          "refMax": 6.1049383
+        }
+      }
+    ],
+    "gold-iron-studies-01.txt": [
+      {
+        "test": "Serum Ferritin",
+        "value": 18,
+        "unit": "ng/mL",
+        "flag": "unknown",
+        "flagReason": "No interval printed on this printout, so the flag stays unknown.",
+        "loinc": "2276-4",
+        "expect": {
+          "canonicalName": "Ferritin"
+        }
+      },
+      {
+        "test": "TIBC",
+        "value": 410,
+        "unit": "ug/dL",
+        "refMin": 250,
+        "refMax": 450,
+        "flag": "normal",
+        "loinc": "2500-7",
+        "flagReason": "The printout says LOW but prints 250-450; the printed interval wins over the printed flag."
+      },
+      {
+        "test": "Transferrin Saturation",
+        "value": 15,
+        "unit": "%",
+        "refMin": 20,
+        "refMax": 50,
+        "flag": "low",
+        "localCode": true
+      },
+      {
+        "test": "Hb",
+        "value": 10.4,
+        "unit": "g/dL",
+        "refMin": 13,
+        "refMax": 17,
+        "flag": "low",
+        "loinc": "718-7"
+      },
+      {
+        "test": "RBC",
+        "value": 4.1,
+        "unit": "mill/cumm",
+        "refMin": 4.5,
+        "refMax": 5.5,
+        "flag": "low",
+        "loinc": "789-8",
+        "expect": {
+          "canonicalName": "RBC"
+        }
+      },
+      {
+        "test": "WBC",
+        "value": 6.2,
+        "unit": "10^3/uL",
+        "refMin": 4,
+        "refMax": 11,
+        "flag": "normal",
+        "loinc": "6690-2"
+      },
+      {
+        "test": "Platelets",
+        "value": 302,
+        "unit": "10^3/uL",
+        "refMin": 150,
+        "refMax": 450,
+        "flag": "normal",
+        "loinc": "777-3"
+      },
+      {
+        "test": "TSH",
+        "value": 5.9,
+        "unit": "uIU/mL",
+        "refMin": 0.4,
+        "refMax": 4,
+        "flag": "high",
+        "loinc": "3016-3"
+      },
+      {
+        "test": "Free T4",
+        "value": 1.02,
+        "unit": "ng/dL",
+        "refMin": 0.8,
+        "refMax": 1.8,
+        "flag": "normal",
+        "loinc": "14920-3",
+        "expect": {
+          "canonicalName": "FT4"
+        }
+      }
+    ],
+    "gold-lipid-hscrp-01.txt": [
+      {
+        "test": "Total Cholesterol",
+        "value": 238,
+        "unit": "mg/dL",
+        "refMin": 125,
+        "refMax": 200,
+        "flag": "high",
+        "loinc": "2093-3",
+        "expect": {
+          "value": 6.1546418,
+          "unit": "mmol/L",
+          "refMin": 3.23248,
+          "refMax": 5.1719679
+        }
+      },
+      {
+        "test": "Triglycerides",
+        "value": 210,
+        "unit": "mg/dL",
+        "refMin": 50,
+        "refMax": 150,
+        "flag": "high",
+        "loinc": "2571-8",
+        "expect": {
+          "value": 2.371006,
+          "unit": "mmol/L",
+          "refMin": 0.56452523,
+          "refMax": 1.6935757
+        }
+      },
+      {
+        "test": "HDL Chol",
+        "value": 34,
+        "unit": "mg/dL",
+        "refMin": 40,
+        "refMax": 60,
+        "flag": "low",
+        "loinc": "2085-9",
+        "expect": {
+          "canonicalName": "HDL Cholesterol",
+          "value": 0.87923455,
+          "unit": "mmol/L",
+          "refMin": 1.0343936,
+          "refMax": 1.5515904
+        }
+      },
+      {
+        "test": "LDL Chol",
+        "value": 171,
+        "unit": "mg/dL",
+        "refMin": 50,
+        "refMax": 130,
+        "flag": "high",
+        "loinc": "2089-1",
+        "expect": {
+          "canonicalName": "LDL Cholesterol",
+          "value": 4.4220326,
+          "unit": "mmol/L",
+          "refMax": 3.3617792,
+          "refMin": 1.292992
+        }
+      },
+      {
+        "test": "VLDL Chol",
+        "value": 42,
+        "unit": "mg/dL",
+        "refMin": 10,
+        "refMax": 30,
+        "flag": "high",
+        "loinc": "2091-7",
+        "expect": {
+          "canonicalName": "VLDL Cholesterol"
+        }
+      },
+      {
+        "test": "hs-CRP",
+        "value": 7.4,
+        "unit": "mg/L",
+        "refMin": 0,
+        "refMax": 3,
+        "flag": "high",
+        "loinc": "30522-7",
+        "expect": {
+          "canonicalName": "hs-CRP"
+        }
+      },
+      {
+        "test": "ESR",
+        "value": 28,
+        "unit": "mm/hr",
+        "refMin": 0,
+        "refMax": 20,
+        "flag": "high",
+        "loinc": "4537-7"
+      }
+    ],
+    "gold-glycemic-platelets-01.txt": [
+      {
+        "test": "Fasting Glucose",
+        "value": 168,
+        "unit": "mg/dL",
+        "refMin": 70,
+        "refMax": 110,
+        "flag": "high",
+        "loinc": "1558-6",
+        "expect": {
+          "value": 9.3239058,
+          "unit": "mmol/L",
+          "refMin": 3.8849608,
+          "refMax": 6.1049383
+        }
+      },
+      {
+        "test": "HbA1c",
+        "value": 9.4,
+        "unit": "%",
+        "refMin": 4,
+        "refMax": 5.6,
+        "flag": "high",
+        "loinc": "4548-4"
+      },
+      {
+        "test": "Fasting Insulin",
+        "value": 22,
+        "unit": "uIU/mL",
+        "flag": "unknown",
+        "localCode": true,
+        "flagReason": "Printed HIGH with no interval; a flag without an interval is never trusted."
+      },
+      {
+        "test": "Platelets",
+        "value": 96,
+        "unit": "10^3/uL",
+        "refMin": 150,
+        "refMax": 450,
+        "flag": "low",
+        "loinc": "777-3"
+      },
+      {
+        "test": "WBC",
+        "value": 12.8,
+        "unit": "10^3/uL",
+        "refMin": 4,
+        "refMax": 11,
+        "flag": "high",
+        "loinc": "6690-2"
+      },
+      {
+        "test": "Vitamin D 25-OH",
+        "value": 9.8,
+        "unit": "ng/mL",
+        "refMin": 20,
+        "refMax": 50,
+        "flag": "low",
+        "loinc": "62292-8",
+        "expect": {
+          "value": 24.4608,
+          "unit": "nmol/L",
+          "refMin": 49.92,
+          "refMax": 124.8
+        }
+      }
+    ]
+  }
+}

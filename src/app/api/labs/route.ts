@@ -41,6 +41,11 @@ export async function GET(request: NextRequest) {
       sourceLab: lab.sourceLab ?? null,
       sourceCountry: lab.sourceCountry ?? null,
       loinc: lab.loinc ?? null,
+      // P4: a code without its review state invites a reader to assume it was
+      // verified, so the state and the local-code provenance travel with it.
+      loincReview: lab.loincReview ?? null,
+      localCode: lab.localCode ?? null,
+      codingProvenance: lab.codingProvenance ?? null,
       original: lab.original,
       referenceRangeSource: lab.referenceRangeSource,
       normalization: lab.normalization,

@@ -2,7 +2,8 @@ import { auth } from "@clerk/nextjs/server";
 import { getLLM } from "@/lib/llm";
 import {
   applyDeterministicSafetyRules,
-  hasEmergencySignal,
+  deterministicEmergencyResponse,
+  EMERGENCY_NUMBER_INDIA,
   TRIAGE_RULESET_VERSION,
   triageInputSchema,
   triageResultSchema,
@@ -39,11 +40,25 @@ export async function POST(request: Request) {
 
   const prompt = `You are a conservative health triage assistant, not a doctor. Never diagnose or say the user has a disease.
 Return JSON only with: urgency (low|medium|high), timeframe, specialist, redFlags (string[]), selfCare (string[]), disclaimer.
-Escalate possible emergencies. Do not use reassuring language to minimize red flags.
+Escalate possible emergencies. Never use reassuring language: do not say "nothing to worry about", "you're fine", "this is common", "no action needed", or "don't worry" anywhere, including in selfCare. A patient cannot tell the difference between "your symptoms are fine" and "this app has assessed you", so the wording must never imply a clinical judgement you are not permitted to make.
+Never name a condition, disease, or possible cause of the symptoms.
 Symptoms: ${JSON.stringify(input.data.symptoms)}
 Age: ${input.data.age ?? "not provided"}; sex: ${input.data.sex ?? "not provided"}
 Abnormal lab labels: ${JSON.stringify(input.data.abnormalLabs)}
 The disclaimer must state that this is information only, not medical advice or diagnosis.`;
+
+  // Escalation is decided by the input, not by the model. When a red flag is
+  // present the answer is already known, so the model is not called at all:
+  // that keeps the most time-critical path in the product free of network
+  // latency and of any chance the model changes the urgency downward.
+  const emergency = deterministicEmergencyResponse(input.data);
+  if (emergency) {
+    return Response.json({
+      ...emergency,
+      rulesetVersion: TRIAGE_RULESET_VERSION,
+      source: "deterministic-red-flag",
+    });
+  }
 
   try {
     const result = await getLLM("triage").invoke(prompt);
@@ -51,31 +66,10 @@ The disclaimer must state that this is information only, not medical advice or d
     return Response.json(applyDeterministicSafetyRules(input.data, parsed));
   } catch (error) {
     console.error("Triage generation failed", error);
-    if (hasEmergencySignal(input.data)) {
-      return Response.json(
-        {
-          status: "degraded",
-          rulesetVersion: TRIAGE_RULESET_VERSION,
-          urgency: "high",
-          timeframe: "Seek emergency care now",
-          specialist: "Emergency care",
-          redFlags: [
-            "Call your local emergency number now if symptoms are current, severe, worsening, or accompanied by sweating, fainting, confusion, or blue lips.",
-          ],
-          selfCare: [
-            "Do not drive yourself if symptoms are severe. Follow instructions from local emergency services.",
-          ],
-          disclaimer:
-            "The care-direction service is unavailable. This emergency warning is a conservative safety rule, not medical advice or a diagnosis.",
-        },
-        { status: 503 },
-      );
-    }
     return Response.json(
       {
         status: "unavailable",
-        error:
-          "Care direction is temporarily unavailable. If symptoms are severe, sudden, or worsening, contact local emergency services.",
+        error: `Care direction is temporarily unavailable. If symptoms are severe, sudden, or worsening, contact ${EMERGENCY_NUMBER_INDIA} or your local emergency number now.`,
         disclaimer: "No clinical assessment was generated.",
       },
       { status: 503 },
