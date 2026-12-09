@@ -79,7 +79,10 @@ Tick only after gates green. Each commit ships its own files.
   - intended use, contraindicated uses, N1-N4/N11 map, surfaces, eval gates,
     red-team result, residual limits, DRAFT regulatory note + HA-008
   - Product/Clinical Verifier: PASS-WITH-MINORS, five findings applied
-- NEXT :: P5.1 PHI redaction library
+- P5 T5.1 CHECK :: PHI redaction library :: e4295f3
+  - allowlist / PHI keys / HMAC ids / Indian PII regexes / names, depth + cycles
+  - 200-run fast-check property: no planted PHI survives
+- NEXT :: P5.2 structured logging (pino + request ids + no console)
 - NEXT :: P1 T1.4 grow golden set toward 30 reports + OCR/LLM stages in runner
 - NEXT :: P2 identity sweep + tenant filter audit (repository layer)
 - NEXT :: P3 AI gateway + queue + Groq removal from PHI paths
