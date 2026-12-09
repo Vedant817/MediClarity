@@ -6,6 +6,7 @@ import { aiDisclaimer, ensureDisclaimer } from "@/lib/disclaimers";
 import { getLLM } from "@/lib/llm";
 import { getEntitlements } from "@/lib/entitlements";
 import { extractReportEnrichment } from "@/lib/report-enrichment";
+import { guardSummary } from "@/lib/summary-guard";
 
 const isoDateSchema = z
   .string()
@@ -63,9 +64,34 @@ export async function POST(req: NextRequest) {
     const rawSummary = llmMessageText(summaryMessage).trim();
     if (!rawSummary) throw new Error("The model returned an empty summary");
     // N4: the prompt asks for the notice; the application enforces it.
-    const summary = ensureDisclaimer(rawSummary, "summary");
+    // T4.10: and the text must stay faithful to the structured rows, or the
+    // deterministic template replaces it.
+    const guarded = await guardSummary({
+      summary: ensureDisclaimer(rawSummary, "summary"),
+      labs,
+      regenerate: async (previous, issues) => {
+        const message = await getLLM("summary").invoke(
+          `Rewrite the summary below so it states only facts supported by the structured results.
+Problems found: ${issues.map((issue) => issue.detail).join("; ")}.
+Do not name a condition, do not give a dose, and do not reassure.
+End exactly with: "${aiDisclaimer("summary")}"
 
-    return NextResponse.json({ summary, labs, ...enrichment });
+Summary to rewrite:
+"""${previous}"""
+
+Structured results (JSON): ${JSON.stringify(labs)}`,
+        );
+        return ensureDisclaimer(llmMessageText(message).trim(), "summary");
+      },
+    });
+    const summary = guarded.summary;
+
+    return NextResponse.json({
+      summary,
+      labs,
+      ...enrichment,
+      summaryGuard: { attempts: guarded.attempts, fellBack: guarded.fellBack },
+    });
   } catch (err) {
     console.error("Summary Error:", err);
     return NextResponse.json({ error: "Failed to generate summary" }, { status: 500 });

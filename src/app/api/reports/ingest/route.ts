@@ -12,6 +12,7 @@ import {
   type ReportQuotaReservation,
 } from "@/lib/report-quota";
 import { summarizeReport } from "@/lib/report-summary";
+import { guardSummary } from "@/lib/summary-guard";
 import {
   MAX_UPLOAD_BODY_BYTES,
   safeUploadFileName,
@@ -169,10 +170,21 @@ export async function POST(request: Request) {
     const reportDate = metadata.data.reportDate
       ? new Date(`${metadata.data.reportDate}T00:00:00.000Z`)
       : undefined;
+    // T4.10: check the summary against the structured rows before it is stored.
+    // There is no second model call here (the summary already cost one), so an
+    // unfaithful text is replaced by the deterministic template.
+    const normalizedLabs = normalizeLabs(extractedLabs, reportDate ?? new Date());
+    const guarded = await guardSummary({ summary, labs: normalizedLabs });
+    if (guarded.fellBack) {
+      console.warn(
+        "Summary guard replaced an unfaithful summary",
+        guarded.issues.map((issue) => issue.kind),
+      );
+    }
     const report = await Report.create({
       userId,
       fileUrl: upload.secure_url,
-      summary,
+      summary: guarded.summary,
       ocr: fullText.slice(0, 500_000),
       labResults: [],
       sourceLab: metadata.data.sourceLab,
@@ -181,7 +193,6 @@ export async function POST(request: Request) {
     });
     reportId = String(report._id);
 
-    const normalizedLabs = normalizeLabs(extractedLabs, reportDate ?? report.createdAt);
     const savedLabs = normalizedLabs.length
       ? await LabResult.insertMany(
           normalizedLabs.map((lab) => ({ ...lab, userId, reportId: report._id })),
