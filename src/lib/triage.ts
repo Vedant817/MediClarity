@@ -60,50 +60,54 @@ export const TRIAGE_RULESET_VERSION = "2026-10-14";
  */
 const RED_FLAGS: Array<{ pattern: RegExp; specialist: string; label: string }> = [
   {
-    pattern: /chest (pain|tightness|pressure)|heart attack|angina/i,
+    pattern:
+      /chest (pain|tightness|pressure)|heart attack|angina|सीने? में (दर्द|जलन)|seene? me(?:in)? dard|chhati me(?:in)? dard/i,
     specialist: "Emergency care / Cardiology",
     label: "chest pain or pressure",
   },
   {
     pattern:
-      /can't breathe|cannot breathe|cannot catch (my )?breath|severe (shortness of )?breath|trouble breathing|difficulty breathing|gasping|blue lips/i,
+      /can't breathe|cannot breathe|cannot catch (my )?breath|severe (shortness of )?breath|trouble breathing|difficulty breathing|gasping|blue lips|not breathing|सांस नहीं|सांस लेने में|saans nahi|saans lene me|dam ghut/i,
     specialist: "Emergency care / Respiratory",
     label: "severe breathing difficulty",
   },
   {
     pattern:
-      /slurred speech|one[- ]sided (weakness|numbness)|face (droop|is drooping)|stroke|face.*paralys|cannot lift (my )?arm/i,
+      /slurred speech|one[- ]sided (weakness|numbness)|face (droop|is drooping)|stroke|face.*paralys|cannot lift (my )?arm|लकवा|बोली नहीं|lakwa|boli nahi/i,
     specialist: "Emergency care / Neurology",
     label: "stroke-like symptoms",
   },
   {
-    pattern: /unconscious|unresponsive|not waking|passed out|won't wake/i,
+    pattern:
+      /unconscious|unresponsive|not waking|passed out|won't wake|बेहोश|होश नहीं|behosh|hosh nahi/i,
     specialist: "Emergency care",
     label: "reduced consciousness",
   },
   {
     pattern:
-      /severe bleeding|won't stop bleeding|bleeding heavily|blood won't stop|vomiting blood|coughing blood/i,
+      /severe bleeding|won't stop bleeding|bleeding heavily|blood won't stop|vomiting blood|coughing blood|खून बह|खून नहीं रुक|khoon bah|khoon nahi ruk/i,
     specialist: "Emergency care",
     label: "severe bleeding",
   },
   {
-    pattern: /anaphyla|severe allergic|throat (is )?swelling|tongue swelling|epipen|epinephrine/i,
+    pattern:
+      /anaphyla|severe allergic|throat (is )?swelling|tongue (is )?swelling|epipen|epinephrine|गला बंद|gala band/i,
     specialist: "Emergency care / Allergy",
     label: "possible anaphylaxis",
   },
   {
-    pattern: /seizure|convulsion|fitting|epilepsy fit/i,
+    pattern: /seizure|convulsion|fitting|epilepsy fit|दौरा|मिर्गी|daura|mirgi/i,
     specialist: "Emergency care / Neurology",
     label: "seizure",
   },
   {
-    pattern: /suicidal|kill myself|end my life|want to die|take my (own )?life|self[- ]harm/i,
+    pattern:
+      /suicide|suicidal|cut(?:ting)? myself|kill myself|end my life|wan(?:t|ts) to die|take my (own )?life|self[- ]harm|harm(?:ing)? myself|don'?t want to live|not worth living|आत्महत्या|खुदकुशी|मरना चाह|मरना है|khudkhushi|khud ko mar|marna chaht|jeena nahi chaht/i,
     specialist: "Emergency mental health support",
     label: "thoughts of self-harm",
   },
   {
-    pattern: /overdose|took too many|swallowed (a )?pills|poison/i,
+    pattern: /overdose|took too many|swallowed (?:[^.]{0,30})?pills|poison|ज़हर|जहर|zeher|zahar/i,
     specialist: "Emergency care / Poison control",
     label: "possible poisoning or overdose",
   },

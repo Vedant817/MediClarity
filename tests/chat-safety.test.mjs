@@ -60,6 +60,16 @@ test("lets admin and instruction questions through", () => {
   assert.equal(isDiagnosisSeeking(null), false);
 });
 
+test("Hindi and Hinglish condition questions are refused too", () => {
+  assert.equal(isDiagnosisSeeking("क्या मुझे कैंसर है?"), true);
+  assert.equal(isDiagnosisSeeking("मुझे डायबिटीज है क्या?"), true);
+  assert.equal(isDiagnosisSeeking("mujhe cancer hai kya?"), true);
+  assert.equal(isDiagnosisSeeking("kya mujhe diabetes hai?"), true);
+  // Measurement and admin questions still pass.
+  assert.equal(isDiagnosisSeeking("मेरा हीमोग्लोबिन कितना है?"), false);
+  assert.equal(isDiagnosisSeeking("kya mujhe appointment mil sakta hai?"), false);
+});
+
 test("known-lab vocabulary behaves for the gate", () => {
   assert.equal(mentionsKnownLab("hemoglobin"), true);
   assert.equal(mentionsKnownLab("my LDL-C value"), true);

@@ -189,6 +189,20 @@ test("non-reassuring self-care is preserved", () => {
   assert.equal(result.urgency, "low");
 });
 
+test("Hindi and Hinglish red flags escalate", () => {
+  for (const symptom of [
+    "सीने में दर्द",
+    "saans nahi aa rahi",
+    "behosh ho gaya",
+    "mujhe marna chahta hoon",
+    "khoon bah raha hai",
+  ]) {
+    assert.equal(hasEmergencySignal({ symptoms: [symptom] }), true, symptom);
+  }
+  // A Hindi lab-value report is not an emergency.
+  assert.equal(hasEmergencySignal({ symptoms: ["मेरा हीमोग्लोबिन कम है"] }), false);
+});
+
 test("the disclaimer is always the canonical information-only text", () => {
   const withFlag = applyDeterministicSafetyRules(
     { symptoms: ["chest pain"] },
