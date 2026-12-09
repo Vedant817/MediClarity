@@ -55,7 +55,15 @@ Tick only after gates green. Each commit ships its own files.
     `canonicalValue`; the labs API and FHIR carry the UCUM code
   - display is printed-first with an SI toggle (reports, share, dashboard,
     profile, trends); `src/lib/lab-display.ts` holds the tested policy
-- NEXT :: P4 T4.5 range provenance and multi-band flag semantics
+- P4 T4.5 CHECK :: range provenance and band flags :: 3ff616b
+  - `src/lib/range-parse.ts` parses interval / one-sided / multi-band /
+    qualitative cells and keeps `refText` verbatim; ambiguous -> empty
+  - a band is selected only from a printed age/sex, else the flag stays
+    unknown and every band is kept
+  - the document's own flag is provenance; a discrepancy is shown on the
+    report and share surfaces
+  - 56 parser cases + band-selection + display tests
+- NEXT :: P4 T4.8 disclaimer system (shared component + surface coverage test)
 - NEXT :: P1 T1.4 grow golden set toward 30 reports + OCR/LLM stages in runner
 - NEXT :: P2 identity sweep + tenant filter audit (repository layer)
 - NEXT :: P3 AI gateway + queue + Groq removal from PHI paths
