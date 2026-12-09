@@ -45,8 +45,17 @@ Tick only after gates green. Each commit ships its own files.
   - FHIR emits a `loinc-mapping` extension (version + method) beside every
     LOINC, and codes uncoded rows in the MediClarity local-analyte system
     with the printed name as `code.text`
-- NEXT :: P4 T4.4 sourced unit conversions (conversions[] is empty in v1; the
-  Mayo FT4 bound waits on ng/dL support)
+- P4 T4.4 CHECK :: UCUM conversions and display policy :: b17a9e2, f02c377,
+  f2a59e7, 838c2e5, 2731684
+  - `src/lib/ucum.ts` maps printed Indian spellings to validated UCUM and
+    delegates conversion to @lhncbc/ucum-lhc; unknown units fail closed
+  - 36 curated rows carry 40 sourced conversions; the loader rejects one that
+    does not target the row's own unit
+  - `normalizeLab` converts through the table and stores `ucumUnit` +
+    `canonicalValue`; the labs API and FHIR carry the UCUM code
+  - display is printed-first with an SI toggle (reports, share, dashboard,
+    profile, trends); `src/lib/lab-display.ts` holds the tested policy
+  - remaining: the anatomy tooltips still print the stored unit
 - NEXT :: P4 T4.5 range provenance and multi-band flag semantics
 - NEXT :: P1 T1.4 grow golden set toward 30 reports + OCR/LLM stages in runner
 - NEXT :: P2 identity sweep + tenant filter audit (repository layer)
