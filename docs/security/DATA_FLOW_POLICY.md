@@ -35,7 +35,7 @@ Scope: states which processor may receive which data class _now_, versus the tar
 
 ## Non-compliance in current state (acceptance tracked in `_findings_`)
 
-- `CURATED_LOINC` allowlist does not exist — N3 fail-closed _behaviour_ is honoured (no `loinc` field on the zod schema, writes always via `normalizeLabs`), but there is no allowlist and no schema-level guard. P4.
+- LOINC allowlist now exists: T4.2 (da2c0d9) retired `CURATED_LOINC` and wired the curated table (`src/data/analytes.v1.json` via `src/lib/loinc.ts`) as the single code source; N3 fail-closed _behaviour_ is unchanged (no `loinc` field on the extraction zod schema, writes always via `normalizeLab`) and FHIR re-checks every emitted code against the table (`isCuratedCodeFor`).
 - 8 routes lack `try/catch` → unhandled rejections become 500s. P2/P9.
 - No `AiDisclaimer` constant component → hand-copied strings, P10/P11.
 

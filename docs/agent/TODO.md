@@ -20,12 +20,18 @@ Tick only after gates green. Each commit ships its own files.
 - P4 CHECK :: share page ships no _id, no file URL, no ObjectId array (5bb1832)
 - P4 CHECK :: information-only notice on dashboard home + profile (2dc9afc)
 - P4 CHECK :: one EMERGENCY_NUMBER_INDIA literal (2672f84)
-- P4 T4.1 CHECK :: curated analyte table, 73 analytes with reviewed
+- P4 T4.1 CHECK :: curated analyte table, 74 analytes with reviewed
   `src/data/analytes.v1.json` + zod loader `src/lib/analyte-table.ts`; 73/73
-  LOINC double-checked (two independent NLM passes), 18 rows carry cited adult
-  critical bounds, name lookup fail-closed; ADR-0009 :: 4011319..8c13029
-- NEXT :: P4 T4.2 fail-closed mapping engine on the table (precedence rules,
-  unmapped rows -> MC-LOCAL provenance); first consumer of findAnalyteByName
+  LOINC double-checked (two independent NLM passes; bicarbonate awaits the
+  next pass, ADR-0010), 19 rows carry cited adult critical bounds, name lookup
+  fail-closed; loader hardening + self-validating generator :: 1243963,
+  4011319..8c13029; ADR-0009
+- P4 T4.2 CHECK :: fail-closed mapping engine on the table — alias-first with
+  ordered context overrides, bounded transform closure (24 candidates),
+  unmapped rows -> MC-UNMAPPED-<fnv1a32> + provenance :: dd5b745 (10 mapper
+  tests), da2c0d9 (wired into normalizeLab/coding/FHIR/eval; `CURATED_LOINC`
+  retired; the eval dataset's 13 tracked gaps closed), b8f2483 (replay-from-
+  `original` re-normalization migration, dry-run default; ADR-0010)
 - NEXT :: P4 T4.4 sourced unit conversions (conversions[] is empty in v1; the
   Mayo FT4 bound waits on ng/dL support)
 - NEXT :: P4 T4.6 table-driven critical values (classifier consumes the cited
@@ -88,10 +94,10 @@ Accepted risks, recorded deliberately:
   one-edit tolerance was judged more dangerous than the gap it closes.
 - PT seconds on an INR row stays an advisory, not a critical claim: 20 s of
   prothrombin time is not an INR of 20.
-- The classifier's rule table still holds 7 analytes: the curated 73-analyte
-  table with citations landed (T4.1, ADR-0009), but the classifier is wired to
-  it by T4.6, queued above. The reviews' dangerous gaps (WBC/TLC, lactate,
-  calcium, pH, troponin) close there.
+- The classifier's rule table still holds 7 analytes: the curated 74-analyte
+  table with citations landed (T4.1/T4.2, ADR-0009/0010), but the classifier is
+  wired to it by T4.6, queued above. The reviews' dangerous gaps (WBC/TLC,
+  lactate, calcium, pH, troponin) close there.
 - The curated table states adult bounds only; creatinine, total bilirubin,
   troponin I, free T4 and PT seconds carry no cited adult bound yet and stay
   null by design (each row records why).
@@ -102,5 +108,8 @@ Still open:
 - share page free-text `relatedTo` is not sanitised
 - banner alert semantics (m6): the SSR-rendered banner is not announced
 - share banner placement (m9)
-- legacy lab rows are never re-normalized (n2)
+- legacy lab rows: re-normalization tooling landed (T4.2, ADR-0010; dry-run
+  default, refuses production); no stored environment has been re-normalized
+  yet — the dev Atlas run needs `--allow-non-local`, production needs a
+  human-arranged window (n2 closed as tooling)
 - WhatsApp share text has no disclaimer (P10, n1)
