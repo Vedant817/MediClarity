@@ -215,6 +215,13 @@ export function validateAnalyteTable(table: AnalyteTable): void {
           `${analyte.localCode}: a conversion from ${conversion.from} to itself`,
         );
       }
+      // A conversion exists to bring a printed unit into the row's own UCUM
+      // unit; anything else would quietly store a value under the wrong unit.
+      if (conversion.to !== analyte.ucumUnit) {
+        throw new AnalyteTableError(
+          `${analyte.localCode}: conversion to ${conversion.to}, not the row's ${analyte.ucumUnit}`,
+        );
+      }
     }
     if (
       analyte.criticalLow !== null &&

@@ -7,7 +7,7 @@
     "firstPass": "NLM Clinical Table Search Service lookup, 2026-10-15 (scripts/agent/loinc-lookup.mjs)",
     "secondPass": "Independent blind re-derivation of the 73 codes present on 2026-10-15: the second pass was given only analyte labels and specimen/method notes and looked each code up itself. Outcome: all 73 found active; agreement on 71. Magnesium was corrected to the mass/volume concept to match the unit its bounds are stated in. Free T4 and free T3 stay on [Moles/volume] because the table reports pmol/L; the [Mass/volume] alternatives (3024-7, 3051-0) are recorded in the rows' notes. Bicarbonate (MC-HCO3) was added after that pass and so far carries first-pass fragment verification only; it is queued for the next blind pass (docs/agent/TODO.md).",
     "boundsPolicy": "Bounds are stored in criticalUnit, the unit the cited list used. Where lists disagree the conservative end is chosen and criticalBasis names each value. Urgent and significant call-back tiers are included alongside critical-tier values; each basis names the tier its source uses. A value is compared inclusively at the bound (<= low or >= high escalates), so a value exactly at a cited limit still escalates.",
-    "conversions": "conversions[] is empty: sourced unit factors are T4.4's deliverable"
+    "conversions": "Populated for the analytes whose printed Indian units differ from the row's UCUM unit; every factor names its derivation (molar mass with IUPAC atomic weights, or a definitional UCUM relation). Mass-to-molar factors live here, never in code."
   },
   "sources": {
     "MAYO": {
@@ -75,7 +75,14 @@
       "loincLongName": "Albumin [Mass/volume] in Serum or Plasma",
       "loincComponent": "Albumin",
       "loincProperty": "MCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "g/l",
+          "to": "g/dL",
+          "factor": 0.1,
+          "source": "1 g/L equals 0.1 g/dL (UCUM prefix)"
+        }
+      ],
       "criticalUnit": "g/dL",
       "criticalLow": null,
       "criticalHigh": null,
@@ -127,7 +134,14 @@
       "loincLongName": "Alkaline phosphatase [Enzymatic activity/volume] in Serum or Plasma",
       "loincComponent": "Alkaline phosphatase",
       "loincProperty": "CCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "iu/l",
+          "to": "U/L",
+          "factor": 1,
+          "source": "1 IU is 1 U by definition"
+        }
+      ],
       "criticalUnit": "U/L",
       "criticalLow": null,
       "criticalHigh": null,
@@ -150,7 +164,14 @@
       "loincLongName": "Alanine aminotransferase [Enzymatic activity/volume] in Serum or Plasma",
       "loincComponent": "Alanine aminotransferase",
       "loincProperty": "CCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "iu/l",
+          "to": "U/L",
+          "factor": 1,
+          "source": "1 IU is 1 U by definition"
+        }
+      ],
       "criticalUnit": "U/L",
       "criticalLow": null,
       "criticalHigh": 1000,
@@ -202,7 +223,14 @@
       "loincLongName": "Aspartate aminotransferase [Enzymatic activity/volume] in Serum or Plasma",
       "loincComponent": "Aspartate aminotransferase",
       "loincProperty": "CCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "iu/l",
+          "to": "U/L",
+          "factor": 1,
+          "source": "1 IU is 1 U by definition"
+        }
+      ],
       "criticalUnit": "U/L",
       "criticalLow": null,
       "criticalHigh": 1000,
@@ -225,7 +253,14 @@
       "loincLongName": "Cobalamin (Vitamin B12) [Mass/volume] in Serum or Plasma",
       "loincComponent": "Cobalamins",
       "loincProperty": "MCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "pmol/l",
+          "to": "pg/mL",
+          "factor": 1.355,
+          "source": "molar mass 1355.37 g/mol (cyanocobalamin C63H88CoN14O14P; IUPAC atomic weights)"
+        }
+      ],
       "criticalUnit": "pg/mL",
       "criticalLow": null,
       "criticalHigh": null,
@@ -322,7 +357,14 @@
       "loincLongName": "Bilirubin.total [Mass/volume] in Serum or Plasma",
       "loincComponent": "Bilirubin",
       "loincProperty": "MCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "umol/l",
+          "to": "mg/dL",
+          "factor": 0.05847953216374269,
+          "source": "molar mass 584.66 g/mol (bilirubin C33H36N4O6; IUPAC atomic weights)"
+        }
+      ],
       "criticalUnit": "mg/dL",
       "criticalLow": null,
       "criticalHigh": null,
@@ -345,7 +387,14 @@
       "loincLongName": "Urea nitrogen [Mass/volume] in Serum or Plasma",
       "loincComponent": "Urea nitrogen",
       "loincProperty": "MCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "mmol/l",
+          "to": "mg/dL",
+          "factor": 2.8,
+          "source": "BUN expressed as nitrogen, molar mass 28.014 g/mol (N2; IUPAC atomic weights)"
+        }
+      ],
       "criticalUnit": "mg/dL",
       "criticalLow": null,
       "criticalHigh": 100,
@@ -368,7 +417,14 @@
       "loincLongName": "Calcium [Mass/volume] in Serum or Plasma",
       "loincComponent": "Calcium",
       "loincProperty": "MCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "mmol/l",
+          "to": "mg/dL",
+          "factor": 4.008,
+          "source": "molar mass 40.078 g/mol (calcium; IUPAC atomic weights)"
+        }
+      ],
       "criticalUnit": "mg/dL",
       "criticalLow": 7,
       "criticalHigh": 12,
@@ -391,7 +447,14 @@
       "loincLongName": "Cholesterol [Mass/volume] in Serum or Plasma",
       "loincComponent": "Cholesterol",
       "loincProperty": "MCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "mg/dl",
+          "to": "mmol/L",
+          "factor": 0.02585983966899405,
+          "source": "molar mass 386.65 g/mol (cholesterol C27H46O; IUPAC atomic weights)"
+        }
+      ],
       "criticalUnit": "mg/dL",
       "criticalLow": null,
       "criticalHigh": null,
@@ -437,7 +500,14 @@
       "loincLongName": "Creatinine [Mass/volume] in Serum or Plasma",
       "loincComponent": "Creatinine",
       "loincProperty": "MCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "mg/dl",
+          "to": "umol/L",
+          "factor": 88.4,
+          "source": "molar mass 113.12 g/mol (creatinine C4H7N3O; IUPAC atomic weights)"
+        }
+      ],
       "criticalUnit": "mg/dL",
       "criticalLow": null,
       "criticalHigh": null,
@@ -460,7 +530,14 @@
       "loincLongName": "C reactive protein [Mass/volume] in Serum or Plasma",
       "loincComponent": "C reactive protein",
       "loincProperty": "MCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "mg/dl",
+          "to": "mg/L",
+          "factor": 10,
+          "source": "1 mg/dL equals 10 mg/L (UCUM prefix)"
+        }
+      ],
       "criticalUnit": "mg/L",
       "criticalLow": null,
       "criticalHigh": null,
@@ -575,7 +652,14 @@
       "loincLongName": "Folate [Mass/volume] in Serum or Plasma",
       "loincComponent": "Folate",
       "loincProperty": "MCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "nmol/l",
+          "to": "ng/mL",
+          "factor": 0.4414,
+          "source": "molar mass 441.4 g/mol (folic acid C19H19N7O6; IUPAC atomic weights)"
+        }
+      ],
       "criticalUnit": "ng/mL",
       "criticalLow": null,
       "criticalHigh": null,
@@ -598,7 +682,14 @@
       "loincLongName": "Triiodothyronine (T3) Free [Moles/volume] in Serum or Plasma",
       "loincComponent": "Triiodothyronine.free",
       "loincProperty": "SCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "pg/ml",
+          "to": "pmol/L",
+          "factor": 1.536,
+          "source": "molar mass 650.97 g/mol (triiodothyronine C15H12I3NO4; IUPAC atomic weights)"
+        }
+      ],
       "criticalUnit": "pmol/L",
       "criticalLow": null,
       "criticalHigh": null,
@@ -621,7 +712,14 @@
       "loincLongName": "Thyroxine (T4) free [Moles/volume] in Serum or Plasma",
       "loincComponent": "Thyroxine.free",
       "loincProperty": "SCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "ng/dl",
+          "to": "pmol/L",
+          "factor": 12.87,
+          "source": "molar mass 776.87 g/mol (thyroxine C15H11I4NO4; IUPAC atomic weights)"
+        }
+      ],
       "criticalUnit": "pmol/L",
       "criticalLow": null,
       "criticalHigh": null,
@@ -644,7 +742,14 @@
       "loincLongName": "Gamma glutamyl transferase [Enzymatic activity/volume] in Serum or Plasma",
       "loincComponent": "Gamma glutamyl transferase",
       "loincProperty": "CCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "iu/l",
+          "to": "U/L",
+          "factor": 1,
+          "source": "1 IU is 1 U by definition"
+        }
+      ],
       "criticalUnit": "U/L",
       "criticalLow": null,
       "criticalHigh": null,
@@ -696,7 +801,14 @@
       "loincLongName": "Fasting glucose [Mass/volume] in Serum or Plasma",
       "loincComponent": "Glucose^post CFst",
       "loincProperty": "MCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "mg/dl",
+          "to": "mmol/L",
+          "factor": 0.0554994394556615,
+          "source": "molar mass 180.156 g/mol (glucose C6H12O6; IUPAC atomic weights)"
+        }
+      ],
       "criticalUnit": "mg/dL",
       "criticalLow": 50,
       "criticalHigh": 400,
@@ -725,7 +837,14 @@
       "loincLongName": "Glucose [Mass/volume] in Serum or Plasma --2 hours post meal",
       "loincComponent": "Glucose^2H post meal",
       "loincProperty": "MCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "mg/dl",
+          "to": "mmol/L",
+          "factor": 0.0554994394556615,
+          "source": "molar mass 180.156 g/mol (glucose C6H12O6; IUPAC atomic weights)"
+        }
+      ],
       "criticalUnit": "mg/dL",
       "criticalLow": 50,
       "criticalHigh": 400,
@@ -758,7 +877,14 @@
       "loincLongName": "Glucose [Mass/volume] in Serum or Plasma",
       "loincComponent": "Glucose",
       "loincProperty": "MCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "mg/dl",
+          "to": "mmol/L",
+          "factor": 0.0554994394556615,
+          "source": "molar mass 180.156 g/mol (glucose C6H12O6; IUPAC atomic weights)"
+        }
+      ],
       "criticalUnit": "mg/dL",
       "criticalLow": 50,
       "criticalHigh": 400,
@@ -781,7 +907,14 @@
       "loincLongName": "Hemoglobin [Mass/volume] in Blood",
       "loincComponent": "Hemoglobin",
       "loincProperty": "MCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "g/l",
+          "to": "g/dL",
+          "factor": 0.1,
+          "source": "1 g/L equals 0.1 g/dL (UCUM prefix)"
+        }
+      ],
       "criticalUnit": "g/dL",
       "criticalLow": 7,
       "criticalHigh": 20,
@@ -864,7 +997,14 @@
       "loincLongName": "Hematocrit [Volume Fraction] of Blood by Automated count",
       "loincComponent": "Erythrocyte/Blood",
       "loincProperty": "VFr",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "l/l",
+          "to": "%",
+          "factor": 100,
+          "source": "1 L/L equals 100 percent (UCUM)"
+        }
+      ],
       "criticalUnit": "%",
       "criticalLow": 18,
       "criticalHigh": 55,
@@ -887,7 +1027,14 @@
       "loincLongName": "Cholesterol in HDL [Mass/volume] in Serum or Plasma",
       "loincComponent": "Cholesterol.in HDL",
       "loincProperty": "MCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "mg/dl",
+          "to": "mmol/L",
+          "factor": 0.02585983966899405,
+          "source": "molar mass 386.65 g/mol (cholesterol C27H46O; IUPAC atomic weights)"
+        }
+      ],
       "criticalUnit": "mg/dL",
       "criticalLow": null,
       "criticalHigh": null,
@@ -956,7 +1103,14 @@
       "loincLongName": "Iron [Mass/volume] in Serum or Plasma",
       "loincComponent": "Iron",
       "loincProperty": "MCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "umol/l",
+          "to": "ug/dL",
+          "factor": 5.585,
+          "source": "molar mass 55.845 g/mol (iron; IUPAC atomic weights)"
+        }
+      ],
       "criticalUnit": "ug/dL",
       "criticalLow": null,
       "criticalHigh": null,
@@ -992,7 +1146,14 @@
       "loincLongName": "Potassium [Moles/volume] in Serum or Plasma",
       "loincComponent": "Potassium",
       "loincProperty": "SCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "meq/l",
+          "to": "mmol/L",
+          "factor": 1,
+          "source": "1 mEq/L equals 1 mmol/L for a monovalent ion (K+)"
+        }
+      ],
       "criticalUnit": "mmol/L",
       "criticalLow": 2.9,
       "criticalHigh": 6,
@@ -1038,7 +1199,14 @@
       "loincLongName": "Cholesterol in LDL [Mass/volume] in Serum or Plasma",
       "loincComponent": "Cholesterol.in LDL",
       "loincProperty": "MCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "mg/dl",
+          "to": "mmol/L",
+          "factor": 0.02585983966899405,
+          "source": "molar mass 386.65 g/mol (cholesterol C27H46O; IUPAC atomic weights)"
+        }
+      ],
       "criticalUnit": "mg/dL",
       "criticalLow": null,
       "criticalHigh": null,
@@ -1153,7 +1321,14 @@
       "loincLongName": "Magnesium [Mass/volume] in Serum or Plasma",
       "loincComponent": "Magnesium",
       "loincProperty": "MCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "mmol/l",
+          "to": "mg/dL",
+          "factor": 2.43,
+          "source": "molar mass 24.305 g/mol (magnesium; IUPAC atomic weights)"
+        }
+      ],
       "criticalUnit": "mg/dL",
       "criticalLow": 1.2,
       "criticalHigh": 4.7,
@@ -1235,7 +1410,14 @@
       "loincLongName": "Sodium [Moles/volume] in Serum or Plasma",
       "loincComponent": "Sodium",
       "loincProperty": "SCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "meq/l",
+          "to": "mmol/L",
+          "factor": 1,
+          "source": "1 mEq/L equals 1 mmol/L for a monovalent ion (Na+)"
+        }
+      ],
       "criticalUnit": "mmol/L",
       "criticalLow": 120,
       "criticalHigh": 155,
@@ -1317,7 +1499,14 @@
       "loincLongName": "Phosphate [Mass/volume] in Serum or Plasma",
       "loincComponent": "Phosphate",
       "loincProperty": "MCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "mmol/l",
+          "to": "mg/dL",
+          "factor": 3.097,
+          "source": "molar mass 30.974 g/mol (phosphorus; IUPAC atomic weights)"
+        }
+      ],
       "criticalUnit": "mg/dL",
       "criticalLow": 1.1,
       "criticalHigh": null,
@@ -1340,7 +1529,32 @@
       "loincLongName": "Platelets [#/volume] in Blood by Automated count",
       "loincComponent": "Platelets",
       "loincProperty": "NCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "cells/cumm",
+          "to": "10*3/uL",
+          "factor": 0.001,
+          "source": "1 cell/cumm equals 0.001 x 10^3/uL"
+        },
+        {
+          "from": "lakh/cmm",
+          "to": "10*3/uL",
+          "factor": 100,
+          "source": "1 lakh/cumm equals 100 x 10^3/uL"
+        },
+        {
+          "from": "10^6/ul",
+          "to": "10*3/uL",
+          "factor": 1000,
+          "source": "1 x 10^6/uL equals 1000 x 10^3/uL"
+        },
+        {
+          "from": "10^9/l",
+          "to": "10*3/uL",
+          "factor": 1,
+          "source": "1 x 10^9/L equals 1 x 10^3/uL"
+        }
+      ],
       "criticalUnit": "10^3/uL",
       "criticalLow": 40,
       "criticalHigh": 1000,
@@ -1461,7 +1675,14 @@
       "loincLongName": "Triiodothyronine (T3) [Mass/volume] in Serum or Plasma",
       "loincComponent": "Triiodothyronine",
       "loincProperty": "MCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "nmol/l",
+          "to": "ng/dL",
+          "factor": 65.10416666666667,
+          "source": "molar mass 650.97 g/mol (triiodothyronine C15H12I3NO4; IUPAC atomic weights)"
+        }
+      ],
       "criticalUnit": "ng/dL",
       "criticalLow": null,
       "criticalHigh": null,
@@ -1484,7 +1705,14 @@
       "loincLongName": "Thyroxine (T4) [Mass/volume] in Serum or Plasma",
       "loincComponent": "Thyroxine",
       "loincProperty": "MCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "nmol/l",
+          "to": "ug/dL",
+          "factor": 0.07770007770007771,
+          "source": "molar mass 776.87 g/mol (thyroxine C15H11I4NO4; IUPAC atomic weights)"
+        }
+      ],
       "criticalUnit": "ug/dL",
       "criticalLow": null,
       "criticalHigh": null,
@@ -1507,7 +1735,14 @@
       "loincLongName": "Triglyceride [Mass/volume] in Serum or Plasma",
       "loincComponent": "Triglyceride",
       "loincProperty": "MCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "mg/dl",
+          "to": "mmol/L",
+          "factor": 0.011290504685559446,
+          "source": "triolein reference standard 885.4 g/mol (conventional triglyceride mass)"
+        }
+      ],
       "criticalUnit": "mg/dL",
       "criticalLow": null,
       "criticalHigh": null,
@@ -1576,7 +1811,14 @@
       "loincLongName": "Protein [Mass/volume] in Serum or Plasma",
       "loincComponent": "Protein",
       "loincProperty": "MCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "g/l",
+          "to": "g/dL",
+          "factor": 0.1,
+          "source": "1 g/L equals 0.1 g/dL (UCUM prefix)"
+        }
+      ],
       "criticalUnit": "g/dL",
       "criticalLow": null,
       "criticalHigh": null,
@@ -1622,7 +1864,14 @@
       "loincLongName": "Thyrotropin [Units/volume] in Serum or Plasma",
       "loincComponent": "Thyrotropin",
       "loincProperty": "ACnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "uiu/ml",
+          "to": "m[IU]/L",
+          "factor": 1,
+          "source": "1 micro-international unit per mL equals 1 milli-international unit per L"
+        }
+      ],
       "criticalUnit": "uIU/mL",
       "criticalLow": null,
       "criticalHigh": null,
@@ -1714,7 +1963,14 @@
       "loincLongName": "Urate [Mass/volume] in Serum or Plasma",
       "loincComponent": "Urate",
       "loincProperty": "MCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "umol/l",
+          "to": "mg/dL",
+          "factor": 0.016812373907195696,
+          "source": "molar mass 168.11 g/mol (uric acid C5H4N4O3; IUPAC atomic weights)"
+        }
+      ],
       "criticalUnit": "mg/dL",
       "criticalLow": null,
       "criticalHigh": null,
@@ -1791,7 +2047,14 @@
       "loincLongName": "25-Hydroxyvitamin D3+25-Hydroxyvitamin D2 [Mass/volume] in Serum or Plasma",
       "loincComponent": "Calcidiol+ercalcidiol",
       "loincProperty": "MCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "ng/ml",
+          "to": "nmol/L",
+          "factor": 2.496,
+          "source": "established 25-hydroxyvitamin D factor 2.496 nmol/L per ng/mL (400.6 g/mol average of D2/D3); kept so stored values stay stable"
+        }
+      ],
       "criticalUnit": "ng/mL",
       "criticalLow": null,
       "criticalHigh": null,
@@ -1847,7 +2110,20 @@
       "loincLongName": "Leukocytes [#/volume] in Blood by Automated count",
       "loincComponent": "Leukocytes",
       "loincProperty": "NCnc",
-      "conversions": [],
+      "conversions": [
+        {
+          "from": "cells/cumm",
+          "to": "10*3/uL",
+          "factor": 0.001,
+          "source": "1 cell/cumm equals 0.001 x 10^3/uL"
+        },
+        {
+          "from": "10^9/l",
+          "to": "10*3/uL",
+          "factor": 1,
+          "source": "1 x 10^9/L equals 1 x 10^3/uL"
+        }
+      ],
       "criticalUnit": "10^3/uL",
       "criticalLow": 2,
       "criticalHigh": 30,

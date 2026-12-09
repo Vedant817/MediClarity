@@ -1150,6 +1150,278 @@ const CURATION = [
   },
 ];
 
+/**
+ * Sourced unit conversions, keyed by local code (T4.4).
+ *
+ * `from` is the printed spelling in normalized form (lowercase, no spaces);
+ * `to` is always the row's `ucumUnit`. Mass<->molar factors are derived from the
+ * analyte's molar mass (IUPAC standard atomic weights unless stated). The table
+ * loader enforces the `to` rule, and tests/ucum.test.mjs re-checks every entry.
+ */
+const CONVERSIONS = {
+  // Blood glucose: mg/dL / 18.0182 = mmol/L (molar mass 180.156 g/mol).
+  "MC-GLU-F": [
+    {
+      from: "mg/dl",
+      to: "mmol/L",
+      factor: 1 / 18.0182,
+      source: "molar mass 180.156 g/mol (glucose C6H12O6; IUPAC atomic weights)",
+    },
+  ],
+  "MC-GLU-PP": [
+    {
+      from: "mg/dl",
+      to: "mmol/L",
+      factor: 1 / 18.0182,
+      source: "molar mass 180.156 g/mol (glucose C6H12O6; IUPAC atomic weights)",
+    },
+  ],
+  "MC-GLU-R": [
+    {
+      from: "mg/dl",
+      to: "mmol/L",
+      factor: 1 / 18.0182,
+      source: "molar mass 180.156 g/mol (glucose C6H12O6; IUPAC atomic weights)",
+    },
+  ],
+  // Cholesterol and its fractions: mg/dL / 38.67 = mmol/L (386.65 g/mol).
+  "MC-CHOL": [
+    {
+      from: "mg/dl",
+      to: "mmol/L",
+      factor: 1 / 38.67,
+      source: "molar mass 386.65 g/mol (cholesterol C27H46O; IUPAC atomic weights)",
+    },
+  ],
+  "MC-LDL": [
+    {
+      from: "mg/dl",
+      to: "mmol/L",
+      factor: 1 / 38.67,
+      source: "molar mass 386.65 g/mol (cholesterol C27H46O; IUPAC atomic weights)",
+    },
+  ],
+  "MC-HDL": [
+    {
+      from: "mg/dl",
+      to: "mmol/L",
+      factor: 1 / 38.67,
+      source: "molar mass 386.65 g/mol (cholesterol C27H46O; IUPAC atomic weights)",
+    },
+  ],
+  // Triglycerides: the conventional triolein standard (885.4 g/mol).
+  "MC-TG": [
+    {
+      from: "mg/dl",
+      to: "mmol/L",
+      factor: 1 / 88.57,
+      source: "triolein reference standard 885.4 g/mol (conventional triglyceride mass)",
+    },
+  ],
+  // Creatinine: mg/dL x 88.4 = umol/L (113.12 g/mol).
+  "MC-CREA": [
+    {
+      from: "mg/dl",
+      to: "umol/L",
+      factor: 88.4,
+      source: "molar mass 113.12 g/mol (creatinine C4H7N3O; IUPAC atomic weights)",
+    },
+  ],
+  // 25-hydroxyvitamin D: the established 2.496 nmol/L per ng/mL factor.
+  "MC-VITD": [
+    {
+      from: "ng/ml",
+      to: "nmol/L",
+      factor: 2.496,
+      source:
+        "established 25-hydroxyvitamin D factor 2.496 nmol/L per ng/mL (400.6 g/mol average of D2/D3); kept so stored values stay stable",
+    },
+  ],
+  // TSH: 1 uIU/mL is 1 mIU/L (the canonical unit).
+  "MC-TSH": [
+    {
+      from: "uiu/ml",
+      to: "m[IU]/L",
+      factor: 1,
+      source: "1 micro-international unit per mL equals 1 milli-international unit per L",
+    },
+  ],
+  // Free T4: ng/dL x 12.87 = pmol/L (776.87 g/mol).
+  "MC-FT4": [
+    {
+      from: "ng/dl",
+      to: "pmol/L",
+      factor: 12.87,
+      source: "molar mass 776.87 g/mol (thyroxine C15H11I4NO4; IUPAC atomic weights)",
+    },
+  ],
+  // Free T3: pg/mL x 1.536 = pmol/L (650.97 g/mol).
+  "MC-FT3": [
+    {
+      from: "pg/ml",
+      to: "pmol/L",
+      factor: 1.536,
+      source: "molar mass 650.97 g/mol (triiodothyronine C15H12I3NO4; IUPAC atomic weights)",
+    },
+  ],
+  // Total T4: nmol/L / 12.87 = ug/dL.
+  "MC-T4": [
+    {
+      from: "nmol/l",
+      to: "ug/dL",
+      factor: 1 / 12.87,
+      source: "molar mass 776.87 g/mol (thyroxine C15H11I4NO4; IUPAC atomic weights)",
+    },
+  ],
+  // Total T3: nmol/L / 0.01536 = ng/dL.
+  "MC-T3": [
+    {
+      from: "nmol/l",
+      to: "ng/dL",
+      factor: 1 / 0.01536,
+      source: "molar mass 650.97 g/mol (triiodothyronine C15H12I3NO4; IUPAC atomic weights)",
+    },
+  ],
+  // Electrolytes: 1 meq/L is 1 mmol/L for a monovalent ion.
+  "MC-K": [
+    {
+      from: "meq/l",
+      to: "mmol/L",
+      factor: 1,
+      source: "1 mEq/L equals 1 mmol/L for a monovalent ion (K+)",
+    },
+  ],
+  "MC-NA": [
+    {
+      from: "meq/l",
+      to: "mmol/L",
+      factor: 1,
+      source: "1 mEq/L equals 1 mmol/L for a monovalent ion (Na+)",
+    },
+  ],
+  // Calcium: mmol/L x 4.008 = mg/dL (40.078 g/mol).
+  "MC-CA": [
+    {
+      from: "mmol/l",
+      to: "mg/dL",
+      factor: 4.008,
+      source: "molar mass 40.078 g/mol (calcium; IUPAC atomic weights)",
+    },
+  ],
+  // Magnesium: mmol/L x 2.43 = mg/dL (24.305 g/mol).
+  "MC-MG": [
+    {
+      from: "mmol/l",
+      to: "mg/dL",
+      factor: 2.43,
+      source: "molar mass 24.305 g/mol (magnesium; IUPAC atomic weights)",
+    },
+  ],
+  // Phosphorus: mmol/L x 3.097 = mg/dL (30.974 g/mol).
+  "MC-PHOS": [
+    {
+      from: "mmol/l",
+      to: "mg/dL",
+      factor: 3.097,
+      source: "molar mass 30.974 g/mol (phosphorus; IUPAC atomic weights)",
+    },
+  ],
+  // BUN is reported as nitrogen: mmol/L x 2.8 = mg/dL (28.014 g/mol).
+  "MC-BUN": [
+    {
+      from: "mmol/l",
+      to: "mg/dL",
+      factor: 2.8,
+      source: "BUN expressed as nitrogen, molar mass 28.014 g/mol (N2; IUPAC atomic weights)",
+    },
+  ],
+  // Uric acid: umol/L / 59.48 = mg/dL (168.11 g/mol).
+  "MC-URATE": [
+    {
+      from: "umol/l",
+      to: "mg/dL",
+      factor: 1 / 59.48,
+      source: "molar mass 168.11 g/mol (uric acid C5H4N4O3; IUPAC atomic weights)",
+    },
+  ],
+  // Bilirubin: umol/L / 17.1 = mg/dL (584.66 g/mol).
+  "MC-BILI-T": [
+    {
+      from: "umol/l",
+      to: "mg/dL",
+      factor: 1 / 17.1,
+      source: "molar mass 584.66 g/mol (bilirubin C33H36N4O6; IUPAC atomic weights)",
+    },
+  ],
+  // Iron and TIBC: umol/L x 5.585 = ug/dL (55.845 g/mol).
+  "MC-IRON": [
+    {
+      from: "umol/l",
+      to: "ug/dL",
+      factor: 5.585,
+      source: "molar mass 55.845 g/mol (iron; IUPAC atomic weights)",
+    },
+  ],
+  // B12: pmol/L x 1.355 = pg/mL (1355.37 g/mol).
+  "MC-B12": [
+    {
+      from: "pmol/l",
+      to: "pg/mL",
+      factor: 1.355,
+      source: "molar mass 1355.37 g/mol (cyanocobalamin C63H88CoN14O14P; IUPAC atomic weights)",
+    },
+  ],
+  // Folate: nmol/L x 0.4414 = ng/mL (441.4 g/mol).
+  "MC-FOL": [
+    {
+      from: "nmol/l",
+      to: "ng/mL",
+      factor: 0.4414,
+      source: "molar mass 441.4 g/mol (folic acid C19H19N7O6; IUPAC atomic weights)",
+    },
+  ],
+  // Cell counts printed in Indian units.
+  "MC-PLT": [
+    {
+      from: "cells/cumm",
+      to: "10*3/uL",
+      factor: 0.001,
+      source: "1 cell/cumm equals 0.001 x 10^3/uL",
+    },
+    { from: "lakh/cmm", to: "10*3/uL", factor: 100, source: "1 lakh/cumm equals 100 x 10^3/uL" },
+    { from: "10^6/ul", to: "10*3/uL", factor: 1000, source: "1 x 10^6/uL equals 1000 x 10^3/uL" },
+    { from: "10^9/l", to: "10*3/uL", factor: 1, source: "1 x 10^9/L equals 1 x 10^3/uL" },
+  ],
+  "MC-WBC": [
+    {
+      from: "cells/cumm",
+      to: "10*3/uL",
+      factor: 0.001,
+      source: "1 cell/cumm equals 0.001 x 10^3/uL",
+    },
+    { from: "10^9/l", to: "10*3/uL", factor: 1, source: "1 x 10^9/L equals 1 x 10^3/uL" },
+  ],
+  // Common metric spellings.
+  "MC-HB": [
+    { from: "g/l", to: "g/dL", factor: 0.1, source: "1 g/L equals 0.1 g/dL (UCUM prefix)" },
+  ],
+  "MC-HCT": [{ from: "l/l", to: "%", factor: 100, source: "1 L/L equals 100 percent (UCUM)" }],
+  "MC-ALB": [
+    { from: "g/l", to: "g/dL", factor: 0.1, source: "1 g/L equals 0.1 g/dL (UCUM prefix)" },
+  ],
+  "MC-TP": [
+    { from: "g/l", to: "g/dL", factor: 0.1, source: "1 g/L equals 0.1 g/dL (UCUM prefix)" },
+  ],
+  "MC-CRP": [
+    { from: "mg/dl", to: "mg/L", factor: 10, source: "1 mg/dL equals 10 mg/L (UCUM prefix)" },
+  ],
+  // Enzyme units: IU and U are the same unit.
+  "MC-ALP": [{ from: "iu/l", to: "U/L", factor: 1, source: "1 IU is 1 U by definition" }],
+  "MC-ALT": [{ from: "iu/l", to: "U/L", factor: 1, source: "1 IU is 1 U by definition" }],
+  "MC-AST": [{ from: "iu/l", to: "U/L", factor: 1, source: "1 IU is 1 U by definition" }],
+  "MC-GGT": [{ from: "iu/l", to: "U/L", factor: 1, source: "1 IU is 1 U by definition" }],
+};
+
 const candidateFile = ".local-fixtures/loinc-candidates.json";
 if (!existsSync(candidateFile)) {
   console.error(
@@ -1198,7 +1470,7 @@ for (const row of CURATION) {
     loincLongName: match.longName,
     loincComponent: match.component || null,
     loincProperty: match.property || null,
-    conversions: [],
+    conversions: CONVERSIONS[row.localCode] ?? [],
     criticalUnit: row.criticalUnit,
     criticalLow: row.criticalLow ?? null,
     criticalHigh: row.criticalHigh ?? null,
@@ -1223,7 +1495,8 @@ const table = {
       "Independent blind re-derivation of the 73 codes present on 2026-10-15: the second pass was given only analyte labels and specimen/method notes and looked each code up itself. Outcome: all 73 found active; agreement on 71. Magnesium was corrected to the mass/volume concept to match the unit its bounds are stated in. Free T4 and free T3 stay on [Moles/volume] because the table reports pmol/L; the [Mass/volume] alternatives (3024-7, 3051-0) are recorded in the rows' notes. Bicarbonate (MC-HCO3) was added after that pass and so far carries first-pass fragment verification only; it is queued for the next blind pass (docs/agent/TODO.md).",
     boundsPolicy:
       "Bounds are stored in criticalUnit, the unit the cited list used. Where lists disagree the conservative end is chosen and criticalBasis names each value. Urgent and significant call-back tiers are included alongside critical-tier values; each basis names the tier its source uses. A value is compared inclusively at the bound (<= low or >= high escalates), so a value exactly at a cited limit still escalates.",
-    conversions: "conversions[] is empty: sourced unit factors are T4.4's deliverable",
+    conversions:
+      "Populated for the analytes whose printed Indian units differ from the row's UCUM unit; every factor names its derivation (molar mass with IUPAC atomic weights, or a definitional UCUM relation). Mass-to-molar factors live here, never in code.",
   },
   sources: SOURCES,
   analytes,
