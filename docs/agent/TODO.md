@@ -63,7 +63,11 @@ Tick only after gates green. Each commit ships its own files.
   - the document's own flag is provenance; a discrepancy is shown on the
     report and share surfaces
   - 56 parser cases + band-selection + display tests
-- NEXT :: P4 T4.8 disclaimer system (shared component + surface coverage test)
+- P4 T4.8 CHECK :: disclaimer system :: 5a53eec
+  - one copy module (13 variants) + `ensureDisclaimer` + shared component
+  - migrated 14 surfaces; coverage test enumerates them
+  - remaining: voice worker copy, and the unbuilt email/WhatsApp surfaces (P10)
+- NEXT :: P4 T4.10 summary faithfulness guard
 - NEXT :: P1 T1.4 grow golden set toward 30 reports + OCR/LLM stages in runner
 - NEXT :: P2 identity sweep + tenant filter audit (repository layer)
 - NEXT :: P3 AI gateway + queue + Groq removal from PHI paths
