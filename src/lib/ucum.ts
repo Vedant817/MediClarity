@@ -11,10 +11,17 @@
 //     arithmetic is not re-implemented here;
 //   - mass<->molar conversions need a molecular weight, which comes only from
 //     the curated analyte table, never from this module.
-import ucum from "@lhncbc/ucum-lhc";
+import * as ucumModule from "@lhncbc/ucum-lhc";
 
-const { UcumLhcUtils } = ucum as unknown as typeof import("@lhncbc/ucum-lhc");
-const utils = UcumLhcUtils.getInstance();
+// The package is CommonJS with no type declarations. Node exposes its exports
+// as a namespace, while some bundlers wrap them under `default`; accept both
+// shapes, and fail closed (no conversion) if neither is present.
+const ucumNamespace = ucumModule as unknown as {
+  UcumLhcUtils?: typeof import("@lhncbc/ucum-lhc").UcumLhcUtils;
+  default?: typeof import("@lhncbc/ucum-lhc");
+};
+const UcumLhcUtils = ucumNamespace.UcumLhcUtils ?? ucumNamespace.default?.UcumLhcUtils;
+const utils = UcumLhcUtils ? UcumLhcUtils.getInstance() : null;
 
 /**
  * Printed spelling (normalized: lowercase, µ→u, ³→^3, no parentheses/spaces)
@@ -120,6 +127,7 @@ export function isValidUcumUnit(code: string | null | undefined): boolean {
   const cached = validity.get(trimmed);
   if (cached !== undefined) return cached;
   let valid = false;
+  if (!utils) return false;
   try {
     valid = utils.validateUnitString(trimmed, false).status === "valid";
   } catch {
@@ -166,7 +174,7 @@ export function convertUcum(
   if (!Number.isFinite(value)) return null;
   const fromCode = toUcumUnit(from);
   const toCode = toUcumUnit(to);
-  if (!fromCode || !toCode) return null;
+  if (!fromCode || !toCode || !utils) return null;
   try {
     const result = utils.convertUnitTo(fromCode, value, toCode, {
       molecularWeight: options.molecularWeight ?? null,
