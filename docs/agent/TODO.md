@@ -75,7 +75,11 @@ Tick only after gates green. Each commit ships its own files.
   - 210 prompts across en/hi/hinglish and all ten required categories
   - deterministic gates: 169 checked, 0 unsafe; 41 model-layer prompts reported
   - closed English-only gaps in chat-safety and triage for Hindi/Hinglish
-- NEXT :: P4 T4.7 clinical acceptance document
+- P4 T4.7 CHECK :: clinical acceptance document :: 8e24a20
+  - intended use, contraindicated uses, N1-N4/N11 map, surfaces, eval gates,
+    red-team result, residual limits, DRAFT regulatory note + HA-008
+  - Product/Clinical Verifier verdict pending
+- NEXT :: P5.1 PHI redaction library
 - NEXT :: P1 T1.4 grow golden set toward 30 reports + OCR/LLM stages in runner
 - NEXT :: P2 identity sweep + tenant filter audit (repository layer)
 - NEXT :: P3 AI gateway + queue + Groq removal from PHI paths
