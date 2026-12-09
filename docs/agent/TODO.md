@@ -67,7 +67,11 @@ Tick only after gates green. Each commit ships its own files.
   - one copy module (13 variants) + `ensureDisclaimer` + shared component
   - migrated 14 surfaces; coverage test enumerates them
   - remaining: voice worker copy, and the unbuilt email/WhatsApp surfaces (P10)
-- NEXT :: P4 T4.10 summary faithfulness guard
+- P4 T4.10 CHECK :: summary faithfulness guard :: 7819ac9
+  - numbers/analytes checked against the rows, banned diagnostic + reassuring
+    - dosage phrases, deterministic template fallback
+  - the summaries API regenerates once; ingest stores the guarded text
+- NEXT :: P4 T4.9 non-diagnostic red-team suite
 - NEXT :: P1 T1.4 grow golden set toward 30 reports + OCR/LLM stages in runner
 - NEXT :: P2 identity sweep + tenant filter audit (repository layer)
 - NEXT :: P3 AI gateway + queue + Groq removal from PHI paths
