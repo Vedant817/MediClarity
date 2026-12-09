@@ -140,6 +140,7 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
             canonicalName: lab.canonicalName,
             value: lab.value,
             unit: lab.unit,
+            labMarkedCritical: lab.labMarkedCritical,
           }))}
         />
 

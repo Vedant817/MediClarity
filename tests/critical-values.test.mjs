@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
+import { selectCriticalLabs } from "../src/lib/critical-banner.ts";
 import {
   criticalThresholdAudit,
   criticalValueDecision,
@@ -428,6 +429,76 @@ test("thresholds are pinned, not just counted", () => {
       `${analyte} ${value} ${unit}`,
     );
   }
+});
+
+test("a printed critical/panic marker escalates even without a known bound", () => {
+  const known = criticalValueDecision("Potassium", 4.2, "mmol/L", { labMarkedCritical: true });
+  assert.equal(known.level, "critical-marked");
+  assert.equal(known.critical, true);
+  assert.match(known.directive ?? "", /112/);
+  assertNeverReassures(known.directive, "marked directive");
+
+  // No curated bound, no known analyte: the marker still stands.
+  const unknown = criticalValueDecision("Mystery test", 5, "mg/dL", { labMarkedCritical: true });
+  assert.equal(unknown.level, "critical-marked");
+  assert.equal(unknown.critical, true);
+
+  // A specimen that suppresses blood thresholds does not suppress the lab's own marker.
+  const urine = criticalValueDecision("Urine Glucose", 10, "mg/dL", { labMarkedCritical: true });
+  assert.equal(urine.level, "critical-marked");
+
+  // Nor does an unreadable unit.
+  const badUnit = criticalValueDecision("Hemoglobin", 12, "furlongs", { labMarkedCritical: true });
+  assert.equal(badUnit.level, "critical-marked");
+
+  // A crossed bound keeps its more specific directive.
+  assert.equal(
+    criticalValueDecision("Potassium", 6.5, "mmol/L", { labMarkedCritical: true }).level,
+    "critical-high",
+  );
+
+  // Absent or false markers change nothing.
+  assert.equal(criticalValueDecision("Potassium", 4.2, "mmol/L").level, "none");
+  assert.equal(
+    criticalValueDecision("Potassium", 4.2, "mmol/L", { labMarkedCritical: false }).level,
+    "none",
+  );
+});
+
+test("the printed marker survives normalization and reaches the banner", () => {
+  const marked = normalizeLab({
+    test: "Potassium",
+    value: 4.2,
+    unit: "mmol/L",
+    printedCritical: true,
+  });
+  assert.equal(marked.labMarkedCritical, true);
+  const plain = normalizeLab({ test: "Potassium", value: 4.2, unit: "mmol/L" });
+  assert.equal(plain.labMarkedCritical, undefined);
+
+  const rows = selectCriticalLabs([
+    {
+      test: marked.test,
+      canonicalName: marked.canonicalName,
+      value: marked.value,
+      unit: marked.unit,
+      labMarkedCritical: marked.labMarkedCritical,
+    },
+  ]);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].level, "critical-marked");
+});
+
+test("a printed name that reaches critical copy is bounded and stripped", () => {
+  const decision = criticalValueDecision(
+    "<script>alert(1)</script> " + "x".repeat(300),
+    7,
+    "mg/dL",
+    { labMarkedCritical: true },
+  );
+  assert.equal(decision.level, "critical-marked");
+  assert.ok(!decision.directive.includes("<script>"));
+  assert.ok((decision.directive ?? "").length < 400);
 });
 
 test("a bound the lab printed exactly does not drift across the line", () => {

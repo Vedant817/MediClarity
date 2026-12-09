@@ -17,6 +17,11 @@ export const extractedLabSchema = z.object({
   refMin: z.number().finite().nullish(),
   refMax: z.number().finite().nullish(),
   flag: z.enum(["normal", "high", "low"]).nullish(),
+  /**
+   * True only when the report itself prints a critical / panic marker on this
+   * row. It can add escalation, never remove it; it is not a diagnosis.
+   */
+  printedCritical: z.boolean().nullish(),
   reportDate: z.string().trim().max(40).nullish(),
   source: z.string().trim().max(160).nullish(),
   sourceLab: z.string().trim().max(160).nullish(),
@@ -51,6 +56,8 @@ export type NormalizedLab = {
   localCode?: string;
   /** Why this lab has a standard code, a local code, or neither. */
   codingProvenance?: string;
+  /** The report itself marked this row critical / panic (never a diagnosis). */
+  labMarkedCritical?: boolean;
   original: {
     test: string;
     value: number;
@@ -242,6 +249,7 @@ export function normalizeLab(lab: ExtractedLab, fallbackDate = new Date()): Norm
     loincReview: coding.loincReview,
     localCode: coding.localCode,
     codingProvenance: coding.provenance,
+    labMarkedCritical: lab.printedCritical === true ? true : undefined,
     original: {
       test: lab.test,
       value: lab.value,

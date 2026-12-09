@@ -44,7 +44,12 @@ import { analytesWithCriticalBounds, getAnalyteByLocalCode } from "./analyte-tab
 import { mapPrintedName } from "./analyte-mapper.ts";
 
 export type CriticalLevel =
-  "critical-low" | "critical-high" | "unit-unreadable" | "specimen-advisory" | "none";
+  | "critical-low"
+  | "critical-high"
+  | "critical-marked"
+  | "unit-unreadable"
+  | "specimen-advisory"
+  | "none";
 
 /**
  * Coerce a stored value to a finite number, or `null`.
@@ -153,6 +158,19 @@ const LIMIT_COPY = (analyte: string, level: "low" | "high" | null) =>
 const UNREADABLE_UNIT_COPY = `This row is for a value we check, but the unit on the report could not be read, so it could not be checked against a critical limit. Ask your doctor or the lab to confirm the unit on this row; if you feel unwell, call ${EMERGENCY_NUMBER_INDIA} or your local emergency number. This is health information, not medical advice.`;
 
 const SPECIMEN_COPY = `This row is from a specimen that is not blood, so it is not compared against blood critical limits — but the value is outside the range that would need prompt attention in blood. Ask your doctor to interpret this row; if you feel unwell, call ${EMERGENCY_NUMBER_INDIA} or your local emergency number. This is health information, not medical advice.`;
+
+const MARKED_COPY = (analyte: string) =>
+  `The lab marked your ${analyte} result as critical or panic. Contact your doctor promptly; if you feel unwell, call ${EMERGENCY_NUMBER_INDIA} or your local emergency number. This is health information, not medical advice.`;
+
+/** A printed name is untrusted document text; it may appear in copy, bounded. */
+function safeAnalyteLabel(analyte: string | null | undefined): string {
+  const cleaned = (analyte ?? "")
+    .replace(/[<>`*_#|]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80);
+  return cleaned || "lab";
+}
 
 /** Units Indian printouts use for cell counts, all expressed in 10^3/µL. */
 const COUNT_SCALES: ReadonlyArray<{ unit: RegExp; factor: number }> = [
@@ -520,20 +538,38 @@ function canonicalOf(name: string): string {
   );
 }
 
+export interface CriticalOptions {
+  /**
+   * The report itself marks this row critical / panic. A printed marker is a
+   * fact about the document, so it can add escalation but never remove it.
+   */
+  labMarkedCritical?: boolean;
+}
+
+function markedDecision(analyte: string | null | undefined): CriticalDecision {
+  return {
+    level: "critical-marked",
+    critical: true,
+    directive: MARKED_COPY(safeAnalyteLabel(analyte)),
+  };
+}
+
 export function criticalValueDecision(
   analyte: string | null | undefined,
   value: number,
   unit: string | null | undefined,
+  options: CriticalOptions = {},
 ): CriticalDecision {
   const none: CriticalDecision = { level: "none", critical: false, directive: null };
   if (!Number.isFinite(value)) return none;
+  const marked = options.labMarkedCritical === true;
 
   const name = canonicalOf(analyte ?? "");
   const mapping = mapPrintedName(name, { unit: unit ?? undefined });
   const threshold = mapping.analyte
     ? (BY_LOCAL_CODE.get(mapping.analyte.localCode) ?? null)
     : (THRESHOLDS.find((rule) => rule.matches?.(name)) ?? null);
-  if (!threshold) return none;
+  if (!threshold) return marked ? markedDecision(analyte) : none;
 
   const bounds = EFFECTIVE_BOUNDS.get(threshold) ?? { source: "none" as const };
   const localCode = mapping.analyte?.localCode;
@@ -548,8 +584,11 @@ export function criticalValueDecision(
     : threshold.scales.find((entry) => entry.unit.test(key));
 
   if (!scale) {
-    // A unit we cannot interpret is not a reason to stay silent about a value we
-    // otherwise escalate, and it is not a reason to claim it is critical either.
+    // A printed critical marker survives an unreadable unit: the lab already
+    // said the row matters. Otherwise a unit we cannot interpret is not a
+    // reason to stay silent about a value we otherwise escalate, and it is not
+    // a reason to claim it is critical either.
+    if (marked) return markedDecision(analyte);
     return {
       level: "unit-unreadable",
       critical: false,
@@ -572,7 +611,9 @@ export function criticalValueDecision(
     // analyte values parallel blood (CSF, pleural, synovial) a value outside
     // the blood limit still deserves a clinician's eye rather than silence;
     // for excreted specimens (urine, 24h collections, stool) there is no
-    // comparable scale at all and the row is left alone.
+    // comparable scale at all and the row is left alone. A printed marker
+    // still stands on its own.
+    if (marked) return markedDecision(analyte);
     if (FLUID_SPECIMEN.test(name) && (crossesLow || crossesHigh)) {
       return {
         level: "specimen-advisory",
@@ -606,6 +647,7 @@ export function criticalValueDecision(
       boundSource: bounds.source === "none" ? undefined : bounds.source,
     };
   }
+  if (marked) return markedDecision(analyte);
   return {
     ...none,
     normalizedValue,

@@ -22,6 +22,8 @@ export interface ILabResult extends Document {
   localCode?: string;
   /** P4: why this lab has a standard code, a local code, or neither. */
   codingProvenance?: string;
+  /** P4: the report itself marked this row critical / panic. */
+  labMarkedCritical?: boolean;
   original: { test: string; value: number; unit?: string; refMin?: number; refMax?: number };
   referenceRangeSource: "lab_provided" | "not_provided";
   normalization: {
@@ -69,6 +71,7 @@ const LabResultSchema = new Schema<ILabResult>(
     },
     localCode: String,
     codingProvenance: String,
+    labMarkedCritical: Boolean,
     original: {
       test: { type: String, required: true },
       value: { type: Number, required: true },

@@ -175,6 +175,7 @@ export type PacketLabRow = {
   refMin?: number | null;
   refMax?: number | null;
   flag: string;
+  labMarkedCritical?: boolean | null;
 };
 
 export type PacketReport = {
@@ -358,6 +359,7 @@ export function buildDoctorPacket(pdf: PacketDoc, report: PacketReport): void {
       lab.canonicalName || lab.test,
       numeric,
       lab.unit ?? null,
+      { labMarkedCritical: lab.labMarkedCritical === true },
     );
     if (decision.level !== "none" && decision.directive) {
       escalationRows.push({ lab, directive: decision.directive, level: decision.level });
@@ -371,7 +373,9 @@ export function buildDoctorPacket(pdf: PacketDoc, report: PacketReport): void {
           ? " (unit could not be read)"
           : level === "specimen-advisory"
             ? " (not compared: non-blood specimen, value flagged for review)"
-            : "";
+            : level === "critical-marked"
+              ? " (marked critical by the lab)"
+              : "";
       paragraph(
         `-  ${cleanPacketText(lab.canonicalName || lab.test)}: ${formatPacketValue({
           test: "",

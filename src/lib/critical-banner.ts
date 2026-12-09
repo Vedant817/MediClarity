@@ -13,6 +13,8 @@ export type CriticalLabLike = {
   canonicalName?: string | null;
   value?: number | string | null;
   unit?: string | null;
+  /** The report itself marked this row critical / panic. */
+  labMarkedCritical?: boolean | null;
 };
 
 export type CriticalLab = {
@@ -27,7 +29,7 @@ export type CriticalLab = {
 
 /** True for a level that means an emergency directive, not a check-this notice. */
 export function isCriticalLevel(level: CriticalLevel): boolean {
-  return level === "critical-low" || level === "critical-high";
+  return level === "critical-low" || level === "critical-high" || level === "critical-marked";
 }
 
 /**
@@ -49,7 +51,9 @@ export function selectCriticalLabs(labs: CriticalLabLike[] | null | undefined): 
     const name = lab.canonicalName || lab.test || "";
     const value = toFiniteNumber(lab.value);
     if (value === null) continue;
-    const decision = criticalValueDecision(name, value, lab.unit ?? null);
+    const decision = criticalValueDecision(name, value, lab.unit ?? null, {
+      labMarkedCritical: lab.labMarkedCritical === true,
+    });
     if (decision.level === "none" || !decision.directive) continue;
     const key = `${name.toLowerCase()}|${value}|${lab.unit ?? ""}|${decision.level}`;
     if (seen.has(key)) continue;

@@ -40,7 +40,10 @@ test("banner delegates escalation copy to the deterministic classifier", () => {
   assert.doesNotMatch(banner, /(?:value|lab\.value)\s*[<>]=?\s*\d/);
   assert.doesNotMatch(selectLib, /(?:value|lab\.value)\s*[<>]=?\s*\d/);
   assert.match(selectLib, /import \{\s*criticalValueDecision,\s*toFiniteNumber,/);
-  assert.match(selectLib, /criticalValueDecision\(name, value, lab\.unit \?\? null\)/);
+  assert.match(
+    selectLib,
+    /criticalValueDecision\(name, value, lab\.unit \?\? null, \{[\s\S]*?labMarkedCritical: lab\.labMarkedCritical === true,[\s\S]*?\}\)/,
+  );
 });
 
 test("reports page renders the banner above the tabs, not inside one", () => {
@@ -99,7 +102,7 @@ test("the doctor packet carries critical escalation copy", () => {
   assert.match(packet, /Values that need prompt clinical attention/);
   assert.match(
     packet,
-    /criticalValueDecision\(\s*lab\.canonicalName \|\| lab\.test,\s*numeric,\s*lab\.unit \?\? null,?\s*\)/,
+    /criticalValueDecision\(\s*lab\.canonicalName \|\| lab\.test,\s*numeric,\s*lab\.unit \?\? null,\s*\{[^}]*labMarkedCritical: lab\.labMarkedCritical === true,?[^}]*\},?\s*\)/,
   );
   // A packet must not render a value it could not read as if it were a number.
   assert.match(packet, /toFiniteNumber\(lab\.value\)/);
