@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toCaptionExcerpt } from "@/lib/summary-excerpt";
+import LabValue from "@/components/LabValue";
 import { getOrganModel } from "@/lib/anatomy/registry";
 import {
   ORGAN_DISPLAY_NAMES,
@@ -53,6 +54,9 @@ export type VisualizeLab = {
   test: string;
   value: number;
   unit?: string;
+  ucumUnit?: string | null;
+  canonicalValue?: number | null;
+  original?: { value: number; unit?: string | null } | null;
   refMin?: number;
   refMax?: number;
   flag: "normal" | "high" | "low" | "unknown";
@@ -204,7 +208,14 @@ export default function ReportVisualize({
                   >
                     <span className="font-medium">{lab.canonicalName || lab.test}</span>
                     <span className="font-mono text-xs text-slate-600">
-                      {lab.value} {lab.unit ?? ""} · {lab.refMin ?? "—"}–{lab.refMax ?? "—"} ·{" "}
+                      <LabValue
+                        value={lab.value}
+                        unit={lab.unit}
+                        original={lab.original}
+                        ucumUnit={lab.ucumUnit}
+                        canonicalValue={lab.canonicalValue}
+                      />{" "}
+                      · {lab.refMin ?? "—"}–{lab.refMax ?? "—"} ·{" "}
                       <strong className={lab.flag === "high" ? "text-rose-700" : "text-amber-700"}>
                         {lab.flag}
                       </strong>

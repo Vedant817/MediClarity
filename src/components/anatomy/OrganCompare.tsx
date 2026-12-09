@@ -23,6 +23,7 @@ import {
   matchDrivingLabs,
   type DrivingLab,
 } from "@/lib/anatomy/highlight-info";
+import LabValue from "@/components/LabValue";
 import {
   canShowReportMarker,
   resolveHotspot,
@@ -729,8 +730,14 @@ export default function OrganCompare(props: OrganCompareProps) {
                           <td
                             className={`px-3 py-2 font-mono text-xs font-semibold ${lab.flag === "high" ? "text-rose-700" : "text-amber-700"}`}
                           >
-                            {lab.value}
-                            {lab.unit ? ` ${lab.unit}` : ""} · {lab.flag}
+                            <LabValue
+                              value={lab.value}
+                              unit={lab.unit}
+                              original={lab.original}
+                              ucumUnit={lab.ucumUnit}
+                              canonicalValue={lab.canonicalValue}
+                            />{" "}
+                            · {lab.flag}
                           </td>
                           <td className="px-3 py-2 font-mono text-xs text-slate-500">
                             {lab.refMin !== undefined || lab.refMax !== undefined

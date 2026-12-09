@@ -55,7 +55,6 @@ Tick only after gates green. Each commit ships its own files.
     `canonicalValue`; the labs API and FHIR carry the UCUM code
   - display is printed-first with an SI toggle (reports, share, dashboard,
     profile, trends); `src/lib/lab-display.ts` holds the tested policy
-  - remaining: the anatomy tooltips still print the stored unit
 - NEXT :: P4 T4.5 range provenance and multi-band flag semantics
 - NEXT :: P1 T1.4 grow golden set toward 30 reports + OCR/LLM stages in runner
 - NEXT :: P2 identity sweep + tenant filter audit (repository layer)
