@@ -2,9 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  criticalThresholdAudit,
   criticalValueDecision,
   isCriticalThresholdSet,
   toFiniteNumber,
+  unownedBoundedAnalytes,
 } from "../src/lib/critical-values.ts";
 import { normalizeLab, normalizeLabs } from "../src/lib/labs.ts";
 
@@ -311,7 +313,8 @@ test("INR carries its printed unit as a ratio, and still escalates", () => {
   for (const unit of [null, "", "ratio", "Ratio", "(ratio)", "index"]) {
     assert.equal(criticalValueDecision("INR", 6.2, unit).level, "critical-high", String(unit));
   }
-  assert.equal(criticalValueDecision("INR", 5, "ratio").critical, false);
+  assert.equal(criticalValueDecision("INR", 5, "ratio").critical, true); // table: >4
+  assert.equal(criticalValueDecision("INR", 4, "ratio").critical, false);
   assert.equal(
     criticalValueDecision("International Normalised Ratio", 6.2, null).level,
     "critical-high",
@@ -392,26 +395,30 @@ test("a value string that carries its unit yields its leading number", () => {
 
 test("thresholds are pinned, not just counted", () => {
   // isCriticalThresholdSet() only counts rules; these assertions pin what each
-  // rule means, so a table edited to a wrong number cannot pass.
+  // rule means, so a table edited to a wrong number cannot pass. Bounds marked
+  // (table) come from the curated table's cited critical bounds (T4.6).
   const boundaries = [
     ["Hemoglobin", 6.9, "g/dL", "critical-low"],
     ["Hemoglobin", 7, "g/dL", "none"],
     ["Hemoglobin", 20.1, "g/dL", "critical-high"],
+    ["Potassium", 2.8, "mmol/L", "critical-low"], // table: 2.9
+    ["Potassium", 2.9, "mmol/L", "none"],
     ["Potassium", 6.1, "mmol/L", "critical-high"],
     ["Potassium", 6, "mmol/L", "none"],
     ["Sodium", 119.9, "mmol/L", "critical-low"],
     ["Sodium", 120, "mmol/L", "none"],
-    ["Sodium", 160.1, "mmol/L", "critical-high"],
-    ["Glucose", 39.9, "mg/dL", "critical-low"],
-    ["Glucose", 40, "mg/dL", "none"],
-    ["Glucose", 500.1, "mg/dL", "critical-high"],
-    ["Glucose", 500, "mg/dL", "none"],
-    ["Platelets", 19.9, "10^3/uL", "critical-low"],
-    ["Platelets", 20, "10^3/uL", "none"],
+    ["Sodium", 155.1, "mmol/L", "critical-high"], // table: 155
+    ["Sodium", 155, "mmol/L", "none"],
+    ["Glucose", 49.9, "mg/dL", "critical-low"], // table: 50
+    ["Glucose", 50, "mg/dL", "none"],
+    ["Glucose", 400.1, "mg/dL", "critical-high"], // table: 400
+    ["Glucose", 400, "mg/dL", "none"],
+    ["Platelets", 39.9, "10^3/uL", "critical-low"], // table: 40
+    ["Platelets", 40, "10^3/uL", "none"],
     ["Platelets", 1000.1, "10^3/uL", "critical-high"],
-    ["INR", 5.01, null, "critical-high"],
-    ["INR", 5, null, "none"],
-    ["Creatinine", 10.1, "mg/dL", "critical-high"],
+    ["INR", 4.01, null, "critical-high"], // table: 4
+    ["INR", 4, null, "none"],
+    ["Creatinine", 10.1, "mg/dL", "critical-high"], // fallback: no table bound
     ["Creatinine", 10, "mg/dL", "none"],
   ];
   for (const [analyte, value, unit, expected] of boundaries) {
@@ -426,6 +433,56 @@ test("thresholds are pinned, not just counted", () => {
 test("a bound the lab printed exactly does not drift across the line", () => {
   // The normalizer round trip (mg/dL -> mmol/L -> mg/dL) returns values a few
   // ulps off the printed bound; the tolerance must absorb that and nothing more.
-  assert.equal(criticalValueDecision("Glucose", 500 * (1 + 1e-9), "mg/dL").level, "none");
-  assert.equal(criticalValueDecision("Glucose", 500 * (1 + 1e-4), "mg/dL").level, "critical-high");
+  assert.equal(criticalValueDecision("Glucose", 400 * (1 + 1e-9), "mg/dL").level, "none");
+  assert.equal(criticalValueDecision("Glucose", 400 * (1 + 1e-4), "mg/dL").level, "critical-high");
+});
+
+test("every curated critical bound is consumed by a rule, with a matching unit", () => {
+  assert.deepEqual(criticalThresholdAudit(), []);
+  assert.deepEqual(unownedBoundedAnalytes(), []);
+});
+
+test("table analytes beyond the legacy seven escalate from their cited bounds", () => {
+  const cases = [
+    ["WBC", 1.5, "10^3/uL", "critical-low"],
+    ["TLC", 35, "10^3/uL", "critical-high"],
+    ["WBC", 8, "10^3/uL", "none"],
+    ["Absolute Neutrophil Count", 0.4, "10^3/uL", "critical-low"],
+    ["ANC", 0.5, "10^3/uL", "none"],
+    ["Lactate", 4.5, "mmol/L", "critical-high"],
+    ["Lactate", 3.9, "mmol/L", "none"],
+    ["Calcium", 6.5, "mg/dL", "critical-low"],
+    ["Calcium", 12.5, "mg/dL", "critical-high"],
+    ["Calcium", 9.5, "mg/dL", "none"],
+    ["Bicarbonate", 9, "mmol/L", "critical-low"],
+    ["Bicarbonate", 41, "mmol/L", "critical-high"],
+    ["Hematocrit", 17, "%", "critical-low"],
+    ["Hematocrit", 56, "%", "critical-high"],
+    ["Magnesium", 1.1, "mg/dL", "critical-low"],
+    ["Magnesium", 4.8, "mg/dL", "critical-high"],
+    ["Phosphorus", 1.0, "mg/dL", "critical-low"],
+    ["ALT", 1001, "U/L", "critical-high"],
+    ["SGPT", 1000, "U/L", "none"],
+    ["AST", 1001, "U/L", "critical-high"],
+    ["BUN", 101, "mg/dL", "critical-high"],
+    ["BUN", 100, "mg/dL", "none"],
+  ];
+  for (const [analyte, value, unit, expected] of cases) {
+    assert.equal(
+      criticalValueDecision(analyte, value, unit).level,
+      expected,
+      `${analyte} ${value} ${unit}`,
+    );
+  }
+});
+
+test("a decision reports which curated row and bound source it used", () => {
+  const fromTable = criticalValueDecision("Potassium", 6.5, "mmol/L");
+  assert.equal(fromTable.localCode, "MC-K");
+  assert.equal(fromTable.boundSource, "table");
+  const fallback = criticalValueDecision("Creatinine", 12, "mg/dL");
+  assert.equal(fallback.localCode, "MC-CREA");
+  assert.equal(fallback.boundSource, "fallback");
+  // An unmapped name never claims a curated row.
+  assert.equal(criticalValueDecision("Mystery test", 1, "mg/dL").localCode, undefined);
 });
