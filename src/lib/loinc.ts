@@ -22,7 +22,7 @@
  * to guess.
  */
 import { analyteTable, getAnalytesByCanonicalName } from "./analyte-table.ts";
-import type { AnalyteMapping } from "./analyte-mapper.ts";
+import { MAPPER_VERSION, type AnalyteMapping, type MappingMethod } from "./analyte-mapper.ts";
 
 /**
  * `clinically_reviewed` is the only state a human can grant. `double_checked`
@@ -88,4 +88,30 @@ export function codingForMapping(mapping: AnalyteMapping): AnalyteCoding {
  */
 export function isCuratedCodeFor(canonicalName: string, loinc: string): boolean {
   return getAnalytesByCanonicalName(canonicalName).some((analyte) => analyte.loinc === loinc);
+}
+
+/** A method reported for a row written before the method was stored. */
+export const LEGACY_MAPPING_METHOD = "legacy" as const;
+export type ReportedMappingMethod = MappingMethod | typeof LEGACY_MAPPING_METHOD;
+
+export type MappingProvenance = {
+  /** `curated_v1` for rows the current mapper produced, `pre-table` otherwise. */
+  version: string;
+  method: ReportedMappingMethod;
+};
+
+/**
+ * T4.3: the provenance every output that shows a LOINC must carry with it.
+ * Reads the stored method; a row written before T4.3 reports `legacy` rather
+ * than inventing the method that produced its code.
+ */
+export function mappingProvenance(
+  normalization?: { mappingMethod?: string | null } | null,
+): MappingProvenance {
+  const stored = normalization?.mappingMethod;
+  const method: ReportedMappingMethod =
+    stored === "exact_alias" || stored === "context" || stored === "none"
+      ? stored
+      : LEGACY_MAPPING_METHOD;
+  return { version: method === LEGACY_MAPPING_METHOD ? "pre-table" : MAPPER_VERSION, method };
 }

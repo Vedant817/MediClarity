@@ -10,7 +10,7 @@ import {
   normalizeAppointmentTime,
   upcomingAppointmentDates,
 } from "../src/lib/appointment-slot.ts";
-import { labToFhirObservation } from "../src/lib/fhir.ts";
+import { LOCAL_ANALYTE_SYSTEM, labToFhirObservation } from "../src/lib/fhir.ts";
 import { isValidShareToken } from "../src/lib/share-token.ts";
 import { applyDeterministicSafetyRules, triageInputSchema } from "../src/lib/triage.ts";
 import {
@@ -92,12 +92,50 @@ test("FHIR observations retain source provenance and candidate LOINC coding", ()
     sourceCountry: "IN",
     referenceRangeSource: "lab_provided",
     original: { test: "Hb", value: 13.2, unit: "g/dL", refMin: 12, refMax: 15 },
-    normalization: { version: "test", nameMapped: true, unitConverted: false },
+    normalization: {
+      version: "test",
+      aliasMatched: true,
+      unitConverted: false,
+      loincMapping: "curated_v1",
+      mappingMethod: "exact_alias",
+    },
   });
 
   assert.equal(observation.code.coding[0].code, "718-7");
   assert.equal(observation.valueQuantity.value, 13.2);
   assert.match(observation.note[0].text, /Example Lab/);
+  // T4.3: a LOINC never leaves without the mapping that produced it.
+  const provenance = observation.extension[0].extension;
+  assert.equal(provenance.find((part) => part.url === "version").valueString, "curated_v1");
+  assert.equal(provenance.find((part) => part.url === "method").valueString, "exact_alias");
+});
+
+test("FHIR uses the local code system when no standard code is claimed", () => {
+  const observation = labToFhirObservation({
+    test: "Mystery test",
+    canonicalName: "Mystery test",
+    value: 4,
+    unit: "mg/dL",
+    flag: "unknown",
+    date: new Date("2026-09-01T00:00:00.000Z"),
+    source: "ocr",
+    localCode: "MC-UNMAPPED-1234",
+    referenceRangeSource: "not_provided",
+    original: { test: "Mystery test", value: 4, unit: "mg/dL" },
+    normalization: {
+      version: "test",
+      aliasMatched: false,
+      unitConverted: false,
+      loincMapping: "none",
+      mappingMethod: "none",
+    },
+  });
+
+  assert.equal(observation.extension, undefined);
+  assert.equal(observation.code.coding[0].system, LOCAL_ANALYTE_SYSTEM);
+  assert.equal(observation.code.coding[0].code, "MC-UNMAPPED-1234");
+  // T4.3: code.text is the printed name, not a canonical guess.
+  assert.equal(observation.code.text, "Mystery test");
 });
 
 test("upload validation checks both declared type and file signature", async () => {

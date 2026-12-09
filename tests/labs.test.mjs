@@ -27,6 +27,7 @@ test("normalizes an alias and analyte-specific glucose units while retaining pro
   assert.equal(lab.normalization.version, "2026-10-15");
   assert.equal(lab.normalization.aliasMatched, true);
   assert.equal(lab.normalization.loincMapping, "curated_v1");
+  assert.equal(lab.normalization.mappingMethod, "exact_alias");
   assert.equal(lab.loinc, "1558-6", "FBS is the fasting row, not the random one");
   assert.equal(lab.localCode, undefined);
 });
@@ -42,6 +43,7 @@ test("does not invent normal status, ranges, aliases, or conversions", () => {
   assert.equal(lab.normalization.unitConverted, false);
   assert.equal(lab.normalization.aliasMatched, false);
   assert.equal(lab.normalization.loincMapping, "none");
+  assert.equal(lab.normalization.mappingMethod, "none");
   assert.match(lab.localCode ?? "", /^MC-UNMAPPED-[0-9a-f]{8}$/);
   assert.equal(lab.referenceRangeSource, "not_provided");
 });

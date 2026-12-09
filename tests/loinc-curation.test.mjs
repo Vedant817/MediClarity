@@ -19,6 +19,7 @@ import {
   codingForMapping,
   isCuratedCodeFor,
   LOINC_PATTERN,
+  mappingProvenance,
   tableReviewState,
 } from "../src/lib/loinc.ts";
 import { extractedLabSchema, normalizeLab } from "../src/lib/labs.ts";
@@ -178,4 +179,15 @@ test("the stored lab shape accepts coded, uncoded, and legacy rows", async () =>
     await legacyDoc.validate();
     assert.equal(legacyDoc.normalization.loincMapping, legacyValue);
   }
+});
+
+test("mapping provenance reports a legacy row honestly", () => {
+  assert.deepEqual(mappingProvenance({ mappingMethod: "context" }), {
+    version: "curated_v1",
+    method: "context",
+  });
+  // A row written before T4.3 has a code but no stored method: say so instead
+  // of guessing exact alias.
+  assert.deepEqual(mappingProvenance({}), { version: "pre-table", method: "legacy" });
+  assert.deepEqual(mappingProvenance(null), { version: "pre-table", method: "legacy" });
 });

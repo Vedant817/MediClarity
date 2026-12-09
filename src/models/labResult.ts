@@ -38,6 +38,8 @@ export interface ILabResult extends Document {
      * `none`.
      */
     loincMapping: "curated_v1" | "none" | "curated_table" | "candidate_alias_map";
+    /** T4.3: how the name mapped. Absent on rows written before the field. */
+    mappingMethod?: "exact_alias" | "context" | "none";
   };
 }
 
@@ -95,6 +97,12 @@ const LabResultSchema = new Schema<ILabResult>(
         // written before the table-driven mapper must still validate.
         enum: ["curated_v1", "none", "curated_table", "candidate_alias_map"],
         required: true,
+      },
+      mappingMethod: {
+        type: String,
+        // Absent on rows written before T4.3; outputs report those as legacy.
+        enum: ["exact_alias", "context", "none"],
+        required: false,
       },
     },
   },

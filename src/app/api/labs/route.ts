@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import LabResult from "@/models/labResult";
 import { getEntitlements } from "@/lib/entitlements";
+import { mappingProvenance } from "@/lib/loinc";
 
 export async function GET(request: NextRequest) {
   const { userId } = await auth();
@@ -41,6 +42,9 @@ export async function GET(request: NextRequest) {
       sourceLab: lab.sourceLab ?? null,
       sourceCountry: lab.sourceCountry ?? null,
       loinc: lab.loinc ?? null,
+      // T4.3: the mapping that produced the code (or its absence), so a client
+      // can tell a curated code from a legacy one without guessing.
+      mapping: mappingProvenance(lab.normalization),
       // P4: a code without its review state invites a reader to assume it was
       // verified, so the state and the local-code provenance travel with it.
       loincReview: lab.loincReview ?? null,

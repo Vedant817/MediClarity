@@ -77,6 +77,12 @@ export type NormalizedLab = {
      * accompany a `loinc`. `none` means no standard code was claimed.
      */
     loincMapping: "curated_v1" | "none";
+    /**
+     * T4.3: how the printed name reached its row (exact alias, context rule, or
+     * not at all). Stored so every output that shows a LOINC can show its
+     * provenance too; rows written before this field report `legacy`.
+     */
+    mappingMethod: "exact_alias" | "context" | "none";
   };
 };
 
@@ -265,6 +271,7 @@ export function normalizeLab(lab: ExtractedLab, fallbackDate = new Date()): Norm
       unitConverted: shouldConvert,
       conversion: conversion?.label,
       loincMapping: coding.loincMapping,
+      mappingMethod: mapping.method,
     },
   };
 }

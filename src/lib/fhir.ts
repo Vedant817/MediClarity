@@ -1,7 +1,13 @@
 import type { NormalizedLab } from "@/lib/labs";
 // Relative with an explicit extension: this module is imported directly by the
 // node test runner (tests/platform-safety.test.mjs), which has no `@/` alias.
-import { isCuratedCodeFor } from "./loinc.ts";
+import { isCuratedCodeFor, mappingProvenance } from "./loinc.ts";
+
+/** Code system for analytes that have no standard LOINC code. */
+export const LOCAL_ANALYTE_SYSTEM = "https://mediclarity.app/fhir/CodeSystem/local-analyte";
+/** Extension carrying the mapping's version and method next to an emitted LOINC. */
+export const MAPPING_PROVENANCE_EXTENSION =
+  "https://mediclarity.app/fhir/StructureDefinition/loinc-mapping";
 
 export function labToFhirObservation(lab: NormalizedLab) {
   // Fail closed on the way out as well: a stored code is only emitted as a
@@ -14,6 +20,7 @@ export function labToFhirObservation(lab: NormalizedLab) {
     lab.loinc && isCuratedCodeFor(lab.canonicalName, lab.loinc) ? lab.loinc : undefined;
   const legacyLoinc = lab.loinc && !validatedLoinc ? lab.loinc : undefined;
   const unreviewed = validatedLoinc && lab.loincReview !== "clinically_reviewed";
+  const mapping = mappingProvenance(lab.normalization);
 
   const note = [
     `Source: ${lab.sourceLab || lab.source}. Name/LOINC mappings are candidate normalizations and should be validated by the receiving clinical system.`,
@@ -46,15 +53,29 @@ export function labToFhirObservation(lab: NormalizedLab) {
       },
     ],
     code: {
-      ...(validatedLoinc
-        ? {
-            coding: [
-              { system: "http://loinc.org", code: validatedLoinc, display: lab.canonicalName },
-            ],
-          }
-        : {}),
-      text: lab.canonicalName,
+      coding: validatedLoinc
+        ? [{ system: "http://loinc.org", code: validatedLoinc, display: lab.canonicalName }]
+        : lab.localCode
+          ? [{ system: LOCAL_ANALYTE_SYSTEM, code: lab.localCode, display: lab.test }]
+          : [],
+      // A standard code names the canonical concept; a local code is only a
+      // handle, so the printed name stays the text a receiving system reads.
+      text: validatedLoinc ? lab.canonicalName : lab.test,
     },
+    // T4.3: a LOINC never leaves without the mapping that produced it.
+    ...(validatedLoinc
+      ? {
+          extension: [
+            {
+              url: MAPPING_PROVENANCE_EXTENSION,
+              extension: [
+                { url: "version", valueString: mapping.version },
+                { url: "method", valueString: mapping.method },
+              ],
+            },
+          ],
+        }
+      : {}),
     // P4: an analyte with no curated standard code still needs a stable handle
     // for the receiving system, and it must not look like a LOINC code.
     ...(lab.localCode
