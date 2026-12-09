@@ -1,9 +1,9 @@
+import { aiDisclaimer } from "./disclaimers.ts";
 import { isDiagnosisSeeking } from "./chat-safety.ts";
 import { mentionsKnownLab } from "./labs.ts";
 import { parseRecordQuestion, type RecordQuestionIntent } from "./record-retrieval.ts";
 
-export const RECORD_CHAT_DISCLAIMER =
-  "For information only, not medical advice. A qualified clinician should interpret these results in your full clinical context.";
+export const RECORD_CHAT_DISCLAIMER = aiDisclaimer("chat");
 
 export const DIAGNOSIS_REFUSAL = "Not in report - ask your doctor";
 

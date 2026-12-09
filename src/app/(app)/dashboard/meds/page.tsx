@@ -6,6 +6,7 @@ import { Crown, Pill, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import AiDisclaimer from "@/components/AiDisclaimer";
 
 type MedicationReport = {
   _id: string;
@@ -220,9 +221,7 @@ export default function MedicationsPage() {
           )}
         </section>
       )}
-      <p className="text-xs text-slate-500">
-        For information only. This is not a prescription or a complete interaction checker.
-      </p>
+      <AiDisclaimer variant="meds" className="text-xs text-slate-500" />
     </main>
   );
 }

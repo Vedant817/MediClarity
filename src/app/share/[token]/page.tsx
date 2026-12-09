@@ -9,6 +9,7 @@ import ShareVisualize from "@/components/anatomy/ShareVisualize";
 import CriticalValuesBanner from "@/components/CriticalValuesBanner";
 import LabValue from "@/components/LabValue";
 import { formatReferenceRange } from "@/lib/range-display";
+import AiDisclaimer from "@/components/AiDisclaimer";
 export default async function SharedReportPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const data = await readPublicShare(token);
@@ -171,10 +172,10 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
           }))}
         />
 
-        <p className="border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-          For information only, not medical advice. A qualified clinician should interpret these
-          results in full clinical context.
-        </p>
+        <AiDisclaimer
+          variant="share"
+          className="border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+        />
       </div>
     </main>
   );

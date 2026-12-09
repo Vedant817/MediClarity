@@ -21,6 +21,7 @@
 //   3. Attach the emergency number. In India that is 112 (N11), and it was
 //      previously absent from every emergency string in the product.
 import { z } from "zod";
+import { aiDisclaimer } from "./disclaimers.ts";
 import { EMERGENCY_NUMBER_INDIA } from "./emergency-number.ts";
 
 /**
@@ -207,7 +208,7 @@ export function emergencyTriageResult(input: TriageInput): TriageResult {
       `Do not drive yourself. Call ${EMERGENCY_NUMBER_INDIA} or your local emergency number now.`,
       "If you are with someone, stay with them until help arrives.",
     ],
-    disclaimer: "For information only, not medical advice or a diagnosis.",
+    disclaimer: aiDisclaimer("triage"),
   };
 }
 
@@ -227,7 +228,7 @@ export function applyDeterministicSafetyRules(
   result: TriageResult,
 ): TriageResult {
   const emergency = deterministicEmergencyResponse(input);
-  const disclaimer = "For information only, not medical advice or a diagnosis.";
+  const disclaimer = aiDisclaimer("triage");
 
   // Layer 2 runs regardless of layer 1: reassurance is never acceptable here.
   const safeSelfCare = scrubReassurance(result.selfCare);

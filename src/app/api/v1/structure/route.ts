@@ -1,6 +1,7 @@
 import { serverEnv } from "../../../../lib/env.ts";
 import { z } from "zod";
 import { authenticateAndMeterApiKey } from "@/lib/api-keys";
+import { aiDisclaimer, ensureDisclaimer } from "@/lib/disclaimers";
 import { labToFhirObservation } from "@/lib/fhir";
 import { extractStructuredLabs, llmMessageText } from "@/lib/lab-extraction";
 import { getLLM } from "@/lib/llm";
@@ -86,7 +87,7 @@ export async function POST(request: Request) {
       parsed.data.reportDate ? new Date(parsed.data.reportDate) : new Date(),
     );
     const summaryMessage = await getLLM("summary").invoke(
-      `Summarize the following lab report in plain language. Use only facts in the text, never diagnose, and end with "For information only, not medical advice."\n\n${text.slice(0, 120_000)}`,
+      `Summarize the following lab report in plain language. Use only facts in the text, never diagnose, and end with "${aiDisclaimer("api")}"\n\n${text.slice(0, 120_000)}`,
     );
 
     const idempotencyKey = request.headers.get("idempotency-key")?.slice(0, 128);
@@ -99,7 +100,7 @@ export async function POST(request: Request) {
     return Response.json({
       labs,
       fhir: labs.map(labToFhirObservation),
-      summary: llmMessageText(summaryMessage).trim(),
+      summary: ensureDisclaimer(llmMessageText(summaryMessage).trim(), "api"),
       provenance: {
         normalizedAt: new Date().toISOString(),
         normalizationVersion: labs[0]?.normalization.version ?? "2026-10-15",

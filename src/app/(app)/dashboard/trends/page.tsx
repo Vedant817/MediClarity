@@ -5,6 +5,7 @@ import { AlertCircle, LineChart as LineChartIcon } from "lucide-react";
 import Link from "next/link";
 import TrendChart from "@/components/labs/TrendChart";
 import LabValue from "@/components/LabValue";
+import AiDisclaimer from "@/components/AiDisclaimer";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -222,10 +223,7 @@ export default function TrendsPage() {
                 </table>
               </CardContent>
             </Card>
-            <p className="text-xs text-gray-500">
-              For information only, not medical advice. Discuss results and reference ranges with a
-              qualified clinician.
-            </p>
+            <AiDisclaimer variant="trends" className="text-xs text-gray-500" />
           </>
         )}
       </div>

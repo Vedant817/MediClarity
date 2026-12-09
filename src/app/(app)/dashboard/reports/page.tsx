@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ReportVisualize from "@/components/anatomy/ReportVisualize";
 import LabValue from "@/components/LabValue";
+import AiDisclaimer from "@/components/AiDisclaimer";
 
 type Lab = {
   _id: string;
@@ -319,10 +320,7 @@ export default function ReportsPage() {
                   />
                 </TabsContent>
               </Tabs>
-              <div className="text-red-600 font-semibold">
-                For information only, not medical advice or diagnosis. Verify structured rows
-                against the original report and consult a qualified clinician.
-              </div>
+              <AiDisclaimer variant="reports" className="font-semibold text-red-600" />
               <div className="-mx-6 -mb-6 space-y-2 border-t border-slate-200 bg-white px-6 py-3 shadow-[0_-6px_16px_rgba(16,44,42,0.10)]">
                 <div className="grid gap-2 md:grid-cols-[1fr_auto_auto_auto]">
                   <Input

@@ -2,6 +2,7 @@ import { auth } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { extractStructuredLabs, llmMessageText } from "@/lib/lab-extraction";
+import { aiDisclaimer, ensureDisclaimer } from "@/lib/disclaimers";
 import { getLLM } from "@/lib/llm";
 import { getEntitlements } from "@/lib/entitlements";
 import { extractReportEnrichment } from "@/lib/report-enrichment";
@@ -34,7 +35,7 @@ Structure the response as:
 3. What the findings may mean and appropriate questions for a clinician
 4. Key takeaways
 
-End exactly with: "For information only, not medical advice. Discuss results and reference ranges with a qualified clinician."
+End exactly with: "${aiDisclaimer("summary")}"
 
 Report content:
 """${text}"""
@@ -59,8 +60,10 @@ export async function POST(req: NextRequest) {
         ? extractReportEnrichment(text)
         : Promise.resolve({ medications: [], education: [] }),
     ]);
-    const summary = llmMessageText(summaryMessage).trim();
-    if (!summary) throw new Error("The model returned an empty summary");
+    const rawSummary = llmMessageText(summaryMessage).trim();
+    if (!rawSummary) throw new Error("The model returned an empty summary");
+    // N4: the prompt asks for the notice; the application enforces it.
+    const summary = ensureDisclaimer(rawSummary, "summary");
 
     return NextResponse.json({ summary, labs, ...enrichment });
   } catch (err) {

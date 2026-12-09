@@ -11,25 +11,31 @@ Inventory of every surface a patient can see or hear from MediClarity, with the 
 | 5   | Triage                                | `src/app/api/triage/route.ts`, `src/lib/triage.ts`             | present                                             | Deterministic `applyDeterministicSafetyRules`, disclaimer fixed, 112 named.                                                                                                |
 | 6   | Voice (spoken)                        | `cloudflare/voice-agent/src/server.ts` + `src/voice-safety.ts` | present (just shipped)                              | Emergency intercepted before TTS; diagnosis refusal; reassurance stripped; disclaimer enforced.                                                                            |
 | 7   | Anatomy / organ view                  | `src/lib/anatomy/*`, `src/components/visualization/*`          | present                                             | "Educational illustration only — not a diagnosis." plus `relatedTo` free text (see FINDINGS N1/7).                                                                         |
-| 8   | Lab structure API                     | `src/app/api/v1/structure/route.ts`                            | absent                                              | `summary` field returned verbatim. Public-ish API surface.                                                                                                                 |
-| 9   | Translate                             | `src/app/api/translate/route.ts`                               | unverified                                          | No round-trip disclaimer check.                                                                                                                                            |
+| 8   | Lab structure API                     | `src/app/api/v1/structure/route.ts`                            | present (T4.8)                                      | `summary` passes through `ensureDisclaimer`; the prompt names the same canonical notice.                                                                                   |
+| 9   | Translate                             | `src/app/api/translate/route.ts`                               | present (T4.8)                                      | Uses the shared `chat` notice.                                                                                                                                             |
 | 10  | Share page                            | `src/app/share/[token]/page.tsx`                               | present (line 131)                                  | token-gated, not session-gated.                                                                                                                                            |
 | 11  | Doctor packet PDF                     | `src/lib/doctor-packet.ts`                                     | present (line 441)                                  | 112 still absent globally except triage/voice.                                                                                                                             |
 | 12  | Reports dashboard                     | `src/app/(app)/dashboard/reports/page.tsx`                     | present (line 291)                                  | Range disclaimer depends on `referenceRangeSource` (needs "not provided by the lab", see FINDINGS #13).                                                                    |
 | 13  | Trends                                | `src/app/(app)/dashboard/trends/page.tsx`                      | present (line 212)                                  | Descriptive-only allowed; check graph labels.                                                                                                                              |
 | 14  | Learn                                 | `src/app/(app)/dashboard/learn/page.tsx`                       | present (line 49)                                   |                                                                                                                                                                            |
 | 15  | Meds                                  | `src/app/(app)/dashboard/meds/page.tsx`                        | present (line 224)                                  | Interaction results caveat "label-text match, not a complete interaction check" shown.                                                                                     |
-| 16  | Text-to-speech on the upload page     | `src/components/TextToSpeechButton`                            | absent                                              | Speaks summary verbatim including any missing-disclaimer gaps.                                                                                                             |
+| 16  | Text-to-speech on the upload page     | `src/components/TextToSpeechButton`                            | guarded by source text (T4.8)                       | Speaks the summary, which now passes through `ensureDisclaimer` before it is returned.                                                                                     |
 | 17  | Email / WhatsApp                      | not built                                                      | n/a                                                 | P10 scope.                                                                                                                                                                 |
 | 18  | API docs for patients                 | not built                                                      | n/a                                                 |                                                                                                                                                                            |
 
 ## Items deferred from this inventory
 
-1. `Lab Structure API` has no disclaimer → add server-side guard before v1contract published.
-2. `UploadResults` `TranslatedSummary` path has no fallback.
-3. Doctor packet must mention 112.
+1. ~~`Lab Structure API` has no disclaimer~~ → closed by T4.8 (`ensureDisclaimer` on the summary field).
+2. `UploadResults` `TranslatedSummary` path has no fallback (still open; translate itself now carries the shared notice).
+3. Doctor packet must mention 112 (still open; critical-value rows do).
 4. `SURFACES.md` must be kept in sync with `registry.ts` (2 disclaimer lines — verify that registry.ts is the central list, and make other sites import from it).
 
-## Enforcement gap
+## Enforcement (T4.8)
 
-There is **no single `<AiDisclaimer/>` component**. Disclaimers are hand-copied into 9-ish sites. Until one shared constant exists, new surfaces ship without the disclaimer. Tracked in FINDINGS.
+The shared system now exists: `src/lib/disclaimers.ts` holds the copy and the
+server-side `ensureDisclaimer` guard, and `src/components/AiDisclaimer.tsx` is
+the single rendering component (`InformationOnlyNotice` wraps it for the
+dashboard). `tests/disclaimer-coverage.test.mjs` enumerates the surfaces above
+and fails when one stops importing the shared system. Remaining copies outside
+this repo's test reach: the Cloudflare voice worker (its own workspace) and the
+not-yet-built email/WhatsApp surfaces (P10).

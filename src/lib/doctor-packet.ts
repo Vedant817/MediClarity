@@ -5,6 +5,7 @@
  * unicode dashes/quotes, and emphasis markers that WinAnsi PDF
  * fonts cannot render.
  */
+import { aiDisclaimer } from "./disclaimers.ts";
 import { criticalValueDecision, toFiniteNumber, type CriticalLevel } from "./critical-values.ts";
 import { NO_RANGE_COPY } from "./range-display.ts";
 
@@ -483,10 +484,7 @@ export function buildDoctorPacket(pdf: PacketDoc, report: PacketReport): void {
   pdf.setFont("helvetica", "normal");
   pdf.setFontSize(9);
   pdf.setTextColor(120, 120, 120);
-  for (const line of pdf.splitTextToSize(
-    "For information only, not medical advice or diagnosis. Verify all rows against the source report.",
-    WIDTH,
-  )) {
+  for (const line of pdf.splitTextToSize(aiDisclaimer("packet"), WIDTH)) {
     ensureSpace(13);
     pdf.text(line, MARGIN, y);
     y += 13;

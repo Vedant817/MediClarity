@@ -2,14 +2,14 @@ import { auth } from "@clerk/nextjs/server";
 import { AIMessage, HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { NextRequest, NextResponse } from "next/server";
 import connectDB from "@/lib/db";
+import { aiDisclaimer } from "@/lib/disclaimers";
 import { getLLM, llmContentToText } from "@/lib/llm";
 import Conversation, { IMessage } from "@/models/conversation";
 
 export const runtime = "nodejs";
 
 const conversationKind = "report-chat";
-const disclaimer =
-  "For information only, not medical advice. A qualified clinician should interpret these results in your full clinical context.";
+const disclaimer = aiDisclaimer("chat");
 
 const systemPrompt = `You are a health information assistant, not a doctor.
 Use the supplied report summary and OCR text as the only source for patient-specific claims.

@@ -1,12 +1,12 @@
 import { auth } from "@clerk/nextjs/server";
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { NextRequest, NextResponse } from "next/server";
+import { aiDisclaimer } from "@/lib/disclaimers";
 import { getLLM, llmContentToText } from "@/lib/llm";
 
 export const runtime = "nodejs";
 
-const disclaimer =
-  "For information only, not medical advice. A qualified clinician should interpret these results in your full clinical context.";
+const disclaimer = aiDisclaimer("chat");
 const supportedLanguages: Record<string, string> = {
   en: "English",
   hi: "Hindi",

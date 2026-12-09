@@ -1,3 +1,4 @@
+import { aiDisclaimer, ensureDisclaimer } from "@/lib/disclaimers";
 import { getLLM, invokeWithRetry } from "@/lib/llm";
 import { llmMessageText } from "@/lib/lab-extraction";
 
@@ -10,7 +11,7 @@ Structure the response as:
 3. What the report literally states and questions to ask a clinician
 4. Key takeaways
 
-End exactly with: "For information only, not medical advice. Discuss results and reference ranges with a qualified clinician."
+End exactly with: "${aiDisclaimer("summary")}"
 
 Report content:
 """${text}"""
@@ -26,10 +27,5 @@ export async function summarizeReport(text: string): Promise<string> {
   // N4: the disclaimer is the only thing standing between this text and a
   // patient. The prompt asks for it, but a model can drop it, so the
   // application checks on the way out.
-  const disclaimer =
-    "For information only, not medical advice. Discuss results and reference ranges with a qualified clinician.";
-  if (!summary.toLowerCase().includes(disclaimer.toLowerCase())) {
-    return summary + "\\n\\n" + disclaimer;
-  }
-  return summary;
+  return ensureDisclaimer(summary, "summary");
 }

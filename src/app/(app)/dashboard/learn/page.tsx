@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { BookOpen } from "lucide-react";
+import AiDisclaimer from "@/components/AiDisclaimer";
 
 type Card = { _id: string; title: string; summary: string; locale: string; createdAt: string };
 
@@ -45,9 +46,7 @@ export default function LearnPage() {
           </article>
         ))}
       </section>
-      <p className="text-xs text-slate-500">
-        For information only, not medical advice. These cards do not diagnose a condition.
-      </p>
+      <AiDisclaimer variant="learn" className="text-xs text-slate-500" />
     </main>
   );
 }
