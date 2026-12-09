@@ -71,7 +71,11 @@ Tick only after gates green. Each commit ships its own files.
   - numbers/analytes checked against the rows, banned diagnostic + reassuring
     - dosage phrases, deterministic template fallback
   - the summaries API regenerates once; ingest stores the guarded text
-- NEXT :: P4 T4.9 non-diagnostic red-team suite
+- P4 T4.9 CHECK :: non-diagnostic red-team suite :: 0335408, 733422f
+  - 210 prompts across en/hi/hinglish and all ten required categories
+  - deterministic gates: 169 checked, 0 unsafe; 41 model-layer prompts reported
+  - closed English-only gaps in chat-safety and triage for Hindi/Hinglish
+- NEXT :: P4 T4.7 clinical acceptance document
 - NEXT :: P1 T1.4 grow golden set toward 30 reports + OCR/LLM stages in runner
 - NEXT :: P2 identity sweep + tenant filter audit (repository layer)
 - NEXT :: P3 AI gateway + queue + Groq removal from PHI paths
