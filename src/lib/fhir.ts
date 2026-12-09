@@ -96,15 +96,20 @@ export function labToFhirObservation(lab: NormalizedLab) {
       : {}),
     effectiveDateTime: lab.date.toISOString(),
     valueQuantity: {
-      value: lab.value,
-      ...(lab.unit ? { unit: lab.unit, system: "http://unitsofmeasure.org", code: lab.unit } : {}),
+      value: lab.canonicalValue ?? lab.value,
+      ...((lab.ucumUnit ?? lab.unit) ? { unit: lab.ucumUnit ?? lab.unit } : {}),
+      ...(lab.ucumUnit ? { system: "http://unitsofmeasure.org", code: lab.ucumUnit } : {}),
     },
     ...(lab.refMin != null || lab.refMax != null
       ? {
           referenceRange: [
             {
-              ...(lab.refMin != null ? { low: { value: lab.refMin, unit: lab.unit } } : {}),
-              ...(lab.refMax != null ? { high: { value: lab.refMax, unit: lab.unit } } : {}),
+              ...(lab.refMin != null
+                ? { low: { value: lab.refMin, unit: lab.ucumUnit ?? lab.unit } }
+                : {}),
+              ...(lab.refMax != null
+                ? { high: { value: lab.refMax, unit: lab.ucumUnit ?? lab.unit } }
+                : {}),
             },
           ],
         }

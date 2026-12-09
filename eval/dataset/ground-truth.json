@@ -186,7 +186,10 @@
         "refMin": 0.4,
         "refMax": 4,
         "flag": "normal",
-        "loinc": "3016-3"
+        "loinc": "3016-3",
+        "expect": {
+          "unit": "m[IU]/L"
+        }
       },
       {
         "test": "Free T4",
@@ -197,7 +200,11 @@
         "flag": "normal",
         "loinc": "14920-3",
         "expect": {
-          "canonicalName": "FT4"
+          "canonicalName": "FT4",
+          "value": 15.5727,
+          "unit": "pmol/L",
+          "refMin": 10.296,
+          "refMax": 23.166
         }
       },
       {
@@ -210,7 +217,7 @@
         "loinc": "2160-0",
         "expect": {
           "value": 77.792,
-          "unit": "µmol/L",
+          "unit": "umol/L",
           "refMin": 53.04,
           "refMax": 106.08
         }
@@ -275,7 +282,10 @@
         "refMin": 0.4,
         "refMax": 4,
         "flag": "normal",
-        "loinc": "3016-3"
+        "loinc": "3016-3",
+        "expect": {
+          "unit": "m[IU]/L"
+        }
       },
       {
         "test": "Free T4",
@@ -286,7 +296,11 @@
         "flag": "normal",
         "loinc": "14920-3",
         "expect": {
-          "canonicalName": "FT4"
+          "canonicalName": "FT4",
+          "value": 13.5135,
+          "unit": "pmol/L",
+          "refMin": 10.296,
+          "refMax": 23.166
         }
       }
     ],
@@ -301,7 +315,7 @@
         "loinc": "2160-0",
         "expect": {
           "value": 116.688,
-          "unit": "µmol/L",
+          "unit": "umol/L",
           "refMin": 53.04,
           "refMax": 106.08
         }
@@ -488,7 +502,10 @@
         "refMin": 0.4,
         "refMax": 4,
         "flag": "high",
-        "loinc": "3016-3"
+        "loinc": "3016-3",
+        "expect": {
+          "unit": "m[IU]/L"
+        }
       },
       {
         "test": "Free T4",
@@ -499,7 +516,11 @@
         "flag": "normal",
         "loinc": "14920-3",
         "expect": {
-          "canonicalName": "FT4"
+          "canonicalName": "FT4",
+          "value": 13.1274,
+          "unit": "pmol/L",
+          "refMin": 10.296,
+          "refMax": 23.166
         }
       }
     ],

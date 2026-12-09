@@ -34,6 +34,8 @@ export async function GET(request: NextRequest) {
       canonicalName: lab.canonicalName,
       value: lab.value,
       unit: lab.unit ?? null,
+      ucumUnit: lab.ucumUnit ?? null,
+      canonicalValue: lab.canonicalValue ?? null,
       refMin: lab.refMin ?? null,
       refMax: lab.refMax ?? null,
       flag: lab.flag,
@@ -53,7 +55,7 @@ export async function GET(request: NextRequest) {
       original: lab.original,
       referenceRangeSource: lab.referenceRangeSource,
       normalization: lab.normalization,
-      seriesKey: `${lab.canonicalName}::${lab.unit ?? "unitless"}`,
+      seriesKey: `${lab.canonicalName}::${lab.ucumUnit ?? lab.unit ?? "unitless"}`,
     }));
 
     if (searchParams.get("groupBy") === "test") {

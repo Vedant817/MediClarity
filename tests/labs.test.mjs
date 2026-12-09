@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { analyteTable } from "../src/lib/analyte-table.ts";
-import { normalizeLab, parseJsonArray, UNIT_POLICY } from "../src/lib/labs.ts";
+import { normalizeLab, parseJsonArray } from "../src/lib/labs.ts";
 
 test("normalizes an alias and analyte-specific glucose units while retaining provenance", () => {
   const lab = normalizeLab({
@@ -48,18 +47,18 @@ test("does not invent normal status, ranges, aliases, or conversions", () => {
   assert.equal(lab.referenceRangeSource, "not_provided");
 });
 
-test("unit policy is keyed by canonical names the table really carries", () => {
-  const canonicalNames = new Set(analyteTable.analytes.map((analyte) => analyte.canonicalName));
-  for (const name of Object.keys(UNIT_POLICY)) {
-    assert.ok(canonicalNames.has(name), `UNIT_POLICY key "${name}" is not a table canonical name`);
-  }
-  for (const [name, policy] of Object.entries(UNIT_POLICY)) {
-    for (const [unit, conversion] of Object.entries(policy.conversions ?? {})) {
-      assert.ok(policy.canonicalUnit, `${name} converts ${unit} but names no canonical unit`);
-      assert.notEqual(unit, policy.canonicalUnit?.toLowerCase());
-      assert.ok(conversion.factor > 0 && conversion.label.length > 0);
-    }
-  }
+test("a curated conversion stores the canonical unit, its UCUM form and the trending value", () => {
+  const lab = normalizeLab({ test: "FBS", value: 180, unit: "mg/dL" });
+  assert.equal(lab.unit, "mmol/L");
+  assert.equal(lab.ucumUnit, "mmol/L");
+  assert.equal(lab.canonicalValue, lab.value);
+
+  // A unit with no curated conversion is stored as printed and is not claimed
+  // to be trending-comparable.
+  const plain = normalizeLab({ test: "Mystery Marker", value: 4, unit: "widgets" });
+  assert.equal(plain.unit, "widgets");
+  assert.equal(plain.ucumUnit, undefined);
+  assert.equal(plain.canonicalValue, undefined);
 });
 
 test("rejects an ambiguous international date and uses the explicit fallback", () => {

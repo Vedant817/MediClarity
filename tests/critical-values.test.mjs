@@ -98,7 +98,8 @@ test("creatinine: the stored µmol/L value of a critical reading escalates", () 
     refMin: 0.6,
     refMax: 1.2,
   });
-  assert.equal(lab.unit, "µmol/L");
+  assert.equal(lab.unit, "umol/L");
+  assert.equal(lab.ucumUnit, "umol/L");
   const d = criticalValueDecision(lab.canonicalName, lab.value, lab.unit);
   assert.equal(d.level, "critical-high");
   assert.match(d.directive ?? "", /112/);

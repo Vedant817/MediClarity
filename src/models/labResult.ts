@@ -8,6 +8,10 @@ export interface ILabResult extends Document {
   canonicalName: string;
   value: number;
   unit?: string;
+  /** T4.4: UCUM form of the stored unit, when readable. */
+  ucumUnit?: string;
+  /** T4.4: value in the curated row's canonical unit, for trends. */
+  canonicalValue?: number;
   refMin?: number;
   refMax?: number;
   flag: "normal" | "high" | "low" | "unknown";
@@ -51,6 +55,8 @@ const LabResultSchema = new Schema<ILabResult>(
     canonicalName: { type: String, required: true, index: true },
     value: { type: Number, required: true },
     unit: String,
+    ucumUnit: String,
+    canonicalValue: { type: Number, required: false },
     refMin: Number,
     refMax: Number,
     flag: { type: String, enum: ["normal", "high", "low", "unknown"], required: true, index: true },

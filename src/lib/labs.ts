@@ -2,13 +2,15 @@
 //
 // `normalizeLab` is the only path from an extracted row to a stored lab. The
 // name goes through `mapPrintedName` (fail-closed, exact) and the units go
-// through UNIT_POLICY below; an unrecognised name keeps its printed text as the
-// canonical name, claims no standard code, and says so in the provenance.
+// through the curated table's sourced conversions; an unrecognised name keeps
+// its printed text as the canonical name, claims no standard code, and says so
+// in the provenance.
 import { z } from "zod";
 
 import { analyteTable } from "./analyte-table.ts";
 import { mapPrintedName } from "./analyte-mapper.ts";
 import { codingForMapping, type LoincReviewState } from "./loinc.ts";
+import { toUcumUnit } from "./ucum.ts";
 
 export const extractedLabSchema = z.object({
   test: z.string().trim().min(1).max(160),
@@ -43,6 +45,16 @@ export type NormalizedLab = {
   canonicalName: string;
   value: number;
   unit?: string;
+  /**
+   * T4.4: the unit as UCUM, when it could be read. `unit` is what is stored and
+   * displayed; this is the machine-readable form.
+   */
+  ucumUnit?: string;
+  /**
+   * T4.4: `value` expressed in the curated row's canonical UCUM unit, for
+   * cross-report trends. Absent when no curated conversion makes it comparable.
+   */
+  canonicalValue?: number;
   refMin?: number;
   refMax?: number;
   flag: "normal" | "high" | "low" | "unknown";
@@ -91,56 +103,6 @@ export type NormalizedLab = {
      */
     mappingMethod: "exact_alias" | "context" | "none";
   };
-};
-
-type UnitPolicy = {
-  /** The unit a converted value is stored in. */
-  canonicalUnit?: string;
-  /** Printed unit (lowercased) -> conversion into `canonicalUnit`. */
-  conversions?: Record<string, { factor: number; label: string }>;
-};
-
-/**
- * Unit and conversion policy, keyed by the curated table's canonical name.
- *
- * The table carries each row's UCUM unit but not the conversion factors yet;
- * moving these into the table is T4.4. A matched row with no policy here is
- * never converted: its printed unit is stored exactly as printed. Unmapped
- * names never convert either.
- */
-export const UNIT_POLICY: Readonly<Record<string, UnitPolicy>> = {
-  Hemoglobin: { canonicalUnit: "g/dL" },
-  Glucose: {
-    canonicalUnit: "mmol/L",
-    conversions: { "mg/dl": { factor: 1 / 18.0182, label: "mg/dL to mmol/L (glucose)" } },
-  },
-  "Total Cholesterol": {
-    canonicalUnit: "mmol/L",
-    conversions: { "mg/dl": { factor: 1 / 38.67, label: "mg/dL to mmol/L (cholesterol)" } },
-  },
-  "LDL Cholesterol": {
-    canonicalUnit: "mmol/L",
-    conversions: { "mg/dl": { factor: 1 / 38.67, label: "mg/dL to mmol/L (cholesterol)" } },
-  },
-  "HDL Cholesterol": {
-    canonicalUnit: "mmol/L",
-    conversions: { "mg/dl": { factor: 1 / 38.67, label: "mg/dL to mmol/L (cholesterol)" } },
-  },
-  Triglycerides: {
-    canonicalUnit: "mmol/L",
-    conversions: { "mg/dl": { factor: 1 / 88.57, label: "mg/dL to mmol/L (triglycerides)" } },
-  },
-  Creatinine: {
-    canonicalUnit: "µmol/L",
-    conversions: { "mg/dl": { factor: 88.4, label: "mg/dL to µmol/L (creatinine)" } },
-  },
-  Potassium: { canonicalUnit: "mmol/L" },
-  Sodium: { canonicalUnit: "mmol/L" },
-  "Vitamin D": {
-    canonicalUnit: "nmol/L",
-    conversions: { "ng/ml": { factor: 2.496, label: "ng/mL to nmol/L (25-hydroxy vitamin D)" } },
-  },
-  HbA1c: { canonicalUnit: "%" },
 };
 
 const labVocabulary: string[] = (() => {
@@ -222,13 +184,27 @@ function rounded(value: number) {
 export function normalizeLab(lab: ExtractedLab, fallbackDate = new Date()): NormalizedLab {
   const originalUnit = normalizedUnit(lab.unit);
   const mapping = mapPrintedName(lab.test, { unit: originalUnit });
-  const policy = mapping.analyte ? UNIT_POLICY[mapping.analyte.canonicalName] : undefined;
-  const conversion = policy?.conversions?.[unitKey(originalUnit) ?? ""];
-  const shouldConvert = Boolean(conversion && policy?.canonicalUnit);
+  const row = mapping.analyte;
+  // T4.4: the conversion comes from the curated table, never from code. `to`
+  // is the row's own UCUM unit (the loader enforces it).
+  const conversion = row?.conversions.find(
+    (entry) => unitKey(entry.from) === unitKey(originalUnit ?? ""),
+  );
+  const canonicalUnit = row?.ucumUnit;
+  const shouldConvert = Boolean(conversion && canonicalUnit);
   const factor = conversion?.factor ?? 1;
   const refMin = lab.refMin == null ? undefined : rounded(lab.refMin * factor);
   const refMax = lab.refMax == null ? undefined : rounded(lab.refMax * factor);
   const value = rounded(lab.value * factor);
+  const unit = shouldConvert ? canonicalUnit : originalUnit;
+  const ucumUnit = toUcumUnit(unit) ?? undefined;
+  // The trending value is only comparable when the stored unit really is the
+  // row's canonical unit; otherwise it stays absent and trends keep the series
+  // separate rather than mixing units.
+  const canonicalValue =
+    ucumUnit !== undefined && canonicalUnit !== undefined && ucumUnit === canonicalUnit
+      ? value
+      : undefined;
 
   // The printed numeric interval is the only source of the flag.
   // When a numeric range is printed, the flag is recomputed deterministically
@@ -250,7 +226,9 @@ export function normalizeLab(lab: ExtractedLab, fallbackDate = new Date()): Norm
     test: lab.test,
     canonicalName: mapping.analyte?.canonicalName ?? lab.test.trim(),
     value,
-    unit: shouldConvert ? policy?.canonicalUnit : originalUnit,
+    unit,
+    ucumUnit,
+    canonicalValue,
     refMin,
     refMax,
     flag,
@@ -276,7 +254,7 @@ export function normalizeLab(lab: ExtractedLab, fallbackDate = new Date()): Norm
       version: "2026-10-15",
       aliasMatched: Boolean(mapping.analyte),
       unitConverted: shouldConvert,
-      conversion: conversion?.label,
+      conversion: conversion ? `${conversion.from} to ${conversion.to}` : undefined,
       loincMapping: coding.loincMapping,
       mappingMethod: mapping.method,
     },
