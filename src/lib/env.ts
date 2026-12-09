@@ -42,6 +42,7 @@ const serverSchema = z
     // Boot-critical in production (enforced by assertProductionReady).
     MONGO_URI: mongoUri,
     AUDIT_HASH_SECRET: optionalString,
+    TELEMETRY_HASH_SECRET: optionalString,
     ALLOW_DEVELOPMENT_FIXTURES: z
       .enum(["true", "false"])
       .optional()
