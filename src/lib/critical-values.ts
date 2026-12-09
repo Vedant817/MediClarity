@@ -497,8 +497,10 @@ const EFFECTIVE_BOUNDS = new Map<Threshold, EffectiveBounds>(
 /** Test hook: rows whose critical unit disagrees with the rule that owns them. */
 export function criticalThresholdAudit(): string[] {
   const problems: string[] = [];
+  const owners = new Map<string, number>();
   for (const threshold of THRESHOLDS) {
     for (const code of threshold.localCodes) {
+      owners.set(code, (owners.get(code) ?? 0) + 1);
       const row = getAnalyteByLocalCode(code);
       if (!row) {
         problems.push(`${code}: owned by a rule but missing from the table`);
@@ -513,6 +515,9 @@ export function criticalThresholdAudit(): string[] {
         );
       }
     }
+  }
+  for (const [code, count] of owners) {
+    if (count > 1) problems.push(`${code}: owned by ${count} rules`);
   }
   return problems;
 }

@@ -20,8 +20,15 @@ export const extractedLabSchema = z.object({
   /**
    * True only when the report itself prints a critical / panic marker on this
    * row. It can add escalation, never remove it; it is not a diagnosis.
+   *
+   * Deliberately lenient: this field is extra context, so a model that answers
+   * "yes" or "maybe" must not make the whole row fail validation and disappear.
+   * Anything that is not clearly true becomes absent.
    */
-  printedCritical: z.boolean().nullish(),
+  printedCritical: z
+    .unknown()
+    .transform((v) => (v === true || v === "true" || v === "yes" ? true : undefined))
+    .optional(),
   reportDate: z.string().trim().max(40).nullish(),
   source: z.string().trim().max(160).nullish(),
   sourceLab: z.string().trim().max(160).nullish(),

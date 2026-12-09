@@ -38,6 +38,22 @@ test("throws when nothing usable comes back", () => {
   assert.throws(() => parseLabsLenient(JSON.stringify({ test: "x" })), /JSON array/);
 });
 
+test("a fuzzy printed-critical value never discards the row", () => {
+  const out = parseLabsLenient(
+    JSON.stringify([
+      good({ printedCritical: "true" }),
+      good({ test: "B", printedCritical: "maybe" }),
+      good({ test: "C", printedCritical: true }),
+      good({ test: "D", printedCritical: false }),
+    ]),
+  );
+  assert.equal(out.length, 4);
+  assert.equal(out[0].printedCritical, true);
+  assert.equal(out[1].printedCritical, undefined);
+  assert.equal(out[2].printedCritical, true);
+  assert.equal(out[3].printedCritical, undefined);
+});
+
 test("explicit empty array is valid without retry", () => {
   assert.deepEqual(parseLabsLenient("[]"), []);
   assert.deepEqual(parseLabsLenient("```json\n[]\n```"), []);

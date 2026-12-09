@@ -53,11 +53,17 @@ export function labToFhirObservation(lab: NormalizedLab) {
       },
     ],
     code: {
-      coding: validatedLoinc
-        ? [{ system: "http://loinc.org", code: validatedLoinc, display: lab.canonicalName }]
+      ...(validatedLoinc
+        ? {
+            coding: [
+              { system: "http://loinc.org", code: validatedLoinc, display: lab.canonicalName },
+            ],
+          }
         : lab.localCode
-          ? [{ system: LOCAL_ANALYTE_SYSTEM, code: lab.localCode, display: lab.test }]
-          : [],
+          ? {
+              coding: [{ system: LOCAL_ANALYTE_SYSTEM, code: lab.localCode, display: lab.test }],
+            }
+          : {}),
       // A standard code names the canonical concept; a local code is only a
       // handle, so the printed name stays the text a receiving system reads.
       text: validatedLoinc ? lab.canonicalName : lab.test,

@@ -39,7 +39,12 @@ Tick only after gates green. Each commit ships its own files.
     phosphorus, ALT, AST, BUN; creatinine keeps a documented fallback
   - audit hooks fail if a bounded row is unowned or its unit disagrees
   - a lab-printed critical/panic marker survives to banner, share and packet
-- NEXT :: P4 T4.3 LOINC + mapping provenance in API/FHIR/packet outputs
+- P4 T4.3 CHECK :: mapping provenance in outputs :: 54ed9ee
+  - `normalizeLab` stores the mapper's method; `/api/labs` returns
+    `mapping: { version, method }`
+  - FHIR emits a `loinc-mapping` extension (version + method) beside every
+    LOINC, and codes uncoded rows in the MediClarity local-analyte system
+    with the printed name as `code.text`
 - NEXT :: P4 T4.4 sourced unit conversions (conversions[] is empty in v1; the
   Mayo FT4 bound waits on ng/dL support)
 - NEXT :: P4 T4.5 range provenance and multi-band flag semantics
