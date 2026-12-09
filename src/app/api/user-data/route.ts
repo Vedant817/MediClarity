@@ -40,7 +40,16 @@ export async function GET() {
       Appointment.find({ patientId: userId }).sort({ date: -1 }).lean<UserAppointment[]>(),
       Report.countDocuments({ userId }),
       LabResult.find({ userId, flag: { $in: ["high", "low"] } })
-        .select({ canonicalName: 1, value: 1, unit: 1, flag: 1, date: 1 })
+        .select({
+          canonicalName: 1,
+          value: 1,
+          unit: 1,
+          ucumUnit: 1,
+          canonicalValue: 1,
+          original: 1,
+          flag: 1,
+          date: 1,
+        })
         .sort({ date: -1 })
         .limit(3)
         .lean(),

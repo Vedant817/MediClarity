@@ -63,6 +63,9 @@ export async function readPublicShare(token: string) {
         sourceLab: 1,
         referenceRangeSource: 1,
         labMarkedCritical: 1,
+        original: 1,
+        ucumUnit: 1,
+        canonicalValue: 1,
       })
       .sort({ canonicalName: 1 })
       .lean(),

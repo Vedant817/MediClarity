@@ -7,6 +7,7 @@ import { readPublicShare, writeAuditLog } from "@/lib/share";
 import { toCaptionExcerpt } from "@/lib/summary-excerpt";
 import ShareVisualize from "@/components/anatomy/ShareVisualize";
 import CriticalValuesBanner from "@/components/CriticalValuesBanner";
+import LabValue from "@/components/LabValue";
 import { formatReferenceRange } from "@/lib/range-display";
 export default async function SharedReportPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -81,6 +82,9 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
                       test: string;
                       value: number;
                       unit?: string;
+                      ucumUnit?: string;
+                      canonicalValue?: number;
+                      original?: { value: number; unit?: string; refMin?: number; refMax?: number };
                       refMin?: number;
                       refMax?: number;
                       referenceRangeSource?: string;
@@ -90,11 +94,25 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
                   ) => (
                     <tr key={`lab-${index}`} className="border-t border-slate-100">
                       <td className="px-5 py-3 font-medium">{lab.canonicalName || lab.test}</td>
-                      <td className="px-5 py-3 font-mono">
-                        {lab.value} {lab.unit}
+                      <td className="px-5 py-3">
+                        <LabValue
+                          value={lab.value}
+                          unit={lab.unit}
+                          original={lab.original}
+                          ucumUnit={lab.ucumUnit}
+                          canonicalValue={lab.canonicalValue}
+                        />
                       </td>
                       <td className="px-5 py-3 font-mono text-slate-600">
-                        {formatReferenceRange(lab)}
+                        {formatReferenceRange(
+                          lab.original
+                            ? {
+                                ...lab,
+                                refMin: lab.original.refMin ?? lab.refMin,
+                                refMax: lab.original.refMax ?? lab.refMax,
+                              }
+                            : lab,
+                        )}
                       </td>
                       <td
                         className={`px-5 py-3 font-semibold ${lab.flag === "normal" ? "text-teal-700" : lab.flag === "unknown" ? "text-slate-500" : "text-rose-700"}`}

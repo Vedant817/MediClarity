@@ -1,0 +1,73 @@
+// P4 T4.4 — display policy for lab values.
+//
+// Indian patients and doctors read the unit the lab printed (mg/dL for
+// glucose/lipids, 10^3/uL for counts). The stored value is normalized for
+// trends, so the display layer keeps both forms: printed first (the default),
+// SI behind an explicit toggle. Pure functions so the policy is testable
+// without a renderer.
+
+export type LabDisplayInput = {
+  value: number | string;
+  unit?: string | null;
+  /** The row exactly as printed on the document. */
+  original?: { value: number; unit?: string | null } | null;
+  /** UCUM form of the stored unit. */
+  ucumUnit?: string | null;
+  /** The stored value expressed in `ucumUnit`. */
+  canonicalValue?: number | null;
+};
+
+export type LabDisplayForm = { value: number | string; unit: string };
+
+export type LabDisplayOptions = {
+  /** What the lab printed (the default). */
+  printed: LabDisplayForm;
+  /** The SI/UCUM form, when it differs meaningfully. */
+  si: LabDisplayForm;
+  /** Whether offering the toggle would show the reader anything new. */
+  canToggle: boolean;
+};
+
+function numeric(value: number | string): number | null {
+  const parsed = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function sameForm(a: LabDisplayForm, b: LabDisplayForm): boolean {
+  const av = numeric(a.value);
+  const bv = numeric(b.value);
+  const sameValue =
+    av !== null && bv !== null ? Math.abs(av - bv) <= Math.abs(bv) * 1e-9 : av === bv;
+  return sameValue && a.unit.trim().toLowerCase() === b.unit.trim().toLowerCase();
+}
+
+/**
+ * Both display forms for a lab row. `printed` wins whenever the document's
+ * original row is stored; a legacy row without one falls back to the stored
+ * (already normalized) value, and the toggle is hidden because there is
+ * nothing else to show.
+ */
+export function labDisplayOptions(lab: LabDisplayInput): LabDisplayOptions {
+  const printed: LabDisplayForm = {
+    value: lab.original?.value ?? lab.value,
+    unit: lab.original?.unit ?? lab.unit ?? "",
+  };
+  const si: LabDisplayForm = {
+    value: lab.canonicalValue ?? lab.value,
+    unit: lab.ucumUnit ?? lab.unit ?? "",
+  };
+  const hasOriginal = lab.original != null;
+  return { printed, si, canToggle: hasOriginal && !sameForm(printed, si) };
+}
+
+/** The form to render for a given toggle state. */
+export function labDisplay(
+  lab: LabDisplayInput,
+  mode: "printed" | "si",
+): { value: number | string; unit: string; canToggle: boolean } {
+  const options = labDisplayOptions(lab);
+  if (mode === "si" && options.canToggle) {
+    return { ...options.si, canToggle: true };
+  }
+  return { ...options.printed, canToggle: options.canToggle };
+}

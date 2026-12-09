@@ -19,6 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { toPlainExcerpt } from "@/lib/summary-excerpt";
 import InformationOnlyNotice from "@/components/InformationOnlyNotice";
+import LabValue from "@/components/LabValue";
 
 type RecentReport = {
   _id: string;
@@ -40,6 +41,9 @@ type AbnormalLab = {
   canonicalName: string;
   value: number;
   unit?: string;
+  ucumUnit?: string;
+  canonicalValue?: number;
+  original?: { value: number; unit?: string };
   flag: "high" | "low";
   date: string;
 };
@@ -298,8 +302,14 @@ export default function ProfilePage() {
                             : "border-amber-300 bg-amber-50 text-amber-800"
                         }
                       >
-                        {lab.flag} · {lab.value}
-                        {lab.unit ? ` ${lab.unit}` : ""}
+                        {lab.flag} ·{" "}
+                        <LabValue
+                          value={lab.value}
+                          unit={lab.unit}
+                          original={lab.original}
+                          ucumUnit={lab.ucumUnit}
+                          canonicalValue={lab.canonicalValue}
+                        />
                       </Badge>
                     </li>
                   ))}

@@ -16,6 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { toPlainExcerpt } from "@/lib/summary-excerpt";
 import InformationOnlyNotice from "@/components/InformationOnlyNotice";
+import LabValue from "@/components/LabValue";
 
 type Report = {
   _id: string;
@@ -46,6 +47,9 @@ type DashboardPayload = {
     canonicalName: string;
     value: number;
     unit?: string;
+    ucumUnit?: string;
+    canonicalValue?: number;
+    original?: { value: number; unit?: string };
     flag: "high" | "low";
     date: string;
   }>;
@@ -200,7 +204,14 @@ export default function DashboardPage() {
                     </p>
                   </div>
                   <Badge variant="destructive">
-                    {lab.value} {lab.unit} · {lab.flag}
+                    <LabValue
+                      value={lab.value}
+                      unit={lab.unit}
+                      original={lab.original}
+                      ucumUnit={lab.ucumUnit}
+                      canonicalValue={lab.canonicalValue}
+                    />{" "}
+                    · {lab.flag}
                   </Badge>
                 </div>
               ))}

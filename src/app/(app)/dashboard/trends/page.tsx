@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, LineChart as LineChartIcon } from "lucide-react";
 import Link from "next/link";
 import TrendChart from "@/components/labs/TrendChart";
+import LabValue from "@/components/LabValue";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -21,6 +22,9 @@ type Lab = {
   canonicalName: string;
   value: number;
   unit: string | null;
+  ucumUnit?: string | null;
+  canonicalValue?: number | null;
+  original?: { value: number; unit?: string | null; refMin?: number; refMax?: number } | null;
   refMin: number | null;
   refMax: number | null;
   flag: "normal" | "high" | "low" | "unknown";
@@ -66,6 +70,12 @@ export default function TrendsPage() {
   }, []);
 
   const series = useMemo(() => labs.filter((lab) => lab.seriesKey === selected), [labs, selected]);
+  // The chart plots the canonical value: a series is one UCUM unit, so points
+  // from different stored spellings stay comparable.
+  const chartPoints = useMemo(
+    () => series.map((lab) => ({ ...lab, value: lab.canonicalValue ?? lab.value })),
+    [series],
+  );
   const options = useMemo(
     () =>
       [...new Map(labs.map((lab) => [lab.seriesKey, lab])).values()].sort((a, b) =>
@@ -113,7 +123,7 @@ export default function TrendsPage() {
                   <CardTitle>{active?.canonicalName ?? "Choose a test"}</CardTitle>
                   <CardDescription>
                     {series.length} result{series.length === 1 ? "" : "s"} in{" "}
-                    {active?.unit ?? "the lab's reported unit"}
+                    {active?.ucumUnit ?? active?.unit ?? "the lab's reported unit"}
                   </CardDescription>
                 </div>
                 <Select value={selected} onValueChange={setSelected}>
@@ -123,14 +133,14 @@ export default function TrendsPage() {
                   <SelectContent>
                     {options.map((lab) => (
                       <SelectItem key={lab.seriesKey} value={lab.seriesKey}>
-                        {lab.canonicalName} ({lab.unit ?? "unitless"})
+                        {lab.canonicalName} ({lab.ucumUnit ?? lab.unit ?? "unitless"})
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </CardHeader>
               <CardContent>
-                <TrendChart points={series} unit={active?.unit ?? null} />
+                <TrendChart points={chartPoints} unit={active?.ucumUnit ?? active?.unit ?? null} />
                 <p className="mt-3 text-xs text-gray-500">
                   Dashed lines use a reference range printed by a source lab. Ranges can vary by
                   lab, method, age, and sex; MediClarity does not substitute a regional clinical
@@ -173,9 +183,13 @@ export default function TrendsPage() {
                           )}
                         </td>
                         <td>
-                          <div>
-                            {lab.value} {lab.unit}
-                          </div>
+                          <LabValue
+                            value={lab.value}
+                            unit={lab.unit}
+                            original={lab.original}
+                            ucumUnit={lab.ucumUnit}
+                            canonicalValue={lab.canonicalValue}
+                          />
                           {lab.normalization.unitConverted && (
                             <div className="text-xs text-gray-500">
                               {lab.normalization.conversion}
@@ -184,7 +198,7 @@ export default function TrendsPage() {
                         </td>
                         <td>
                           {lab.referenceRangeSource === "lab_provided"
-                            ? `${lab.refMin ?? "–"}–${lab.refMax ?? "–"} ${lab.unit ?? ""}`
+                            ? `${lab.original?.refMin ?? lab.refMin ?? "–"}–${lab.original?.refMax ?? lab.refMax ?? "–"} ${lab.original?.unit ?? lab.unit ?? ""}`
                             : "Not printed"}
                         </td>
                         <td>

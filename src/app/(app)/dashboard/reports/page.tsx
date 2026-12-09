@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ReportVisualize from "@/components/anatomy/ReportVisualize";
+import LabValue from "@/components/LabValue";
 
 type Lab = {
   _id: string;
@@ -22,10 +23,14 @@ type Lab = {
   test: string;
   value: number;
   unit?: string;
+  ucumUnit?: string | null;
+  canonicalValue?: number | null;
+  original?: { value: number; unit?: string | null; refMin?: number; refMax?: number } | null;
   refMin?: number;
   refMax?: number;
   flag: "normal" | "high" | "low" | "unknown";
   sourceLab?: string;
+  labMarkedCritical?: boolean | null;
 };
 type EducationCard = { _id: string; title: string; summary: string };
 
@@ -102,11 +107,12 @@ export default function ReportsPage() {
       labs: (selectedReport.labs ?? []).map((lab) => ({
         canonicalName: lab.canonicalName ?? null,
         test: lab.test,
-        value: lab.value,
-        unit: lab.unit ?? null,
-        refMin: lab.refMin ?? null,
-        refMax: lab.refMax ?? null,
+        value: lab.original?.value ?? lab.value,
+        unit: lab.original?.unit ?? lab.unit ?? null,
+        refMin: lab.original?.refMin ?? lab.refMin ?? null,
+        refMax: lab.original?.refMax ?? lab.refMax ?? null,
         flag: lab.flag,
+        labMarkedCritical: lab.labMarkedCritical ?? null,
       })),
     });
     pdf.save(`mediclarity-doctor-packet-${selectedReport._id}.pdf`);
@@ -264,11 +270,25 @@ export default function ReportsPage() {
                               <td className="px-4 py-2 font-medium">
                                 {lab.canonicalName || lab.test}
                               </td>
-                              <td className="px-4 py-2 font-mono">
-                                {lab.value} {lab.unit}
+                              <td className="px-4 py-2">
+                                <LabValue
+                                  value={lab.value}
+                                  unit={lab.unit}
+                                  original={lab.original}
+                                  ucumUnit={lab.ucumUnit}
+                                  canonicalValue={lab.canonicalValue}
+                                />
                               </td>
                               <td className="px-4 py-2 font-mono text-slate-600">
-                                {formatReferenceRange(lab)}
+                                {formatReferenceRange(
+                                  lab.original
+                                    ? {
+                                        ...lab,
+                                        refMin: lab.original.refMin ?? lab.refMin,
+                                        refMax: lab.original.refMax ?? lab.refMax,
+                                      }
+                                    : lab,
+                                )}
                               </td>
                               <td
                                 className={`px-4 py-2 font-semibold ${lab.flag === "normal" ? "text-teal-700" : lab.flag === "unknown" ? "text-slate-500" : "text-rose-700"}`}
