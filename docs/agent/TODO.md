@@ -78,7 +78,7 @@ Tick only after gates green. Each commit ships its own files.
 - P4 T4.7 CHECK :: clinical acceptance document :: 8e24a20
   - intended use, contraindicated uses, N1-N4/N11 map, surfaces, eval gates,
     red-team result, residual limits, DRAFT regulatory note + HA-008
-  - Product/Clinical Verifier verdict pending
+  - Product/Clinical Verifier: PASS-WITH-MINORS, five findings applied
 - NEXT :: P5.1 PHI redaction library
 - NEXT :: P1 T1.4 grow golden set toward 30 reports + OCR/LLM stages in runner
 - NEXT :: P2 identity sweep + tenant filter audit (repository layer)
