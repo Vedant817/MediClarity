@@ -1,4 +1,47 @@
 import type { NextConfig } from "next";
+import { serverEnv } from "./src/lib/env.ts";
+
+// P6 T2.9: security headers.
+//
+// A nonce-based strict CSP is not used yet: a per-request nonce forces every
+// page to render dynamically (including the marketing pages) and the browser
+// e2e that would prove hydration still works needs real Clerk credentials
+// (HA-006). The policy below is origin-restricted with 'unsafe-inline' for
+// scripts, which Next's inline bootstrap requires without a nonce.
+const isDevelopment = serverEnv.NODE_ENV === "development";
+
+const CLERK = ["https://*.clerk.accounts.dev", "https://clerk.com", "https://*.clerk.com"];
+const contentSecurityPolicy = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${isDevelopment ? " 'unsafe-eval'" : ""} https://*.clerk.accounts.dev https://clerk.com https://*.clerk.com https://challenges.cloudflare.com https://js.stripe.com https://checkout.razorpay.com`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://res.cloudinary.com https://img.clerk.com https://*.clerk.accounts.dev",
+  "font-src 'self' data:",
+  "media-src 'self' blob:",
+  `connect-src 'self' ${CLERK.join(" ")} https://api.stripe.com https://api.razorpay.com https://lumberjack.razorpay.com https://res.cloudinary.com https://challenges.cloudflare.com`,
+  "worker-src 'self' blob:",
+  "frame-src https://js.stripe.com https://hooks.stripe.com https://api.razorpay.com https://challenges.cloudflare.com",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+const baseHeaders = [
+  { key: "Content-Security-Policy", value: contentSecurityPolicy },
+  // HSTS is ignored on plain-HTTP localhost, so it is safe to always send.
+  { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  // Camera for report capture; the microphone opens only on the voice routes
+  // (the rule below overrides it there). Payment is same-origin.
+  {
+    key: "Permissions-Policy",
+    value: "camera=(self), microphone=(), geolocation=(), payment=(self)",
+  },
+  // `same-origin-allow-popups` keeps Clerk and payment popups working.
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
+];
 
 const nextConfig: NextConfig = {
   // This repository sits below another checkout with its own lockfile. Pin the
@@ -17,6 +60,32 @@ const nextConfig: NextConfig = {
     "@opentelemetry/instrumentation-undici",
     "@sentry/nextjs",
   ],
+  async headers() {
+    return [
+      { source: "/:path*", headers: baseHeaders },
+      {
+        // The microphone is only meaningful on the voice surfaces.
+        source: "/dashboard/voice/:path*",
+        headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(self)" }],
+      },
+      {
+        source: "/api/voice/:path*",
+        headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(self)" }],
+      },
+      {
+        // A share link is a capability: do not leak it to other origins.
+        source: "/share/:path*",
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      },
+      {
+        source: "/api/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      },
+    ];
+  },
 };
 
 export default nextConfig;
