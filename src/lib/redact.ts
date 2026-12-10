@@ -156,6 +156,11 @@ const PLACEHOLDER = {
 
 /** Regex-scrub free text. Names are scrubbed too when provided. */
 export function scrubPii(text: string, names: string[] = []): string {
+  // Every pattern below needs a digit (phone, ABHA, Aadhaar, DOB) or an "@"
+  // (email); the only letter-only pattern is the provided names list. So a
+  // string with neither, and no names to look for, cannot match anything -
+  // the common case for operational strings, and the scans are not free.
+  if (names.length === 0 && !/[0-9@]/.test(text)) return text;
   let out = text
     .replace(EMAIL, PLACEHOLDER.email)
     .replace(ABHA, PLACEHOLDER.abha)

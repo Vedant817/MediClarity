@@ -56,14 +56,18 @@ type Lab = {
   seriesKey: string;
 };
 
+// One formatter for the whole table: a formatter per row is measurable on a
+// 500-row report list.
+const DAY_FORMAT = new Intl.DateTimeFormat(undefined, {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
 function formatDay(day: string): string {
   if (!day) return "unknown date";
-  return new Date(`${day}T00:00:00.000Z`).toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+  return DAY_FORMAT.format(new Date(`${day}T00:00:00.000Z`));
 }
 
 function latestValue(series: TrendSeries): string {
@@ -106,7 +110,7 @@ export default function TrendsPage() {
   const [upgradeRequired, setUpgradeRequired] = useState(false);
 
   useEffect(() => {
-    fetch("/api/labs?groupBy=test")
+    fetch("/api/labs")
       .then(async (response) => {
         if (!response.ok) {
           if (response.status === 402 || response.status === 403) setUpgradeRequired(true);

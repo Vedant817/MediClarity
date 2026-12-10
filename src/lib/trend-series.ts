@@ -51,18 +51,44 @@ export type TrendSeries = {
 
 export const TREND_TIME_ZONE = "Asia/Kolkata";
 
+// Constructing an Intl.DateTimeFormat costs tens of microseconds; the trends
+// page formats thousands of dates, so one formatter per zone is cached.
+const DAY_FORMATTERS = new Map<string, Intl.DateTimeFormat>();
+
+function dayFormatter(timeZone: string): Intl.DateTimeFormat {
+  let formatter = DAY_FORMATTERS.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    DAY_FORMATTERS.set(timeZone, formatter);
+  }
+  return formatter;
+}
+
 /** `YYYY-MM-DD` for the day an instant falls on, in the given zone. */
 export function dayInTimeZone(value: string | Date, timeZone = TREND_TIME_ZONE): string {
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.valueOf())) return "";
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
-  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
-  return `${get("year")}-${get("month")}-${get("day")}`;
+  // Asia/Kolkata is UTC+05:30 with no daylight saving, so a shift is exact
+  // and avoids the formatter entirely (the trends hot path formats thousands
+  // of dates). Any other zone uses Intl.
+  if (timeZone === TREND_TIME_ZONE) {
+    return new Date(date.valueOf() + 330 * 60_000).toISOString().slice(0, 10);
+  }
+  const parts = dayFormatter(timeZone).formatToParts(date);
+  let year = "";
+  let month = "";
+  let day = "";
+  for (const part of parts) {
+    if (part.type === "year") year = part.value;
+    else if (part.type === "month") month = part.value;
+    else if (part.type === "day") day = part.value;
+  }
+  return `${year}-${month}-${day}`;
 }
 
 function analyteCode(lab: Pick<TrendLab, "localCode" | "loinc">): string {
@@ -90,14 +116,37 @@ export function seriesKeyOf(lab: SeriesIdentity): string {
   return `${lab.canonicalName}::${lab.ucumUnit ?? lab.unit ?? "unitless"}::${qualifier}`;
 }
 
+function compareStrings(a: string, b: string): number {
+  // Plain comparison: YYYY-MM-DD and opaque ids are ASCII, and localeCompare
+  // is an order of magnitude slower inside a sort.
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 function comparePoints(a: TrendLab, b: TrendLab): number {
-  const day = dayInTimeZone(a.date).localeCompare(dayInTimeZone(b.date));
+  const day = compareStrings(dayInTimeZone(a.date), dayInTimeZone(b.date));
   if (day !== 0) return day;
   const instant = Date.parse(a.date) - Date.parse(b.date);
   if (instant !== 0) return instant;
   const uploaded = (Date.parse(a.uploadedAt ?? "") || 0) - (Date.parse(b.uploadedAt ?? "") || 0);
   if (uploaded !== 0) return uploaded;
-  return a.id.localeCompare(b.id);
+  return compareStrings(a.id, b.id);
+}
+
+/** One day string per point, so the sort comparator does no formatting. */
+function orderPoints(points: TrendLab[]): TrendLab[] {
+  return points
+    .map((lab) => ({ lab, day: dayInTimeZone(lab.date) }))
+    .sort((a, b) => {
+      const day = compareStrings(a.day, b.day);
+      if (day !== 0) return day;
+      const instant = Date.parse(a.lab.date) - Date.parse(b.lab.date);
+      if (instant !== 0) return instant;
+      const uploaded =
+        (Date.parse(a.lab.uploadedAt ?? "") || 0) - (Date.parse(b.lab.uploadedAt ?? "") || 0);
+      if (uploaded !== 0) return uploaded;
+      return compareStrings(a.lab.id, b.lab.id);
+    })
+    .map((item) => item.lab);
 }
 
 export function buildSeries(labs: TrendLab[]): TrendSeries[] {
@@ -110,7 +159,7 @@ export function buildSeries(labs: TrendLab[]): TrendSeries[] {
   }
 
   const series = [...groups].map(([key, points]) => {
-    const ordered = [...points].sort(comparePoints);
+    const ordered = orderPoints(points);
     const latest = ordered[ordered.length - 1];
     return {
       key,

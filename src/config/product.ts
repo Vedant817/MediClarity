@@ -60,13 +60,24 @@ export function isCurrency(value: unknown): value is Currency {
   return typeof value === "string" && (SUPPORTED_CURRENCIES as readonly string[]).includes(value);
 }
 
+// NumberFormat construction is expensive; the pricing surfaces format the
+// same few (currency, fraction) pairs repeatedly.
+const MONEY_FORMATS = new Map<string, Intl.NumberFormat>();
+
 /** Minor units (cents/paise) to a localized currency string. */
 export function formatMoney(minor: number, currency: Currency): string {
-  return new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: minor % 100 === 0 ? 0 : 2,
-  }).format(minor / 100);
+  const fractionDigits = minor % 100 === 0 ? 0 : 2;
+  const key = `${currency}:${fractionDigits}`;
+  let formatter = MONEY_FORMATS.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
+      style: "currency",
+      currency,
+      minimumFractionDigits: fractionDigits,
+    });
+    MONEY_FORMATS.set(key, formatter);
+  }
+  return formatter.format(minor / 100);
 }
 
 /** USD-only convenience for callers that predate multi-currency. */

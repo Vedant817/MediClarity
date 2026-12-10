@@ -94,6 +94,25 @@ test("dates are date-only in Asia/Kolkata", () => {
   // A date-only report date keeps its day.
   assert.equal(dayInTimeZone("2026-01-02T00:00:00.000Z"), "2026-01-02");
   assert.equal(dayInTimeZone("not a date"), "");
+
+  // The fixed-offset fast path must agree with Intl for every instant: IST
+  // has no DST, and this pins that assumption instead of trusting it.
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const reference = (date) => {
+    const parts = formatter.formatToParts(date);
+    const get = (type) => parts.find((part) => part.type === type)?.value ?? "";
+    return `${get("year")}-${get("month")}-${get("day")}`;
+  };
+  const start = Date.UTC(2020, 0, 1);
+  for (let index = 0; index < 500; index += 1) {
+    const date = new Date(start + index * 7919 * 60_000);
+    assert.equal(dayInTimeZone(date), reference(date), date.toISOString());
+  }
 });
 
 test("delta copy is directional only, with the printed range", () => {

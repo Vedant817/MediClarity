@@ -1,16 +1,43 @@
 import { serverEnv } from "./env.ts";
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
+// Formatter construction is expensive and these run per appointment slot.
+const DATE_FORMATTERS = new Map<string, Intl.DateTimeFormat>();
+const TIME_FORMATTERS = new Map<string, Intl.DateTimeFormat>();
+
+function dateFormatter(timeZone: string): Intl.DateTimeFormat {
+  let formatter = DATE_FORMATTERS.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    DATE_FORMATTERS.set(timeZone, formatter);
+  }
+  return formatter;
+}
+
+function timeFormatter(timeZone: string): Intl.DateTimeFormat {
+  let formatter = TIME_FORMATTERS.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-GB", {
+      timeZone,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    });
+    TIME_FORMATTERS.set(timeZone, formatter);
+  }
+  return formatter;
+}
+
 export function appointmentDateInTimeZone(
   value: Date = new Date(),
   timeZone = serverEnv.APPOINTMENT_TIME_ZONE?.trim() || "Asia/Kolkata",
 ): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(value);
+  const parts = dateFormatter(timeZone).formatToParts(value);
   const part = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find((entry) => entry.type === type)?.value;
   return `${part("year")}-${part("month")}-${part("day")}`;
@@ -24,12 +51,7 @@ export function appointmentTimeInTimeZone(
   value: Date = new Date(),
   timeZone = clinicTimeZone(),
 ): string {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone,
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(value);
+  const parts = timeFormatter(timeZone).formatToParts(value);
   const part = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find((entry) => entry.type === type)?.value ?? "00";
   return `${part("hour")}:${part("minute")}`;

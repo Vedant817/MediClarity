@@ -141,6 +141,9 @@ const LabResultSchema = new Schema<ILabResult>(
 );
 
 LabResultSchema.index({ userId: 1, canonicalName: 1, date: -1 });
+// The trends and dashboard queries sort one user's rows by date; without this
+// the sort cannot use the index above (canonicalName sits in between).
+LabResultSchema.index({ userId: 1, date: -1 });
 LabResultSchema.index({ reportId: 1, canonicalName: 1 });
 
 const LabResult =
