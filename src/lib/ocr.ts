@@ -60,3 +60,23 @@ export async function runOcrFromPdfUrl(pdfUrl: string): Promise<OcrResponse> {
   });
   return uploadedPdf;
 }
+
+/**
+ * P6 T2.10: OCR bytes the server fetched itself. The document goes to the
+ * vendor's file store and the OCR call uses the vendor's own signed URL, so an
+ * untrusted URL is never handed to the vendor to fetch.
+ */
+export async function runOcrFromBytes(
+  bytes: Uint8Array,
+  kind: "pdf" | "image",
+  fileName: string,
+): Promise<OcrResponse> {
+  if (fixturesEnabled()) return fixtureOcrResult() as unknown as OcrResponse;
+
+  const client = mistralClient();
+  const uploaded = await client.files.upload({
+    file: { fileName, content: bytes },
+  });
+  const signed = await client.files.getSignedUrl({ fileId: uploaded.id });
+  return kind === "pdf" ? runOcrFromPdfUrl(signed.url) : runOcrFromImageUrl(signed.url);
+}

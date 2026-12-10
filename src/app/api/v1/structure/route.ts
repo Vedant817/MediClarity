@@ -7,8 +7,9 @@ import { labToFhirObservation } from "@/lib/fhir";
 import { extractStructuredLabs, llmMessageText } from "@/lib/lab-extraction";
 import { getLLM } from "@/lib/llm";
 import { normalizeLabs } from "@/lib/labs";
-import { runOcrFromImageUrl, runOcrFromPdfUrl } from "@/lib/ocr";
-import { assertSafeDocumentUrl } from "@/lib/safe-url";
+import { runOcrFromBytes } from "@/lib/ocr";
+import { safeFetchDocument } from "@/lib/safe-fetch";
+import { validateReportFile } from "@/lib/upload-security";
 import connectDB from "@/lib/db";
 import { recordLabUsage } from "@/lib/stripe";
 import Subscription from "@/models/subscription";
@@ -54,9 +55,11 @@ export async function POST(request: Request) {
   if (!parsed.success)
     return Response.json({ error: "A valid public documentUrl is required" }, { status: 400 });
 
-  let url: URL;
+  // P6 T2.10: the server fetches the untrusted URL itself (pinned DNS,
+  // bounded body), validates the bytes, and hands only the bytes to OCR.
+  let document: { contentType: string; bytes: Uint8Array };
   try {
-    url = await assertSafeDocumentUrl(parsed.data.documentUrl);
+    document = await safeFetchDocument(parsed.data.documentUrl);
   } catch (error) {
     logger.warn({ err: error }, "Lab Structure API rejected document URL");
     return Response.json(
@@ -65,10 +68,23 @@ export async function POST(request: Request) {
     );
   }
 
+  let bytes: Uint8Array;
   try {
-    const ocr = url.pathname.toLowerCase().endsWith(".pdf")
-      ? await runOcrFromPdfUrl(url.toString())
-      : await runOcrFromImageUrl(url.toString());
+    bytes = await validateReportFile(
+      new File([document.bytes], "document", { type: document.contentType }),
+    );
+  } catch (error) {
+    return Response.json(
+      { error: error instanceof Error ? error.message : "Invalid document" },
+      { status: 400 },
+    );
+  }
+
+  try {
+    const ocr =
+      document.contentType === "application/pdf"
+        ? await runOcrFromBytes(bytes, "pdf", "report.pdf")
+        : await runOcrFromBytes(bytes, "image", "report-image");
     const text = ((ocr.pages ?? []) as OcrPage[])
       .map((page) => page.markdown || page.text || "")
       .join("\n\n")
