@@ -31,7 +31,8 @@
     "measure:render": "node scripts/measure-landing-render.mjs",
     "bench:ocr": "node --experimental-strip-types scripts/benchmark-ocr.mjs",
     "bench:extraction": "node --experimental-strip-types scripts/benchmark-extraction.mjs",
-    "bench:scheduling": "node --experimental-strip-types scripts/benchmark-scheduling.mjs"
+    "bench:scheduling": "node --experimental-strip-types scripts/benchmark-scheduling.mjs",
+    "bench:voice-auth": "node --experimental-strip-types tests/benchmarks/voice-auth.mjs"
   },
   "dependencies": {
     "@clerk/nextjs": "^6.15.1",
