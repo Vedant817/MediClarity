@@ -13,11 +13,14 @@
 // The layout is a Server Component (no "use client"), which is what makes the
 // server-side session available here at all.
 import type { ReactNode } from "react";
+import { ClerkProvider } from "@clerk/nextjs";
 import { requireUser } from "@/lib/page-auth";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   // Redirects to sign-in when there is no session, so a client page never even
   // mounts for an anonymous visitor.
   await requireUser("/dashboard");
-  return <>{children}</>;
+  // The provider is scoped here (and to (auth)) instead of the root layout:
+  // public pages do not pay for Clerk's client bundle.
+  return <ClerkProvider>{children}</ClerkProvider>;
 }

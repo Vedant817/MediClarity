@@ -165,13 +165,30 @@ Caveats, measured not guessed:
   why the static run is the client-render measurement and the server run is
   kept only as a TTFB note.
 
+**After scoping Clerk to the authenticated groups.** `ClerkProvider` moved
+from the root layout into `(app)/layout.tsx` and a new `(auth)/layout.tsx`;
+the marketing, pricing and share pages no longer ship Clerk at all (verified
+at runtime: the landing HTML contains zero Clerk references, the login page
+still contains Clerk's script and UI).
+
+| Metric (median)         | Before      | After  | Change       |
+| ----------------------- | ----------- | ------ | ------------ |
+| JS payload (raw)        | 553-596 kB  | 424 kB | -23% to -29% |
+| JS files                | 12-13       | 9      |              |
+| Low-end TBT             | 1.59-1.81 s | 1.44 s | ~1.1-1.26x   |
+| Low-end longest task    | 966-1096 ms | 668 ms | 1.45-1.64x   |
+| Low-end hydration-ready | 4.04-4.50 s | 3.16 s | 1.28-1.42x   |
+| Desktop hydration-ready | 1.42 s      | 1.25 s | 1.14x        |
+| Desktop LCP             | 184-228 ms  | 200 ms | unchanged    |
+
+The measured JS reduction (129-172 kB) is smaller than the earlier 209 kB
+attribution estimate because Clerk's chunks load lazily; the delta is the
+number to trust.
+
 **Attribution and floor.** The two framework chunks are 340 kB raw (React +
-Next runtime) and Clerk is ~209 kB (`ui-common`, `vendors`, `framework`). The
-framework must execute before anything hydrates, so a 100x cut is impossible;
-the addressable part is Clerk on public pages, which would need the provider
-moved out of the root layout into authenticated route groups (a separate,
-regression-risky change, not claimed here). Dashboard interaction timing stays
-blocked on HA-006.
+Next runtime) and must execute before anything hydrates, so a 100x cut is
+impossible. With Clerk gone from public pages, what remains is the framework
+floor. Dashboard interaction timing stays blocked on HA-006.
 
 ## Route bundles
 
