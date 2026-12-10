@@ -209,9 +209,39 @@ export async function POST(req: Request) {
     // Typed record tools: the deterministic selector chooses at most two,
     // each runs over this user's attached data only, and the formatted output
     // (no ids, no extra rows) is the only thing added to the prompt.
-    const toolOutput = selectTools(userMessage, [
+    const toolCalls = selectTools(userMessage, [
       ...new Set(labHistory.map((lab) => lab.canonicalName)),
-    ])
+    ]);
+    // Local retrieval reads the user's own report summaries, bounded, and only
+    // when a search tool was actually selected.
+    let searchDocuments: Array<{
+      id: string;
+      text: string;
+      label: string;
+      date: string;
+    }> = [];
+    if (toolCalls.some((call) => call.id === "search_record")) {
+      const rows = await Report.find({ userId })
+        .select({ summary: 1, reportDate: 1, createdAt: 1, sourceLab: 1 })
+        .sort({ createdAt: -1 })
+        .limit(50)
+        .lean<
+          Array<{
+            _id: { toString(): string };
+            summary?: string;
+            reportDate?: Date;
+            createdAt?: Date;
+            sourceLab?: string;
+          }>
+        >();
+      searchDocuments = rows.map((row) => ({
+        id: String(row._id),
+        text: row.summary ?? "",
+        label: row.sourceLab ?? "Report",
+        date: new Date(row.reportDate ?? row.createdAt ?? Date.now()).toISOString().slice(0, 10),
+      }));
+    }
+    const toolOutput = toolCalls
       .map((call) =>
         runTool(call, {
           labs: labHistory.map((lab) => ({
@@ -230,6 +260,7 @@ export async function POST(req: Request) {
             dose: medication.dose,
             frequency: medication.frequency,
           })),
+          searchDocuments,
         }),
       )
       .filter((result) => result !== null)

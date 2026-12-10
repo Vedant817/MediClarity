@@ -144,3 +144,24 @@ test("nothing is invented when the data is absent", () => {
   };
   assert.equal(runTool({ id: "compare_last_two", analyte: "HbA1c" }, single), null);
 });
+
+test("search_record retrieves only from the user's own documents", () => {
+  const searchData = {
+    ...data,
+    searchDocuments: [
+      { id: "r1", text: "total cholesterol high ldl", label: "Lab A", date: "2026-01-05" },
+      { id: "r2", text: "thyroid tsh panel", label: "Lab B", date: "2026-04-05" },
+    ],
+  };
+  const calls = selectTools("when was my cholesterol high", KNOWN);
+  assert.ok(calls.some((call) => call.id === "search_record"));
+
+  const result = runTool({ id: "search_record", query: "cholesterol" }, searchData);
+  assert.ok(result);
+  assert.equal(result.lines.length, 1);
+  assert.match(result.lines[0], /Lab A · 2026-01-05/);
+  assert.doesNotMatch(result.lines[0], banned);
+
+  assert.equal(runTool({ id: "search_record", query: "nothing matches" }, searchData), null);
+  assert.equal(runTool({ id: "search_record", query: "cholesterol" }, data), null);
+});

@@ -10,10 +10,17 @@
 // Pure and testable: selection from the question, formatting from supplied
 // data. No ids, no values beyond the user's own rows, no interpretation.
 
-export type RecordToolId =
-  "latest_value" | "compare_last_two" | "count_reports" | "next_appointment" | "active_medications";
+import { rankDocuments, type SearchDocument } from "./local-retrieval.ts";
 
-export type ToolCall = { id: RecordToolId; analyte?: string };
+export type RecordToolId =
+  | "latest_value"
+  | "compare_last_two"
+  | "count_reports"
+  | "next_appointment"
+  | "active_medications"
+  | "search_record";
+
+export type ToolCall = { id: RecordToolId; analyte?: string; query?: string };
 
 export type ToolLab = {
   canonicalName: string;
@@ -32,6 +39,8 @@ export type ToolData = {
   medications: Array<{ name: string; dose?: string | null; frequency?: string | null }>;
   /** Canonical analyte names the user's record knows about. */
   knownAnalytes?: string[];
+  /** The user's own documents for local retrieval (search_record). */
+  searchDocuments?: SearchDocument[];
 };
 
 export type ToolResult = { title: string; lines: string[] };
@@ -106,6 +115,12 @@ export function selectTools(question: string, knownAnalytes: string[] = []): Too
   if (analyte && compare) calls.push({ id: "compare_last_two", analyte });
   else if (analyte && latest) calls.push({ id: "latest_value", analyte });
 
+  // Local retrieval over the user's own documents, for questions that ask
+  // where something appeared rather than for the newest value.
+  if (/\b(when was|which report|find|search|ever|history of|any report)\b/.test(text)) {
+    calls.push({ id: "search_record", query: question });
+  }
+
   return calls.slice(0, 2);
 }
 
@@ -141,6 +156,15 @@ export function runTool(call: ToolCall, data: ToolData): ToolResult | null {
             [medication.name, medication.dose, medication.frequency].filter(Boolean).join(" · "),
           ),
         ),
+    };
+  }
+
+  if (call.id === "search_record") {
+    const hits = rankDocuments(call.query ?? "", data.searchDocuments ?? [], { limit: 3 });
+    if (hits.length === 0) return null;
+    return {
+      title: "Matching reports",
+      lines: hits.map((hit) => clip([hit.label, hit.date].filter(Boolean).join(" · ") || hit.id)),
     };
   }
 
