@@ -24,6 +24,12 @@ const UserPreferenceSchema = new Schema(
       enum: ["YYYY-MM-DD", "DD/MM/YYYY", "MM/DD/YYYY"],
       default: "YYYY-MM-DD",
     },
+    /**
+     * P6 T6.1 scope freeze: when true, the sidebar also shows the parked
+     * destinations (voice, 3D Explain, care direction, appointments). Their
+     * routes are always reachable; this only controls navigation.
+     */
+    labs: { type: Boolean, default: false },
   },
   { timestamps: true },
 );

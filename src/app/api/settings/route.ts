@@ -7,6 +7,7 @@ const preferenceSchema = z.object({
   locale: z.enum(SUPPORTED_LOCALES),
   regionProfile: z.enum(REGION_PROFILES),
   dateFormat: z.enum(["YYYY-MM-DD", "DD/MM/YYYY", "MM/DD/YYYY"]),
+  labs: z.boolean().optional(),
 });
 
 export async function GET() {
@@ -15,7 +16,12 @@ export async function GET() {
   await connectDB();
   const preferences = await UserPreference.findOne({ userId }).lean();
   return Response.json({
-    preferences: preferences ?? { locale: "en", regionProfile: "GLOBAL", dateFormat: "YYYY-MM-DD" },
+    preferences: preferences ?? {
+      locale: "en",
+      regionProfile: "GLOBAL",
+      dateFormat: "YYYY-MM-DD",
+      labs: false,
+    },
   });
 }
 

@@ -32,8 +32,15 @@ type Preferences = {
   locale: keyof typeof languages;
   regionProfile: keyof typeof regions;
   dateFormat: "YYYY-MM-DD" | "DD/MM/YYYY" | "MM/DD/YYYY";
+  /** P6 T6.1: show the parked destinations in the sidebar. */
+  labs: boolean;
 };
-const defaults: Preferences = { locale: "en", regionProfile: "GLOBAL", dateFormat: "YYYY-MM-DD" };
+const defaults: Preferences = {
+  locale: "en",
+  regionProfile: "GLOBAL",
+  dateFormat: "YYYY-MM-DD",
+  labs: false,
+};
 
 export default function SettingsPage() {
   const [preferences, setPreferences] = useState<Preferences>(defaults);
@@ -156,6 +163,21 @@ export default function SettingsPage() {
                   ))}
                 </SelectContent>
               </Select>
+            </label>
+            <label className="flex items-start gap-3 text-sm font-medium md:col-span-2">
+              <input
+                type="checkbox"
+                checked={preferences.labs}
+                onChange={(event) => setPreferences({ ...preferences, labs: event.target.checked })}
+                className="mt-1 h-4 w-4 accent-teal-700"
+              />
+              <span>
+                Labs features
+                <span className="mt-1 block font-normal text-slate-500">
+                  Show voice, 3D Explain, care direction and appointments in the sidebar. Their
+                  pages stay reachable by URL either way.
+                </span>
+              </span>
             </label>
             <div className="flex items-center gap-3 md:col-span-2">
               <Button onClick={save} className="bg-teal-700 hover:bg-teal-800">

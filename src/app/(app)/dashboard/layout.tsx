@@ -1,6 +1,29 @@
-import SideBar from "@/components/SideBar";
+import { auth } from "@clerk/nextjs/server";
 
-export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+import SideBar from "@/components/SideBar";
+import connectDB from "@/lib/db";
+import UserPreference from "@/models/userPreference";
+
+/**
+ * The dashboard shell. The `labs` setting decides whether the parked
+ * destinations appear in the navigation; their routes stay available either
+ * way. A failed lookup hides them (the wedge is the safe default).
+ */
+export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const { userId } = await auth();
+  let labs = false;
+  if (userId) {
+    try {
+      await connectDB();
+      const preference = await UserPreference.findOne({ userId }).select({ labs: 1 }).lean<{
+        labs?: boolean;
+      }>();
+      labs = preference?.labs === true;
+    } catch {
+      labs = false;
+    }
+  }
+
   return (
     <div className="flex min-h-screen bg-gray-50 pb-14 md:pb-0">
       <a
@@ -9,7 +32,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       >
         Skip to dashboard content
       </a>
-      <SideBar />
+      <SideBar labs={labs} />
       <div id="dashboard-content" className="min-w-0 flex-1">
         {children}
       </div>

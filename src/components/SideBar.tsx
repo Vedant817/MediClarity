@@ -20,6 +20,25 @@ import {
 } from "lucide-react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
+import { mobileLinksFor, navGroupsFor } from "@/lib/navigation";
+
+/** Icon per destination; the navigation policy itself lives in src/lib/navigation.ts. */
+const ICONS: Record<string, LucideIcon> = {
+  "/dashboard": FileText,
+  "/dashboard/upload": Upload,
+  "/dashboard/reports": FileText,
+  "/dashboard/trends": LineChart,
+  "/dashboard/meds": Pill,
+  "/dashboard/learn": BookOpen,
+  "/dashboard/triage": Stethoscope,
+  "/dashboard/appointments": CalendarCheck,
+  "/dashboard/chat": MessageCircle,
+  "/dashboard/voice": Mic2,
+  "/dashboard/api-keys": KeyRound,
+  "/dashboard/lab-brand": Building2,
+  "/dashboard/profile": User,
+  "/dashboard/settings": Settings,
+};
 
 /**
  * Sidebar link with instant pending feedback. useLinkStatus flips to
@@ -125,7 +144,7 @@ const MobileNavLink = ({
   );
 };
 
-const SideBar = () => {
+const SideBar = ({ labs = false }: { labs?: boolean }) => {
   const pathname = usePathname();
 
   const isActive = (path: string) => {
@@ -134,47 +153,8 @@ const SideBar = () => {
       : pathname === path || pathname?.startsWith(`${path}/`);
   };
 
-  const groups = [
-    {
-      label: "Health record",
-      links: [
-        { href: "/dashboard", icon: FileText, label: "Dashboard" },
-        { href: "/dashboard/upload", icon: Upload, label: "Upload reports" },
-        { href: "/dashboard/reports", icon: FileText, label: "Reports & sharing" },
-        { href: "/dashboard/trends", icon: LineChart, label: "Lab trends" },
-      ],
-    },
-    {
-      label: "Care",
-      links: [
-        { href: "/dashboard/meds", icon: Pill, label: "Medications" },
-        { href: "/dashboard/learn", icon: BookOpen, label: "Learn" },
-        { href: "/dashboard/triage", icon: Stethoscope, label: "Care direction" },
-        { href: "/dashboard/appointments", icon: CalendarCheck, label: "Appointments" },
-        { href: "/dashboard/chat", icon: MessageCircle, label: "Record chat" },
-        { href: "/dashboard/voice", icon: Mic2, label: "Voice assistant" },
-      ],
-    },
-    {
-      label: "Account",
-      links: [
-        { href: "/dashboard/api-keys", icon: KeyRound, label: "Lab API" },
-        { href: "/dashboard/lab-brand", icon: Building2, label: "Lab branding" },
-        { href: "/dashboard/profile", icon: User, label: "Profile" },
-        { href: "/dashboard/settings", icon: Settings, label: "Settings" },
-      ],
-    },
-  ];
-  const links = groups.flatMap((group) => group.links);
-  const mobileLinks = links.filter((link) =>
-    [
-      "/dashboard",
-      "/dashboard/upload",
-      "/dashboard/reports",
-      "/dashboard/trends",
-      "/dashboard/voice",
-    ].includes(link.href),
-  );
+  const groups = navGroupsFor(labs);
+  const mobileLinks = mobileLinksFor(labs);
 
   return (
     <>
@@ -197,7 +177,7 @@ const SideBar = () => {
                     key={link.href}
                     href={link.href}
                     active={isActive(link.href)}
-                    icon={link.icon}
+                    icon={ICONS[link.href] ?? FileText}
                     label={link.label}
                   />
                 ))}
@@ -215,7 +195,7 @@ const SideBar = () => {
             key={link.href}
             href={link.href}
             active={isActive(link.href)}
-            icon={link.icon}
+            icon={ICONS[link.href] ?? FileText}
             label={link.label}
           />
         ))}
