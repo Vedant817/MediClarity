@@ -1,5 +1,6 @@
 import { serverEnv } from "./env.ts";
 import { FixtureChatModel, fixturesEnabled } from "./fixtures.ts";
+import { PROMPT_VERSIONS, withLlmTrace } from "./llm-observability.ts";
 import { ChatGroq } from "@langchain/groq";
 import { ChatOllama } from "@langchain/ollama";
 
@@ -25,6 +26,9 @@ const taskOptions: Record<LLMTask, { temperature: number; maxTokens: number }> =
   scheduler: { temperature: 0.4, maxTokens: 1600 },
   "follow-up": { temperature: 0.3, maxTokens: 500 },
 };
+
+/** Runtime list of the tasks, so coverage can be asserted instead of assumed. */
+export const LLM_TASKS = Object.keys(taskOptions) as LLMTask[];
 
 function runtimeSetting(
   name: string,
@@ -137,7 +141,13 @@ export function getLLM(task: LLMTask = "chat"): ChatModel {
   // T0.12: development fixtures short-circuit every provider call. They are
   // refused in production by the boot gate, and FixtureChatModel re-checks that
   // refusal itself, so an invented value can never be returned as a real result.
-  if (fixturesEnabled()) return new FixtureChatModel(task);
+  if (fixturesEnabled()) {
+    return withLlmTrace(new FixtureChatModel(task), {
+      task,
+      model: "fixture",
+      promptVersion: PROMPT_VERSIONS[task],
+    });
+  }
 
   const provider = (serverEnv.AI_PROVIDER || "groq").trim().toLowerCase();
   const options = taskOptions[task];
@@ -148,26 +158,34 @@ export function getLLM(task: LLMTask = "chat"): ChatModel {
       throw new Error("GROQ_API_KEY is required when AI_PROVIDER=groq");
     }
 
-    return new ChatGroq({
-      apiKey,
-      model: groqModelForTask(task),
-      temperature: options.temperature,
-      maxTokens: options.maxTokens,
-    }) as unknown as ChatModel;
+    const model = groqModelForTask(task);
+    return withLlmTrace(
+      new ChatGroq({
+        apiKey,
+        model,
+        temperature: options.temperature,
+        maxTokens: options.maxTokens,
+      }) as unknown as ChatModel,
+      { task, model, promptVersion: PROMPT_VERSIONS[task] },
+    );
   }
 
   if (provider === "ollama") {
-    return new ChatOllama({
-      baseUrl: runtimeSetting(
-        "OLLAMA_BASE_URL",
-        serverEnv.OLLAMA_BASE_URL,
-        "http://127.0.0.1:11434",
-      ),
-      model: runtimeSetting("OLLAMA_MODEL", serverEnv.OLLAMA_MODEL, "qwen2.5:7b"),
-      temperature: options.temperature,
-      numPredict: options.maxTokens,
-      maxRetries: 2,
-    }) as unknown as ChatModel;
+    const model = runtimeSetting("OLLAMA_MODEL", serverEnv.OLLAMA_MODEL, "qwen2.5:7b");
+    return withLlmTrace(
+      new ChatOllama({
+        baseUrl: runtimeSetting(
+          "OLLAMA_BASE_URL",
+          serverEnv.OLLAMA_BASE_URL,
+          "http://127.0.0.1:11434",
+        ),
+        model,
+        temperature: options.temperature,
+        numPredict: options.maxTokens,
+        maxRetries: 2,
+      }) as unknown as ChatModel,
+      { task, model, promptVersion: PROMPT_VERSIONS[task] },
+    );
   }
 
   throw new Error(`Unsupported AI_PROVIDER "${provider}". Use "groq" or "ollama".`);

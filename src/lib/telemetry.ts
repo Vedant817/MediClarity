@@ -46,6 +46,15 @@ export const SPAN_ATTRIBUTE_KEYS: ReadonlySet<string> = new Set([
   "db.operation",
   "cache.hit",
   "error.type",
+  // GenAI semantic conventions (T5.4): metadata only, never content.
+  "gen_ai.operation.name",
+  "gen_ai.request.model",
+  "gen_ai.response.model",
+  "gen_ai.usage.input_tokens",
+  "gen_ai.usage.output_tokens",
+  "gen_ai.token.type",
+  "mediclarity.llm.task",
+  "mediclarity.prompt.version",
 ]);
 
 /** Metric names this product emits; anything else is dropped. */
