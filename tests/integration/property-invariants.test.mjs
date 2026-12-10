@@ -116,6 +116,50 @@ describe("credit ledger properties", () => {
     );
   });
 
+  test("bounded model check: every operation sequence up to length 4", async () => {
+    // Exhaustive, not random: all 120 sequences over {grant, consume, refund}
+    // of length 1..4. The model: a consume succeeds iff the balance covers it,
+    // a refund needs a real earlier spend, and the balance is never negative.
+    const ALPHABET = ["grant", "consume", "refund"];
+    const sequences = [];
+    const build = (prefix) => {
+      if (prefix.length > 0) sequences.push(prefix);
+      if (prefix.length === 4) return;
+      for (const operation of ALPHABET) build([...prefix, operation]);
+    };
+    build([]);
+    assert.equal(sequences.length, 120);
+
+    for (const sequence of sequences) {
+      const user = userId();
+      let expectedBalance = 0;
+      const spent = [];
+      let step = 0;
+      for (const operation of sequence) {
+        step += 1;
+        if (operation === "grant") {
+          await grantCredits({ userId: user, amount: 1, idempotencyKey: `grant:${step}` });
+          expectedBalance += 1;
+        } else if (operation === "consume") {
+          const result = await consumeCredit({ userId: user, idempotencyKey: `consume:${step}` });
+          if (expectedBalance > 0) {
+            assert.ok(result);
+            expectedBalance -= 1;
+            spent.push(`consume:${step}`);
+          } else {
+            assert.equal(result, null);
+          }
+        } else {
+          const key = spent.length > 0 ? spent.pop() : `consume:missing:${step}`;
+          await refundCredit({ userId: user, consumeKey: key });
+          if (!key.includes("missing")) expectedBalance += 1;
+        }
+        assert.ok(expectedBalance >= 0);
+        assert.equal(await creditBalance(user), expectedBalance, sequence.join(","));
+      }
+    }
+  });
+
   test("concurrent spends never exceed the available credits", async () => {
     await fc.assert(
       fc.asyncProperty(

@@ -99,8 +99,8 @@ test("a truncated tail is invisible to the chain alone, but not to the recorded 
   );
 });
 
-test("bounded exhaustive proof: every single-event tamper of chains of length 1-3", () => {
-  for (let length = 1; length <= 3; length += 1) {
+test("bounded model check: every single-event tamper of chains of length 1-4", () => {
+  for (let length = 1; length <= 4; length += 1) {
     const original = makeChain(length);
     const recorded = { count: length, head: original[length - 1].hash };
     assert.equal(verify(original, recorded).ok, true);
