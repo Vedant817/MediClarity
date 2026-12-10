@@ -27,7 +27,8 @@
     "bench:api": "node --import ./tests/integration/register.mjs --experimental-strip-types tests/benchmarks/api.mjs",
     "coverage": "node --experimental-strip-types --test --experimental-test-coverage tests/*.test.mjs tests/e2e/*.test.mjs",
     "e2e:install": "playwright install --with-deps chromium",
-    "eval": "node --experimental-strip-types eval/runner/extract-eval.mjs"
+    "eval": "node --experimental-strip-types eval/runner/extract-eval.mjs",
+    "measure:render": "node scripts/measure-landing-render.mjs"
   },
   "dependencies": {
     "@clerk/nextjs": "^6.15.1",

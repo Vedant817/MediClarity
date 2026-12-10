@@ -1,0 +1,110 @@
+{
+  "url": "http://127.0.0.1:54996/",
+  "at": "2026-12-10T13:26:19.710Z",
+  "report": [
+    {
+      "profile": "desktop",
+      "cpuThrottle": 1,
+      "runs": 3,
+      "summary": {
+        "lcp": 228,
+        "fcp": 228,
+        "tbt": 0,
+        "longestTask": 178,
+        "longTaskCount": 2,
+        "ttfb": 4,
+        "domContentLoaded": 202.90000000037253,
+        "load": 415.29999999981374,
+        "idleAfterLoad": 1424.2000000001863,
+        "jsBytes": 609953,
+        "jsFiles": 13,
+        "resources": [
+          {
+            "name": "1255-8dc91b756d944555.js",
+            "bytes": 174744
+          },
+          {
+            "name": "4bd1b696-100b9d70ed4e49c1.js",
+            "bytes": 173325
+          },
+          {
+            "name": "4018-81db157ffb59b161.js",
+            "bytes": 107320
+          },
+          {
+            "name": "framework_clerk.browser_7f6f7c_5.128.3.js",
+            "bytes": 43650
+          },
+          {
+            "name": "8720-84a9ef373a7f70f3.js",
+            "bytes": 34165
+          },
+          {
+            "name": "1659-22e2950da135cf44.js",
+            "bytes": 27748
+          },
+          {
+            "name": "4909-3ebc16bfcb5d73eb.js",
+            "bytes": 25071
+          },
+          {
+            "name": "2619-04bc32f026a0d946.js",
+            "bytes": 8864
+          }
+        ]
+      }
+    },
+    {
+      "profile": "low-end",
+      "cpuThrottle": 4,
+      "runs": 3,
+      "summary": {
+        "lcp": 1192,
+        "fcp": 1192,
+        "tbt": 1811,
+        "longestTask": 966,
+        "longTaskCount": 10,
+        "ttfb": 3.699999999254942,
+        "domContentLoaded": 3464.4000000003725,
+        "load": 3467.7000000001863,
+        "idleAfterLoad": 4495.799999999814,
+        "jsBytes": 566303,
+        "jsFiles": 12,
+        "resources": [
+          {
+            "name": "1255-8dc91b756d944555.js",
+            "bytes": 174744
+          },
+          {
+            "name": "4bd1b696-100b9d70ed4e49c1.js",
+            "bytes": 173325
+          },
+          {
+            "name": "4018-81db157ffb59b161.js",
+            "bytes": 107320
+          },
+          {
+            "name": "8720-84a9ef373a7f70f3.js",
+            "bytes": 34165
+          },
+          {
+            "name": "1659-22e2950da135cf44.js",
+            "bytes": 27748
+          },
+          {
+            "name": "4909-3ebc16bfcb5d73eb.js",
+            "bytes": 25071
+          },
+          {
+            "name": "2619-04bc32f026a0d946.js",
+            "bytes": 8864
+          },
+          {
+            "name": "page-15f2ed34cb076b08.js",
+            "bytes": 7683
+          }
+        ]
+      }
+    }
+  ]
+}

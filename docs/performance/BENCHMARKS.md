@@ -131,11 +131,49 @@ Other measured improvements:
   half duplicates the whole labs array and had no consumer (verified by
   grep), so the page's payload and serialization are roughly halved.
 
-## Client render: the measured ceiling
+## Client render
 
-Interaction timing (hydration, input latency) needs a signed-in browser and
-seeded data, which is blocked on Clerk credentials (HA-006). What is measured
-today is bundle weight from the production build, plus the cuts below.
+Interaction timing (hydration, input latency) on the signed-in dashboard needs
+Clerk credentials (HA-006). The public landing page needs none, so it was
+measured in headless Chromium with `scripts/measure-landing-render.mjs`
+(production build, three runs, median; the low-end profile is 4x CPU
+throttled, the convention Lighthouse mobile uses). Raw evidence:
+`docs/performance/landing-render.json`.
+
+**Landing page render** (the built HTML and JS served statically, so the
+measurement is the client work and not middleware):
+
+| Metric (median)              | Desktop    | Low-end (4x CPU) |
+| ---------------------------- | ---------- | ---------------- |
+| LCP                          | 228 ms     | 1,192 ms         |
+| TBT                          | 0 ms       | 1,811 ms         |
+| Longest task                 | 178 ms     | 966 ms           |
+| Long tasks                   | 2          | 10               |
+| Hydration-ready (idle proxy) | 1,424 ms   | 4,496 ms         |
+| JS payload                   | 596 kB raw | 553 kB raw       |
+
+Caveats, measured not guessed:
+
+- The static server sends no compression, so the JS column is raw bytes; the
+  Next server delivered the same bundle as **102 kB over the wire** (gzip).
+- Run-to-run spread is real: LCP was 184 ms / 228 ms on desktop and 600 ms /
+  1,192 ms on the throttled profile across two full runs. Only the order of
+  magnitude is a claim.
+- Against the production Next server (not static), LCP was ~5.2 s because
+  TTFB was ~5.1 s: the placeholder Clerk key makes middleware wait on a fake
+  handshake. That is an artifact of missing credentials, not app work; it is
+  why the static run is the client-render measurement and the server run is
+  kept only as a TTFB note.
+
+**Attribution and floor.** The two framework chunks are 340 kB raw (React +
+Next runtime) and Clerk is ~209 kB (`ui-common`, `vendors`, `framework`). The
+framework must execute before anything hydrates, so a 100x cut is impossible;
+the addressable part is Clerk on public pages, which would need the provider
+moved out of the root layout into authenticated route groups (a separate,
+regression-risky change, not claimed here). Dashboard interaction timing stays
+blocked on HA-006.
+
+## Route bundles
 
 | Route                   | Before | After  | Change         |
 | ----------------------- | ------ | ------ | -------------- |
