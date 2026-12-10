@@ -46,10 +46,10 @@ export async function readPublicShare(token: string) {
     // on this page, so they never leave the database.
     Report.findById(share.reportId).select({ userId: 0, ocr: 0, fileUrl: 0, labResults: 0 }).lean(),
     // Narrow projection: the share page is a public-by-design surface, so the
-    // query returns only what a recipient may see. The owner's userId, the
-    // internal ids, and the extracted original values stay in the database —
-    // `_id: 0` is required because an inclusion projection returns `_id` by
-    // default and the default would ship database ids to the recipient.
+    // query returns only what a recipient may see. The owner's userId and the
+    // internal row ids stay in the database - `_id: 0` is required because an
+    // inclusion projection returns `_id` by default. `original` is included on
+    // purpose: the page shows the values exactly as the lab printed them.
     LabResult.find({ reportId: share.reportId })
       .select({
         _id: 0,
@@ -75,7 +75,9 @@ export async function readPublicShare(token: string) {
       .sort({ canonicalName: 1 })
       .lean(),
     LabBrand.findOne({ userId: share.ownerId })
-      .select({ organizationName: 1, logoUrl: 1, accentColor: 1 })
+      // `_id: 0`: nothing renders a brand id, and an inclusion projection
+      // would return it by default.
+      .select({ _id: 0, organizationName: 1, logoUrl: 1, accentColor: 1 })
       .lean(),
   ]);
   if (!report) return null;

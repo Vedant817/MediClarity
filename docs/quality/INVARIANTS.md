@@ -47,6 +47,85 @@ and each row says which it has.
 | 26  | The e2e auth bypass stays absent                                                        | fix(T0.9) 6d60b95                | removed, not hardened                  | `tests/e2e/bypass-safety.test.mjs`                                           | unit                  |
 | 27  | A 3D model scale never vanishes on bad input                                            | fix(3d) c2086c1                  | `stableModelScale`                     | `tests/anatomy-*.test.mjs`                                                   | property              |
 
+## Every fix commit and its evidence level
+
+Generated from `git log --grep="^fix"` (69 commits on 2026-12-10), so none is
+missed. "property" means an invariant-level generated test exists for the
+class; "unit" means specific cases pin it; "gap" means the proof is the browser
+e2e, which is blocked on HA-006.
+
+| Commit    | Subject                                                                                  | Invariant / evidence                             | Level             |
+| --------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------ | ----------------- |
+| `a2989a9` | fix(telemetry): close the fourth verifier round                                          | PHI never leaves the process (#1)                | property          |
+| `dd9480a` | fix(telemetry): close the third verifier round's minors                                  | PHI never leaves the process (#1)                | property          |
+| `3904d3f` | fix(telemetry): address the second verifier round                                        | PHI never leaves the process (#1)                | property          |
+| `e3b2f26` | fix(telemetry): close the verifier's PHI leak paths                                      | PHI never leaves the process (#1)                | property          |
+| `0335408` | fix(safety): read Hindi and Hinglish condition and emergency text                        | Red flag always escalates (#8, #9)               | unit              |
+| `838c2e5` | fix(units): read the UCUM package's CommonJS exports in both runtimes                    | Unit conversion round-trips (#5)                 | property          |
+| `b5c06c3` | fix(clinical): harden the new provenance and marker paths                                | No invented range / unit-aware (#7, #10, #11)    | unit              |
+| `1243963` | fix(data): harden the table loader and make the generator self-validating                | No invented range / unit-aware (#7, #10, #11)    | unit              |
+| `ef4dadf` | fix(data): move six critical bounds to their conservative ends                           | No invented range / unit-aware (#7, #10, #11)    | unit              |
+| `dca9012` | fix(P4): honour not_provided, harden the FHIR note, one range copy                       | No invented range / unit-aware (#7, #10, #11)    | unit              |
+| `5bb1832` | fix(P4): keep database ids and the document URL off the share page                       | No invented range / unit-aware (#7, #10, #11)    | unit              |
+| `4561d89` | fix(P4): read the analyte names and units Indian printouts actually use                  | Unit conversion round-trips (#5)                 | property          |
+| `83f83af` | fix(P4): fail closed on uncurated LOINC codes at the export boundary                     | No invented range / unit-aware (#7, #10, #11)    | unit              |
+| `2d495fe` | fix(P4): carry critical escalations into the printable doctor packet                     | No invented range / unit-aware (#7, #10, #11)    | unit              |
+| `c7b7461` | fix(P4): make the critical-value classifier unit-aware and fail closed                   | No invented range / unit-aware (#7, #10, #11)    | unit              |
+| `67ec6d9` | fix(clinical): name 112 in record-chat emergency copy                                    | No invented range / unit-aware (#7, #10, #11)    | unit              |
+| `f2ef657` | fix(voice): deterministic safety layer on the spoken path                                | Red flag always escalates (#8, #9)               | unit              |
+| `0bcfe38` | fix(boot-gate): move process.exit out of the instrumentation edge path                   | Unsafe config never boots (#22)                  | unit              |
+| `22db27f` | fix(summary): tighten wording and enforce disclaimer server-side                         | Disclaimer exactly once (#4)                     | property          |
+| `72b88ff` | fix(labs): never accept an extracted flag without a printed range                        | No invented range / unit-aware (#7, #10, #11)    | unit              |
+| `d1b2d0b` | fix(scripts): escape the raw NUL byte that made the heavy-use harness binary             | Other                                            | unit              |
+| `95b30f3` | fix(triage): make red-flag escalation a property of the code, not the prompt             | Red flag always escalates (#8, #9)               | unit              |
+| `84b3859` | feat(fixtures): make the product runnable without vendor credentials                     | Extraction never throws on partial rows          | unit              |
+| `6d60b95` | fix(T0.9): remove the e2e auth bypass instead of hardening it                            | Other                                            | unit              |
+| `88b8526` | fix(repo): close the T0.8 verifier gaps in ignore coverage and the PR checklist          | Other                                            | unit              |
+| `71141a8` | fix(env): close the T0.6 verifier findings (boot must stop, scope must be tight)         | Unsafe config never boots (#22)                  | unit              |
+| `20d6439` | fix(hooks): make silent no-hook worktrees detectable and report secret locations         | Hooks fail closed (#23)                          | unit              |
+| `a197102` | test(hooks): pin hook fixtures to their own repository                                   | Hooks fail closed (#23)                          | unit              |
+| `b3f9a9c` | fix(voice): ground answers in report findings                                            | Voice deterministic safety (#24)                 | unit              |
+| `34b568d` | fix(voice): keep longer spoken answers audible                                           | Voice deterministic safety (#24)                 | unit              |
+| `d8bc20e` | fix(voice): retry transient local AI transcription failures                              | Voice deterministic safety (#24)                 | unit              |
+| `33d4315` | fix(voice): proxy Workers AI during local development                                    | Voice deterministic safety (#24)                 | unit              |
+| `dbddd0b` | fix(voice): return each generated answer once                                            | Voice deterministic safety (#24)                 | unit              |
+| `843bf33` | fix(voice): deploy against the production app origin                                     | Voice deterministic safety (#24)                 | unit              |
+| `26bc389` | fix(voice): unmute after greeting and return a complete spoken answer                    | Voice deterministic safety (#24)                 | unit              |
+| `d0726fa` | fix(voice): keep the call open for two-way turns after the greeting                      | Voice deterministic safety (#24)                 | unit              |
+| `6838e5e` | fix(ui): style select menus with the same dropdown as the trigger                        | Presentation only                                | gap (e2e, HA-006) |
+| `0e3fc7e` | fix(records-chat): route emergency, record, education, and nav turns separately          | Chat routing and scoping                         | unit              |
+| `05f6ac8` | fix(records-chat): select reports by question instead of dumping recents                 | Chat routing and scoping                         | unit              |
+| `31f273b` | fix(scheduler): keep doctor pick, slots, and reschedule confirms usable                  | Scheduler never confirms without a payload (#25) | unit              |
+| `7c4852a` | fix(appointments): jump to the next clinic day when a date has no times                  | Scheduler never confirms without a payload (#25) | unit              |
+| `80ef247` | fix(scheduler): strip leaked doctor JSON, format slots, resolve tomorrow                 | Scheduler never confirms without a payload (#25) | unit              |
+| `e1b3c83` | fix(appointments): hide slots that have already passed                                   | Scheduler never confirms without a payload (#25) | unit              |
+| `c51e087` | fix(scheduler): validate booking proposals                                               | Scheduler never confirms without a payload (#25) | unit              |
+| `33f5717` | fix(chat): render markdown break tags, widen chat layout, and guard scheduler bookings   | Scheduler never confirms without a payload (#25) | unit              |
+| `f8265eb` | fix(scheduler): make booking follow-ups resilient                                        | Scheduler never confirms without a payload (#25) | unit              |
+| `f11e03d` | fix(scheduler): retry transient AI failures, list only free slots, strict booking fields | Scheduler never confirms without a payload (#25) | unit              |
+| `e1359cf` | fix(scheduler): align chat bubbles, strip stray markdown, wrap long lines                | Scheduler never confirms without a payload (#25) | unit              |
+| `9fa4e77` | fix(3d): move affected region label outside canvas                                       | Model scale never vanishes (#27)                 | property          |
+| `f315370` | fix(3d): reduce affected-area label obstruction                                          | Model scale never vanishes (#27)                 | property          |
+| `4ad2082` | fix(3d): enable direct free mouse rotation                                               | Model scale never vanishes (#27)                 | property          |
+| `c2086c1` | fix(3d): keep model scale stable while scrolling                                         | Model scale never vanishes (#27)                 | property          |
+| `c24220e` | fix(3d): center models and remove automatic motion                                       | Model scale never vanishes (#27)                 | property          |
+| `4037d97` | fix(3d): viewport-fit framing, mouse-only motion by default                              | Model scale never vanishes (#27)                 | property          |
+| `fcfd456` | fix(3d): serve local GLBs past middleware; local-first model sourcing                    | Model scale never vanishes (#27)                 | property          |
+| `ba7beaf` | fix(dashboard): active appointments card replaces redundant totals                       | Scheduler never confirms without a payload (#25) | unit              |
+| `f77ede8` | fix(meds): skeleton loading, decoupled signals fetch, skip FDA lookup without pairs      | Presentation only                                | gap (e2e, HA-006) |
+| `b3242e1` | fix(packet): real tables, unicode-safe text, pagination in doctor PDF                    | Packet page disclaimer + no lost rows (#21)      | unit              |
+| `4ebba8e` | fix(reports): true fixed header/scroll-body/fixed footer dialog layout                   | Presentation only                                | gap (e2e, HA-006) |
+| `ee35068` | fix(reports): pin share/download actions as sticky dialog footer                         | Presentation only                                | gap (e2e, HA-006) |
+| `4f90d62` | fix(dialog): constrain dialog height to viewport with internal scroll                    | Presentation only                                | gap (e2e, HA-006) |
+| `b92a077` | fix(landing): individual feature cards instead of hairline grid                          | Presentation only                                | gap (e2e, HA-006) |
+| `8544021` | fix(appointments): runnable provider seeding and lazy DB env                             | Scheduler never confirms without a payload (#25) | unit              |
+| `1b6fe8c` | fix(ingest): lenient per-item lab extraction with flag normalization                     | Extraction never throws on partial rows          | unit              |
+| `fd6a5a2` | fix(content): clean excerpts in lists, rendered markdown on shares                       | Presentation only                                | gap (e2e, HA-006) |
+| `8563fab` | fix(theme): lock light theme and silence theme hydration warning                         | Presentation only                                | gap (e2e, HA-006) |
+| `4433e76` | fix(safety): preserve triage fallback and reject bad share tokens                        | Red flag always escalates (#8, #9)               | unit              |
+| `aa10cb6` | fix(ui): improve responsive keyboard accessibility                                       | Presentation only                                | gap (e2e, HA-006) |
+| `92eaeeb` | fix(platform): harden auth chat and appointment workflows                                | Scheduler never confirms without a payload (#25) | unit              |
+
 ## Known gaps
 
 - The UI fixes (3D framing, dialog layout, sticky footers, theme locking,
