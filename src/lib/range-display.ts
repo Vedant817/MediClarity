@@ -37,5 +37,10 @@ export function formatReferenceRange(lab: RangeLike): string {
 /** True when the lab printed no interval, so the flag can only be "unknown". */
 export function hasPrintedRange(lab: RangeLike): boolean {
   if (lab.referenceRangeSource === "not_provided") return false;
-  return (lab.refMin ?? null) !== null || (lab.refMax ?? null) !== null;
+  // The printed text counts too: the formatter shows it verbatim.
+  return (
+    (lab.refText?.trim().length ?? 0) > 0 ||
+    (lab.refMin ?? null) !== null ||
+    (lab.refMax ?? null) !== null
+  );
 }
