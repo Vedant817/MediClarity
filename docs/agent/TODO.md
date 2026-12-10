@@ -114,7 +114,11 @@ Tick only after gates green. Each commit ships its own files.
   - verifier round 2 FAIL (prototype loss, Error/id taint, raw child(), free-form
     analytics strings) -> fixed 3904d3f
   - verifier round 3 PASS-WITH-MINORS (resource attrs, shared-ref cycle, Error id
-    taint, transaction path, name residual) -> fixed dd9480a -> final check running
+    taint, transaction path, name residual) -> fixed dd9480a
+  - verifier round 4 PASS-WITH-MINORS (route/token shapes, identifier fields,
+    no-names fuzz property) -> fixed a2989a9
+  - residual: names in free text (no tenant-profile names in the telemetry path);
+    documented and pinned by a property test
 - NEXT :: P6.1 positioning and scope freeze
 - NEXT :: P1 T1.4 grow golden set toward 30 reports + OCR/LLM stages in runner
 - NEXT :: P2 identity sweep + tenant filter audit (repository layer)
