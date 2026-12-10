@@ -2,24 +2,19 @@ import Link from "next/link";
 import {
   ArrowRight,
   BookOpen,
-  CalendarCheck,
   Check,
   CircleDashed,
   FileJson2,
   FileText,
   FlaskConical,
-  Globe2,
   KeyRound,
   Languages,
-  Layers,
   LineChart,
   MessageCircle,
-  Mic,
   Pill,
   ScanLine,
   Share2,
   ShieldCheck,
-  Stethoscope,
 } from "lucide-react";
 import { BillingButton } from "@/components/BillingButton";
 import { Button } from "@/components/ui/button";
@@ -29,30 +24,35 @@ const pipeline = [
   { label: "Source", value: "CBC-report.pdf", note: "original retained", icon: FileText },
   { label: "Extract", value: "10 lab rows", note: "source-linked", icon: ScanLine },
   { label: "Normalize", value: "HGB → Hemoglobin", note: "LOINC 718-7", icon: FileJson2 },
-  { label: "Use", value: "Trend · share · API", note: "one health timeline", icon: LineChart },
+  {
+    label: "Use",
+    value: "Understand · track · share",
+    note: "one health timeline",
+    icon: LineChart,
+  },
 ];
 
 const productLayers = [
   {
-    title: "Structure the document",
+    title: "Understand one report",
     description:
-      "Turn PDFs and phone photos into typed lab rows with the original report attached as provenance.",
+      "Turn a PDF or phone photo into typed lab rows with a plain-language summary, and keep the original attached as provenance.",
     icon: FileJson2,
   },
   {
-    title: "Compare across borders",
+    title: "Track values over time",
     description:
-      "Map aliases, units, dates, and reference ranges so results from different labs can share a timeline.",
-    icon: Globe2,
+      "Retest in a few months and see each value on one timeline across labs, units, and dates.",
+    icon: LineChart,
   },
   {
-    title: "Share without an EHR",
+    title: "Share with your doctor",
     description:
-      "Give family or a doctor a time-limited report view with an access trail—designed for messaging-first care.",
+      "Send a clean, time-limited summary or a printable doctor packet; every view and share is recorded in the access log.",
     icon: Share2,
   },
   {
-    title: "Use the same pipeline by API",
+    title: "For labs: the same pipeline by API",
     description:
       "Labs and clinics send a document and receive normalized rows plus standards-ready observations.",
     icon: FlaskConical,
@@ -72,9 +72,9 @@ type Feature = { title: string; description: string; icon: typeof FileText; tier
 const featureGroups: { kicker: string; heading: string; blurb: string; features: Feature[] }[] = [
   {
     kicker: "Your record",
-    heading: "Reports become a record you can use.",
+    heading: "One report in. A timeline out.",
     blurb:
-      "Everything extracted stays linked to its source document, so you can always check where a number came from.",
+      "Every extracted value stays linked to its source document, so you can check where a number came from at any point.",
     features: [
       {
         title: "Structured lab results",
@@ -86,15 +86,8 @@ const featureGroups: { kicker: string; heading: string; blurb: string; features:
       {
         title: "Lab trends",
         description:
-          "Watch Hemoglobin or LDL across reports and labs, plotted against each test's own reference range.",
+          "Watch HbA1c, TSH, LDL, creatinine, or vitamin D across reports and labs, with the range your lab printed kept alongside each result.",
         icon: LineChart,
-        tier: "pro",
-      },
-      {
-        title: "3D Explain",
-        description:
-          "See which organ your abnormal results point to in interactive 3D—healthy vs affected, red-flag signs, Hindi and simple-language options.",
-        icon: Layers,
         tier: "pro",
       },
       {
@@ -114,37 +107,17 @@ const featureGroups: { kicker: string; heading: string; blurb: string; features:
     ],
   },
   {
-    kicker: "Care",
-    heading: "Guidance that points to a clinician.",
-    blurb: "Triage and education that explain what to do next—without ever pretending to diagnose.",
+    kicker: "Between visits",
+    heading: "Keep the context for your next appointment.",
+    blurb:
+      "What you are taking and what changed, gathered from your own reports and ready to discuss with your doctor.",
     features: [
-      {
-        title: "Voice assistant",
-        description:
-          "Talk through your record hands-free in 10 Indian languages, with a live transcript and typed fallback.",
-        icon: Mic,
-        tier: "free",
-      },
       {
         title: "Medications",
         description:
-          "Medicines pulled from your reports plus your own entries, linked to their source report, with pharmacist-review flags on risky combinations.",
+          "Medicines pulled from your reports plus your own entries, linked to their source report, with label-text interaction flags that are not a complete interaction check.",
         icon: Pill,
         tier: "pro",
-      },
-      {
-        title: "Care direction",
-        description:
-          "Describe symptoms for urgency guidance—how soon to seek care, which specialist fits, and red flags that mean act now.",
-        icon: Stethoscope,
-        tier: "pro",
-      },
-      {
-        title: "Appointments",
-        description:
-          "Book real slots with available providers, get reminders, and record attended outcomes on your timeline.",
-        icon: CalendarCheck,
-        tier: "free",
       },
       {
         title: "Learn",
@@ -163,7 +136,7 @@ const featureGroups: { kicker: string; heading: string; blurb: string; features:
       {
         title: "Share without an EHR",
         description:
-          "Expiring links a doctor can open incognito, shareable over WhatsApp—plus a printable doctor summary, FHIR export, and a full access trail.",
+          "Expiring links a doctor can open incognito, shareable over WhatsApp—plus a printable doctor summary, FHIR export, and an access log of every view.",
         icon: Share2,
         tier: "pro",
       },
@@ -180,12 +153,11 @@ const featureGroups: { kicker: string; heading: string; blurb: string; features:
 
 const plans = getPlanDisplay();
 
-const comingSoon = [
-  "Wearable integrations",
-  "Predictive analytics",
-  "E-prescribing",
-  "Custom telehealth video",
-  "Emergency response",
+const boundaries = [
+  "Diagnose a condition",
+  "Prescribe, dose, or change medicines",
+  "Triage symptoms or dispatch emergency care",
+  "Replace your doctor or an appointment",
 ];
 
 export default function Home() {
@@ -242,15 +214,15 @@ export default function Home() {
         <div className="mx-auto grid max-w-7xl gap-12 px-5 py-16 lg:grid-cols-[1.05fr_.95fr] lg:px-8 lg:py-24">
           <div className="self-center">
             <p className="mb-5 font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#0b766e]">
-              Documents in. Comparable health data out.
+              For the tests you repeat
             </p>
             <h1 className="max-w-3xl text-5xl font-semibold leading-[.98] tracking-[-0.045em] sm:text-6xl lg:text-7xl">
-              Your lab history should not be trapped in PDFs.
+              Understand your lab report. Track it over time.
             </h1>
             <p className="mt-7 max-w-2xl text-lg leading-8 text-[#36514e]">
-              MediClarity turns lab reports and phone photos from different countries into
-              structured results you can understand, compare, and share. Every result stays
-              connected to its source document.
+              MediClarity turns lab reports and phone photos into structured results you can
+              understand, compare across retests, and share as a clean summary with your doctor.
+              Every value stays connected to its source document.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Button size="lg" asChild className="bg-[#0b766e] text-white hover:bg-[#075e58]">
@@ -264,15 +236,15 @@ export default function Home() {
                 asChild
                 className="border-[#102c2a]/30 bg-transparent"
               >
-                <Link href="#product">See the data pipeline</Link>
+                <Link href="#product">See how it works</Link>
               </Button>
             </div>
             <dl className="mt-8 flex flex-wrap gap-x-8 gap-y-3">
               {[
-                ["9", "illustrated organs in 3D Explain"],
-                ["10", "voice-assistant languages"],
-                ["7", "summary translation languages"],
+                ["3", "free reports each month"],
+                ["Pro", "trends and sharing"],
                 ["LOINC", "standard codes on lab rows"],
+                ["Source", "range printed by your lab"],
               ].map(([value, label]) => (
                 <div key={label} className="flex items-baseline gap-2">
                   <dt className="sr-only">{label}</dt>
@@ -338,14 +310,14 @@ export default function Home() {
         <div className="grid gap-8 lg:grid-cols-[.7fr_1.3fr]">
           <div>
             <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#0b766e]">
-              The product wedge
+              The chronic-care wedge
             </p>
             <h2 className="mt-4 text-4xl font-semibold tracking-tight">
-              One structuring layer, four ways to use it.
+              Built for the report you get every few months.
             </h2>
             <p className="mt-5 leading-7 text-[#526864]">
-              The report explainer is the entry point. Structured, source-linked lab data is the
-              product.
+              Diabetes, thyroid, lipids, kidney, vitamin D: the same tests come back. MediClarity
+              keeps each result readable, comparable, and ready to share.
             </p>
           </div>
           <div className="grid gap-px overflow-hidden rounded-2xl border border-[#102c2a]/15 bg-[#102c2a]/15 sm:grid-cols-2">
@@ -366,7 +338,7 @@ export default function Home() {
             Features
           </p>
           <h2 className="mt-4 text-4xl font-semibold tracking-tight">
-            Everything your reports can do once they are structured.
+            Understand it once. Follow it for years.
           </h2>
           <p className="mt-4 leading-7 text-[#526864]">
             Badges show which plan each capability needs. Start free; upgrade when your record
@@ -421,8 +393,8 @@ export default function Home() {
               Every result links back to its source document.
             </h3>
             <p className="mt-3 text-sm leading-6 text-[#36514e]">
-              Summaries, lab rows, medications, and 3D explanations all carry their report, date,
-              and range—so a doctor can verify, not just trust.
+              Summaries, lab rows, and trend points all carry their report, date, and range—so a
+              doctor can verify, not just trust.
             </p>
           </div>
           <div>
@@ -458,10 +430,11 @@ export default function Home() {
             Launch pricing
           </p>
           <h2 className="mt-4 text-4xl font-semibold tracking-tight">
-            Pay for a longer record—or for the pipeline.
+            Start free. Go Pro when you want the timeline.
           </h2>
           <p className="mt-4 text-[#526864]">
-            Recurring plans are managed through Stripe. Usage billing for the Lab API begins when
+            Free covers an occasional report. Pro keeps the record going with trends and sharing.
+            Recurring plans are managed through Stripe; usage billing for the Lab API begins when
             API access is enabled.
           </p>
         </div>
@@ -506,19 +479,20 @@ export default function Home() {
               Deliberate boundaries
             </p>
             <h2 className="mt-4 text-4xl font-semibold tracking-tight">
-              Useful now. Careful about what comes next.
+              Useful now. Clear about the limits.
             </h2>
             <p className="mt-5 max-w-lg leading-7 text-[#c7d8d4]">
-              MediClarity does not diagnose, prescribe, replace emergency services, or claim
-              regulatory certifications that have not been independently established.
+              MediClarity explains documents and tracks values. It does not diagnose, treat,
+              prescribe, dose, triage symptoms, or replace emergency services. For urgent symptoms,
+              contact your doctor or emergency services (112 in India).
             </p>
           </div>
           <div>
             <p className="mb-4 font-mono text-xs uppercase tracking-widest text-[#9fc8bf]">
-              Coming soon—not active product capabilities
+              What MediClarity is not
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
-              {comingSoon.map((item) => (
+              {boundaries.map((item) => (
                 <div
                   key={item}
                   className="flex items-center gap-3 rounded-lg border border-[#f7f3e9]/15 px-4 py-3 text-sm"

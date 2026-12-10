@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
 import { ArrowLeft, Check } from "lucide-react";
+import AiDisclaimer from "@/components/AiDisclaimer";
 import { BillingButton } from "@/components/BillingButton";
 import { Button } from "@/components/ui/button";
 import { getPlanDisplay } from "@/config/pricing-display";
@@ -40,11 +41,12 @@ export default async function PricingPage({
             Plans & billing
           </p>
           <h1 className="mt-4 text-4xl font-semibold tracking-tight">
-            Choose the plan that fits your record.
+            Understand, track, and share your lab record.
           </h1>
           <p className="mt-4 text-[#526864]">
-            Current plan: <strong className="capitalize">{currentPlan}</strong>. Recurring plans are
-            managed through Stripe.
+            Current plan: <strong className="capitalize">{currentPlan}</strong>. Free covers an
+            occasional report; Pro keeps the timeline going with trends and sharing. Recurring plans
+            are managed through Stripe.
           </p>
         </div>
 
@@ -109,6 +111,10 @@ export default async function PricingPage({
           </Link>
           .
         </p>
+
+        <div className="mt-8 max-w-3xl">
+          <AiDisclaimer variant="summary" />
+        </div>
       </div>
     </main>
   );

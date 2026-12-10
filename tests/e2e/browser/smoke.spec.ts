@@ -55,6 +55,18 @@ test.describe("landing page", () => {
   });
 
   test.skip(!clerkAvailable, needsClerk);
+  test("leads with the chronic wedge and does not market parked features", async ({ page }) => {
+    await page.goto("/");
+    // P6.1 scope freeze: the public page sells understand -> track -> share.
+    await expect(page.locator("h1")).toContainText(/understand your lab report/i);
+    await expect(page.locator("h1")).toContainText(/track it over time/i);
+    const body = (await page.textContent("body")) ?? "";
+    // Voice, 3D Explain, triage and appointment booking keep their routes but
+    // are no longer marketed (the boundaries section may name them as limits).
+    expect(body).not.toMatch(/voice assistant|3d explain|book real slots/i);
+  });
+
+  test.skip(!clerkAvailable, needsClerk);
   test("has no application console errors on load", async ({ page }) => {
     const errors: string[] = [];
     page.on("console", (message) => {
@@ -76,6 +88,15 @@ test.describe("pricing page", () => {
     test.skip(!clerkAvailable, needsClerk);
     const response = await page.goto("/pricing");
     expect(response?.status()).toBe(200);
+    const body = await page.textContent("body");
+    expect(body).toMatch(/information only/i);
+  });
+
+  test("positions the chronic wedge", async ({ page }) => {
+    test.skip(!clerkAvailable, needsClerk);
+    await page.goto("/pricing");
+    // P6.1 scope freeze: pricing opens with the same wedge as the landing.
+    await expect(page.locator("h1")).toContainText(/understand, track, and share/i);
     const body = await page.textContent("body");
     expect(body).toMatch(/information only/i);
   });
