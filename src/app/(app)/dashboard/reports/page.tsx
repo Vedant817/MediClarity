@@ -318,7 +318,7 @@ export default function ReportsPage() {
                 </TabsContent>
                 <TabsContent value="labs" className="min-h-0 flex-1 overflow-y-auto pr-1">
                   {!selectedReport.labs || selectedReport.labs.length === 0 ? (
-                    <p className="border border-brand-line bg-white p-6 text-center text-sm text-brand-muted">
+                    <p className="border border-brand-line bg-card p-6 text-center text-sm text-brand-muted">
                       No structured lab rows were extracted from this report.
                     </p>
                   ) : (
@@ -379,7 +379,7 @@ export default function ReportsPage() {
                     const available = derived.filter((item) => item.status === "ok");
                     if (available.length === 0) return null;
                     return (
-                      <div className="mt-4 border border-brand-line bg-white p-4">
+                      <div className="mt-4 border border-brand-line bg-card p-4">
                         <p className="text-sm font-semibold text-brand-pine">
                           Calculated from this report
                         </p>
@@ -427,7 +427,7 @@ export default function ReportsPage() {
                 </TabsContent>
               </Tabs>
               <AiDisclaimer variant="reports" className="font-semibold text-red-600" />
-              <div className="-mx-6 -mb-6 space-y-2 border-t border-brand-line bg-white px-6 py-3 shadow-[0_-6px_16px_rgba(16,44,42,0.10)]">
+              <div className="-mx-6 -mb-6 space-y-2 border-t border-brand-line bg-card px-6 py-3 shadow-[0_-6px_16px_rgba(16,44,42,0.10)]">
                 <div className="grid gap-2 md:grid-cols-[1fr_auto_auto_auto]">
                   <Input
                     aria-label="Doctor or family email for sharing"

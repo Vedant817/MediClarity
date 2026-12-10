@@ -34,6 +34,7 @@ To be created by the T0.10 baseline audit and the T0.11 architecture baseline. L
 | `security/DATA_FLOW_POLICY.md`                         | Which processors may receive which data classes now, and the target state.                                   | Planned (T0.11) |
 | [quality/INVARIANTS.md](quality/INVARIANTS.md)         | Every invariant the code relies on, with its evidence level (exhaustive, property, unit, meta, gap).         | Current         |
 | [performance/BENCHMARKS.md](performance/BENCHMARKS.md) | Every measured performance number and floor, with the harness to reproduce it.                               | Current         |
+| [design/DESIGN_SYSTEM.md](design/DESIGN_SYSTEM.md)     | Tokens, type, rules and the per-page audit matrix for the whole product's design.                            | Current         |
 
 ## Architecture decision records
 

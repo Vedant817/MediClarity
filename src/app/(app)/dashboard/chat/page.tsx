@@ -258,7 +258,7 @@ const AIChatPage = () => {
         </ScrollArea>
       </div>
 
-      <div className="border-t p-4 bg-white shadow-sm">
+      <div className="border-t p-4 bg-card shadow-sm">
         <div className="container mx-auto flex gap-2 max-w-4xl">
           <Input
             aria-label="Message about medical report"

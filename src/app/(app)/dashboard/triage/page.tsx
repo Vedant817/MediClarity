@@ -82,7 +82,7 @@ export default function TriagePage() {
         </p>
       </header>
 
-      <form onSubmit={submit} className="space-y-4 border border-brand-line bg-white p-6 shadow-sm">
+      <form onSubmit={submit} className="space-y-4 border border-brand-line bg-card p-6 shadow-sm">
         <label className="block text-sm font-medium">
           Symptoms, separated by commas
           <Input
@@ -117,7 +117,7 @@ export default function TriagePage() {
 
       {result && (
         <section
-          className={`border-l-4 bg-white p-6 shadow-sm ${result.urgency === "high" ? "border-rose-600" : result.urgency === "medium" ? "border-amber-500" : "border-brand-teal"}`}
+          className={`border-l-4 bg-card p-6 shadow-sm ${result.urgency === "high" ? "border-rose-600" : result.urgency === "medium" ? "border-amber-500" : "border-brand-teal"}`}
         >
           <div className="flex items-center gap-3">
             <AlertTriangle className="h-5 w-5" />

@@ -431,8 +431,8 @@ export default function PatientVoiceAgent() {
       className="mx-auto h-full w-full max-w-[1500px] p-2 sm:p-3 lg:p-4"
       aria-labelledby="voice-agent-title"
     >
-      <div className="grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)_auto_auto] overflow-hidden rounded-xl border border-brand-line bg-white">
-        <header className="border-b border-brand-line bg-white px-4 py-3 sm:px-5">
+      <div className="grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)_auto_auto] overflow-hidden rounded-xl border border-brand-line bg-card">
+        <header className="border-b border-brand-line bg-card px-4 py-3 sm:px-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-brand-teal">
@@ -475,7 +475,7 @@ export default function PatientVoiceAgent() {
                   <SelectTrigger
                     aria-label="Spoken language"
                     size="sm"
-                    className="w-[9.5rem] border-brand-line bg-white sm:w-[13rem]"
+                    className="w-[9.5rem] border-brand-line bg-card sm:w-[13rem]"
                   >
                     <SelectValue />
                   </SelectTrigger>
@@ -500,7 +500,7 @@ export default function PatientVoiceAgent() {
                   <SelectTrigger
                     aria-label="Room noise"
                     size="sm"
-                    className="w-[6.5rem] border-brand-line bg-white sm:w-[8.5rem]"
+                    className="w-[6.5rem] border-brand-line bg-card sm:w-[8.5rem]"
                   >
                     <SelectValue />
                   </SelectTrigger>
@@ -526,7 +526,7 @@ export default function PatientVoiceAgent() {
             <div className="flex flex-col items-center text-center">
               <div
                 className={`relative grid h-28 w-28 place-items-center rounded-full border sm:h-32 sm:w-32 lg:h-40 lg:w-40 ${
-                  active ? "border-brand-teal bg-white" : "border-brand-line bg-white"
+                  active ? "border-brand-teal bg-card" : "border-brand-line bg-card"
                 }`}
                 aria-label={`${currentState.label}. Microphone level ${Math.round(audioLevel * 100)} percent.`}
               >
@@ -547,7 +547,7 @@ export default function PatientVoiceAgent() {
                     );
                   })}
                 </div>
-                <span className="absolute -bottom-3 border border-brand-line bg-white px-2.5 py-1 font-mono text-[9px] font-semibold uppercase tracking-widest text-brand-teal-deep">
+                <span className="absolute -bottom-3 border border-brand-line bg-card px-2.5 py-1 font-mono text-[9px] font-semibold uppercase tracking-widest text-brand-teal-deep">
                   {effectiveStatus}
                 </span>
               </div>
@@ -611,7 +611,7 @@ export default function PatientVoiceAgent() {
             </div>
           </div>
 
-          <div className="flex min-h-0 flex-col bg-white">
+          <div className="flex min-h-0 flex-col bg-card">
             <div className="flex items-center justify-between border-b border-brand-line px-4 py-2.5 sm:px-5">
               <div>
                 <h2 className="text-sm font-semibold text-brand-pine">Conversation</h2>
@@ -697,7 +697,7 @@ export default function PatientVoiceAgent() {
                   }
                   disabled={!connected}
                   maxLength={1_000}
-                  className="min-w-0 flex-1 rounded-md border border-brand-line bg-white px-3 py-2 text-sm outline-none transition focus:border-brand-teal focus:ring-2 focus:ring-brand-mint disabled:bg-muted"
+                  className="min-w-0 flex-1 rounded-md border border-brand-line bg-card px-3 py-2 text-sm outline-none transition focus:border-brand-teal focus:ring-2 focus:ring-brand-mint disabled:bg-muted"
                 />
                 <Button
                   type="submit"
@@ -731,7 +731,7 @@ export default function PatientVoiceAgent() {
                 type="button"
                 size="sm"
                 variant="outline"
-                className="bg-white"
+                className="bg-card"
                 onClick={() => void loadSession(selectedLocale)}
               >
                 <RefreshCw /> Try again

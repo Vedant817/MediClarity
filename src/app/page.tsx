@@ -173,7 +173,7 @@ export default function Home() {
     <main className="min-h-screen bg-brand-cream text-brand-pine selection:bg-brand-teal/25">
       <a
         href="#main-content"
-        className="sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:not-sr-only focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:font-semibold focus:text-brand-pine focus:shadow-lg"
+        className="sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:not-sr-only focus:rounded-md focus:bg-card focus:px-4 focus:py-2 focus:font-semibold focus:text-brand-pine focus:shadow-lg"
       >
         Skip to main content
       </a>
@@ -566,7 +566,7 @@ export default function Home() {
           <Button
             size="lg"
             asChild
-            className="mt-7 bg-brand-cream text-brand-pine hover:bg-white md:mt-0"
+            className="mt-7 bg-brand-cream text-brand-pine hover:bg-card md:mt-0"
           >
             <Link href="/signup">
               Upload a report <ArrowRight aria-hidden="true" />

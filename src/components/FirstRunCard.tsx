@@ -61,7 +61,7 @@ export default function FirstRunCard() {
               className={`rounded-lg border p-3 text-left text-sm ${
                 goal === item.id
                   ? "border-brand-teal bg-brand-mint"
-                  : "border-brand-line bg-white hover:bg-brand-paper"
+                  : "border-brand-line bg-card hover:bg-brand-paper"
               }`}
             >
               <span className="block font-medium text-brand-pine">{item.label}</span>

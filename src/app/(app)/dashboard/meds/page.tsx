@@ -120,7 +120,7 @@ export default function MedicationsPage() {
       {!paywalled && (
         <form
           onSubmit={addMedication}
-          className="grid gap-3 border border-brand-line bg-white p-5 shadow-sm md:grid-cols-[1fr_160px_1fr_auto]"
+          className="grid gap-3 border border-brand-line bg-card p-5 shadow-sm md:grid-cols-[1fr_160px_1fr_auto]"
         >
           <Input
             aria-label="Medicine name"
@@ -163,7 +163,7 @@ export default function MedicationsPage() {
       )}
       {!paywalled && (
         <section
-          className="divide-y border border-brand-line bg-white shadow-sm"
+          className="divide-y border border-brand-line bg-card shadow-sm"
           aria-busy={loadingMeds}
         >
           {loadingMeds ? (

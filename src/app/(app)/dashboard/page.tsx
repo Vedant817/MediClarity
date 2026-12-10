@@ -111,7 +111,7 @@ export default function DashboardPage() {
 
   return (
     <div className="flex-1">
-      <header className="border-b bg-white px-6 py-4">
+      <header className="border-b bg-card px-6 py-4">
         <h1 className="text-xl font-semibold">Health Dashboard</h1>
         <p className="text-sm text-brand-muted">
           Welcome back, {user?.firstName || "there"}. Here is your latest health activity.

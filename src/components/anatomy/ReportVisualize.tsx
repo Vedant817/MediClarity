@@ -25,7 +25,7 @@ import {
 const OrganCompare = dynamic(() => import("@/components/anatomy/OrganCompare"), {
   ssr: false,
   loading: () => (
-    <div className="rounded-2xl border border-brand-line bg-white p-6">
+    <div className="rounded-2xl border border-brand-line bg-card p-6">
       <Skeleton className="h-5 w-48" />
       <Skeleton className="mt-4 h-72 w-full" />
     </div>
@@ -146,7 +146,7 @@ export default function ReportVisualize({
 
   if (state.visualizations.length === 0) {
     return (
-      <div className="rounded-2xl border border-brand-line bg-white p-6 shadow-sm">
+      <div className="rounded-2xl border border-brand-line bg-card p-6 shadow-sm">
         <h3 className="font-semibold">No specific organ detected</h3>
         <p className="mt-2 text-sm leading-6 text-brand-muted">
           This report reads like general lab work with no single area standing out, so there is
@@ -185,7 +185,7 @@ export default function ReportVisualize({
             className={`rounded-full px-3 py-1 font-mono text-[11px] font-semibold capitalize ${
               detail === option
                 ? "bg-brand-teal text-white"
-                : "border border-brand-line bg-white text-brand-muted hover:bg-brand-paper"
+                : "border border-brand-line bg-card text-brand-muted hover:bg-brand-paper"
             }`}
           >
             {option === "simple" ? "Simple view" : "Detailed view"}
@@ -193,7 +193,7 @@ export default function ReportVisualize({
         ))}
       </div>
       {detail === "detailed" && (
-        <div className="space-y-4 rounded-2xl border border-brand-line bg-white p-5 shadow-sm">
+        <div className="space-y-4 rounded-2xl border border-brand-line bg-card p-5 shadow-sm">
           <div className="text-sm leading-7 text-brand-ink-soft">
             <Markdown>{summary}</Markdown>
           </div>
@@ -258,7 +258,7 @@ export default function ReportVisualize({
           allowTranslate
         />
       )}
-      <div className="rounded-xl border border-brand-line bg-white px-4 py-3">
+      <div className="rounded-xl border border-brand-line bg-card px-4 py-3">
         <label className="flex flex-col gap-2 text-sm text-brand-muted sm:flex-row sm:items-center">
           <span className="font-semibold">Not the right area?</span>
           <Select

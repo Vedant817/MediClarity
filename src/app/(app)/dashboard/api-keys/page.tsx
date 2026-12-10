@@ -75,7 +75,7 @@ export default function ApiKeysPage() {
       )}
       <form
         onSubmit={create}
-        className="flex flex-col gap-3 border border-brand-line bg-white p-5 shadow-sm sm:flex-row"
+        className="flex flex-col gap-3 border border-brand-line bg-card p-5 shadow-sm sm:flex-row"
       >
         <Input
           aria-label="API key name"
@@ -93,9 +93,7 @@ export default function ApiKeysPage() {
         <section className="border border-amber-300 bg-amber-50 p-5" aria-live="polite">
           <p className="font-semibold">Copy this key now. It will not be shown again.</p>
           <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-            <code className="min-w-0 flex-1 overflow-x-auto bg-white p-3 text-xs">
-              {createdKey}
-            </code>
+            <code className="min-w-0 flex-1 overflow-x-auto bg-card p-3 text-xs">{createdKey}</code>
             <Button
               variant="outline"
               onClick={() => navigator.clipboard.writeText(createdKey)}
@@ -106,7 +104,7 @@ export default function ApiKeysPage() {
           </div>
         </section>
       )}
-      <section className="divide-y border border-brand-line bg-white shadow-sm">
+      <section className="divide-y border border-brand-line bg-card shadow-sm">
         {keys.map((key) => (
           <article key={key._id} className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
             <div className="min-w-0 flex-1">

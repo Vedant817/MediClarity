@@ -160,7 +160,7 @@ const SideBar = ({ labs = false }: { labs?: boolean }) => {
 
   return (
     <>
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r bg-white md:flex">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r bg-card md:flex">
         <div className="flex h-16 shrink-0 items-center border-b px-4">
           <Link href="/" className="flex items-center gap-2">
             <Brain className="h-6 w-6 text-brand-teal" aria-hidden="true" />
@@ -189,7 +189,7 @@ const SideBar = ({ labs = false }: { labs?: boolean }) => {
         </nav>
       </aside>
       <nav
-        className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 border-t bg-white md:hidden"
+        className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 border-t bg-card md:hidden"
         aria-label="Dashboard navigation"
       >
         {mobileLinks.map((link) => (

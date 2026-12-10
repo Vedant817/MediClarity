@@ -55,7 +55,7 @@ export default function CaptionBlock({
               className={`rounded-full px-3 py-1 text-xs font-semibold ${
                 lang === option
                   ? "bg-brand-teal text-white"
-                  : "border border-brand-line bg-white text-brand-muted hover:bg-brand-paper"
+                  : "border border-brand-line bg-card text-brand-muted hover:bg-brand-paper"
               }`}
             >
               {option === "en" ? "English" : "हिन्दी"}

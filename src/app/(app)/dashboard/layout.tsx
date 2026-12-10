@@ -28,7 +28,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <div className="flex min-h-screen bg-brand-paper pb-14 md:pb-0">
       <a
         href="#dashboard-content"
-        className="sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:not-sr-only focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:font-semibold focus:text-brand-pine focus:shadow-lg"
+        className="sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:not-sr-only focus:rounded-md focus:bg-card focus:px-4 focus:py-2 focus:font-semibold focus:text-brand-pine focus:shadow-lg"
       >
         Skip to dashboard content
       </a>

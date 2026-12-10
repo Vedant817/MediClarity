@@ -307,7 +307,7 @@ function PlaceholderCard({
 }: OrganCompareProps) {
   const hotspots = Object.values(entry.hotspots);
   return (
-    <div className="rounded-2xl border border-brand-line bg-white p-6 shadow-sm">
+    <div className="rounded-2xl border border-brand-line bg-card p-6 shadow-sm">
       <div className="flex items-center gap-3">
         <span className="grid size-11 place-items-center rounded-full bg-brand-mint">
           <Activity className="h-5 w-5 text-brand-teal" aria-hidden="true" />
@@ -389,7 +389,7 @@ function LoadErrorCard({
       >
         Retry 3D
       </button>
-      <div className="mt-4 rounded-xl bg-white p-4">
+      <div className="mt-4 rounded-xl bg-card p-4">
         <PlaceholderCard
           entry={entry}
           suggestion={suggestion}
@@ -477,7 +477,7 @@ export default function OrganCompare(props: OrganCompareProps) {
   ) => (
     <figure className={`overflow-hidden rounded-2xl border bg-brand-paper ${borderClass}`}>
       <figcaption
-        className={`border-b bg-white px-4 py-2 font-mono text-[11px] uppercase tracking-widest ${titleClass}`}
+        className={`border-b bg-card px-4 py-2 font-mono text-[11px] uppercase tracking-widest ${titleClass}`}
       >
         {title}
       </figcaption>
@@ -533,7 +533,7 @@ export default function OrganCompare(props: OrganCompareProps) {
           : ""}
       </p>
 
-      <p className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl border border-brand-line bg-white px-4 py-2.5 text-xs text-brand-muted">
+      <p className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl border border-brand-line bg-card px-4 py-2.5 text-xs text-brand-muted">
         <span>
           Both panels show the same {ORGAN_DISPLAY_NAMES[entry.organId]} mesh — left is the healthy
           reference, right is{" "}
@@ -573,7 +573,7 @@ export default function OrganCompare(props: OrganCompareProps) {
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-brand-line bg-white px-4 py-3">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-brand-line bg-card px-4 py-3">
         <span className="text-sm font-medium text-brand-teal-deep">
           Views stay synchronized · no automatic rotation
         </span>
@@ -631,7 +631,7 @@ export default function OrganCompare(props: OrganCompareProps) {
         aria-label={
           hasReportEvidence ? "Report-guided anatomy explanation" : "Anatomy exploration guide"
         }
-        className="overflow-hidden rounded-2xl border border-brand-line bg-white shadow-sm"
+        className="overflow-hidden rounded-2xl border border-brand-line bg-card shadow-sm"
       >
         <div className="grid lg:grid-cols-[0.9fr_1.1fr]">
           <div className="border-b border-brand-line p-5 lg:border-b-0 lg:border-r">

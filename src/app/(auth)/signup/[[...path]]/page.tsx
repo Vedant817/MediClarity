@@ -3,6 +3,7 @@ import React, { Suspense, useEffect } from "react";
 import { SignUp, useUser } from "@clerk/nextjs";
 import { useRouter, useSearchParams } from "next/navigation";
 import { safeRedirectTarget } from "@/lib/redirect";
+import AuthShell from "@/components/AuthShell";
 
 const RegisterForm = () => {
   const { isSignedIn, user, isLoaded } = useUser();
@@ -17,19 +18,27 @@ const RegisterForm = () => {
   }, [isSignedIn, isLoaded, user, router, redirectUrl]);
 
   if (!isLoaded) {
-    return <div className="flex flex-col items-center justify-center h-screen">Loading...</div>;
+    return (
+      <AuthShell title="Create your account">
+        <p className="text-sm text-brand-muted">Loading…</p>
+      </AuthShell>
+    );
   }
 
   return (
-    <div className="flex items-center justify-center h-screen">
+    <AuthShell title="Create your account">
       <SignUp fallbackRedirectUrl={redirectUrl} />
-    </div>
+    </AuthShell>
   );
 };
 
 const Register = () => (
   <Suspense
-    fallback={<div className="flex flex-col items-center justify-center h-screen">Loading...</div>}
+    fallback={
+      <AuthShell title="Create your account">
+        <p className="text-sm text-brand-muted">Loading…</p>
+      </AuthShell>
+    }
   >
     <RegisterForm />
   </Suspense>

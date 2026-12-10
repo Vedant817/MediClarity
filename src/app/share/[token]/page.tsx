@@ -31,7 +31,7 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
     <main className="min-h-screen bg-brand-paper px-4 py-10 text-brand-pine">
       <div className="mx-auto max-w-5xl space-y-6">
         <header
-          className="border-l-4 bg-white p-6 shadow-sm"
+          className="border-l-4 bg-card p-6 shadow-sm"
           style={{ borderLeftColor: data.brand?.accentColor || "#0f766e" }}
         >
           {data.brand?.logoUrl && (
@@ -61,7 +61,7 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
           )}
         </header>
 
-        <section className="overflow-hidden border border-brand-line bg-white shadow-sm">
+        <section className="overflow-hidden border border-brand-line bg-card shadow-sm">
           <div className="border-b border-brand-line px-5 py-3 font-mono text-xs uppercase tracking-wider text-brand-muted">
             Structured results
           </div>
@@ -152,7 +152,7 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
           }
         />
 
-        <section className="border border-brand-line bg-white p-6 shadow-sm">
+        <section className="border border-brand-line bg-card p-6 shadow-sm">
           <h2 className="text-lg font-semibold">Plain-language summary</h2>
           <div className="mt-3 text-sm leading-7 text-brand-ink-soft">
             <Markdown>{data.report.summary}</Markdown>

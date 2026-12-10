@@ -54,7 +54,7 @@ export default function LabBrandPage() {
       </header>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_0.8fr]">
-        <form onSubmit={save} className="space-y-5 border border-brand-line bg-white p-6 shadow-sm">
+        <form onSubmit={save} className="space-y-5 border border-brand-line bg-card p-6 shadow-sm">
           <label className="block text-sm font-medium">
             Organization name
             <Input
@@ -118,7 +118,7 @@ export default function LabBrandPage() {
             Public share preview
           </p>
           <div
-            className="mt-4 border-l-4 bg-white p-5 shadow-sm"
+            className="mt-4 border-l-4 bg-card p-5 shadow-sm"
             style={{ borderLeftColor: brand.accentColor }}
           >
             {brand.logoUrl ? (

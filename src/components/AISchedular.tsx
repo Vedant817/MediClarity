@@ -674,7 +674,7 @@ export default function ConversationalScheduler() {
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto flex flex-col h-[calc(100vh-160px)] bg-white rounded-lg shadow-md">
+    <div className="w-full max-w-7xl mx-auto flex flex-col h-[calc(100vh-160px)] bg-card rounded-lg shadow-md">
       <div className="p-4 border-b">
         <h2 className="text-2xl font-bold text-center">MediClarity AI Scheduler</h2>
         <p className="text-sm text-brand-muted text-center">
@@ -711,7 +711,7 @@ export default function ConversationalScheduler() {
         )}
       </div>
 
-      <div className="p-4 border-t bg-white">
+      <div className="p-4 border-t bg-card">
         {suggestedDoctors.length > 0 &&
           availableOpenings.length === 0 &&
           !isLoading &&

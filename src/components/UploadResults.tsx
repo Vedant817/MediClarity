@@ -64,7 +64,7 @@ export default function UploadResults({
               className="absolute inset-0 grid place-items-center rounded-md bg-yellow-50/60"
               role="status"
             >
-              <span className="flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs font-medium text-yellow-800 shadow-sm">
+              <span className="flex items-center gap-2 rounded-full bg-card px-3 py-1.5 text-xs font-medium text-yellow-800 shadow-sm">
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                 <span className="sr-only">Translating summary…</span>
               </span>

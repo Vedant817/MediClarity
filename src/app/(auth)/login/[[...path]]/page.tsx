@@ -3,6 +3,7 @@ import React, { Suspense, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SignIn, useUser } from "@clerk/nextjs";
 import { safeRedirectTarget } from "@/lib/redirect";
+import AuthShell from "@/components/AuthShell";
 
 const LoginForm = () => {
   const { isSignedIn, user, isLoaded } = useUser();
@@ -17,19 +18,27 @@ const LoginForm = () => {
   }, [isSignedIn, isLoaded, user, router, redirectUrl]);
 
   if (!isLoaded) {
-    return <div className="flex flex-col items-center justify-center h-screen">Loading...</div>;
+    return (
+      <AuthShell title="Welcome back">
+        <p className="text-sm text-brand-muted">Loading…</p>
+      </AuthShell>
+    );
   }
 
   return (
-    <div className="flex items-center justify-center h-screen">
+    <AuthShell title="Welcome back">
       <SignIn fallbackRedirectUrl={redirectUrl} />
-    </div>
+    </AuthShell>
   );
 };
 
 const Login = () => (
   <Suspense
-    fallback={<div className="flex flex-col items-center justify-center h-screen">Loading...</div>}
+    fallback={
+      <AuthShell title="Welcome back">
+        <p className="text-sm text-brand-muted">Loading…</p>
+      </AuthShell>
+    }
   >
     <LoginForm />
   </Suspense>

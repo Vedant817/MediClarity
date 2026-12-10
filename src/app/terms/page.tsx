@@ -3,7 +3,7 @@ import Link from "next/link";
 export default function TermsPage() {
   return (
     <main className="min-h-screen bg-brand-cream px-5 py-12 text-[#102321]">
-      <article className="mx-auto max-w-3xl space-y-8 border border-[#102321]/15 bg-white p-6 shadow-sm md:p-10">
+      <article className="mx-auto max-w-3xl space-y-8 border border-[#102321]/15 bg-card p-6 shadow-sm md:p-10">
         <Link className="font-mono text-sm text-brand-teal-deep underline" href="/">
           ← MediClarity
         </Link>

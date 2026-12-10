@@ -9,7 +9,7 @@ import type { VisualizationSuggestion } from "@/lib/anatomy/types";
 const OrganCompare = dynamic(() => import("@/components/anatomy/OrganCompare"), {
   ssr: false,
   loading: () => (
-    <div className="rounded-2xl border border-brand-line bg-white p-6">
+    <div className="rounded-2xl border border-brand-line bg-card p-6">
       <Skeleton className="h-5 w-48" />
       <Skeleton className="mt-4 h-72 w-full" />
     </div>
@@ -29,7 +29,7 @@ export default function ShareVisualize({
 }) {
   if (visualizations.length === 0) return null;
   return (
-    <section className="overflow-hidden border border-brand-line bg-white shadow-sm">
+    <section className="overflow-hidden border border-brand-line bg-card shadow-sm">
       <div className="border-b border-brand-line px-5 py-3 font-mono text-xs uppercase tracking-wider text-brand-muted">
         3D explanation
       </div>

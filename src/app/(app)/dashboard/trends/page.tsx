@@ -253,7 +253,7 @@ export default function TrendsPage() {
                       className={`rounded-full border px-3 py-1 text-xs font-medium ${
                         bundle === item.id
                           ? "border-brand-teal bg-brand-teal text-white"
-                          : "border-brand-line bg-white text-brand-ink-soft hover:bg-brand-paper"
+                          : "border-brand-line bg-card text-brand-ink-soft hover:bg-brand-paper"
                       }`}
                     >
                       {item.label}

@@ -32,13 +32,13 @@ export default function LearnPage() {
         </p>
       </header>
       {message && (
-        <p className="border border-brand-line bg-white p-8 text-center text-brand-muted">
+        <p className="border border-brand-line bg-card p-8 text-center text-brand-muted">
           {message}
         </p>
       )}
       <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {cards.map((card) => (
-          <article key={card._id} className="border border-brand-line bg-white p-5 shadow-sm">
+          <article key={card._id} className="border border-brand-line bg-card p-5 shadow-sm">
             <BookOpen className="h-5 w-5 text-brand-teal" />
             <h2 className="mt-6 text-lg font-semibold">{card.title}</h2>
             <p className="mt-3 text-sm leading-6 text-brand-muted">{card.summary}</p>
