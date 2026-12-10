@@ -13,7 +13,7 @@
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint src scripts",
+    "lint": "eslint src scripts --cache",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",

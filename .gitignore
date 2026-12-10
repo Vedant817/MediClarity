@@ -98,3 +98,6 @@ ml/predictions.jsonl
 
 # Eval private data must never be committed
 eval/private/
+
+# ESLint incremental cache (local)
+.eslintcache

@@ -184,21 +184,39 @@ optimization, is the only lever left, and the API already caps the page.
 | Database index plan       | yes              | 1.3x at 20k in-memory rows                  |
 | Network payload           | yes              | trends response roughly halved              |
 | Route bundles             | yes              | 1.08-1.25x cuts; 103 kB shared floor proven |
-| Tooling timings           | yes              | recorded, unchanged                         |
+| Tooling timings           | yes              | lint ~2x, test 2.1x; typecheck at floor     |
 | Client render/interaction | blocked (HA-006) | bundle evidence recorded                    |
 
-## Tooling timings (baseline, unchanged)
+## Tooling timings
 
-| Gate      | Time        |
-| --------- | ----------- |
-| lint      | 8.0 s       |
-| typecheck | 6.2 s       |
-| test      | 20.1s       |
-| build     | 73 s (cold) |
+| Gate      | Baseline  | Final     | Change | Floor / why                                       |
+| --------- | --------- | --------- | ------ | ------------------------------------------------- |
+| lint      | 8.0 s     | 3.4-4.2 s | ~2x    | ESLint + typescript-eslint startup (~3 s) remains |
+| typecheck | 6.2 s     | 6.2 s     | none   | incremental already on; 3,773 files parsed        |
+| test      | 20.1 s    | 9.4 s     | 2.1x   | slowest test file is now 5.9 s                    |
+| build     | 73 s cold | 73 s cold | none   | not profiled further                              |
 
-These are dominated by process startup and whole-repo work; there is no safe
-100x here, and none is claimed. They were re-run after every change and stayed
-green (485/485 tests).
+How they were profiled and reduced:
+
+- **test**: per-file timing showed one file, `git-hooks.test.mjs`, took
+  20.4 s by itself - the whole gate's critical path (the next slowest file was
+  3.1 s). Its real-Git commit-msg test also ran the pre-commit hook, which has
+  its own actual-Git test, so it paid for gitleaks + lint-staged + npm startup
+  twice per commit. Isolating it to the hook under test: 20.4 s -> 5.9 s, and
+  the full gate 20.1 s -> 9.4 s. The pre-commit wiring is still covered by its
+  dedicated test.
+- **lint**: ESLint re-checks every file on every run. `--cache` makes the
+  second and later runs reuse unchanged files: 7.6 s -> 4.2 s warm (3.4 s with
+  one file changed). The remaining ~3 s is ESLint plus the TypeScript plugin
+  starting up, which a cache cannot remove.
+- **typecheck**: `tsc --diagnostics` reports 3,773 files / 643,447 lines,
+  parse 3.76 s + bind 0.67 s. `incremental` is already enabled in tsconfig
+  (with a gitignored `tsconfig.tsbuildinfo`), `skipLibCheck` is already on,
+  and tsc is single-threaded, so there is no safe reduction left; a 100x
+  (62 ms) is far below process startup alone.
+
+These dimensions have documented floors rather than 100x results, and every
+change above was re-run against the full suite (green).
 
 ## Reproduce
 

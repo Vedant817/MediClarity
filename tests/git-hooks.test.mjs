@@ -211,7 +211,10 @@ test("actual Git commit-msg rejects non-conventional messages and accepts conven
         process.platform === "win32" ? "junction" : "dir",
       );
       mkdirSync(join(scratch, ".husky"));
-      for (const hook of ["pre-commit", "commit-msg"]) {
+      // Only the commit-msg wiring is under test here. The pre-commit hook has
+      // its own actual-Git test below, and leaving it out keeps this test from
+      // paying for gitleaks + lint-staged + npm startup twice per commit.
+      for (const hook of ["commit-msg"]) {
         copyFileSync(join(root, ".husky", hook), join(scratch, ".husky", hook));
       }
       for (const config of ["commitlint.config.cjs", "lint-staged.config.mjs", ".gitleaks.toml"]) {
