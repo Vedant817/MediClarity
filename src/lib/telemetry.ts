@@ -11,6 +11,7 @@ import {
   SpanStatusCode,
   trace,
   type Attributes,
+  type Counter,
   type Histogram,
   type Span,
 } from "@opentelemetry/api";
@@ -52,6 +53,7 @@ export const METRIC_NAMES: ReadonlySet<string> = new Set([
   "mediclarity.span.duration",
   "mediclarity.llm.tokens",
   "mediclarity.pipeline.rows",
+  "mediclarity.webhook.failures",
 ]);
 
 const MAX_ATTRIBUTE_LENGTH = 128;
@@ -84,6 +86,7 @@ export function safeAttributes(input: Record<string, unknown>): Attributes {
 const TRACER_NAME = "mediclarity";
 const TRACER_VERSION = "1.0.0";
 const histograms = new Map<string, Histogram>();
+const counters = new Map<string, Counter>();
 
 /** Record a metric only if its name is allowlisted. */
 export function recordMetric(
@@ -100,6 +103,21 @@ export function recordMetric(
     histograms.set(name, histogram);
   }
   histogram.record(value, safeAttributes(attributes));
+}
+
+/** Increment an allowlisted counter (e.g. a webhook failure). */
+export function recordCount(
+  name: string,
+  value: number,
+  attributes: Record<string, unknown> = {},
+): void {
+  if (!METRIC_NAMES.has(name) || !Number.isFinite(value)) return;
+  let counter = counters.get(name);
+  if (!counter) {
+    counter = metrics.getMeter(TRACER_NAME).createCounter(name);
+    counters.set(name, counter);
+  }
+  counter.add(value, safeAttributes(attributes));
 }
 
 /**
@@ -195,5 +213,6 @@ export async function shutdownTelemetry(): Promise<void> {
   const current = sdk;
   sdk = null;
   histograms.clear();
+  counters.clear();
   if (current) await current.shutdown();
 }

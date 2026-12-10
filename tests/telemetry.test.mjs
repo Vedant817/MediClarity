@@ -4,6 +4,7 @@ import { test } from "node:test";
 
 import {
   initTelemetry,
+  recordCount,
   recordMetric,
   safeAttributes,
   shutdownTelemetry,
@@ -68,5 +69,10 @@ test("metrics outside the allowlist are dropped without throwing", async () => {
   recordMetric("unknown.metric", 1);
   recordMetric("mediclarity.span.duration", 5, { "pipeline.step": "x", prompt: "secret" });
   recordMetric("mediclarity.span.duration", Number.NaN);
+  recordCount("unknown.counter", 1);
+  recordCount("mediclarity.webhook.failures", 1, {
+    "pipeline.step": "stripe_webhook",
+    "error.type": "processing",
+  });
   await shutdownTelemetry();
 });

@@ -1,0 +1,162 @@
+groups:
+  - name: mediclarity-availability
+    rules:
+      # Multi-window burn rate for the 99.5% availability SLO (budget 0.005).
+      # 14.4x = 2% of the monthly budget in one hour -> page.
+      - alert: MediClarityAvailabilityBudgetBurnFast
+        expr: |
+          (
+            sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[1h]))
+            /
+            sum(rate(http_server_request_duration_seconds_count[1h]))
+          ) > (14.4 * 0.005)
+          and
+          (
+            sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[5m]))
+            /
+            sum(rate(http_server_request_duration_seconds_count[5m]))
+          ) > (14.4 * 0.005)
+        for: 2m
+        labels:
+          severity: critical
+          slo: availability
+        annotations:
+          summary: "API is burning its 99.5% error budget 14.4x"
+          description: "5xx ratio is above 7.2% over 1h and 5m. Check the overview dashboard and recent deploys. Runbook: docs/ops/SLO.md."
+      - alert: MediClarityAvailabilityBudgetBurnSlow
+        expr: |
+          (
+            sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[6h]))
+            /
+            sum(rate(http_server_request_duration_seconds_count[6h]))
+          ) > (6 * 0.005)
+          and
+          (
+            sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[30m]))
+            /
+            sum(rate(http_server_request_duration_seconds_count[30m]))
+          ) > (6 * 0.005)
+        for: 15m
+        labels:
+          severity: warning
+          slo: availability
+        annotations:
+          summary: "API is burning its 99.5% error budget 6x"
+          description: "Sustained 5xx ratio above 3% for 6h. Triage during working hours unless it worsens."
+      - alert: MediClarityAvailabilityBudgetExhausted
+        expr: |
+          (
+            sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[3d]))
+            /
+            sum(rate(http_server_request_duration_seconds_count[3d]))
+          ) > (1 * 0.005)
+        for: 1h
+        labels:
+          severity: warning
+          slo: availability
+        annotations:
+          summary: "API error budget will be exhausted this month at the current rate"
+          description: "Burn rate above 1x over 3 days. Review before it becomes a paging incident."
+
+  - name: mediclarity-ingest
+    rules:
+      - alert: IngestSuccessRateLow
+        expr: |
+          (
+            sum(rate(http_server_request_duration_seconds_count{http_route="/api/reports/ingest",http_response_status_code=~"2.."}[15m]))
+            /
+            sum(rate(http_server_request_duration_seconds_count{http_route="/api/reports/ingest",http_response_status_code=~"2..|5.."}[15m]))
+          ) < 0.99
+        for: 15m
+        labels:
+          severity: critical
+          slo: ingest-success
+        annotations:
+          summary: "Report ingest success is below 99%"
+          description: "Below the 99.0% SLO for 15m. Check report_failed error classes and the ingest dashboard."
+      - alert: IngestP95TimeToResultHigh
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_server_request_duration_seconds_bucket{http_route="/api/reports/ingest"}[10m]))
+          ) > 45
+        for: 10m
+        labels:
+          severity: warning
+          slo: ingest-latency
+        annotations:
+          summary: "p95 time to result is above 45s"
+          description: "The ingest request p95 has been over the SLO for 10m. Check the slowest span on the ingest dashboard."
+      - alert: LabApiP95LatencyHigh
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_server_request_duration_seconds_bucket{http_route="/api/v1/structure"}[10m]))
+          ) > 5
+        for: 10m
+        labels:
+          severity: warning
+          slo: lab-api-latency
+        annotations:
+          summary: "Lab API p95 latency is above 5s"
+          description: "POST /api/v1/structure p95 over the 5s SLO for 10m."
+
+  - name: mediclarity-webhooks
+    rules:
+      - alert: StripeWebhookFailures
+        expr: increase(mediclarity_webhook_failures_total[10m]) > 0
+        for: 5m
+        labels:
+          severity: critical
+          slo: billing
+        annotations:
+          summary: "Stripe webhook failures in the last 10 minutes"
+          description: "Billing state may be diverging. Check the signature secret and the Stripe dashboard delivery log."
+
+  # The groups below are wired now but cannot fire until their phase lands.
+  # They exist so the alerting contract is reviewed before an incident.
+  - name: mediclarity-queue
+    rules:
+      # Requires P9 (Valkey/BullMQ + DLQ metrics).
+      - alert: IngestDLQNotEmpty
+        expr: mediclarity_queue_depth{queue="ingest-dlq"} > 0
+        for: 15m
+        labels:
+          severity: critical
+          slo: ingest-success
+        annotations:
+          summary: "The ingest dead-letter queue has been non-empty for 15m"
+          description: "Jobs are failing after retries. Inspect the DLQ payloads (without PHI in logs) and the failure classes."
+      - alert: QueueLatencyHigh
+        expr: histogram_quantile(0.95, sum by (le) (rate(mediclarity_queue_wait_seconds_bucket[10m]))) > 60
+        for: 10m
+        labels:
+          severity: warning
+          slo: ingest-latency
+        annotations:
+          summary: "Queue wait p95 is above 60s"
+          description: "Workers are saturated or the queue is backing up."
+
+  - name: mediclarity-inference
+    rules:
+      # Requires P3 (self-hosted inference).
+      - alert: GpuUtilizationSaturated
+        expr: avg_over_time(mediclarity_gpu_utilization_ratio[15m]) > 0.95
+        for: 15m
+        labels:
+          severity: warning
+          slo: capacity
+        annotations:
+          summary: "GPU utilization is saturated"
+          description: "Sustained >95% for 15m means queue latency will follow; consider scaling or shedding."
+
+  - name: mediclarity-cost
+    rules:
+      # Requires T5.8 (cost-per-report metric).
+      - alert: CostPerReportHigh
+        expr: max by (plan) (mediclarity_cost_per_report_usd) > 5
+        for: 1h
+        labels:
+          severity: warning
+          slo: cost
+        annotations:
+          summary: "Cost per report is above the configured threshold"
+          description: "Inspect OCR pages, model tokens and storage for the affected plan."

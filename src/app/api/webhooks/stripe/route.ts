@@ -1,4 +1,5 @@
 import { logger } from "@/lib/logger";
+import { recordCount } from "@/lib/telemetry";
 import { serverEnv } from "../../../../lib/env.ts";
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
@@ -61,6 +62,10 @@ export async function POST(request: Request) {
     event = getStripe().webhooks.constructEvent(rawBody, signature, webhookSecret);
   } catch (error) {
     logger.error({ err: error }, "Rejected Stripe webhook");
+    recordCount("mediclarity.webhook.failures", 1, {
+      "pipeline.step": "stripe_webhook",
+      "error.type": "signature",
+    });
     return NextResponse.json({ error: "Invalid webhook signature" }, { status: 400 });
   }
 
@@ -86,6 +91,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ received: true });
   } catch (error) {
     logger.error({ err: error, eventId: event.id }, "Failed to process Stripe event");
+    recordCount("mediclarity.webhook.failures", 1, {
+      "pipeline.step": "stripe_webhook",
+      "error.type": "processing",
+    });
     return NextResponse.json({ error: "Webhook processing failed" }, { status: 500 });
   }
 }
