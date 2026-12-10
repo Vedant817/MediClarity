@@ -3,7 +3,7 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 import { Types } from "mongoose";
 import connectDB from "@/lib/db";
 import { isValidShareToken } from "@/lib/share-token";
-import AuditLog, { AuditAction } from "@/models/auditLog";
+import AuditLog, { type AuditAction } from "@/models/auditLog";
 import LabResult from "@/models/labResult";
 import { resolvePublicVisualizations } from "@/lib/anatomy/share-visualize";
 import LabBrand from "@/models/labBrand";

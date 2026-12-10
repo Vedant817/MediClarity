@@ -16,6 +16,8 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ReportVisualize from "@/components/anatomy/ReportVisualize";
 import LabValue from "@/components/LabValue";
+import PaywallCard from "@/components/PaywallCard";
+import type { GatedFeature } from "@/lib/paywall";
 import AiDisclaimer from "@/components/AiDisclaimer";
 
 type Lab = {
@@ -57,6 +59,8 @@ export default function ReportsPage() {
   const [shareUrl, setShareUrl] = useState("");
   const [actionError, setActionError] = useState("");
   const [dialogTab, setDialogTab] = useState("summary");
+  const [paywall, setPaywall] = useState<GatedFeature | null>(null);
+  const [plan, setPlan] = useState<string | null>(null);
 
   const openReport = async (report: Report) => {
     setSelectedReport(report);
@@ -76,6 +80,11 @@ export default function ReportsPage() {
       body: JSON.stringify({ reportId: selectedReport._id, email: shareEmail, expiresInDays: 7 }),
     });
     const data = await response.json();
+    if (response.status === 402) {
+      // The server is the enforcer; the card is the cosmetic gate (T6.2).
+      setPaywall("share");
+      return;
+    }
     if (!response.ok) {
       setActionError(data.error || "Share link could not be created");
       return;
@@ -103,6 +112,10 @@ export default function ReportsPage() {
 
   const downloadDoctorPacket = async () => {
     if (!selectedReport) return;
+    if (plan === "free" && reports.length >= 2) {
+      setPaywall("packet");
+      return;
+    }
     const { jsPDF } = await import("jspdf");
     const { buildDoctorPacket } = await import("@/lib/doctor-packet");
     const pdf = new jsPDF({ unit: "pt", format: "a4" });
@@ -133,6 +146,8 @@ export default function ReportsPage() {
 
       const data = await res.json();
       setReports(data.reports || []);
+      const userRes = await fetch("/api/user-data");
+      if (userRes.ok) setPlan((await userRes.json()).plan ?? null);
       setLoading(false);
     };
 
@@ -143,6 +158,9 @@ export default function ReportsPage() {
     <>
       <ScrollArea className="h-screen w-full overflow-hidden">
         <div className="container mx-auto p-4">
+          {paywall ? (
+            <PaywallCard className="mb-6" feature={paywall} onDismiss={() => setPaywall(null)} />
+          ) : null}
           <div className="flex items-center justify-between mb-8">
             <h1 className="text-3xl font-bold tracking-tight">Previous Reports</h1>
             <Badge variant="outline" className="px-3 py-1">

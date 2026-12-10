@@ -1,4 +1,6 @@
 import { logger } from "@/lib/logger";
+import { track } from "@/lib/analytics";
+import { upgradeRequired } from "@/lib/paywall";
 import { clientEnv } from "../../../lib/env.ts";
 import { auth } from "@clerk/nextjs/server";
 import { z } from "zod";
@@ -26,10 +28,8 @@ export async function POST(request: Request) {
 
   const entitlements = await getEntitlements(userId);
   if (!entitlements.share) {
-    return Response.json(
-      { error: "Sharing requires Pro", upgradeUrl: "/pricing" },
-      { status: 402 },
-    );
+    void track("paywall_shown", { feature: "share" }, { distinctId: userId });
+    return upgradeRequired("share", "Sharing requires Pro");
   }
 
   await connectDB();

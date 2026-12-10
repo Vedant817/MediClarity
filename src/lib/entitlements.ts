@@ -8,6 +8,8 @@ export type Entitlements = {
   maxReportsPerMonth: number | null;
   trends: boolean;
   share: boolean;
+  /** The printable doctor packet is a Pro presentation surface (T6.2). */
+  packet: boolean;
   medications: boolean;
   education: boolean;
   triage: boolean;
@@ -19,6 +21,7 @@ const FREE_ENTITLEMENTS: Entitlements = {
   maxReportsPerMonth: PRODUCT_CATALOG.free.maxReportsPerMonth,
   trends: false,
   share: false,
+  packet: false,
   medications: false,
   education: false,
   triage: false,
@@ -32,6 +35,7 @@ const ENTITLEMENTS: Record<BillingPlan, Entitlements> = {
     maxReportsPerMonth: PRODUCT_CATALOG.pro.maxReportsPerMonth,
     trends: true,
     share: true,
+    packet: true,
     medications: true,
     education: true,
     triage: true,
@@ -42,6 +46,7 @@ const ENTITLEMENTS: Record<BillingPlan, Entitlements> = {
     maxReportsPerMonth: PRODUCT_CATALOG.lab.maxReportsPerMonth,
     trends: true,
     share: true,
+    packet: true,
     medications: true,
     education: true,
     triage: true,

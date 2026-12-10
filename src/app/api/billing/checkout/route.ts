@@ -1,5 +1,6 @@
 import { logger } from "@/lib/logger";
 import { auth } from "@clerk/nextjs/server";
+import { track } from "@/lib/analytics";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import connectDB from "@/lib/db";
@@ -59,6 +60,8 @@ export async function POST(request: Request) {
     });
 
     if (!session.url) throw new Error("Stripe did not return a Checkout URL");
+    // P6 T6.2: the conversion funnel, server-side and PHI-free.
+    void track("checkout_started", { plan: parsed.data.plan }, { distinctId: userId });
     return NextResponse.json({ url: session.url });
   } catch (error) {
     logger.error({ err: error }, "Unable to create Stripe Checkout session");

@@ -1,4 +1,6 @@
 import { requestLogger } from "@/lib/logger";
+import { track } from "@/lib/analytics";
+import { upgradeRequired } from "@/lib/paywall";
 import { auth } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
 import connectDB from "@/lib/db";
@@ -12,10 +14,8 @@ export async function GET(request: NextRequest) {
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const entitlements = await getEntitlements(userId);
   if (!entitlements.trends) {
-    return NextResponse.json(
-      { error: "Lab trends require Pro", upgradeUrl: "/pricing" },
-      { status: 402 },
-    );
+    void track("paywall_shown", { feature: "trends" }, { distinctId: userId });
+    return upgradeRequired("trends", "Lab trends require Pro");
   }
 
   try {

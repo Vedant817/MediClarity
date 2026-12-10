@@ -5,6 +5,7 @@ import { AlertCircle, LineChart as LineChartIcon } from "lucide-react";
 import Link from "next/link";
 import TrendChart from "@/components/labs/TrendChart";
 import LabValue from "@/components/LabValue";
+import PaywallCard from "@/components/PaywallCard";
 import AiDisclaimer from "@/components/AiDisclaimer";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -109,6 +110,7 @@ export default function TrendsPage() {
             )}
           </div>
         )}
+        {upgradeRequired && <PaywallCard feature="trends" />}
         {loading && <div className="h-64 animate-pulse rounded-xl bg-gray-100" />}
         {!loading && !error && labs.length === 0 && (
           <div className="rounded-xl border border-dashed p-10 text-center text-gray-500">
