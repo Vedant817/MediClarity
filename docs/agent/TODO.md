@@ -125,7 +125,12 @@ Tick only after gates green. Each commit ships its own files.
   - Product Verifier PASS-WITH-MINORS, copy fixes applied
   - remaining: a `labs` settings flag gating the parked routes; the executable
     e2e snapshot waits on Clerk (HA-006)
-- NEXT :: P6.2 paywall after report #2
+- P6 T6.2 CHECK :: paywall after report #2 :: 45b3eb5
+  - shared paywall contract + 402 body; server gates on trends/share
+  - PaywallCard with a valueless preview; paywall_shown/checkout_started events
+  - integration: free 402 vs Pro 200 (both APIs), expired sub fallback
+  - remaining: packet gate is cosmetic; executable e2e waits on Clerk (HA-006)
+- NEXT :: P6.3 trends and delta view
 - NEXT :: P1 T1.4 grow golden set toward 30 reports + OCR/LLM stages in runner
 - NEXT :: P2 identity sweep + tenant filter audit (repository layer)
 - NEXT :: P3 AI gateway + queue + Groq removal from PHI paths
