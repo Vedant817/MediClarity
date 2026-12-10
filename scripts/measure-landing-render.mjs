@@ -8,7 +8,7 @@
 // convention Lighthouse mobile uses. This is a real browser loading the real
 // production build - no credentials are needed because the landing page is
 // public.
-import { chromium } from "playwright";
+import { chromium } from "@playwright/test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 

@@ -2,8 +2,6 @@ import { formatMoney, planPrices, PRODUCT_CATALOG, type Currency } from "@/confi
 import type { BillingPlan } from "@/models/subscription";
 
 export type PlanAction = Exclude<BillingPlan, "free"> | "free";
-export type BillingInterval = "month" | "year";
-
 export type PlanDisplay = {
   name: string;
   price: string;

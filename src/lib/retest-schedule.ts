@@ -6,8 +6,6 @@
 // product frames them as "the reminder you set".
 
 export const RETEST_INTERVALS = [3, 6, 12] as const;
-export type RetestInterval = (typeof RETEST_INTERVALS)[number];
-
 export const IST_OFFSET_MINUTES = 330;
 
 /** Quiet hours in IST: reminders go out only between these hours. */

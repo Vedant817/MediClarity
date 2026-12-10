@@ -92,11 +92,43 @@ export function verifyAuditChain(events: ChainedAuditEvent[]): ChainVerification
 }
 
 /** One scope at a time, for the CLI: the same rules, with the scope named. */
+export type ChainExpectation = {
+  /** The recorded event count (the WORM-exported head's seq). */
+  count?: number;
+  /** The recorded head hash. */
+  head?: string;
+};
+
 export function verifyAuditChainForScope(
   scope: string,
   events: ChainedAuditEvent[],
+  expected?: ChainExpectation,
 ): ChainVerification {
   const foreign = events.find((event) => event.scope !== scope);
   if (foreign) return { ok: false, scope, seq: foreign.seq, reason: "event from another scope" };
-  return verifyAuditChain(events);
+  const result = verifyAuditChain(events);
+  if (!result.ok || !expected) return result;
+
+  // A truncated tail is still a valid chain on its own; only the recorded
+  // count/head from WORM storage can prove that the last event is missing.
+  if (expected.count != null && result.count !== expected.count) {
+    return {
+      ok: false,
+      scope,
+      seq: expected.count > result.count ? result.count + 1 : expected.count + 1,
+      reason:
+        expected.count > result.count
+          ? "chain is shorter than the recorded head"
+          : "chain is longer than the recorded head",
+    };
+  }
+  if (expected.head && result.head !== expected.head) {
+    return {
+      ok: false,
+      scope,
+      seq: result.count,
+      reason: "head hash does not match the recorded head",
+    };
+  }
+  return result;
 }

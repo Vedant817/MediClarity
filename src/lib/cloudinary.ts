@@ -74,20 +74,4 @@ export const uploader = {
   },
 };
 
-/**
- * Cloudinary SDK, configured on first property access.
- *
- * A proxy keeps call sites (`cloudinary.uploader.upload(...)`) unchanged while
- * deferring configuration out of module scope, so importing this module can
- * never fail on incomplete configuration and the credentials are never frozen
- * into the module graph at build time.
- */
-export const cloudinary = new Proxy({} as typeof cloudinarySdk, {
-  get(_target, property) {
-    ensureConfigured();
-    const value = Reflect.get(cloudinarySdk, property);
-    return typeof value === "function" ? value.bind(cloudinarySdk) : value;
-  },
-});
-
 export { ensureConfigured };

@@ -19,9 +19,6 @@ export const APPOINTMENT_STATUSES = [
 
 export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
 
-export type ActiveAppointmentStatus = "scheduled";
-export type TerminalAppointmentStatus = "attended" | "cancelled" | "unattended";
-
 const TERMINAL_STATUSES: ReadonlySet<string> = new Set([
   "attended",
   "cancelled",
@@ -31,8 +28,6 @@ const TERMINAL_STATUSES: ReadonlySet<string> = new Set([
 
 /** Outcomes a patient can record for one of their visits. */
 export const PATIENT_SETTABLE_STATUSES = ["attended", "cancelled", "unattended"] as const;
-
-export type PatientSettableStatus = (typeof PATIENT_SETTABLE_STATUSES)[number];
 
 /** Legacy `completed` means the visit happened: read it as attended. */
 export function normalizeAppointmentStatus(status: unknown): AppointmentStatus | null {

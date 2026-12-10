@@ -33,8 +33,6 @@ const mongoUri = optionalTrimmed.refine(
  * this list and the runtime in the same change.
  */
 export const PHI_ALLOWED_PROVIDERS = ["groq", "ollama"] as const;
-export type PhiAllowedProvider = (typeof PHI_ALLOWED_PROVIDERS)[number];
-
 const serverSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),

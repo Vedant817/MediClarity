@@ -135,10 +135,6 @@ const labVocabulary: string[] = (() => {
  * would silently turn a coded analyte into a local-coded one, so tests pin the
  * vocabulary against this list.
  */
-export const LAB_CANONICAL_NAMES: readonly string[] = [
-  ...new Set(analyteTable.analytes.map((analyte) => analyte.canonicalName)),
-];
-
 /**
  * Whether free text names a known lab analyte (canonical name or alias).
  * Short tokens match whole words only so "hb" does not fire inside "cub".

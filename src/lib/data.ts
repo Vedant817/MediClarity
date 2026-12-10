@@ -1,27 +1,3 @@
-export type MedicalEvent = {
-  id: string;
-  date: string;
-  title: string;
-  description: string;
-  status?: string;
-};
-
-export type Medication = {
-  id: string;
-  date: string;
-  title: string;
-  description: string;
-  status?: string;
-};
-
-export type Appointment = {
-  id: string;
-  date: string;
-  title: string;
-  description: string;
-  status?: string;
-};
-
 export const appointmentTypes = [
   {
     id: "check-up",

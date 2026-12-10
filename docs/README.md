@@ -26,12 +26,14 @@ Maintained by the Orchestrator. These four files are the working state of the bu
 
 To be created by the T0.10 baseline audit and the T0.11 architecture baseline. Listed here so a reader knows they are coming, not so they are treated as existing.
 
-| Document                       | What it is                                                                                                   | Status          |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------ | --------------- |
-| `architecture/CURRENT.md`      | How the system is actually structured, with data flows and processors.                                       | Planned (T0.11) |
-| `architecture/ROUTES.md`       | Every `src/app/api/**/route.ts` with method, auth mode, tenant filter, rate limit, PHI touched, and callers. | Planned (T0.10) |
-| `clinical/SURFACES.md`         | Every patient-facing AI surface, so the disclaimer requirement (N4) can be checked mechanically.             | Planned (T0.10) |
-| `security/DATA_FLOW_POLICY.md` | Which processors may receive which data classes now, and the target state.                                   | Planned (T0.11) |
+| Document                                               | What it is                                                                                                   | Status          |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | --------------- |
+| `architecture/CURRENT.md`                              | How the system is actually structured, with data flows and processors.                                       | Planned (T0.11) |
+| `architecture/ROUTES.md`                               | Every `src/app/api/**/route.ts` with method, auth mode, tenant filter, rate limit, PHI touched, and callers. | Planned (T0.10) |
+| `clinical/SURFACES.md`                                 | Every patient-facing AI surface, so the disclaimer requirement (N4) can be checked mechanically.             | Planned (T0.10) |
+| `security/DATA_FLOW_POLICY.md`                         | Which processors may receive which data classes now, and the target state.                                   | Planned (T0.11) |
+| [quality/INVARIANTS.md](quality/INVARIANTS.md)         | Every invariant the code relies on, with its evidence level (exhaustive, property, unit, meta, gap).         | Current         |
+| [performance/BENCHMARKS.md](performance/BENCHMARKS.md) | Every measured performance number and floor, with the harness to reproduce it.                               | Current         |
 
 ## Architecture decision records
 

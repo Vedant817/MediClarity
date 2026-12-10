@@ -47,8 +47,3 @@ export async function requireUser(returnTo: string): Promise<PageIdentity> {
  * The signed-in user, or null. For pages that render differently when signed in
  * but must still be public. Never use this to gate data access in an API route.
  */
-export async function currentUser(): Promise<PageIdentity | null> {
-  const { userId, orgId } = await auth();
-  if (!userId) return null;
-  return { userId, orgId: orgId ?? null };
-}
