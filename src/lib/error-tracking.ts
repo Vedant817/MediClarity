@@ -19,6 +19,32 @@ function safeText(value: unknown): string | undefined {
   return scrubPii(value).slice(0, MAX_MESSAGE);
 }
 
+/** Filesystem paths: keep the shape, drop id-like segments, scrub the rest. */
+function safePath(value: string | undefined): string | undefined {
+  if (!value) return value;
+  return value.replace(/\/([^/\s]+)/g, (segment, part: string) => {
+    const scrubbed = scrubPii(part);
+    if (scrubbed !== part) return `/${scrubbed}`;
+    return /\d/.test(part) || part.length > 24 ? "/:id" : segment;
+  });
+}
+
+/** Code identifiers only; an id-shaped or opaque token is refused. */
+function safeIdentifier(value: string | undefined): string | undefined {
+  if (!value) return value;
+  const scrubbed = scrubPii(value);
+  if (!/^[A-Za-z_$][\w$.:<>\[\] -]{0,80}$/.test(scrubbed)) return "[REDACTED]";
+  if (
+    /^(?:user|report|share|session|patient|org|lab|conversation|msg|doc|file|key|api)_/i.test(
+      scrubbed,
+    )
+  ) {
+    return "[REDACTED]";
+  }
+  if (/[0-9a-f]{8,}/i.test(scrubbed)) return "[REDACTED]";
+  return scrubbed;
+}
+
 /** Scrub one breadcrumb; returns a new object. */
 export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb {
   return {
@@ -80,6 +106,7 @@ export function scrubErrorEvent<T extends Event>(event: T): T {
         mechanism: value.mechanism
           ? {
               ...value.mechanism,
+              type: safeIdentifier(value.mechanism.type) as typeof value.mechanism.type,
               data: value.mechanism.data
                 ? (redact(value.mechanism.data) as typeof value.mechanism.data)
                 : value.mechanism.data,
@@ -90,8 +117,9 @@ export function scrubErrorEvent<T extends Event>(event: T): T {
               ...value.stacktrace,
               frames: value.stacktrace.frames?.map((frame) => ({
                 ...frame,
-                filename: frame.filename ? scrubPii(frame.filename) : frame.filename,
-                abs_path: frame.abs_path ? scrubPii(frame.abs_path) : frame.abs_path,
+                filename: safePath(frame.filename),
+                abs_path: safePath(frame.abs_path),
+                function: safeIdentifier(frame.function),
                 context_line: frame.context_line
                   ? scrubPii(frame.context_line)
                   : frame.context_line,

@@ -175,4 +175,22 @@ test("resource attributes are filtered as well", async () => {
 
   const metrics = sanitizeResourceMetrics({ resource, scopeMetrics: [] });
   assert.deepEqual(metrics.resource.attributes, { "service.name": "mediclarity" });
+
+  // Even an allowlisted resource key is dropped if its value is not a slug.
+  const dirty = sanitizeSpan({
+    name: "GET",
+    attributes: {},
+    resource: { attributes: { "service.name": "Asha Verma clinic" } },
+  });
+  assert.deepEqual(dirty.resource.attributes, {});
+});
+
+test("a raw path cannot travel as http.route", async () => {
+  const { safeAttributes } = await import("../src/lib/telemetry.ts");
+  const attrs = safeAttributes({
+    "http.route": "/api/reports/68f3a1b2c9/share/AbC123",
+    "span.name": "GET /api/reports/68f3a1b2c9",
+  });
+  assert.equal(attrs["http.route"], "/api/reports/:id/share/:id");
+  assert.equal(attrs["span.name"], "GET");
 });

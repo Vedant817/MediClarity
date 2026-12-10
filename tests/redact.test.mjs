@@ -169,14 +169,20 @@ test("object keys are scrubbed as data", () => {
 });
 
 test("the fuzz guarantee holds without a names list for regex-detectable PII", () => {
-  const record = {
-    note: "call 9876543210 or mail asha@example.in, born 1985-03-14",
-    contact: { phone: "+91 98765 43210" },
-  };
-  const serialized = JSON.stringify(redact(record));
-  for (const leak of ["9876543210", "+91 98765 43210", "asha@example.in", "1985-03-14"]) {
-    assert.ok(!serialized.toLowerCase().includes(leak.toLowerCase()), `leaked ${leak}`);
-  }
+  const piiCase = fc.tuple(phoneArb, emailArb, aadhaarArb, abhaArb, dobArb);
+  fc.assert(
+    fc.property(piiCase, ([phone, email, aadhaar, abha, dob]) => {
+      const note = `call ${phone} mail ${email} id ${aadhaar} abha ${abha} born ${dob}`;
+      const serialized = JSON.stringify(redact({ note, contact: { phone, email } }));
+      for (const leak of [phone, email, aadhaar, abha, dob]) {
+        assert.ok(
+          !serialized.toLowerCase().includes(leak.toLowerCase()),
+          `leaked ${leak} in ${serialized}`,
+        );
+      }
+    }),
+    { numRuns: 100 },
+  );
 });
 
 test("PHI and id taint reach Errors, nested objects and map keys", () => {

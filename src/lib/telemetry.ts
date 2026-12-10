@@ -69,10 +69,21 @@ export const METRIC_NAMES: ReadonlySet<string> = new Set([
 
 const MAX_ATTRIBUTE_LENGTH = 128;
 
+/** A route pattern with dynamic segments removed. */
+export function sanitizeRoute(route: string): string {
+  const scrubbed = scrubPii(route ?? "").slice(0, 128);
+  if (!scrubbed.startsWith("/")) return "/:redacted";
+  return scrubbed.replace(/\/([^/\s]+)/g, (segment, part: string) => {
+    const looksDynamic = /\d/.test(part) || part.length > 20 || /^[A-Za-z0-9_-]{12,}$/.test(part);
+    return looksDynamic ? "/:id" : segment;
+  });
+}
+
 /**
  * Filter arbitrary attributes down to safe ones. Unknown keys are dropped; a
  * string on an allowlisted key is dropped when it contains anything the PHI
- * scrubber would rewrite, and truncated otherwise.
+ * scrubber would rewrite, then route/span-name shaped keys get their dynamic
+ * segments removed, and everything is truncated.
  */
 export function safeAttributes(input: Record<string, unknown>): Attributes {
   const out: Attributes = {};
@@ -88,7 +99,9 @@ export function safeAttributes(input: Record<string, unknown>): Attributes {
     }
     if (typeof value === "string") {
       if (scrubPii(value) !== value) continue; // would leak PHI: drop it
-      out[key] = value.slice(0, MAX_ATTRIBUTE_LENGTH);
+      if (key === "http.route") out[key] = sanitizeRoute(value);
+      else if (key === "span.name") out[key] = sanitizeSpanName(value);
+      else out[key] = value.slice(0, MAX_ATTRIBUTE_LENGTH);
     }
   }
   return out;
@@ -143,8 +156,12 @@ export function safeResourceAttributes(input: Record<string, unknown> = {}): Att
   const out: Attributes = {};
   for (const [key, value] of Object.entries(input)) {
     if (!RESOURCE_ATTRIBUTE_KEYS.has(key)) continue;
-    if (typeof value === "string") out[key] = value.slice(0, 128);
-    else if (typeof value === "number" || typeof value === "boolean") out[key] = value;
+    if (typeof value === "string") {
+      // Resource values are slugs by contract; anything with spaces or odd
+      // punctuation is dropped rather than truncated into an ambiguous value.
+      if (!/^[A-Za-z0-9._:/-]{1,64}$/.test(value)) continue;
+      out[key] = value;
+    } else if (typeof value === "number" || typeof value === "boolean") out[key] = value;
   }
   return out;
 }

@@ -35,10 +35,12 @@ function thrownEvent() {
         {
           type: "Error asha@example.in",
           value: "boom 9876543210",
+          mechanism: { type: "user_report_123", data: { userId: "user_123" } },
           stacktrace: {
             frames: [
               {
                 filename: "src/app/share/asha@example.in/route.ts",
+                function: "user_123",
                 abs_path: "C:/srv/asha@example.in/route.ts",
                 context_line: "const email = 'asha@example.in';",
                 pre_context: ["const phone = '9876543210';"],
@@ -85,6 +87,8 @@ test("a thrown error event is scrubbed before it leaves the process", () => {
   assert.match(scrubbed.logentry.message, /\[REDACTED:EMAIL\]/);
   assert.equal(scrubbed.transaction, undefined, "transaction paths are dropped like request URLs");
   assert.match(scrubbed.exception.values[0].value, /REDACTED/);
+  assert.equal(scrubbed.exception.values[0].stacktrace.frames[0].function, "[REDACTED]");
+  assert.equal(scrubbed.exception.values[0].mechanism.type, "[REDACTED]");
 
   // The input event is not mutated.
   assert.equal(original.user.id, "user_123");
