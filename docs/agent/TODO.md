@@ -119,7 +119,13 @@ Tick only after gates green. Each commit ships its own files.
     no-names fuzz property) -> fixed a2989a9
   - residual: names in free text (no tenant-profile names in the telemetry path);
     documented and pinned by a property test
-- NEXT :: P6.1 positioning and scope freeze
+- P6 T6.1 CHECK :: positioning and scope freeze :: b875b45
+  - landing + pricing on the chronic wedge; voice/3D/triage/appointment
+    marketing removed, routes intact; boundaries section; shared disclaimer
+  - Product Verifier PASS-WITH-MINORS, copy fixes applied
+  - remaining: a `labs` settings flag gating the parked routes; the executable
+    e2e snapshot waits on Clerk (HA-006)
+- NEXT :: P6.2 paywall after report #2
 - NEXT :: P1 T1.4 grow golden set toward 30 reports + OCR/LLM stages in runner
 - NEXT :: P2 identity sweep + tenant filter audit (repository layer)
 - NEXT :: P3 AI gateway + queue + Groq removal from PHI paths
