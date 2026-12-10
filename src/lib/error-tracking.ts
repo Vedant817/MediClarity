@@ -41,11 +41,23 @@ export function scrubErrorEvent<T extends Event>(event: T): T {
   delete out.user;
 
   if (out.request) {
-    out.request = {
-      method: out.request.method,
-      url: out.request.url?.split("?")[0],
+    // The path itself is not safe: share tokens and report ids live in URLs.
+    // The route pattern is available as `transaction`, so only the method stays.
+    out.request = { method: out.request.method };
+  }
+  if (out.transaction) out.transaction = safeText(out.transaction);
+  if (out.logentry) {
+    // Rebuilt, not spread: an unknown field on the log entry is exactly how a
+    // second message copy would survive the scrub.
+    out.logentry = {
+      message: out.logentry.message ? safeText(out.logentry.message) : out.logentry.message,
+      params: out.logentry.params
+        ? (redact(out.logentry.params) as typeof out.logentry.params)
+        : out.logentry.params,
     };
   }
+  // Fingerprints are derived from message text and can carry it.
+  delete out.fingerprint;
 
   if (out.message) out.message = safeText(out.message);
   if (out.extra) out.extra = redact(out.extra);
@@ -58,12 +70,23 @@ export function scrubErrorEvent<T extends Event>(event: T): T {
       ...out.exception,
       values: out.exception.values.map((value) => ({
         ...value,
+        type: safeText(value.type),
         value: safeText(value.value),
+        mechanism: value.mechanism
+          ? {
+              ...value.mechanism,
+              data: value.mechanism.data
+                ? (redact(value.mechanism.data) as typeof value.mechanism.data)
+                : value.mechanism.data,
+            }
+          : value.mechanism,
         stacktrace: value.stacktrace
           ? {
               ...value.stacktrace,
               frames: value.stacktrace.frames?.map((frame) => ({
                 ...frame,
+                filename: frame.filename ? scrubPii(frame.filename) : frame.filename,
+                abs_path: frame.abs_path ? scrubPii(frame.abs_path) : frame.abs_path,
                 context_line: frame.context_line
                   ? scrubPii(frame.context_line)
                   : frame.context_line,

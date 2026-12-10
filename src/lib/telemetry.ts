@@ -40,8 +40,10 @@ export const SPAN_ATTRIBUTE_KEYS: ReadonlySet<string> = new Set([
   "summary.guard.attempts",
   "summary.guard.fell_back",
   "http.method",
+  "http.request.method",
   "http.route",
   "http.status_code",
+  "http.response.status_code",
   "db.system",
   "db.operation",
   "cache.hit",
@@ -94,6 +96,66 @@ export function safeAttributes(input: Record<string, unknown>): Attributes {
 
 const TRACER_NAME = "mediclarity";
 const TRACER_VERSION = "1.0.0";
+
+/**
+ * Span names can embed raw paths from auto-instrumentation. HTTP spans reduce
+ * to their method: the code-defined route pattern travels separately in the
+ * allowlisted `http.route` attribute. Other names are scrubbed and bounded.
+ */
+export function sanitizeSpanName(name: string): string {
+  const cleaned = scrubPii(name ?? "").slice(0, 128);
+  const method = /^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b/.exec(cleaned)?.[1];
+  return method ?? cleaned;
+}
+
+type SpanLike = {
+  name: string;
+  attributes?: Attributes;
+  events?: unknown[];
+  links?: unknown[];
+  status?: { code: number; message?: string };
+  [key: string]: unknown;
+};
+
+/** A span as it may leave the process: allowlisted attributes, no events. */
+export function sanitizeSpan<T extends SpanLike>(span: T): T {
+  return {
+    ...span,
+    name: sanitizeSpanName(span.name),
+    attributes: safeAttributes(span.attributes ?? {}),
+    // Exception events can carry message text; the trace correlation lives in
+    // the span context, which is random and kept.
+    events: [],
+    links: [],
+    status: span.status ? { code: span.status.code } : undefined,
+  };
+}
+
+type DataPointLike = { attributes?: Attributes; [key: string]: unknown };
+type ResourceMetricsLike = {
+  scopeMetrics?: Array<{
+    metrics?: Array<{ dataPoints?: DataPointLike[]; [key: string]: unknown }>;
+    [key: string]: unknown;
+  }>;
+  [key: string]: unknown;
+};
+
+/** Metric data points may only carry allowlisted attributes. */
+export function sanitizeResourceMetrics<T extends ResourceMetricsLike>(input: T): T {
+  return {
+    ...input,
+    scopeMetrics: (input.scopeMetrics ?? []).map((scope) => ({
+      ...scope,
+      metrics: (scope.metrics ?? []).map((metric) => ({
+        ...metric,
+        dataPoints: (metric.dataPoints ?? []).map((point) => ({
+          ...point,
+          attributes: safeAttributes(point.attributes ?? {}),
+        })),
+      })),
+    })),
+  };
+}
 const histograms = new Map<string, Histogram>();
 const counters = new Map<string, Counter>();
 
@@ -199,11 +261,32 @@ export async function initTelemetry(): Promise<{ started: boolean; reason?: stri
     import("@opentelemetry/instrumentation-undici"),
   ]);
 
+  const traceExporter = new OTLPTraceExporter({ url: `${baseUrl}/v1/traces` });
+  const metricExporter = new OTLPMetricExporter({ url: `${baseUrl}/v1/metrics` });
+
+  // Auto-instrumentation (http/undici/mongodb) produces spans and metrics whose
+  // attributes were never written by this code. They are filtered at the
+  // exporter boundary, which is the only place every span must pass.
+  const sanitizingTraceExporter = {
+    export(spans: SpanLike[], callback: (result: unknown) => void) {
+      traceExporter.export(spans.map((span) => sanitizeSpan(span)) as never, callback as never);
+    },
+    shutdown: () => traceExporter.shutdown(),
+    forceFlush: () => traceExporter.forceFlush(),
+  };
+  const sanitizingMetricExporter = {
+    export(metricsData: ResourceMetricsLike, callback: (result: unknown) => void) {
+      metricExporter.export(sanitizeResourceMetrics(metricsData) as never, callback as never);
+    },
+    shutdown: () => metricExporter.shutdown(),
+    forceFlush: () => metricExporter.forceFlush(),
+  };
+
   const nodeSdk = new NodeSDK({
-    traceExporter: new OTLPTraceExporter({ url: `${baseUrl}/v1/traces` }),
+    traceExporter: sanitizingTraceExporter as never,
     metricReaders: [
       new PeriodicExportingMetricReader({
-        exporter: new OTLPMetricExporter({ url: `${baseUrl}/v1/metrics` }),
+        exporter: sanitizingMetricExporter as never,
       }),
     ],
     instrumentations: [

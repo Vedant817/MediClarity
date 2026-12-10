@@ -76,3 +76,55 @@ test("metrics outside the allowlist are dropped without throwing", async () => {
   });
   await shutdownTelemetry();
 });
+
+test("auto-instrumentation spans are filtered at the exporter boundary", async () => {
+  const { sanitizeSpan } = await import("../src/lib/telemetry.ts");
+  const span = sanitizeSpan({
+    name: "GET /api/reports/68f3a1b2c9/share/AbC123",
+    attributes: {
+      "http.route": "/api/reports/:id/share/:token",
+      "url.full": "https://app/api/reports/68f3a1b2c9/share/AbC123?x=1",
+      "http.response.status_code": 500,
+      "patient.name": "Asha",
+    },
+    events: [{ name: "exception", attributes: { "exception.message": "Asha 9876543210" } }],
+    status: { code: 2, message: "failed for asha@example.in" },
+  });
+  // HTTP span names reduce to the method; the safe route pattern survives.
+  assert.equal(span.name, "GET");
+  assert.deepEqual(span.attributes, {
+    "http.route": "/api/reports/:id/share/:token",
+    "http.response.status_code": 500,
+  });
+  assert.deepEqual(span.events, []);
+  assert.equal(span.status.message, undefined);
+  assert.equal(span.status.code, 2);
+});
+
+test("metric data point attributes are filtered too", async () => {
+  const { sanitizeResourceMetrics } = await import("../src/lib/telemetry.ts");
+  const input = {
+    scopeMetrics: [
+      {
+        metrics: [
+          {
+            dataPoints: [
+              { attributes: { "http.route": "/x", "url.full": "https://x/123" }, value: 1 },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const out = sanitizeResourceMetrics(input);
+  assert.deepEqual(out.scopeMetrics[0].metrics[0].dataPoints[0].attributes, { "http.route": "/x" });
+  assert.equal(out.scopeMetrics[0].metrics[0].dataPoints[0].value, 1);
+});
+
+test("non-HTTP span names are scrubbed and bounded", async () => {
+  const { sanitizeSpanName } = await import("../src/lib/telemetry.ts");
+  assert.equal(sanitizeSpanName("chat qwen2.5:7b"), "chat qwen2.5:7b");
+  assert.equal(sanitizeSpanName("mongodb.find"), "mongodb.find");
+  assert.equal(sanitizeSpanName("contact 9876543210"), "contact [REDACTED:PHONE]");
+  assert.equal(sanitizeSpanName("x".repeat(500)).length, 128);
+});

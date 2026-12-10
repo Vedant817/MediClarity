@@ -74,3 +74,20 @@ test("a request logger binds the id and its context to every line", () => {
 test("the level is always one pino accepts", () => {
   assert.ok(["trace", "debug", "info", "warn", "error", "fatal", "silent"].includes(logLevel()));
 });
+
+test("child bindings are redacted before they are bound", async () => {
+  const { childLogger } = await import("../src/lib/logger.ts");
+  const { lines, log } = capture();
+  const child = childLogger(log, {
+    requestId: "req-1",
+    userId: "user_1",
+    patientName: "Asha Verma",
+  });
+  child.info("hello");
+  const entry = lines[0];
+  assert.equal(entry.requestId, "req-1");
+  assert.equal(entry.userId, "[REDACTED:ID]");
+  assert.equal(entry.patientName, "[REDACTED:10]");
+  assert.ok(!JSON.stringify(entry).includes("user_1"));
+  assert.ok(!JSON.stringify(entry).includes("Asha"));
+});

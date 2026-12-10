@@ -8,10 +8,13 @@ import { initErrorTracking, scrubBreadcrumb, scrubErrorEvent } from "../src/lib/
 function thrownEvent() {
   return {
     message: "failed for asha@example.in from +91 98765 43210",
+    transaction: "GET /share/asha@example.in",
+    logentry: { message: "log asha@example.in", formatted: "formatted 9876543210" },
+    fingerprint: ["asha@example.in", "{{ default }}"],
     user: { id: "user_123", email: "asha@example.in", ip_address: "203.0.113.7" },
     request: {
       method: "POST",
-      url: "https://app.example/api/reports?token=supersecret",
+      url: "https://app.example/api/reports/68f3a1b2c9/share?token=supersecret",
       headers: { authorization: "Bearer sekret", cookie: "session=abc" },
       data: { patient: "Asha Verma" },
     },
@@ -30,12 +33,13 @@ function thrownEvent() {
     exception: {
       values: [
         {
-          type: "Error",
+          type: "Error asha@example.in",
           value: "boom 9876543210",
           stacktrace: {
             frames: [
               {
-                filename: "src/app/api/x/route.ts",
+                filename: "src/app/share/asha@example.in/route.ts",
+                abs_path: "C:/srv/asha@example.in/route.ts",
                 context_line: "const email = 'asha@example.in';",
                 pre_context: ["const phone = '9876543210';"],
               },
@@ -64,18 +68,22 @@ test("a thrown error event is scrubbed before it leaves the process", () => {
     "me@x.in",
     "1985-03-14",
     "1234 5678 9012",
+    "68f3a1b2c9",
   ]) {
     assert.ok(!serialized.includes(leak), `leaked ${leak}: ${serialized}`);
   }
 
   // The useful shape survives.
-  assert.equal(scrubbed.request.url, "https://app.example/api/reports");
   assert.equal(scrubbed.request.method, "POST");
+  assert.equal(scrubbed.request.url, undefined, "a URL path can carry a share token");
+  assert.equal(scrubbed.fingerprint, undefined, "fingerprints can embed message text");
   assert.equal(scrubbed.extra.count, 3);
   assert.equal(
     scrubbed.exception.values[0].stacktrace.frames[0].filename,
-    "src/app/api/x/route.ts",
+    "src/app/share/[REDACTED:EMAIL]/route.ts",
   );
+  assert.match(scrubbed.logentry.message, /\[REDACTED:EMAIL\]/);
+  assert.match(scrubbed.transaction, /\[REDACTED:EMAIL\]/);
   assert.match(scrubbed.exception.values[0].value, /REDACTED/);
 
   // The input event is not mutated.

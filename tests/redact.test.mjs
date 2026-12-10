@@ -142,3 +142,39 @@ test("fuzz: no planted PHI substring survives redaction", () => {
     { numRuns: 200 },
   );
 });
+
+test("numeric, binary and nested values under PHI keys are redacted", () => {
+  const out = redact({
+    phone: 9876543210,
+    aadhaar: 123456789012,
+    userId: 123,
+    fileData: Buffer.from("patient bytes"),
+    original: { test: "Hb", value: 13.2 },
+  });
+  assert.equal(out.phone, "[REDACTED]");
+  assert.equal(out.aadhaar, "[REDACTED]");
+  assert.equal(out.userId, "[REDACTED:ID]");
+  assert.equal(out.fileData, "[REDACTED:BINARY]");
+  // A PHI key taints its whole subtree.
+  assert.equal(out.original.value, "[REDACTED]");
+  assert.equal(out.original.test, "[REDACTED:2]");
+});
+
+test("object keys are scrubbed as data", () => {
+  const out = redact({ "asha@example.in": 1, 9876543210: 2, keep: 3 });
+  assert.deepEqual(
+    Object.keys(out).sort(),
+    ["[REDACTED:EMAIL]", "[REDACTED:PHONE]", "keep"].sort(),
+  );
+});
+
+test("the fuzz guarantee holds without a names list for regex-detectable PII", () => {
+  const record = {
+    note: "call 9876543210 or mail asha@example.in, born 1985-03-14",
+    contact: { phone: "+91 98765 43210" },
+  };
+  const serialized = JSON.stringify(redact(record));
+  for (const leak of ["9876543210", "+91 98765 43210", "asha@example.in", "1985-03-14"]) {
+    assert.ok(!serialized.toLowerCase().includes(leak.toLowerCase()), `leaked ${leak}`);
+  }
+});

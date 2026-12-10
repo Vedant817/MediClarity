@@ -197,8 +197,9 @@ type Context = {
   seen: WeakSet<object>;
 };
 
-function redactString(value: string, key: string, context: Context): string {
+function redactString(value: string, key: string, context: Context, phi: boolean): string {
   const lower = key.toLowerCase();
+  if (phi) return `[REDACTED:${value.length}]`;
   if (ALLOWED_KEYS.has(lower)) return value;
   if (isIdKey(key)) {
     return context.secret ? hashIdentifier(value, context.secret) : "[REDACTED:ID]";
@@ -207,10 +208,33 @@ function redactString(value: string, key: string, context: Context): string {
   return scrubPii(value, context.names);
 }
 
-function redactValue(value: unknown, key: string, context: Context, depth: number): unknown {
-  if (typeof value === "string") return redactString(value, key, context);
+function isBinary(value: object): boolean {
+  return value instanceof Uint8Array || (typeof Buffer !== "undefined" && Buffer.isBuffer(value));
+}
+
+function redactValue(
+  value: unknown,
+  key: string,
+  context: Context,
+  depth: number,
+  forced = false,
+): unknown {
+  const lower = key.toLowerCase();
+  // A PHI-class key taints everything under it, including primitives that a
+  // regex cannot recognise (a numeric phone, a numeric Aadhaar).
+  const phi = forced || PHI_KEYS.has(lower);
+
+  if (typeof value === "string") return redactString(value, key, context, phi);
   if (value === null || value === undefined) return value;
+  if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") {
+    if (phi) return "[REDACTED]";
+    if (isIdKey(key)) {
+      return context.secret ? hashIdentifier(String(value), context.secret) : "[REDACTED:ID]";
+    }
+    return value;
+  }
   if (typeof value !== "object") return value;
+  if (isBinary(value)) return "[REDACTED:BINARY]";
   if (value instanceof Error) {
     // Errors have no enumerable fields; keep the useful parts, scrubbed.
     return {
@@ -223,14 +247,21 @@ function redactValue(value: unknown, key: string, context: Context, depth: numbe
   context.seen.add(value);
   if (depth >= context.maxDepth) return "[REDACTED:DEPTH]";
   if (value instanceof Date) {
-    return redactString(value.toISOString(), key, context);
+    return redactString(value.toISOString(), key, context, phi);
   }
   if (Array.isArray(value)) {
-    return value.map((item) => redactValue(item, key, context, depth + 1));
+    return value.map((item) => redactValue(item, key, context, depth + 1, phi));
   }
   const out: Record<string, unknown> = {};
   for (const [childKey, childValue] of Object.entries(value as Record<string, unknown>)) {
-    out[childKey] = redactValue(childValue, childKey, context, depth + 1);
+    // Keys can be data too (a map keyed by email). Scrub them, and keep a
+    // collision suffix so no field silently disappears.
+    const safeKey = scrubPii(childKey, context.names);
+    let outputKey = safeKey;
+    for (let suffix = 2; Object.hasOwn(out, outputKey); suffix += 1) {
+      outputKey = `${safeKey}_${suffix}`;
+    }
+    out[outputKey] = redactValue(childValue, childKey, context, depth + 1, phi);
   }
   return out;
 }

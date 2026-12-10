@@ -89,5 +89,13 @@ export function requestLogger(
   bindings: Record<string, unknown> = {},
 ): { requestId: string; log: Logger } {
   const requestId = requestIdFor(request);
-  return { requestId, log: logger.child({ requestId, ...bindings }) };
+  return { requestId, log: childLogger(logger, { requestId, ...bindings }) };
+}
+
+/**
+ * A child logger whose bindings are redacted first: pino's logMethod hook sees
+ * call arguments only, never child bindings.
+ */
+export function childLogger(parent: Logger, bindings: Record<string, unknown>): Logger {
+  return parent.child(redact(bindings) as Record<string, unknown>);
 }
