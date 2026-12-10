@@ -30,8 +30,16 @@ alternatives evaluated, and the decision with its evidence. A decision marked
 
 ## Known constraints
 
-- No live web research is available in every session; where it was, the
-  sources are cited in the ADR.
-- Model-based alternatives (OCR VLMs, STT/TTS) need weights, GPU or large
-  downloads that this environment does not have; they stay benchmark-pending
-  rather than being claimed.
+Everything runnable in this environment has now been benchmarked (OCR,
+extraction/mapping, scheduling, voice capability, trends, sharing, summaries,
+medications). The comparisons that remain need something this environment
+does not have:
+
+| Comparison                                             | Needs                                       | Who can provide it     |
+| ------------------------------------------------------ | ------------------------------------------- | ---------------------- |
+| Mistral OCR vs the in-house text layer                 | `MISTRAL_API_KEY`                           | the user               |
+| LLM extraction vs the curated mapper                   | `GROQ_API_KEY` or a local model             | the user               |
+| STT/TTS alternatives (whisper.cpp, Piper, sherpa-onnx) | model weights + CPU/GPU budget              | the user               |
+| Live research papers per feature                       | web access (not available in every session) | depends on the session |
+
+Until then those rows stay benchmark-pending rather than being claimed.
