@@ -225,6 +225,50 @@ describe("webhook ordering properties", () => {
       { numRuns: 6 },
     );
   });
+
+  test("bounded model check: every permutation of 3 and 4 events ends at the newest", async () => {
+    // Exhaustive, not random: 6 + 24 delivery orders.
+    function permutations(items) {
+      if (items.length <= 1) return [items];
+      return items.flatMap((item, index) =>
+        permutations([...items.slice(0, index), ...items.slice(index + 1)]).map((rest) => [
+          item,
+          ...rest,
+        ]),
+      );
+    }
+    const eventsFor = (count) =>
+      Array.from({ length: count }, (_, index) => ({
+        plan: ["pro", "lab", "free", "pro"][index],
+        status: ["active", "canceled", "trialing", "trialing"][index],
+        eventCreated: index + 1,
+      }));
+    let sequences = 0;
+    for (const count of [3, 4]) {
+      const events = eventsFor(count);
+      const newest = events[count - 1];
+      for (const order of permutations(events)) {
+        sequences += 1;
+        const user = userId();
+        for (const delivery of order) {
+          await applySubscriptionSnapshot({
+            userId: user,
+            provider: "stripe",
+            customerId: `cus_${user}`,
+            subscriptionId: `sub_${user}`,
+            plan: delivery.plan,
+            status: delivery.status,
+            eventCreated: delivery.eventCreated,
+          });
+        }
+        const stored = await Subscription.findOne({ userId: user }).lean();
+        assert.equal(stored.plan, newest.plan, order.map((e) => e.eventCreated).join(","));
+        assert.equal(stored.status, newest.status);
+        assert.equal(stored.lastEventCreated, newest.eventCreated);
+      }
+    }
+    assert.equal(sequences, 30);
+  });
 });
 
 describe("share projection properties", () => {
