@@ -66,6 +66,11 @@ test("nested structures, arrays, depth and cycles are handled", () => {
   const cyclic = { name: "x" };
   cyclic.self = cyclic;
   assert.equal(redact(cyclic).self, "[Circular]");
+
+  // An Error nested in a payload keeps its message, scrubbed, never loses it.
+  const withError = redact({ err: new Error("mail asha@example.in") });
+  assert.match(withError.err.message, /\[REDACTED:EMAIL\]/);
+  assert.doesNotMatch(withError.err.message, /asha@example\.in/);
 });
 
 test("numbers and booleans are kept; null and undefined survive", () => {

@@ -211,6 +211,14 @@ function redactValue(value: unknown, key: string, context: Context, depth: numbe
   if (typeof value === "string") return redactString(value, key, context);
   if (value === null || value === undefined) return value;
   if (typeof value !== "object") return value;
+  if (value instanceof Error) {
+    // Errors have no enumerable fields; keep the useful parts, scrubbed.
+    return {
+      name: value.name,
+      message: scrubPii(value.message, context.names),
+      stack: value.stack ? scrubPii(value.stack, context.names) : undefined,
+    };
+  }
   if (context.seen.has(value)) return "[Circular]";
   context.seen.add(value);
   if (depth >= context.maxDepth) return "[REDACTED:DEPTH]";

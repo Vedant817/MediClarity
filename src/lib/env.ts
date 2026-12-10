@@ -43,6 +43,7 @@ const serverSchema = z
     MONGO_URI: mongoUri,
     AUDIT_HASH_SECRET: optionalString,
     TELEMETRY_HASH_SECRET: optionalString,
+    LOG_LEVEL: z.enum(["trace", "debug", "info", "warn", "error", "fatal", "silent"]).optional(),
     ALLOW_DEVELOPMENT_FIXTURES: z
       .enum(["true", "false"])
       .optional()
