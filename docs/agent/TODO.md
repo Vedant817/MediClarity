@@ -82,7 +82,11 @@ Tick only after gates green. Each commit ships its own files.
 - P5 T5.1 CHECK :: PHI redaction library :: e4295f3
   - allowlist / PHI keys / HMAC ids / Indian PII regexes / names, depth + cycles
   - 200-run fast-check property: no planted PHI survives
-- NEXT :: P5.2 structured logging (pino + request ids + no console)
+- P5 T5.2 CHECK :: structured logging :: 09f467d, 7ff37f3
+  - pino + T5.1 redactor in logMethod; request-id helpers; LOG_LEVEL
+  - 29 server files migrated; no-console rule; 385 tests green
+  - follow-up: request-id binding in the remaining routes and the voice worker
+- NEXT :: P5.3 OpenTelemetry tracing
 - NEXT :: P1 T1.4 grow golden set toward 30 reports + OCR/LLM stages in runner
 - NEXT :: P2 identity sweep + tenant filter audit (repository layer)
 - NEXT :: P3 AI gateway + queue + Groq removal from PHI paths
