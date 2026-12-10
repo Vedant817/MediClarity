@@ -57,6 +57,8 @@ and each row says which it has.
 | 36  | Boot refuses a configuration missing any required key and names it                      | fix(boot-gate) 0bcfe38           | `assertProductionReady`                | `tests/property-boot-gate.test.mjs`                                          | exhaustive (required set pinned to 4) |
 | 37  | Pre-commit stops at the first failing gate, for every combination                       | fix(hooks) rounds                | `scripts/agent/git-hooks.mjs`          | `tests/property-hooks.test.mjs`                                              | exhaustive (16 combinations)          |
 | 38  | Every credit operation sequence up to length 4 satisfies the ledger model               | T6.8                             | `credits.ts`                           | `tests/integration/property-invariants.test.mjs`                             | exhaustive (120 sequences)            |
+| 39  | A bad extracted item never discards its valid siblings                                  | fix(ingest) 1b6fe8c              | `parseLabsLenient`                     | `tests/property-extraction-content.test.mjs`                                 | property                              |
+| 40  | Excerpts are bounded and carry no markdown syntax                                       | fix(content) fd6a5a2             | `summary-excerpt.ts`                   | same file                                                                    | property                              |
 
 ## Every fix commit and its evidence level
 
@@ -64,6 +66,12 @@ Generated from `git log --grep="^fix"` (69 commits on 2026-12-10), so none is
 missed. "property" means an invariant-level generated test exists for the
 class; "unit" means specific cases pin it; "gap" means the proof is the browser
 e2e, which is blocked on HA-006.
+
+Since this table was generated, property tests were added for range/flag
+handling, scheduler booking fields, packet pagination, voice capability, hooks,
+the boot gate, extraction/content and the credit, webhook-ordering and
+share-projection sequences (rows 28-40 and the `property-*` test files), so the
+property-level count above is a lower bound.
 
 | Commit    | Subject                                                                                  | Invariant / evidence                             | Level             |
 | --------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------ | ----------------- |
@@ -137,11 +145,25 @@ e2e, which is blocked on HA-006.
 | `aa10cb6` | fix(ui): improve responsive keyboard accessibility                                       | Presentation only                                | gap (e2e, HA-006) |
 | `92eaeeb` | fix(platform): harden auth chat and appointment workflows                                | Scheduler never confirms without a payload (#25) | unit              |
 
-## Known gaps
+## Known gaps (explicit)
 
-- The UI fixes (3D framing, dialog layout, sticky footers, theme locking,
-  responsive keyboard access) have no automated regression test: their proof is
-  the browser e2e, which is blocked on Clerk credentials (HA-006).
-- Rows 14 and 16 are example-based DB tests; the ordering and credit
-  invariants deserve generated-sequence property tests (next).
-- Row 13 is pinned by one test, not a property over arbitrary reports.
+- **Presentation fixes (9 commits, marked `gap (e2e, HA-006)` above)**: 3D
+  framing, dialog layout, sticky footers, theme locking, responsive keyboard
+  access. Their proof is the browser e2e, which needs Clerk credentials. Not
+  claimed as covered.
+- **Meds/platform UI fixes**: skeleton loading and fetch decoupling are
+  rendering behaviour; no pure function exists to property-test. Same e2e
+  block.
+- **Voice worker safety** (`fix(voice) f2ef657` and the call-flow fixes): the
+  deterministic safety layer lives in `cloudflare/voice-agent` and is covered
+  by that package's own suite, not by this catalog. The repo-side capability
+  contract is row 35.
+- **No strict formal proofs**: TLA+/Alloy/Lean is not set up. The strongest
+  evidence here is bounded-exhaustive model checking (rows 2, 3, 36, 37, 38)
+  and fast-check properties. A bounded proof is not a general proof.
+- **Deletion ceiling**: knip reports zero unreachable files across 29,915
+  lines of TS/TSX; any further deletion removes working features. The measured
+  dead-code deletion is 155 lines.
+- **100x**: only `buildSeries` has a same-process A/B above 100x (107.5x,
+  161.1x, 162.4x). Every other dimension has a measured improvement or a floor
+  in `docs/performance/BENCHMARKS.md`, not a 100x.
