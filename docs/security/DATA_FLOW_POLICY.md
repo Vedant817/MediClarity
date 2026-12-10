@@ -13,17 +13,34 @@ Scope: states which processor may receive which data class _now_, versus the tar
 
 ## Now vs Target
 
-| Processor                                     | Now                                                     | Target (P2/P3)                                                        | Data class allowed NOW   |
-| --------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------ |
-| Clerk                                         | live auth                                               | same                                                                  | D1 only                  |
-| MongoDB (`mongod`, single instance now)       | unsafe: single DB, app-side filters (`userId`)          | RLS-aware, encrypted at column/field level, per-tenant DEK            | D2/D4/D5                 |
-| Cloudinary (transitional)                     | hosts D3 uploads                                        | replaced by S3-compatible India-region with envelope encryption + KMS | D3 today                 |
-| Mistral OCR (transitional)                    | processes D3 PDFs/images                                | self-hosted OCR behind gateway, no egress of D3                       | D3 today                 |
-| Groq LLM (transitional)                       | handles D2/D4 on PHI paths including summary and triage | self-hosted open-weight inference behind gateway                      | D2/D4 today              |
-| Workers AI (LLM + STT, voice)                 | STT + LLM on voice input; prompt injection surface      | sandboxed, no retention; sensitive transcript handling via policy     | D4 (transient)           |
-| Stripe                                        | billing only                                            | same                                                                  | D1 only — reads no PHI   |
-| Cloudflare Voice infra                        | transport                                               | same                                                                  | D1 transport only        |
-| Patient-facing outputs (PDF, WhatsApp, email) | only safety disclaimers (no 112 yet on docs/email)      | same content + 112 + non-diagnostic copy                              | D2/D4 summary (redacted) |
+| Processor                                     | Now                                                     | Target (P2/P3)                                                        | Data class allowed NOW             |
+| --------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------- |
+| Clerk                                         | live auth                                               | same                                                                  | D1 only                            |
+| MongoDB (`mongod`, single instance now)       | unsafe: single DB, app-side filters (`userId`)          | RLS-aware, encrypted at column/field level, per-tenant DEK            | D2/D4/D5                           |
+| Cloudinary (transitional)                     | hosts D3 uploads                                        | replaced by S3-compatible India-region with envelope encryption + KMS | D3 today                           |
+| Mistral OCR (transitional)                    | processes D3 PDFs/images                                | self-hosted OCR behind gateway, no egress of D3                       | D3 today                           |
+| Groq LLM (transitional)                       | handles D2/D4 on PHI paths including summary and triage | self-hosted open-weight inference behind gateway                      | D2/D4 today                        |
+| Workers AI (LLM + STT, voice)                 | STT + LLM on voice input; prompt injection surface      | sandboxed, no retention; sensitive transcript handling via policy     | D4 (transient)                     |
+| Stripe                                        | billing only                                            | same                                                                  | D1 only — reads no PHI             |
+| Cloudflare Voice infra                        | transport                                               | same                                                                  | D1 transport only                  |
+| OpenTelemetry collector (self-hosted, local)  | traces/metrics metadata only (P5)                       | same                                                                  | D0 only — no content               |
+| Sentry / GlitchTip (error tracking)           | scrubbed error events (P5)                              | same                                                                  | D0 only — no user, no request data |
+| PostHog (product analytics)                   | allowlisted events, hashed person id (P5)               | same                                                                  | D0 only                            |
+| pino structured logs                          | local stdout, no external shipper (P5)                  | same                                                                  | D0 only — redacted                 |
+| Patient-facing outputs (PDF, WhatsApp, email) | only safety disclaimers (no 112 yet on docs/email)      | same content + 112 + non-diagnostic copy                              | D2/D4 summary (redacted)           |
+
+## Telemetry processors (P5)
+
+Telemetry is a data flow like any other, so each processor is listed with the enforcement that keeps PHI out of it. None of them may receive D2–D5 content.
+
+| Processor                                        | What it receives                  | Enforcement (code + test)                                                                                                 |
+| ------------------------------------------------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| pino logs (`src/lib/logger.ts`)                  | JSON log lines, local stdout only | every argument passes the T5.1 redactor; `tests/logger.test.mjs` proves no PHI in a log line                              |
+| OpenTelemetry collector (`deploy/compose`)       | spans + metrics metadata          | span attributes and metric names are allowlisted and PHI-scrubbed; `tests/telemetry.test.mjs`                             |
+| Sentry / GlitchTip (`src/lib/error-tracking.ts`) | error events                      | all data-collection categories off; `beforeSend`/`beforeBreadcrumb` redact; user dropped; `tests/error-tracking.test.mjs` |
+| PostHog (`src/lib/analytics.ts`)                 | product events                    | closed event/property allowlist, HMAC person id, no person properties, no browser SDK; `tests/analytics.test.mjs`         |
+
+Content capture (prompt/completion text in traces, session replay, autocapture) is **not permitted** on PHI pages. LLM spans record model, tokens, latency and prompt version only (`src/lib/llm-observability.ts`). Any change here needs an ADR and a Product/Clinical Verifier pass.
 
 ## Policy rules as of v0 (target state enforces, current state only _references_ them)
 
@@ -37,7 +54,7 @@ Scope: states which processor may receive which data class _now_, versus the tar
 
 - LOINC allowlist now exists: T4.2 (da2c0d9) retired `CURATED_LOINC` and wired the curated table (`src/data/analytes.v1.json` via `src/lib/loinc.ts`) as the single code source; N3 fail-closed _behaviour_ is unchanged (no `loinc` field on the extraction zod schema, writes always via `normalizeLab`) and FHIR re-checks every emitted code against the table (`isCuratedCodeFor`).
 - 8 routes lack `try/catch` → unhandled rejections become 500s. P2/P9.
-- No `AiDisclaimer` constant component → hand-copied strings, P10/P11.
+- The shared disclaimer component exists now (T4.8): `src/lib/disclaimers.ts` + `src/components/AiDisclaimer.tsx`, with a surface coverage test. Voice-worker copy and the unbuilt email/WhatsApp surfaces remain outside it.
 
 ## Machine mirrors
 
