@@ -99,7 +99,12 @@ Tick only after gates green. Each commit ships its own files.
   - Sentry-protocol init only with a DSN; every data-collection category off
   - beforeSend/beforeBreadcrumb run the T5.1 redactor; onRequestError forwards
   - remaining: GlitchTip/Sentry deployment, source-map upload token (HA)
-- NEXT :: P5.7 SLOs, dashboards and alert rules
+- P5 T5.7 CHECK :: SLOs, dashboards and alert rules :: 844902f
+  - docs/ops/SLO.md with four SLIs, error budgets and burn-rate policy
+  - two Grafana dashboards + 11 Prometheus rules + Alertmanager example
+  - verified: promtool 11 rules, both dashboards load in Grafana 13.4
+  - remaining: Alertmanager webhook destination (human action)
+- NEXT :: P5.4 LLM observability
 - NEXT :: P1 T1.4 grow golden set toward 30 reports + OCR/LLM stages in runner
 - NEXT :: P2 identity sweep + tenant filter audit (repository layer)
 - NEXT :: P3 AI gateway + queue + Groq removal from PHI paths
