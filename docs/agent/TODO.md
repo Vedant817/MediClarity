@@ -112,7 +112,9 @@ Tick only after gates green. Each commit ships its own files.
   - DATA_FLOW_POLICY now lists the telemetry processors :: 451cc03
   - verifier round 1 FAIL (5 PHI leak paths) -> fixed e3b2f26
   - verifier round 2 FAIL (prototype loss, Error/id taint, raw child(), free-form
-    analytics strings) -> fixed 3904d3f -> round 3 running
+    analytics strings) -> fixed 3904d3f
+  - verifier round 3 PASS-WITH-MINORS (resource attrs, shared-ref cycle, Error id
+    taint, transaction path, name residual) -> fixed dd9480a -> final check running
 - NEXT :: P6.1 positioning and scope freeze
 - NEXT :: P1 T1.4 grow golden set toward 30 reports + OCR/LLM stages in runner
 - NEXT :: P2 identity sweep + tenant filter audit (repository layer)
