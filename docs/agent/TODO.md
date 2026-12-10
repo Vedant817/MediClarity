@@ -110,9 +110,9 @@ Tick only after gates green. Each commit ships its own files.
   - remaining: Langfuse datasets/eval scores, synthetic-eval content capture
 - P5 EXIT REVIEW :: request-id propagation (middleware -> routes -> worker) :: 8d02f51
   - DATA_FLOW_POLICY now lists the telemetry processors :: 451cc03
-  - verifier FAIL (5 PHI leak paths) -> all fixed in e3b2f26 -> re-review running
-    (exporter-boundary filtering, child bindings, primitive/binary leaves,
-    no-names fuzz honesty, error-event fields)
+  - verifier round 1 FAIL (5 PHI leak paths) -> fixed e3b2f26
+  - verifier round 2 FAIL (prototype loss, Error/id taint, raw child(), free-form
+    analytics strings) -> fixed 3904d3f -> round 3 running
 - NEXT :: P6.1 positioning and scope freeze
 - NEXT :: P1 T1.4 grow golden set toward 30 reports + OCR/LLM stages in runner
 - NEXT :: P2 identity sweep + tenant filter audit (repository layer)
