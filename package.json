@@ -30,7 +30,8 @@
     "eval": "node --experimental-strip-types eval/runner/extract-eval.mjs",
     "measure:render": "node scripts/measure-landing-render.mjs",
     "bench:ocr": "node --experimental-strip-types scripts/benchmark-ocr.mjs",
-    "bench:extraction": "node --experimental-strip-types scripts/benchmark-extraction.mjs"
+    "bench:extraction": "node --experimental-strip-types scripts/benchmark-extraction.mjs",
+    "bench:scheduling": "node --experimental-strip-types scripts/benchmark-scheduling.mjs"
   },
   "dependencies": {
     "@clerk/nextjs": "^6.15.1",
