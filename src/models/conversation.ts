@@ -83,9 +83,8 @@ ConversationSchema.index(
 );
 
 // Update the updatedAt timestamp before saving
-ConversationSchema.pre<IConversation>("save", function (next) {
+ConversationSchema.pre<IConversation>("save", async function () {
   this.updatedAt = new Date(Date.now());
-  next();
 });
 
 export default mongoose.models.Conversation ||

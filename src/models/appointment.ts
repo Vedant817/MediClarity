@@ -42,14 +42,13 @@ const AppointmentSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-AppointmentSchema.pre("save", function setNotificationTimestamps(next) {
+AppointmentSchema.pre("save", async function setNotificationTimestamps() {
   if (this.isModified("reminderSent") && this.reminderSent && !this.reminderSentAt) {
     this.reminderSentAt = new Date();
   }
   if (this.isModified("followUpSent") && this.followUpSent && !this.followUpSentAt) {
     this.followUpSentAt = new Date();
   }
-  next();
 });
 
 AppointmentSchema.index({ patientId: 1, date: -1 });
