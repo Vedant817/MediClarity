@@ -7,9 +7,11 @@ import { Button } from "@/components/ui/button";
 export function BillingButton({
   plan,
   children,
+  className,
 }: {
   plan: "pro" | "lab";
   children: React.ReactNode;
+  className?: string;
 }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +46,7 @@ export function BillingButton({
         type="button"
         onClick={startCheckout}
         disabled={loading}
-        className="w-full bg-[#0b766e] text-white hover:bg-[#075e58] focus-visible:ring-[#0b766e]/50"
+        className={`w-full bg-[#0b766e] text-white hover:bg-[#075e58] focus-visible:ring-[#0b766e]/50 ${className ?? ""}`}
       >
         {loading ? (
           <Loader2 className="animate-spin" aria-hidden="true" />

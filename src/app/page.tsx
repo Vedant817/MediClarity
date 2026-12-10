@@ -10,6 +10,7 @@ import {
   KeyRound,
   Languages,
   LineChart,
+  Menu,
   MessageCircle,
   Pill,
   ScanLine,
@@ -153,6 +154,13 @@ const featureGroups: { kicker: string; heading: string; blurb: string; features:
 
 const plans = getPlanDisplay();
 
+const navLinks = [
+  { href: "#product", label: "Product" },
+  { href: "#features", label: "Features" },
+  { href: "#pricing", label: "Pricing" },
+  { href: "#boundaries", label: "Boundaries" },
+];
+
 const boundaries = [
   "Diagnose a condition",
   "Prescribe, dose, or change medicines",
@@ -173,7 +181,7 @@ export default function Home() {
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 lg:px-8">
           <Link
             href="/"
-            className="flex items-center gap-2 font-semibold tracking-tight"
+            className="flex items-center gap-2 py-1.5 font-semibold tracking-tight"
             aria-label="MediClarity home"
           >
             <span className="grid size-8 place-items-center rounded-full bg-[#0b766e] text-[#f7f3e9]">
@@ -182,24 +190,42 @@ export default function Home() {
             MediClarity
           </Link>
           <nav className="hidden items-center gap-7 text-sm md:flex" aria-label="Main navigation">
-            <Link href="#product" className="hover:text-[#0b766e]">
-              Product
-            </Link>
-            <Link href="#features" className="hover:text-[#0b766e]">
-              Features
-            </Link>
-            <Link href="#pricing" className="hover:text-[#0b766e]">
-              Pricing
-            </Link>
-            <Link href="#boundaries" className="hover:text-[#0b766e]">
-              Boundaries
-            </Link>
+            {navLinks.map((link) => (
+              <Link key={link.href} href={link.href} className="hover:text-[#0b766e]">
+                {link.label}
+              </Link>
+            ))}
           </nav>
+          <details className="group relative md:hidden">
+            <summary
+              className="flex size-11 cursor-pointer list-none items-center justify-center rounded-md border border-[#102c2a]/20 [&::-webkit-details-marker]:hidden"
+              aria-label="Open menu"
+            >
+              <Menu className="size-4" aria-hidden="true" />
+            </summary>
+            <nav
+              className="absolute right-0 top-11 z-50 grid w-44 gap-1 rounded-xl border border-[#102c2a]/15 bg-[#f7f3e9] p-2 text-sm shadow-xl"
+              aria-label="Mobile navigation"
+            >
+              {navLinks.map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className="rounded-md px-3 py-3 hover:bg-[#dcece7]"
+                >
+                  {link.label}
+                </Link>
+              ))}
+            </nav>
+          </details>
           <div className="flex items-center gap-2">
-            <Button variant="ghost" asChild>
+            <Button variant="ghost" asChild className="min-h-11 md:min-h-9">
               <Link href="/login">Log in</Link>
             </Button>
-            <Button asChild className="bg-[#102c2a] text-[#f7f3e9] hover:bg-[#0b766e]">
+            <Button
+              asChild
+              className="min-h-11 bg-[#102c2a] text-[#f7f3e9] hover:bg-[#0b766e] md:min-h-9"
+            >
               <Link href="/signup">
                 <span className="sm:hidden">Upload</span>
                 <span className="hidden sm:inline">Upload a report</span>
@@ -247,9 +273,10 @@ export default function Home() {
                 ["Source", "range printed by your lab"],
               ].map(([value, label]) => (
                 <div key={label} className="flex items-baseline gap-2">
-                  <dt className="sr-only">{label}</dt>
-                  <dd className="text-2xl font-semibold tracking-tight text-[#102c2a]">{value}</dd>
-                  <dd className="max-w-28 text-xs leading-4 text-[#526864]">{label}</dd>
+                  <dt className="order-2 max-w-28 text-xs leading-4 text-[#526864]">{label}</dt>
+                  <dd className="order-1 text-2xl font-semibold tracking-tight text-[#102c2a]">
+                    {value}
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -277,12 +304,12 @@ export default function Home() {
                     <item.icon className="size-5" aria-hidden="true" />
                   </span>
                   <div>
-                    <p className="font-mono text-[11px] uppercase tracking-wider text-[#687c78]">
+                    <p className="font-mono text-xs uppercase tracking-wider text-[#526864]">
                       {index + 1}. {item.label}
                     </p>
                     <p className="font-semibold">{item.value}</p>
                   </div>
-                  <span className="hidden rounded-full bg-[#f7f3e9] px-3 py-1 font-mono text-[10px] text-[#526864] sm:block">
+                  <span className="hidden rounded-full bg-[#f7f3e9] px-3 py-1 font-mono text-xs text-[#526864] sm:block">
                     {item.note}
                   </span>
                 </div>
@@ -290,15 +317,15 @@ export default function Home() {
             </div>
             <div className="grid grid-cols-3 border-t border-[#102c2a]/15 bg-[#102c2a] px-5 py-4 text-[#f7f3e9]">
               <div>
-                <p className="font-mono text-[10px] uppercase text-[#9fc8bf]">Test</p>
+                <p className="font-mono text-xs uppercase text-[#9fc8bf]">Test</p>
                 <p className="text-sm">Hemoglobin</p>
               </div>
               <div>
-                <p className="font-mono text-[10px] uppercase text-[#9fc8bf]">Value</p>
+                <p className="font-mono text-xs uppercase text-[#9fc8bf]">Value</p>
                 <p className="text-sm">13.2 g/dL</p>
               </div>
               <div>
-                <p className="font-mono text-[10px] uppercase text-[#9fc8bf]">Flag</p>
+                <p className="font-mono text-xs uppercase text-[#9fc8bf]">Flag</p>
                 <p className="text-sm text-[#5eead4]">Source range</p>
               </div>
             </div>
@@ -366,7 +393,7 @@ export default function Home() {
                     <div className="flex items-start justify-between gap-3">
                       <feature.icon className="size-6 shrink-0 text-[#0b766e]" aria-hidden="true" />
                       <span
-                        className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${tierBadge[feature.tier].className}`}
+                        className={`rounded-full border px-2.5 py-0.5 font-mono text-xs font-semibold uppercase tracking-wider ${tierBadge[feature.tier].className}`}
                       >
                         {tierBadge[feature.tier].label}
                       </span>
@@ -386,7 +413,7 @@ export default function Home() {
       <section className="border-y border-[#102c2a]/15 bg-[#dcece7]">
         <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 lg:grid-cols-3 lg:px-8">
           <div>
-            <p className="font-mono text-xs uppercase tracking-widest text-[#0b766e]">
+            <p className="font-mono text-xs uppercase tracking-widest text-[#075e58]">
               Provenance over black boxes
             </p>
             <h3 className="mt-3 text-2xl font-semibold">
@@ -398,7 +425,7 @@ export default function Home() {
             </p>
           </div>
           <div>
-            <p className="font-mono text-xs uppercase tracking-widest text-[#0b766e]">
+            <p className="font-mono text-xs uppercase tracking-widest text-[#075e58]">
               Cross-lab, cross-border by design
             </p>
             <h3 className="mt-3 text-2xl font-semibold">
@@ -410,7 +437,7 @@ export default function Home() {
             </p>
           </div>
           <div>
-            <p className="font-mono text-xs uppercase tracking-widest text-[#0b766e]">
+            <p className="font-mono text-xs uppercase tracking-widest text-[#075e58]">
               Messaging-first sharing
             </p>
             <h3 className="mt-3 text-2xl font-semibold">
@@ -449,7 +476,7 @@ export default function Home() {
               </p>
               <div className="mt-5 flex items-end gap-2">
                 <span className="text-5xl font-semibold tracking-tight">{plan.price}</span>
-                <span className="pb-1 text-sm text-[#687c78]">{plan.suffix}</span>
+                <span className="pb-1 text-sm text-[#526864]">{plan.suffix}</span>
               </div>
               <p className="mt-4 text-sm text-[#526864]">{plan.description}</p>
               <ul className="my-7 flex-1 space-y-3">
@@ -461,11 +488,17 @@ export default function Home() {
                 ))}
               </ul>
               {plan.action === "free" ? (
-                <Button asChild variant="outline" className="w-full border-[#102c2a]/30">
+                <Button
+                  asChild
+                  variant="outline"
+                  className="min-h-11 w-full border-[#102c2a]/30 md:min-h-9"
+                >
                   <Link href="/signup">Create free account</Link>
                 </Button>
               ) : (
-                <BillingButton plan={plan.action}>Choose {plan.name}</BillingButton>
+                <BillingButton plan={plan.action} className="min-h-11 md:min-h-9">
+                  Choose {plan.name}
+                </BillingButton>
               )}
             </article>
           ))}
@@ -509,13 +542,13 @@ export default function Home() {
       <section className="mx-auto max-w-7xl px-5 py-20 lg:px-8">
         <div className="rounded-2xl bg-[#0b766e] p-8 text-[#f7f3e9] md:flex md:items-end md:justify-between md:p-12">
           <div className="max-w-2xl">
-            <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[#9fc8bf]">
+            <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[#eef6f3]">
               Start with the source
             </p>
             <h2 className="mt-4 text-4xl font-semibold tracking-tight">
               Bring the report you already have.
             </h2>
-            <p className="mt-4 leading-7 text-[#dcece7]">
+            <p className="mt-4 leading-7 text-[#f7f3e9]">
               Upload a PDF or photo. Keep the original beside every explanation and structured
               result.
             </p>
@@ -536,13 +569,13 @@ export default function Home() {
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-8 text-sm text-[#526864] sm:flex-row sm:items-center sm:justify-between lg:px-8">
           <p>© {new Date().getFullYear()} MediClarity. Information only, not medical advice.</p>
           <div className="flex gap-5">
-            <Link href="/privacy" className="hover:text-[#0b766e]">
+            <Link href="/privacy" className="inline-block px-1 py-3 hover:text-[#0b766e]">
               Privacy
             </Link>
-            <Link href="/terms" className="hover:text-[#0b766e]">
+            <Link href="/terms" className="inline-block px-1 py-3 hover:text-[#0b766e]">
               Terms
             </Link>
-            <Link href="/contact" className="hover:text-[#0b766e]">
+            <Link href="/contact" className="inline-block px-1 py-3 hover:text-[#0b766e]">
               Contact
             </Link>
           </div>
