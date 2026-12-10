@@ -2,6 +2,7 @@ import { auth } from "@clerk/nextjs/server";
 import connectDB from "@/lib/db";
 import Medication from "@/models/medication";
 import { getEntitlements } from "@/lib/entitlements";
+import { matchLabelSignals } from "@/lib/medication-interactions";
 
 type OpenFdaLabel = {
   drug_interactions?: string[];
@@ -31,53 +32,43 @@ export async function GET() {
         "Label text matching is not a complete interaction check. Do not start, stop, or change medication without a pharmacist or clinician.",
     });
 
-  const signals = (
-    await Promise.all(
-      medications.map(async (medication) => {
-        const query = encodeURIComponent(
-          `openfda.brand_name:"${medication.name.replaceAll('"', "")}"`,
+  const labels = new Map<string, string>();
+  await Promise.all(
+    medications.map(async (medication) => {
+      const query = encodeURIComponent(
+        `openfda.brand_name:"${medication.name.replaceAll('"', "")}"`,
+      );
+      try {
+        const response = await fetch(
+          `https://api.fda.gov/drug/label.json?search=${query}&limit=1`,
+          {
+            signal: AbortSignal.timeout(5_000),
+            next: { revalidate: 86_400 },
+          },
         );
-        try {
-          const response = await fetch(
-            `https://api.fda.gov/drug/label.json?search=${query}&limit=1`,
-            {
-              signal: AbortSignal.timeout(5_000),
-              next: { revalidate: 86_400 },
-            },
-          );
-          if (!response.ok) return [];
-          const payload = (await response.json()) as { results?: OpenFdaLabel[] };
-          const label = payload.results?.[0];
-          const text = [
+        if (!response.ok) return;
+        const payload = (await response.json()) as { results?: OpenFdaLabel[] };
+        const label = payload.results?.[0];
+        labels.set(
+          String(medication._id),
+          [
             ...(label?.drug_interactions ?? []),
             ...(label?.warnings ?? []),
             ...(label?.warnings_and_cautions ?? []),
-          ]
-            .join(" ")
-            .toLowerCase();
-          return medications
-            .filter(
-              (other) =>
-                String(other._id) !== String(medication._id) &&
-                text.includes(other.name.toLowerCase()),
-            )
-            .map((other) => ({
-              medicines: [medication.name, other.name],
-              source: "FDA product label",
-              message: `The ${medication.name} label mentions ${other.name}. Ask a pharmacist or clinician to review this combination.`,
-            }));
-        } catch {
-          return [];
-        }
-      }),
-    )
-  ).flat();
-
-  const unique = Array.from(
-    new Map(signals.map((signal) => [signal.medicines.slice().sort().join("|"), signal])).values(),
+          ].join(" "),
+        );
+      } catch {
+        // A failed lookup contributes no label; the check stays incomplete.
+      }
+    }),
   );
+  const signals = matchLabelSignals(
+    medications.map((medication) => ({ id: String(medication._id), name: medication.name })),
+    labels,
+  );
+
   return Response.json({
-    signals: unique,
+    signals,
     disclaimer:
       "Label text matching is not a complete interaction check. Do not start, stop, or change medication without a pharmacist or clinician.",
   });

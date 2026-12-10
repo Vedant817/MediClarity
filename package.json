@@ -35,7 +35,8 @@
     "bench:voice-auth": "node --experimental-strip-types tests/benchmarks/voice-auth.mjs",
     "bench:trends": "node --experimental-strip-types scripts/benchmark-trends.mjs",
     "bench:share": "node --import ./tests/integration/register.mjs --experimental-strip-types tests/benchmarks/share.mjs",
-    "bench:summary": "node --experimental-strip-types scripts/benchmark-summary.mjs"
+    "bench:summary": "node --experimental-strip-types scripts/benchmark-summary.mjs",
+    "bench:medications": "node --experimental-strip-types scripts/benchmark-medications.mjs"
   },
   "dependencies": {
     "@clerk/nextjs": "^6.15.1",
