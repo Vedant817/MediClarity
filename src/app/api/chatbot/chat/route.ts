@@ -69,6 +69,7 @@ export async function POST(req: Request) {
     const persist = async (
       reply: string,
       sources: Array<{ type: string; label: string; date?: string | null }> = [],
+      tools: string[] = [],
     ) => {
       const timestamp = new Date();
       await Conversation.updateOne(
@@ -85,7 +86,7 @@ export async function POST(req: Request) {
           $set: { updatedAt: timestamp },
         },
       );
-      return NextResponse.json({ reply, conversationId: conversation._id, sources });
+      return NextResponse.json({ reply, conversationId: conversation._id, sources, tools });
     };
 
     if (route.kind === "emergency") return persist(EMERGENCY_REPLY);
@@ -298,7 +299,11 @@ export async function POST(req: Request) {
       medicationCount: route.attachMeds ? medications.length : 0,
       appointmentCount: route.attachAppointments ? upcomingAppointments.length : 0,
     });
-    return persist(reply, sources);
+    return persist(
+      reply,
+      sources,
+      toolCalls.map((call) => call.id),
+    );
   } catch (error) {
     logger.error({ err: error }, "Chat API error:");
     return NextResponse.json(

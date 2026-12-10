@@ -55,6 +55,18 @@ prohibited uses). Nothing from the models is copied into this repository.
    are copied. If the models are ever hosted by us, HAI-DEF obligations apply
    and need a legal review first (see HA-008's regulatory track).
 
+## Ideas evaluated after the first pass
+
+| Idea                                                                      | Decision                                                                                            | Reason                                                                                                                                                                          |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Local retrieval over the user's own documents (the on-device RAG pattern) | **Adopted** as a deterministic BM25 index exposed through the `search_record` record tool           | Pure, bounded, no embedding service; supplements the deliberate "unspecified -> most recent" default instead of changing it                                                     |
+| Typed record tools                                                        | **Adopted** (`record-tools.ts`): latest value, change, count, next appointment, medications, search | Selection stays deterministic; the model never chooses a tool                                                                                                                   |
+| Extending the tools to the scheduler path                                 | **Rejected for now**                                                                                | The scheduler already receives typed, bounded slots/providers context and its write path is a validated server action, so a tool layer would duplicate it and widen the surface |
+| Extending the tools to the trends path                                    | **Rejected for now**                                                                                | The tools already answer latest/compare from the same series data, and the chat has no chart renderer, so there is nothing a trends tool could add                              |
+| Autonomous model-driven tool loops                                        | **Rejected**                                                                                        | The model would decide what of a patient's record to read; the deterministic gate is the safety property                                                                        |
+| Diagnostic or imaging classification from the examples                    | **Rejected**                                                                                        | N1: the product never diagnoses, regardless of the model                                                                                                                        |
+| Copying MedGemma weights, prompts or datasets                             | **Rejected**                                                                                        | HAI-DEF terms; ideas only, attributed                                                                                                                                           |
+
 ## Consequences
 
 - The app gains useful derived numbers that work offline, deterministically,
