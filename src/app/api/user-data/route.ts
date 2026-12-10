@@ -14,6 +14,8 @@ type UserAppointment = {
   date: string;
 };
 
+type AppointmentCount = { _id: string; count: number };
+
 export async function GET() {
   try {
     const { userId } = await auth();
@@ -25,9 +27,12 @@ export async function GET() {
 
     const today = new Date().toISOString().split("T")[0];
 
+    // Bounded reads only: the dashboard shows five upcoming visits and the
+    // counts, never the whole appointment history (which grows forever).
     const [
       recentReports,
-      appointments,
+      upcomingAppointments,
+      appointmentCounts,
       totalReports,
       latestAbnormalLabs,
       activeMedicationCount,
@@ -38,7 +43,15 @@ export async function GET() {
         .sort({ createdAt: -1 })
         .limit(5)
         .lean(),
-      Appointment.find({ patientId: userId }).sort({ date: -1 }).lean<UserAppointment[]>(),
+      Appointment.find({ patientId: userId, status: "scheduled", date: { $gte: today } })
+        .select({ status: 1, date: 1, time: 1, reason: 1, providerId: 1 })
+        .sort({ date: 1 })
+        .limit(5)
+        .lean<UserAppointment[]>(),
+      Appointment.aggregate<AppointmentCount>([
+        { $match: { patientId: userId } },
+        { $group: { _id: "$status", count: { $sum: 1 } } },
+      ]),
       Report.countDocuments({ userId }),
       LabResult.find({ userId, flag: { $in: ["high", "low"] } })
         .select({
@@ -58,26 +71,21 @@ export async function GET() {
       getReportQuota(userId),
     ]);
 
-    const upcomingAppointments = appointments
-      .filter((appointment) => appointment.status === "scheduled" && appointment.date >= today)
-      .sort((a, b) => a.date.localeCompare(b.date))
-      .slice(0, 5);
+    const countOf = (status: string) =>
+      appointmentCounts.find((entry) => entry._id === status)?.count ?? 0;
+    const totalAppointments = appointmentCounts.reduce((sum, entry) => sum + entry.count, 0);
 
     return NextResponse.json({
-      recentReports: JSON.parse(JSON.stringify(recentReports)),
-      appointments: JSON.parse(JSON.stringify(appointments)),
-      upcomingAppointments: JSON.parse(JSON.stringify(upcomingAppointments)),
+      recentReports,
+      upcomingAppointments,
       metrics: {
         totalReports,
-        totalAppointments: appointments.length,
-        activeAppointments: appointments.filter((appointment) => appointment.status === "scheduled")
-          .length,
+        totalAppointments,
+        activeAppointments: countOf("scheduled"),
         upcomingAppointments: upcomingAppointments.length,
-        completedAppointments: appointments.filter(
-          (appointment) => appointment.status === "attended" || appointment.status === "completed",
-        ).length,
+        completedAppointments: countOf("attended") + countOf("completed"),
       },
-      latestAbnormalLabs: JSON.parse(JSON.stringify(latestAbnormalLabs)),
+      latestAbnormalLabs,
       activeMedicationCount,
       plan: quota.entitlements.plan,
       reportQuota: { used: quota.used, limit: quota.limit },

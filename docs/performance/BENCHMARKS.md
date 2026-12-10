@@ -77,21 +77,49 @@ win is possible.
 
 Baseline was one run before batching; final values are the range of three runs.
 
-| Handler                      | Baseline | Final                 | Verdict                        |
-| ---------------------------- | -------- | --------------------- | ------------------------------ |
-| sweep, 200 reminders all due | 557 ms   | 57-116 ms (median 60) | **~9x** (batched reads/writes) |
-| getEntitlements              | 1.49 ms  | 0.81-1.49 ms          | unchanged within noise         |
-| GET /api/labs (500 rows)     | 21.0 ms  | 13.6-20.1 ms          | unchanged within noise         |
-| GET /api/reminders           | 1.67 ms  | 1.67 ms               | inventory baseline             |
-| GET /api/settings            | 1.42 ms  | 1.42 ms               | inventory baseline             |
-| GET /api/user-data           | 4.14 ms  | 4.14 ms               | inventory baseline             |
-| GET /api/meds                | 3.08 ms  | 3.08 ms               | inventory baseline             |
-| POST /api/reports/getReports | 1.98 ms  | 1.98 ms               | inventory baseline             |
+| Handler                                                                | Baseline | Final                 | Verdict                        |
+| ---------------------------------------------------------------------- | -------- | --------------------- | ------------------------------ |
+| sweep, 200 reminders all due                                           | 557 ms   | 57-116 ms (median 60) | **~9x** (batched reads/writes) |
+| getEntitlements                                                        | 1.49 ms  | 0.81-1.49 ms          | unchanged within noise         |
+| GET /api/labs (500 rows)                                               | 21.0 ms  | 13.6-20.1 ms          | unchanged within noise         |
+| GET /api/user-data (500 appointments, 200 reports, 100 meds, 300 labs) | 9.18 ms  | 3.54 ms               | **2.6x**, now O(1) in history  |
+| GET /api/reminders                                                     | 1.67 ms  | 1.67 ms               | inventory baseline             |
+| GET /api/settings                                                      | 1.42 ms  | 1.42 ms               | inventory baseline             |
+| GET /api/meds (100 meds)                                               | 4.48 ms  | 4.48 ms               | at its floor (see below)       |
+| POST /api/reports/getReports                                           | 1.98 ms  | 1.98 ms               | inventory baseline             |
 
 The sweep now does one aggregate for the newest report per (user, analyte),
 one bulk claim, one claim read and one bulk finalize instead of 200 reads and
 400 writes. The exactly-once and concurrent-sweep tests still pass: the
 per-reminder filter inside the bulk claim is the same lease.
+
+`/api/user-data` used to read the entire appointment history, run it through
+`JSON.parse(JSON.stringify(...))` three times and return it (nothing consumed
+it). It now returns five upcoming visits and aggregate counts. A regression
+test seeds 8 appointments, records the payload size, adds 400 more and asserts
+the payload grew by less than 512 bytes while the counters stayed exact.
+
+`/api/meds` is at its floor: `getEntitlements` alone is 1.34 ms of the 4.48 ms,
+the rest is two indexed reads and the serialized medication list. No redundant
+work was found to remove.
+
+## Redaction floor
+
+Profile of a 95-leaf, 1.3 KB telemetry payload: `redact` 92-124 us, of which
+scrubbing every leaf string is 42-50 us and the walk itself 0.2 us; the rest is
+key scrubbing and classification.
+
+Two candidate optimizations were measured and rejected:
+
+- **One combined PII regex instead of seven sequential replaces**: 404 us vs
+  291 us on a 400-string corpus (slower), and it disagreed with the sequential
+  result on 1,001 of 20,000 adversarial strings. The sequential scrubber is
+  both faster and the only equivalent one.
+- **Memoized key classification**: same-process A/B 1.32x, 1.21x, 0.98x -
+  inside this machine's noise. Reverted rather than keeping an unproven cache.
+
+The floor is the seven regex scans over the actual text; the current
+implementation is at it.
 
 Other measured improvements:
 
