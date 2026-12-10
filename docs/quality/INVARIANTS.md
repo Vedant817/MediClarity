@@ -61,6 +61,8 @@ and each row says which it has.
 | 40  | Excerpts are bounded and carry no markdown syntax                                         | fix(content) fd6a5a2               | `summary-excerpt.ts`                    | same file                                                                    | property                              |
 | 41  | An emergency always wins the chat route, and selection is a bounded subset of the catalog | fix(records-chat) 0e3fc7e, 05f6ac8 | `record-chat.ts`, `record-retrieval.ts` | `tests/property-record-chat.test.mjs`                                        | property                              |
 | 42  | The two IST implementations agree, a past slot stays past, and day arithmetic round-trips | fix(appointments) e1b3c83, 7c4852a | `appointment-slot.ts`                   | `tests/property-appointment-slot.test.mjs`                                   | property                              |
+| 43  | A share token is valid only in its exact 43-char base64url shape                          | fix(share) 4433e76                 | `share-token.ts`                        | `tests/property-share-upload.test.mjs`                                       | property                              |
+| 44  | Upload validation requires the declared type AND the magic bytes, and file names are safe | upload hardening                   | `upload-security.ts`                    | same file                                                                    | property                              |
 
 ## Every fix commit and its evidence level
 
