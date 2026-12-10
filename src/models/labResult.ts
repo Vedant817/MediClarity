@@ -4,6 +4,9 @@ import type { LoincReviewState } from "@/lib/loinc";
 export interface ILabResult extends Document {
   userId: string;
   reportId: mongoose.Types.ObjectId;
+  /** From `{ timestamps: true }`: when the row was written. */
+  createdAt?: Date;
+  updatedAt?: Date;
   test: string;
   canonicalName: string;
   value: number;

@@ -7,11 +7,22 @@ type TrendPoint = {
   flag: "normal" | "high" | "low" | "unknown";
   refMin: number | null;
   refMax: number | null;
+  original?: {
+    value: number;
+    unit?: string | null;
+    refMin?: number | null;
+    refMax?: number | null;
+  } | null;
 };
 
 const width = 760;
 const height = 280;
 const padding = 42;
+
+function day(iso: string) {
+  const date = new Date(iso);
+  return Number.isNaN(date.valueOf()) ? iso : date.toLocaleDateString();
+}
 
 export default function TrendChart({
   points,
@@ -45,24 +56,15 @@ export default function TrendChart({
   const path = ordered
     .map((point, index) => `${index === 0 ? "M" : "L"} ${x(index)} ${y(point.value)}`)
     .join(" ");
-  const uniqueMinimums = [
-    ...new Set(
-      ordered.map((point) => point.refMin).filter((value): value is number => value != null),
-    ),
-  ];
-  const uniqueMaximums = [
-    ...new Set(
-      ordered.map((point) => point.refMax).filter((value): value is number => value != null),
-    ),
-  ];
-  const rangeLines = [
-    { key: "min", value: uniqueMinimums.length === 1 ? uniqueMinimums[0] : undefined },
-    { key: "max", value: uniqueMaximums.length === 1 ? uniqueMaximums[0] : undefined },
-  ].filter((line): line is { key: string; value: number } => line.value != null);
 
   return (
     <div className="overflow-x-auto" aria-label={`Lab trend chart in ${unit ?? "reported units"}`}>
       <svg viewBox={`0 0 ${width} ${height}`} className="min-w-[620px]" role="img">
+        <title>{`Lab trend in ${unit ?? "reported units"}`}</title>
+        <desc>
+          One point per report. Vertical bars show the range each report printed for its own result;
+          they are not a single reference band.
+        </desc>
         <line
           x1={padding}
           y1={height - padding}
@@ -71,56 +73,61 @@ export default function TrendChart({
           stroke="#d1d5db"
         />
         <line x1={padding} y1={padding} x2={padding} y2={height - padding} stroke="#d1d5db" />
-        {rangeLines.map((line) => (
-          <g key={line.key}>
+        {ordered.map((point, index) =>
+          point.refMin != null || point.refMax != null ? (
             <line
-              x1={padding}
-              y1={y(line.value)}
-              x2={width - padding}
-              y2={y(line.value)}
+              key={`range-${point.id}`}
+              x1={x(index)}
+              x2={x(index)}
+              y1={y(point.refMax ?? point.refMin ?? point.value)}
+              y2={y(point.refMin ?? point.refMax ?? point.value)}
               stroke="#94a3b8"
-              strokeDasharray="6 5"
-            />
-            <text
-              x={width - padding}
-              y={y(line.value) - 5}
-              textAnchor="end"
-              className="fill-slate-500 text-[10px]"
+              strokeWidth="10"
+              strokeLinecap="round"
+              opacity="0.28"
             >
-              reported ref {line.key} {line.value}
-            </text>
-          </g>
-        ))}
+              <title>
+                {`Range printed on this report: ${point.refMin ?? "–"}–${point.refMax ?? "–"} ${unit ?? ""}`}
+              </title>
+            </line>
+          ) : null,
+        )}
         <path d={path} fill="none" stroke="#0d9488" strokeWidth="3" />
-        {ordered.map((point, index) => (
-          <g key={point.id}>
-            <circle
-              cx={x(index)}
-              cy={y(point.value)}
-              r="6"
-              fill={
-                point.flag === "normal"
-                  ? "#0d9488"
-                  : point.flag === "unknown"
-                    ? "#64748b"
-                    : "#dc2626"
-              }
-            >
-              <title>{`${new Date(point.date).toLocaleDateString()}: ${point.value} ${unit ?? ""} (${point.flag})`}</title>
-            </circle>
-            <text
-              x={x(index)}
-              y={height - 18}
-              textAnchor="middle"
-              className="fill-slate-500 text-[10px]"
-            >
-              {new Date(point.date).toLocaleDateString(undefined, {
-                month: "short",
-                year: "2-digit",
-              })}
-            </text>
-          </g>
-        ))}
+        {ordered.map((point, index) => {
+          const printed =
+            point.original && point.original.value !== point.value
+              ? ` · printed ${point.original.value} ${point.original.unit ?? ""}`
+              : "";
+          return (
+            <g key={point.id}>
+              <circle
+                cx={x(index)}
+                cy={y(point.value)}
+                r="6"
+                fill={
+                  point.flag === "normal"
+                    ? "#0d9488"
+                    : point.flag === "unknown"
+                      ? "#64748b"
+                      : "#dc2626"
+                }
+              >
+                <title>{`${day(point.date)}: ${point.value} ${unit ?? ""}${printed}`}</title>
+              </circle>
+              <text
+                x={x(index)}
+                y={height - 18}
+                textAnchor="middle"
+                className="fill-slate-500 text-[10px]"
+              >
+                {new Date(point.date).toLocaleDateString(undefined, {
+                  month: "short",
+                  year: "2-digit",
+                })}
+              </text>
+            </g>
+          );
+        })}
         <text x={8} y={18} className="fill-slate-500 text-xs">
           {unit ?? "value"}
         </text>

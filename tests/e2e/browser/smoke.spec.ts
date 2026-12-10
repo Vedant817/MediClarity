@@ -117,3 +117,21 @@ test.describe("sign-in", () => {
     await expect(page.locator("input").first()).toBeVisible();
   });
 });
+
+test.describe("trends page", () => {
+  test("shows trends without interpretive language", async ({ page }) => {
+    test.skip(!clerkAvailable, needsClerk);
+    const response = await page.goto("/dashboard/trends");
+    expect(response?.status()).toBeLessThan(400);
+    await expect(page.locator("h1")).toContainText(/lab trends/i);
+    const body = (await page.textContent("body")) ?? "";
+    // T6.3: the delta view may say higher/lower and within/outside the printed
+    // range, never what a value means or what condition it points to.
+    expect(body).not.toMatch(/\b(you have|suggests?|indicates?|diagnos(is|ed)|likely)\b/i);
+    // With seeded reports the chronic panels render; each row is one analyte.
+    if (/chronic panels/i.test(body)) {
+      await expect(page.getByRole("tab", { name: "Diabetes" })).toBeVisible();
+      await expect(page.getByRole("tab", { name: "Thyroid" })).toBeVisible();
+    }
+  });
+});

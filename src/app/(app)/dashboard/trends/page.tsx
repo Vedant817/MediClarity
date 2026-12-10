@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, LineChart as LineChartIcon } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowDownRight,
+  ArrowUpRight,
+  LineChart as LineChartIcon,
+  Minus,
+} from "lucide-react";
 import Link from "next/link";
 import TrendChart from "@/components/labs/TrendChart";
 import LabValue from "@/components/LabValue";
@@ -16,6 +22,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  buildSeries,
+  bundleRows,
+  CHRONIC_BUNDLES,
+  dayInTimeZone,
+  deltaFor,
+  type TrendSeries,
+} from "@/lib/trend-series";
 
 type Lab = {
   id: string;
@@ -31,17 +45,38 @@ type Lab = {
   refMax: number | null;
   flag: "normal" | "high" | "low" | "unknown";
   date: string;
+  uploadedAt?: string | null;
   source: string;
   sourceLab: string | null;
   sourceCountry: string | null;
+  localCode?: string | null;
+  loinc?: string | null;
   referenceRangeSource: "lab_provided" | "not_provided";
   normalization: { unitConverted: boolean; conversion?: string };
   seriesKey: string;
 };
 
+function formatDay(day: string): string {
+  if (!day) return "unknown date";
+  return new Date(`${day}T00:00:00.000Z`).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+function latestValue(series: TrendSeries): string {
+  const latest = series.points[series.points.length - 1];
+  const value = String(Number(latest.value.toFixed(2)));
+  if (!series.unit) return value;
+  return series.unit === "%" ? `${value}%` : `${value} ${series.unit}`;
+}
+
 export default function TrendsPage() {
   const [labs, setLabs] = useState<Lab[]>([]);
   const [selected, setSelected] = useState("");
+  const [bundle, setBundle] = useState(CHRONIC_BUNDLES[0].id);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [upgradeRequired, setUpgradeRequired] = useState(false);
@@ -63,29 +98,22 @@ export default function TrendsPage() {
       })
       .then(({ labs: result }) => {
         setLabs(result);
-        const counts = new Map<string, number>();
-        result.forEach((lab) => counts.set(lab.seriesKey, (counts.get(lab.seriesKey) ?? 0) + 1));
-        setSelected([...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "");
+        const series = buildSeries(result);
+        const busiest = [...series].sort((a, b) => b.points.length - a.points.length)[0];
+        setSelected(busiest?.key ?? "");
       })
       .catch((reason: Error) => setError(reason.message))
       .finally(() => setLoading(false));
   }, []);
 
-  const series = useMemo(() => labs.filter((lab) => lab.seriesKey === selected), [labs, selected]);
-  // The chart plots the canonical value: a series is one UCUM unit, so points
-  // from different stored spellings stay comparable.
-  const chartPoints = useMemo(
-    () => series.map((lab) => ({ ...lab, value: lab.canonicalValue ?? lab.value })),
-    [series],
+  const allSeries = useMemo(() => buildSeries(labs), [labs]);
+  const series = useMemo(
+    () => allSeries.find((item) => item.key === selected) ?? allSeries[0],
+    [allSeries, selected],
   );
-  const options = useMemo(
-    () =>
-      [...new Map(labs.map((lab) => [lab.seriesKey, lab])).values()].sort((a, b) =>
-        a.canonicalName.localeCompare(b.canonicalName),
-      ),
-    [labs],
-  );
-  const active = series[0];
+  const delta = useMemo(() => (series ? deltaFor(series) : null), [series]);
+  const rows = useMemo(() => bundleRows(bundle, labs), [bundle, labs]);
+  const activeBundle = CHRONIC_BUNDLES.find((item) => item.id === bundle);
 
   return (
     <main className="min-w-0 flex-1 overflow-y-auto p-4 md:p-8">
@@ -95,7 +123,8 @@ export default function TrendsPage() {
             <LineChartIcon className="h-6 w-6 text-teal-600" /> Lab trends
           </h1>
           <p className="mt-1 text-sm text-gray-600">
-            Compare repeated measurements after transparent name and unit normalization.
+            Compare repeated measurements after transparent name and unit normalization. Each series
+            is one test in one unit.
           </p>
         </div>
 
@@ -118,37 +147,122 @@ export default function TrendsPage() {
           </div>
         )}
 
-        {!loading && labs.length > 0 && (
+        {!loading && labs.length > 0 && series && (
           <>
             <Card>
               <CardHeader className="gap-4 md:flex-row md:items-end md:justify-between">
                 <div>
-                  <CardTitle>{active?.canonicalName ?? "Choose a test"}</CardTitle>
+                  <CardTitle>{series.label}</CardTitle>
                   <CardDescription>
-                    {series.length} result{series.length === 1 ? "" : "s"} in{" "}
-                    {active?.ucumUnit ?? active?.unit ?? "the lab's reported unit"}
+                    {series.points.length} result{series.points.length === 1 ? "" : "s"} in{" "}
+                    {series.unit ?? "the lab's reported unit"}
                   </CardDescription>
                 </div>
-                <Select value={selected} onValueChange={setSelected}>
-                  <SelectTrigger className="w-full md:w-72" aria-label="Lab test">
+                <Select value={series.key} onValueChange={setSelected}>
+                  <SelectTrigger className="w-full md:w-80" aria-label="Lab test">
                     <SelectValue placeholder="Choose a test" />
                   </SelectTrigger>
                   <SelectContent>
-                    {options.map((lab) => (
-                      <SelectItem key={lab.seriesKey} value={lab.seriesKey}>
-                        {lab.canonicalName} ({lab.ucumUnit ?? lab.unit ?? "unitless"})
+                    {allSeries.map((item) => (
+                      <SelectItem key={item.key} value={item.key}>
+                        {item.label} ({item.unit ?? "unitless"})
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </CardHeader>
               <CardContent>
-                <TrendChart points={chartPoints} unit={active?.ucumUnit ?? active?.unit ?? null} />
+                <TrendChart
+                  points={series.points.map((point) => ({
+                    ...point,
+                    refMin: point.refMin ?? null,
+                    refMax: point.refMax ?? null,
+                  }))}
+                  unit={series.unit}
+                />
+                {delta && (
+                  <div className="mt-4 rounded-lg border bg-slate-50 p-4">
+                    <p className="flex items-center gap-2 text-sm font-medium text-slate-800">
+                      {delta.direction === "higher" ? (
+                        <ArrowUpRight className="h-4 w-4" aria-hidden />
+                      ) : delta.direction === "lower" ? (
+                        <ArrowDownRight className="h-4 w-4" aria-hidden />
+                      ) : (
+                        <Minus className="h-4 w-4" aria-hidden />
+                      )}
+                      {delta.headline}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-600">{delta.rangeCopy}</p>
+                  </div>
+                )}
                 <p className="mt-3 text-xs text-gray-500">
-                  Dashed lines use a reference range printed by a source lab. Ranges can vary by
-                  lab, method, age, and sex; MediClarity does not substitute a regional clinical
-                  range.
+                  Vertical bars show the range each report printed for its own result; ranges can
+                  differ by lab, method, age and sex. MediClarity does not substitute a regional
+                  clinical range.
                 </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Chronic panels</CardTitle>
+                <CardDescription>
+                  The tests commonly followed for a condition. Pick a panel, then a row to chart it.
+                  Panels are shortcuts to your own results, not a care plan.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex flex-wrap gap-2" role="tablist" aria-label="Chronic panels">
+                  {CHRONIC_BUNDLES.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={bundle === item.id}
+                      onClick={() => setBundle(item.id)}
+                      className={`rounded-full border px-3 py-1 text-xs font-medium ${
+                        bundle === item.id
+                          ? "border-teal-700 bg-teal-700 text-white"
+                          : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+                <ul className="divide-y" aria-label={`${activeBundle?.label ?? ""} panel`}>
+                  {rows.map((row) => {
+                    const latest = row.series?.points[row.series.points.length - 1];
+                    const rowDelta = row.series ? deltaFor(row.series) : null;
+                    return (
+                      <li key={row.label}>
+                        <button
+                          type="button"
+                          disabled={!row.series}
+                          onClick={() => row.series && setSelected(row.series.key)}
+                          className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 py-3 text-left text-sm enabled:hover:text-teal-800 disabled:text-gray-400"
+                        >
+                          <span className="w-40 font-medium">{row.label}</span>
+                          {latest ? (
+                            <>
+                              <span className="font-mono">{latestValue(row.series!)}</span>
+                              <span className="text-xs text-gray-500">
+                                {formatDay(dayInTimeZone(latest.date))}
+                              </span>
+                              {rowDelta && rowDelta.direction !== "unchanged" && (
+                                <span className="text-xs text-gray-500">
+                                  {rowDelta.direction} than last time
+                                </span>
+                              )}
+                            </>
+                          ) : (
+                            <span className="text-xs">Not in your records yet</span>
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
               </CardContent>
             </Card>
 
@@ -157,14 +271,15 @@ export default function TrendsPage() {
                 <CardTitle>Unified results</CardTitle>
                 <CardDescription>
                   Original values remain stored for provenance. Converted values show their
-                  conversion below.
+                  conversion below. Dates are the report date in Asia/Kolkata; the upload date is
+                  shown when it differs.
                 </CardDescription>
               </CardHeader>
               <CardContent className="overflow-x-auto">
                 <table className="w-full min-w-[760px] text-left text-sm">
                   <thead className="border-b text-xs uppercase text-gray-500">
                     <tr>
-                      <th className="py-3">Date</th>
+                      <th className="py-3">Report date</th>
                       <th>Test</th>
                       <th>Result</th>
                       <th>Reported range</th>
@@ -173,54 +288,65 @@ export default function TrendsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {labs.map((lab) => (
-                      <tr
-                        key={lab.id}
-                        className={lab.flag === "normal" ? "border-b" : "border-b bg-red-50/60"}
-                      >
-                        <td className="py-3">{new Date(lab.date).toLocaleDateString()}</td>
-                        <td>
-                          <div className="font-medium">{lab.canonicalName}</div>
-                          {lab.test !== lab.canonicalName && (
-                            <div className="text-xs text-gray-500">printed: {lab.test}</div>
-                          )}
-                        </td>
-                        <td>
-                          <LabValue
-                            value={lab.value}
-                            unit={lab.unit}
-                            original={lab.original}
-                            ucumUnit={lab.ucumUnit}
-                            canonicalValue={lab.canonicalValue}
-                          />
-                          {lab.normalization.unitConverted && (
-                            <div className="text-xs text-gray-500">
-                              {lab.normalization.conversion}
-                            </div>
-                          )}
-                        </td>
-                        <td>
-                          {lab.referenceRangeSource === "lab_provided"
-                            ? `${lab.original?.refMin ?? lab.refMin ?? "–"}–${lab.original?.refMax ?? lab.refMax ?? "–"} ${lab.original?.unit ?? lab.unit ?? ""}`
-                            : "Not printed"}
-                        </td>
-                        <td>
-                          <Badge
-                            variant={
-                              lab.flag === "high" || lab.flag === "low"
-                                ? "destructive"
-                                : "secondary"
-                            }
-                          >
-                            {lab.flag}
-                          </Badge>
-                        </td>
-                        <td>
-                          {lab.sourceLab ?? lab.source}
-                          {lab.sourceCountry ? ` · ${lab.sourceCountry}` : ""}
-                        </td>
-                      </tr>
-                    ))}
+                    {labs.map((lab) => {
+                      const reportDay = dayInTimeZone(lab.date);
+                      const uploadDay = lab.uploadedAt ? dayInTimeZone(lab.uploadedAt) : "";
+                      return (
+                        <tr
+                          key={lab.id}
+                          className={lab.flag === "normal" ? "border-b" : "border-b bg-red-50/60"}
+                        >
+                          <td className="py-3">
+                            {formatDay(reportDay)}
+                            {uploadDay && uploadDay !== reportDay && (
+                              <div className="text-xs text-gray-500">
+                                uploaded {formatDay(uploadDay)}
+                              </div>
+                            )}
+                          </td>
+                          <td>
+                            <div className="font-medium">{lab.canonicalName}</div>
+                            {lab.test !== lab.canonicalName && (
+                              <div className="text-xs text-gray-500">printed: {lab.test}</div>
+                            )}
+                          </td>
+                          <td>
+                            <LabValue
+                              value={lab.value}
+                              unit={lab.unit}
+                              original={lab.original}
+                              ucumUnit={lab.ucumUnit}
+                              canonicalValue={lab.canonicalValue}
+                            />
+                            {lab.normalization.unitConverted && (
+                              <div className="text-xs text-gray-500">
+                                {lab.normalization.conversion}
+                              </div>
+                            )}
+                          </td>
+                          <td>
+                            {lab.referenceRangeSource === "lab_provided"
+                              ? `${lab.original?.refMin ?? lab.refMin ?? "–"}–${lab.original?.refMax ?? lab.refMax ?? "–"} ${lab.original?.unit ?? lab.unit ?? ""}`
+                              : "Not printed"}
+                          </td>
+                          <td>
+                            <Badge
+                              variant={
+                                lab.flag === "high" || lab.flag === "low"
+                                  ? "destructive"
+                                  : "secondary"
+                              }
+                            >
+                              {lab.flag}
+                            </Badge>
+                          </td>
+                          <td>
+                            {lab.sourceLab ?? lab.source}
+                            {lab.sourceCountry ? ` · ${lab.sourceCountry}` : ""}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </CardContent>

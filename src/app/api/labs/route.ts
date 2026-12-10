@@ -7,6 +7,7 @@ import connectDB from "@/lib/db";
 import LabResult from "@/models/labResult";
 import { getEntitlements } from "@/lib/entitlements";
 import { mappingProvenance } from "@/lib/loinc";
+import { seriesKeyOf } from "@/lib/trend-series";
 
 export async function GET(request: NextRequest) {
   const { requestId, log } = requestLogger(request, { route: "/api/labs" });
@@ -46,6 +47,9 @@ export async function GET(request: NextRequest) {
       flagDiscrepancy: lab.flagDiscrepancy ?? false,
       flag: lab.flag,
       date: new Date(lab.date).toISOString(),
+      // T6.3: the report date and the upload date are different facts; the
+      // trends page shows both when they fall on different days.
+      uploadedAt: lab.createdAt ? new Date(lab.createdAt).toISOString() : null,
       source: lab.source,
       sourceLab: lab.sourceLab ?? null,
       sourceCountry: lab.sourceCountry ?? null,
@@ -61,7 +65,13 @@ export async function GET(request: NextRequest) {
       original: lab.original,
       referenceRangeSource: lab.referenceRangeSource,
       normalization: lab.normalization,
-      seriesKey: `${lab.canonicalName}::${lab.ucumUnit ?? lab.unit ?? "unitless"}`,
+      seriesKey: seriesKeyOf({
+        canonicalName: lab.canonicalName,
+        unit: lab.unit,
+        ucumUnit: lab.ucumUnit,
+        localCode: lab.localCode,
+        loinc: lab.loinc,
+      }),
     }));
 
     if (searchParams.get("groupBy") === "test") {
