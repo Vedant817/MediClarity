@@ -3,15 +3,30 @@
 // NEXT_RUNTIME is a Next.js-provided switch, not application configuration, so
 // it is the one process.env read allowed here (enforced in eslint.config.mjs).
 //
-// The failure path is a dynamic import of production-boot.ts, not inline code,
-// so this file contains no Node API for the edge compiler to reject.
+// The positive `=== "nodejs"` check is deliberate: Next.js statically replaces
+// NEXT_RUNTIME per bundle, so the whole block is dead code in the edge build.
+// Without that shape the OTel SDK (Node-only, with native-ish dependencies)
+// would be pulled into the edge bundle and fail to compile.
+//
+// The failure paths are dynamic imports, not inline code, so this file contains
+// no Node API for the edge compiler to reject.
 export async function register() {
-  if (process.env.NEXT_RUNTIME !== "nodejs") return;
-  const { assertProductionReady } = await import("./lib/env");
-  const { failProductionBoot } = await import("./lib/production-boot");
-  try {
-    assertProductionReady();
-  } catch (error) {
-    failProductionBoot(error instanceof Error ? error.message : String(error));
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    const { assertProductionReady } = await import("./lib/env");
+    const { failProductionBoot } = await import("./lib/production-boot");
+    try {
+      assertProductionReady();
+    } catch (error) {
+      failProductionBoot(error instanceof Error ? error.message : String(error));
+    }
+    // P5: tracing is opt-in through the collector endpoint and must never stop
+    // the app from booting.
+    try {
+      const { initTelemetry } = await import("./lib/telemetry");
+      await initTelemetry();
+    } catch (error) {
+      const { logger } = await import("./lib/logger");
+      logger.warn({ err: error }, "Telemetry failed to start; continuing without it");
+    }
   }
 }

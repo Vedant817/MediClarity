@@ -44,6 +44,8 @@ const serverSchema = z
     AUDIT_HASH_SECRET: optionalString,
     TELEMETRY_HASH_SECRET: optionalString,
     LOG_LEVEL: z.enum(["trace", "debug", "info", "warn", "error", "fatal", "silent"]).optional(),
+    // Opt-in tracing: without it the OTel SDK is never started.
+    OTEL_EXPORTER_OTLP_ENDPOINT: optionalString,
     ALLOW_DEVELOPMENT_FIXTURES: z
       .enum(["true", "false"])
       .optional()

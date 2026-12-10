@@ -13,6 +13,7 @@ import {
   type ReportQuotaReservation,
 } from "@/lib/report-quota";
 import { summarizeReport } from "@/lib/report-summary";
+import { withSpan } from "@/lib/telemetry";
 import { guardSummary } from "@/lib/summary-guard";
 import {
   MAX_UPLOAD_BODY_BYTES,
@@ -161,11 +162,16 @@ export async function POST(request: Request) {
       reservation.entitlements.medications || reservation.entitlements.education
         ? extractReportEnrichment(analysisText)
         : Promise.resolve({ medications: [], education: [] });
-    const [summary, extractedLabs, enrichment] = await Promise.all([
-      summarizeReport(analysisText),
-      extractStructuredLabs(analysisText, metadata.data),
-      enrichmentPromise,
-    ]);
+    const [summary, extractedLabs, enrichment] = await withSpan(
+      "ingest.extract",
+      { "pipeline.step": "extract" },
+      () =>
+        Promise.all([
+          summarizeReport(analysisText),
+          extractStructuredLabs(analysisText, metadata.data),
+          enrichmentPromise,
+        ]),
+    );
 
     await connectDB();
     const reportDate = metadata.data.reportDate
@@ -174,24 +180,38 @@ export async function POST(request: Request) {
     // T4.10: check the summary against the structured rows before it is stored.
     // There is no second model call here (the summary already cost one), so an
     // unfaithful text is replaced by the deterministic template.
-    const normalizedLabs = normalizeLabs(extractedLabs, reportDate ?? new Date());
-    const guarded = await guardSummary({ summary, labs: normalizedLabs });
+    const normalizedLabs = await withSpan(
+      "ingest.normalize",
+      { "pipeline.step": "normalize", "labs.count": extractedLabs.length },
+      () => normalizeLabs(extractedLabs, reportDate ?? new Date()),
+    );
+    const guarded = await withSpan(
+      "ingest.summary_guard",
+      { "pipeline.step": "summary_guard" },
+      () => guardSummary({ summary, labs: normalizedLabs }),
+    );
     if (guarded.fellBack) {
       logger.warn(
         { issueKinds: guarded.issues.map((issue) => issue.kind) },
         "Summary guard replaced an unfaithful summary",
       );
     }
-    const report = await Report.create({
-      userId,
-      fileUrl: upload.secure_url,
-      summary: guarded.summary,
-      ocr: fullText.slice(0, 500_000),
-      labResults: [],
-      sourceLab: metadata.data.sourceLab,
-      sourceCountry: metadata.data.sourceCountry,
-      reportDate,
-    });
+    const uploadUrl = upload.secure_url;
+    const report = await withSpan(
+      "ingest.persist",
+      { "pipeline.step": "persist", "labs.count": normalizedLabs.length },
+      () =>
+        Report.create({
+          userId,
+          fileUrl: uploadUrl,
+          summary: guarded.summary,
+          ocr: fullText.slice(0, 500_000),
+          labResults: [],
+          sourceLab: metadata.data.sourceLab,
+          sourceCountry: metadata.data.sourceCountry,
+          reportDate,
+        }),
+    );
     reportId = String(report._id);
 
     const savedLabs = normalizedLabs.length
