@@ -113,6 +113,9 @@ const serverSchema = z
 
     // Product behaviour.
     APPOINTMENT_TIME_ZONE: trimmed.optional().transform((value) => value || "Asia/Kolkata"),
+    // Experiments (P6 T6.9): comma-separated flags forced to control; `none`
+    // enables all, unset kills all.
+    FLAG_KILL_SWITCHES: optionalString,
   })
   .superRefine((value, ctx) => {
     // Per-value safety only. Production completeness (which keys must exist to
