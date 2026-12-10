@@ -178,6 +178,34 @@ describe("subscription ordering", () => {
     assert.equal(applied, 1);
   });
 
+  test("a one-time credit purchase grants once", async () => {
+    const grants = [];
+    const event = {
+      id: "evt_credits",
+      type: "checkout.session.completed",
+      created: 300,
+      data: {
+        object: {
+          mode: "payment",
+          id: "cs_1",
+          subscription: null,
+          client_reference_id: USER,
+          metadata: { kind: "credits", credits: "10", clerkUserId: USER },
+        },
+      },
+    };
+    const creditDeps = deps({
+      grantCredits: async (input) => {
+        grants.push(input);
+      },
+    });
+    assert.equal(await handleStripeEvent(event, creditDeps), "processed");
+    assert.equal(await handleStripeEvent(event, creditDeps), "duplicate");
+    assert.deepEqual(grants, [
+      { userId: USER, amount: 10, idempotencyKey: "stripe:cs_1", reason: "credit pack" },
+    ]);
+  });
+
   test("reconciliation downgrades a local active the provider no longer lists", async () => {
     await applySubscriptionSnapshot({
       userId: "user_ghost",

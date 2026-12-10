@@ -1,4 +1,6 @@
+import { randomUUID } from "node:crypto";
 import connectDB from "@/lib/db";
+import { consumeCredit, refundCredit } from "@/lib/credits";
 import { getEntitlements } from "@/lib/entitlements";
 import Report from "@/models/report";
 import ReportQuota from "@/models/reportQuota";
@@ -18,6 +20,8 @@ export type ReportQuotaReservation = {
   used: number;
   limit: number | null;
   entitlements: Awaited<ReturnType<typeof getEntitlements>>;
+  /** Set when the slot was paid from a report credit instead of the cap. */
+  creditKey?: string | null;
 };
 
 /**
@@ -61,7 +65,25 @@ export async function reserveReportQuota(userId: string): Promise<ReportQuotaRes
         { $inc: { used: 1 } },
         { new: true },
       ).lean<{ used: number }>();
-      if (!counter) return null;
+      if (!counter) {
+        // Over the monthly cap: one credit buys the slot, atomically.
+        const creditKey = `consume:${randomUUID()}`;
+        const credit = await consumeCredit({
+          userId,
+          idempotencyKey: creditKey,
+          reason: "report over the monthly cap",
+        });
+        if (!credit) return null;
+        return {
+          userId,
+          month,
+          reserved: false,
+          used: entitlements.maxReportsPerMonth,
+          limit: entitlements.maxReportsPerMonth,
+          entitlements,
+          creditKey,
+        };
+      }
       return {
         userId,
         month,
@@ -85,7 +107,15 @@ export async function reserveReportQuota(userId: string): Promise<ReportQuotaRes
 export async function releaseReportQuota(
   reservation: ReportQuotaReservation | null,
 ): Promise<void> {
-  if (!reservation?.reserved) return;
+  if (!reservation) return;
+  if (reservation.creditKey) {
+    await refundCredit({
+      userId: reservation.userId,
+      consumeKey: reservation.creditKey,
+      reason: "released reservation",
+    });
+  }
+  if (!reservation.reserved) return;
   await connectDB();
   await ReportQuota.updateOne(
     { userId: reservation.userId, month: reservation.month, used: { $gt: 0 } },

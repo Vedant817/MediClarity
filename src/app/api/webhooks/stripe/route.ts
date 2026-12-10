@@ -8,6 +8,7 @@ import { getStripe } from "@/lib/stripe";
 import { handleStripeEvent, type StripeEventDeps } from "@/lib/stripe-events";
 import { applySubscriptionSnapshot } from "@/lib/subscription-sync";
 import { claimWebhookEventForRetry, finishWebhookEvent } from "@/lib/webhook-events";
+import { grantCredits } from "@/lib/credits";
 
 export const runtime = "nodejs";
 
@@ -46,6 +47,7 @@ export async function POST(request: Request) {
       apply: applySubscriptionSnapshot,
       claim: claimWebhookEventForRetry,
       finish: finishWebhookEvent,
+      grantCredits,
     };
     const outcome = await handleStripeEvent(event, deps);
     return NextResponse.json({ received: true, duplicate: outcome === "duplicate" });

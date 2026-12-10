@@ -6,6 +6,7 @@ import { useClerk } from "@clerk/nextjs";
 import { CreditCard, Crown, Globe, LogOut, Shield } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import BillingDetailsCard from "@/components/BillingDetailsCard";
+import CreditsCard from "@/components/CreditsCard";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -211,6 +212,8 @@ export default function SettingsPage() {
         </Card>
 
         <BillingDetailsCard />
+
+        <CreditsCard />
 
         <Card>
           <CardHeader>

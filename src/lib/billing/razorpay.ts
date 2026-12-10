@@ -214,3 +214,59 @@ export const razorpayProvider: PaymentProvider = {
     );
   },
 };
+
+// ---------------------------------------------------------------------------
+// One-time credit orders (P6 T6.8)
+// ---------------------------------------------------------------------------
+
+/** Creates a Razorpay order for a credit pack; the client opens Checkout. */
+export async function createCreditOrder(input: {
+  userId: string;
+  amountInPaise: number;
+  credits: number;
+  packId: string;
+}): Promise<{ orderId: string; keyId: string }> {
+  const { keyId } = credentials();
+  const order = await razorpay("/orders", {
+    method: "POST",
+    body: JSON.stringify({
+      amount: input.amountInPaise,
+      currency: "INR",
+      notes: {
+        clerkUserId: input.userId,
+        credits: String(input.credits),
+        packId: input.packId,
+      },
+    }),
+  });
+  if (typeof order.id !== "string") throw new Error("Razorpay did not return an order id");
+  return { orderId: order.id, keyId };
+}
+
+/** The order's server-side record, so a client cannot claim another pack. */
+export async function fetchCreditOrder(
+  orderId: string,
+): Promise<{ amount: number; notes: Record<string, string> } | null> {
+  const order = await razorpay(`/orders/${encodeURIComponent(orderId)}`);
+  if (typeof order.id !== "string") return null;
+  return {
+    amount: Number(order.amount),
+    notes: (order.notes ?? {}) as Record<string, string>,
+  };
+}
+
+/** Checkout's payment signature: HMAC-SHA256(`order_id|payment_id`). */
+export function verifyPaymentSignature(input: {
+  orderId: string;
+  paymentId: string;
+  signature: string;
+}): boolean {
+  const secret = serverEnv.RAZORPAY_KEY_SECRET;
+  if (!secret) return false;
+  const expected = createHmac("sha256", secret)
+    .update(`${input.orderId}|${input.paymentId}`)
+    .digest("hex");
+  const given = Buffer.from(input.signature);
+  const wanted = Buffer.from(expected);
+  return given.length === wanted.length && timingSafeEqual(given, wanted);
+}

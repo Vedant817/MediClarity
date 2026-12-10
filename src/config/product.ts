@@ -80,3 +80,17 @@ export const API_LIMITS = {
   maxActiveKeysPerAccount: 5,
   usageWindowRetentionDays: 2,
 } as const;
+
+/**
+ * One-time report-credit packs (P6 T6.8). The prices are catalog points, like
+ * the INR plan prices: configuration a human confirms, not a claim.
+ */
+export const CREDIT_PACKS = [
+  { id: "reports-10", credits: 10, prices: { USD: 500, INR: 40_000 } },
+] as const;
+
+export type CreditPack = (typeof CREDIT_PACKS)[number];
+
+export function creditPackById(id: string): CreditPack | null {
+  return CREDIT_PACKS.find((pack) => pack.id === id) ?? null;
+}

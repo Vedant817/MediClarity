@@ -96,3 +96,16 @@ test("an unattributable or unknown-plan entity grants nothing", () => {
   assert.equal(snapshotFromRazorpayEntity({ ...entity, plan_id: "plan_unknown" }, 1), null);
   assert.equal(snapshotFromRazorpayEntity({ ...entity, id: undefined }, 1), null);
 });
+
+test("checkout payment signatures are verified against the key secret", async () => {
+  const { verifyPaymentSignature } = await import("../src/lib/billing/razorpay.ts");
+  process.env.RAZORPAY_KEY_SECRET = "rzp_test_secret";
+  const orderId = "order_TEST123";
+  const paymentId = "pay_TEST123";
+  const signature = createHmac("sha256", "rzp_test_secret")
+    .update(`${orderId}|${paymentId}`)
+    .digest("hex");
+  assert.equal(verifyPaymentSignature({ orderId, paymentId, signature }), true);
+  assert.equal(verifyPaymentSignature({ orderId, paymentId, signature: "00" }), false);
+  assert.equal(verifyPaymentSignature({ orderId: "order_other", paymentId, signature }), false);
+});

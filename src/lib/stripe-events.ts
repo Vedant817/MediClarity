@@ -19,6 +19,13 @@ export type StripeEventDeps = {
     created: number;
   }) => Promise<string | null>;
   finish: (claimId: string, status: "processed" | "failed", error?: unknown) => Promise<void>;
+  /** Grants a purchased credit pack (P6 T6.8). */
+  grantCredits?: (input: {
+    userId: string;
+    amount: number;
+    idempotencyKey: string;
+    reason?: string;
+  }) => Promise<unknown>;
 };
 
 function customerIdOf(subscription: Stripe.Subscription): string {
@@ -80,6 +87,21 @@ export async function handleStripeEvent(
 
     if (event.type === "checkout.session.completed") {
       const session = event.data.object as Stripe.Checkout.Session;
+      // A one-time credit pack is not a subscription: grant it, idempotently.
+      if (session.mode === "payment" && session.metadata?.kind === "credits") {
+        const userId = session.client_reference_id ?? session.metadata.clerkUserId;
+        const credits = Number(session.metadata.credits);
+        if (userId && Number.isInteger(credits) && credits > 0 && deps.grantCredits) {
+          await deps.grantCredits({
+            userId,
+            amount: credits,
+            idempotencyKey: `stripe:${session.id}`,
+            reason: "credit pack",
+          });
+        }
+        await deps.finish(claimId, "processed");
+        return "processed";
+      }
       subscriptionId = subscriptionIdOf(session.subscription);
       fallbackUserId = session.client_reference_id ?? null;
     } else if (event.type.startsWith("customer.subscription.")) {
