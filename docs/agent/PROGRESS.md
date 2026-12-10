@@ -5,8 +5,9 @@ _Last updated: 2026-12-10 by Orchestrator (session 7): T4.4 implemented on `main
 ## Current position
 
 - Phase: P4 Clinical Correctness in progress on `main` (the P0/P1/P4 history is merged; the objective runs on main from here)
-- Active task: T5.4 IN-REVIEW (5bab6a0); T5.7/T5.5/T5.6/T5.3/T5.2/T5.1 done, T4.7 DONE, other P4 verifier passes pending
-- Next 3: request-id rollout, P4/P5 verifier passes, then P6 monetization (T6.1)
+- Active task: P5 exit review (8d02f51, 451cc03) — request-id propagation and the telemetry processors are in; a Technical/Privacy Verifier pass is running
+- Note: cloudflare/voice-agent has 4 pre-existing voice-safety test failures (reproduced without this session's change) recorded in TODO.md
+- Next 3: P5 verifier verdict, then P6.1 (positioning and scope freeze)
 - Open risks: HA-003/HA-004 (real credentials in git history awaiting revocation) and HA-005 (a real push was rejected by GitHub push protection GH013 because an earlier ledger row quoted key fragments; sanitizing unpushed history needs the human's authorization, so the phase branch cannot be pushed yet). Worker production deps carry high/critical audit findings (assigned to T0.7). Hosted CI green/red proof is therefore still pending for T0.4. Sandbox note: this workspace intermittently masks `.git`, which breaks worktree git commands until re-run; it also deleted `node_modules` twice, so gates are run atomically with the commit.
 - Blocked on human: HA-001 (branch protection on main), HA-003/HA-004 (credential revocation), HA-005 (history-sanitization authorization; also why main is not pushed), HA-006 (Clerk test credentials for browser e2e). HA-002 done.
 - Verifier status: T0.1–T0.3 recorded PASS/PASS-WITH-MINORS; T0.4 IN-REVIEW (local T/P/S round 3 recorded, hosted proof BLOCKED-HUMAN); T0.5 DONE (T PASS-WITH-MINORS, P n/a, System-Design Critic pending its round).

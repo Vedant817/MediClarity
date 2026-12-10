@@ -108,7 +108,10 @@ Tick only after gates green. Each commit ships its own files.
   - OTel GenAI spans per invoke: task, model, prompt version, tokens, latency
   - content never recorded; test proves metadata-only attributes
   - remaining: Langfuse datasets/eval scores, synthetic-eval content capture
-- NEXT :: request-id rollout across the remaining routes and the voice worker
+- P5 EXIT REVIEW :: request-id propagation (middleware -> routes -> worker) :: 8d02f51
+  - DATA_FLOW_POLICY now lists the telemetry processors :: 451cc03
+  - verifier pass on the P5 telemetry/redaction stack is running
+- NEXT :: P6.1 positioning and scope freeze
 - NEXT :: P1 T1.4 grow golden set toward 30 reports + OCR/LLM stages in runner
 - NEXT :: P2 identity sweep + tenant filter audit (repository layer)
 - NEXT :: P3 AI gateway + queue + Groq removal from PHI paths
