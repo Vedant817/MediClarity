@@ -119,8 +119,12 @@ test.describe("sign-in", () => {
 });
 
 test.describe("trends page", () => {
+  // The trends surface is behind sign-in and needs reports to show anything;
+  // credentials alone are not enough, so this stays visibly blocked until
+  // both exist (HA-006).
+  const seeded = clerkAvailable && Boolean(process.env.E2E_SEEDED_DATA);
   test("shows trends without interpretive language", async ({ page }) => {
-    test.skip(!clerkAvailable, needsClerk);
+    test.skip(!seeded, "requires real Clerk credentials and seeded reports (HA-006)");
     const response = await page.goto("/dashboard/trends");
     expect(response?.status()).toBeLessThan(400);
     await expect(page.locator("h1")).toContainText(/lab trends/i);

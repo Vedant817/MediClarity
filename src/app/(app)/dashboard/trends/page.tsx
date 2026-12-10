@@ -199,8 +199,11 @@ export default function TrendsPage() {
                 <TrendChart
                   points={series.points.map((point) => ({
                     ...point,
-                    refMin: point.refMin ?? null,
-                    refMax: point.refMax ?? null,
+                    // A `not_provided` row's stray bounds are never shown.
+                    refMin:
+                      point.referenceRangeSource === "not_provided" ? null : (point.refMin ?? null),
+                    refMax:
+                      point.referenceRangeSource === "not_provided" ? null : (point.refMax ?? null),
                   }))}
                   unit={series.unit}
                 />
@@ -236,7 +239,7 @@ export default function TrendsPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="flex flex-wrap gap-2" aria-label="Chronic panels">
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Chronic panels">
                   {CHRONIC_BUNDLES.map((item) => (
                     <button
                       key={item.id}

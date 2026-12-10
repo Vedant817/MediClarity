@@ -1,8 +1,11 @@
 // Headless verification for the doctor packet: builds a real PDF with the
 // production builder using kidney-report-like fixture data (markdown table,
-// en-dashes, bullets, emphasis) and saves it for raster inspection.
+// en-dashes, bullets, emphasis) and saves it for raster inspection. Then it
+// extracts the text back out of the PDF and asserts the packet's guarantees.
+import assert from "node:assert/strict";
 import { jsPDF } from "jspdf";
 import { buildDoctorPacket } from "../src/lib/doctor-packet.ts";
+import { pdfPages } from "./pdf-text.mjs";
 
 const summary = `1. What this report was for
 This is a Kidney Function Test (KFT) that measures how well the kidneys are filtering waste products from the blood and checks several related electrolytes and minerals.
@@ -61,8 +64,38 @@ const labs = [
 ];
 
 const pdf = new jsPDF({ unit: "pt", format: "a4" });
-buildDoctorPacket(pdf, { createdAt: new Date("2026-09-16"), summary, labs });
+buildDoctorPacket(pdf, {
+  createdAt: new Date("2026-09-16"),
+  patientName: "Asha Example",
+  summary,
+  labs,
+  history: [
+    ...labs.map((lab) => ({ ...lab, date: "2026-09-16", sourceLab: "Example Lab" })),
+    { ...labs[0], value: 1.6, date: "2026-03-02", sourceLab: "Example Lab" },
+    { ...labs[0], value: 1.7, date: "2025-10-11", sourceLab: "Second Lab" },
+  ],
+});
 const out =
   process.argv[2] ?? "C:/Users/vedan/AppData/Local/Temp/opencode/doctor-packet-verify.pdf";
 pdf.save(out);
-console.log(`saved ${out} pages=${pdf.getNumberOfPages()}`);
+
+// Extract the text back and assert what a reader must find.
+const pages = await pdfPages(pdf.output("arraybuffer"));
+for (const [index, text] of pages.entries()) {
+  assert.match(
+    text,
+    /information only, not medical advice/i,
+    `disclaimer missing on page ${index + 1}`,
+  );
+}
+const full = pages.join("\n");
+assert.match(full, /Prepared for: Asha Example/);
+assert.match(full, /Trends at a glance/);
+assert.match(full, /Source reports/);
+assert.match(full, /Example Lab/);
+assert.match(full, /Second Lab/);
+assert.match(full, /Creatinine, Serum/);
+assert.match(full, /1\.9/);
+assert.match(full, /Questions to ask/);
+assert.doesNotMatch(full, /undefined|NaN|\[object Object\]/);
+console.log(`saved ${out} pages=${pdf.getNumberOfPages()} verified=${pages.length}`);

@@ -163,19 +163,21 @@ test("delta never mixes a printed value with a stored one", () => {
         date: "2026-01-01T00:00:00.000Z",
       }),
       lab({
-        value: 5.5,
+        value: 5.3,
         unit: "mmol/L",
         ucumUnit: "mmol/L",
-        original: { value: 5.5, unit: "mmol/L" },
+        // Same printed unit as the first point, so a printed-axis delta
+        // would happily compare 90 and 95 across a stored-unit change.
+        original: { value: 95, unit: "mg/dL" },
         date: "2026-06-01T00:00:00.000Z",
       }),
     ])[0],
   );
   assert.ok(mixed);
-  // The stored axis is the one the range and the flag use: 5 mmol/L, not 90.
+  // The stored axis is the one the range and the flag use: 5 -> 5.3 mmol/L.
   assert.equal(mixed.unit, "mmol/L");
   assert.equal(mixed.from, "5 mmol/L");
-  assert.equal(mixed.to, "5.5 mmol/L");
+  assert.equal(mixed.to, "5.3 mmol/L");
 });
 
 test("a stored range still counts when the original bounds are absent", () => {

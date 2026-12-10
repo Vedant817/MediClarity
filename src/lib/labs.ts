@@ -293,8 +293,7 @@ export function normalizeLab(lab: ExtractedLab, fallbackDate = new Date()): Norm
       refMin: lab.refMin ?? undefined,
       refMax: lab.refMax ?? undefined,
     },
-    referenceRangeSource:
-      lab.refMin != null || lab.refMax != null ? "lab_provided" : "not_provided",
+    referenceRangeSource: refMin != null || refMax != null ? "lab_provided" : "not_provided",
     normalization: {
       version: "2026-10-15",
       aliasMatched: Boolean(mapping.analyte),

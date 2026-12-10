@@ -208,3 +208,10 @@ Still open:
   yet — the dev Atlas run needs `--allow-non-local`, production needs a
   human-arranged window (n2 closed as tooling)
 - WhatsApp share text has no disclaimer (P10, n1)
+- doctor packet (T6.5): Hindi labels are not embedded. jsPDF does not shape
+  Devanagari (matras and conjuncts render in code-point order), so a Hindi
+  label with the Noto font would be visibly wrong; a correct Hindi packet
+  needs a shaping renderer or a server-side PDF path. The optional QR code to
+  a time-limited share link is also not built (no QR encoder dependency).
+  Everything else (cover, trends at a glance with sparklines, source list,
+  footer on every page) is in and text-extraction verified.

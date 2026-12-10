@@ -1,7 +1,9 @@
+import assert from "node:assert/strict";
 // Pagination stress: 40 lab rows + long summary must flow across pages
 // with no clipped rows and no orphaned content.
 import { jsPDF } from "jspdf";
 import { buildDoctorPacket } from "../src/lib/doctor-packet.ts";
+import { pdfPages } from "./pdf-text.mjs";
 
 const names = [
   "Hemoglobin",
@@ -31,4 +33,23 @@ const pdf = new jsPDF({ unit: "pt", format: "a4" });
 buildDoctorPacket(pdf, { createdAt: new Date("2026-09-16"), summary, labs });
 const out = "C:/Users/vedan/AppData/Local/Temp/opencode/doctor-packet-stress.pdf";
 pdf.save(out);
-console.log(`saved ${out} pages=${pdf.getNumberOfPages()}`);
+
+// Pagination guarantees: every page carries the footer, and every lab row is
+// somewhere in the document (nothing is silently clipped away).
+const pages = await pdfPages(pdf.output("arraybuffer"));
+assert.ok(pages.length >= 2, "the stress fixture must span pages");
+for (const [index, text] of pages.entries()) {
+  assert.match(
+    text,
+    /information only, not medical advice/i,
+    `footer missing on page ${index + 1}`,
+  );
+  assert.match(
+    text,
+    new RegExp(`Page ${index + 1} of ${pages.length}`),
+    `page number ${index + 1}`,
+  );
+}
+const full = pages.join("\n");
+for (const name of names) assert.ok(full.includes(name), `lab row lost: ${name}`);
+console.log(`saved ${out} pages=${pdf.getNumberOfPages()} verified=${pages.length}`);

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useAuth } from "@clerk/nextjs";
+import { useAuth, useUser } from "@clerk/nextjs";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Braces, CalendarIcon, Copy, Download, FileText, Share2 } from "lucide-react";
@@ -37,6 +37,7 @@ type Lab = {
   flagDiscrepancy?: boolean;
   flag: "normal" | "high" | "low" | "unknown";
   sourceLab?: string;
+  source?: string | null;
   labMarkedCritical?: boolean | null;
 };
 type EducationCard = { _id: string; title: string; summary: string };
@@ -54,6 +55,7 @@ export default function ReportsPage() {
   const [reports, setReports] = useState<Report[]>([]);
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
   const { userId } = useAuth();
+  const { user } = useUser();
   const [loading, setLoading] = useState(true);
   const [shareEmail, setShareEmail] = useState("");
   const [shareUrl, setShareUrl] = useState("");
@@ -118,9 +120,16 @@ export default function ReportsPage() {
     }
     const { jsPDF } = await import("jspdf");
     const { buildDoctorPacket } = await import("@/lib/doctor-packet");
+    // History powers the trends-at-a-glance table and the source list. A
+    // free user without trends gets an empty list and the packet still builds.
+    const history = await fetch("/api/labs")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => data?.labs ?? [])
+      .catch(() => []);
     const pdf = new jsPDF({ unit: "pt", format: "a4" });
     buildDoctorPacket(pdf, {
       createdAt: selectedReport.createdAt,
+      patientName: user?.fullName ?? null,
       summary: selectedReport.summary,
       labs: (selectedReport.labs ?? []).map((lab) => ({
         canonicalName: lab.canonicalName ?? null,
@@ -131,7 +140,35 @@ export default function ReportsPage() {
         refMax: lab.original?.refMax ?? lab.refMax ?? null,
         flag: lab.flag,
         labMarkedCritical: lab.labMarkedCritical ?? null,
+        sourceLab: lab.sourceLab ?? null,
+        source: lab.source ?? null,
       })),
+      history: history.map(
+        (lab: {
+          canonicalName?: string | null;
+          test: string;
+          value: number;
+          unit?: string | null;
+          refMin?: number | null;
+          refMax?: number | null;
+          flag: string;
+          date: string;
+          sourceLab?: string | null;
+          source?: string | null;
+          original?: { value?: number; unit?: string | null } | null;
+        }) => ({
+          canonicalName: lab.canonicalName ?? null,
+          test: lab.test,
+          value: lab.original?.value ?? lab.value,
+          unit: lab.original?.unit ?? lab.unit ?? null,
+          refMin: lab.refMin ?? null,
+          refMax: lab.refMax ?? null,
+          flag: lab.flag,
+          date: lab.date,
+          sourceLab: lab.sourceLab ?? null,
+          source: lab.source ?? null,
+        }),
+      ),
     });
     pdf.save(`mediclarity-doctor-packet-${selectedReport._id}.pdf`);
   };

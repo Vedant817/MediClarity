@@ -47,6 +47,13 @@ test("does not invent normal status, ranges, aliases, or conversions", () => {
   assert.equal(lab.referenceRangeSource, "not_provided");
 });
 
+test("a range parsed from the printed text counts as provided", () => {
+  const lab = normalizeLab({ test: "HbA1c", value: 7.1, unit: "%", refText: "4.0 - 5.6" });
+  assert.equal(lab.refMin, 4);
+  assert.equal(lab.refMax, 5.6);
+  assert.equal(lab.referenceRangeSource, "lab_provided");
+});
+
 test("a curated conversion stores the canonical unit, its UCUM form and the trending value", () => {
   const lab = normalizeLab({ test: "FBS", value: 180, unit: "mg/dL" });
   assert.equal(lab.unit, "mmol/L");

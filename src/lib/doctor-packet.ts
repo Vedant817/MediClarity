@@ -177,12 +177,20 @@ export type PacketLabRow = {
   refMax?: number | null;
   flag: string;
   labMarkedCritical?: boolean | null;
+  /** The report's date; enables the trends table and the source list. */
+  date?: string | number | Date | null;
+  sourceLab?: string | null;
+  source?: string | null;
 };
 
 export type PacketReport = {
   createdAt: string | number | Date;
   summary: string;
   labs?: PacketLabRow[] | null;
+  /** Earlier results for the same analytes (from the lab history API). */
+  history?: PacketLabRow[] | null;
+  /** Optional patient-provided name for the cover page. */
+  patientName?: string | null;
 };
 
 type RGB = [number, number, number];
@@ -199,7 +207,64 @@ export type PacketDoc = {
   line: (x1: number, y1: number, x2: number, y2: number) => unknown;
   rect: (x: number, y: number, w: number, h: number, style?: string) => unknown;
   addPage: () => unknown;
+  /** Required so the disclaimer footer can be drawn on every page. */
+  setPage: (page: number) => unknown;
+  getNumberOfPages: () => number;
 };
+
+/**
+ * `YYYY-MM-DD` for a stored instant, or "" when unreadable. Date-only so a
+ * report date never shifts with the reader's timezone.
+ */
+export function packetDay(value: string | number | Date | null | undefined): string {
+  if (value == null) return "";
+  const date = new Date(value);
+  return Number.isNaN(date.valueOf()) ? "" : date.toISOString().slice(0, 10);
+}
+
+export type PacketTrend = { name: string; unit: string | null; points: PacketLabRow[] };
+
+/**
+ * The last `limit` dated results of each analyte, oldest first. Analytes with
+ * fewer than two dated results are not a trend and are left out.
+ */
+export function recentTrends(rows: PacketLabRow[], limit = 3): PacketTrend[] {
+  const groups = new Map<string, PacketLabRow[]>();
+  for (const row of rows) {
+    if (!packetDay(row.date)) continue;
+    const key = row.canonicalName || row.test;
+    const group = groups.get(key);
+    if (group) group.push(row);
+    else groups.set(key, [row]);
+  }
+  const trends: PacketTrend[] = [];
+  for (const [name, points] of groups) {
+    const ordered = [...points].sort(
+      (a, b) => Date.parse(String(a.date)) - Date.parse(String(b.date)),
+    );
+    const selected = ordered.slice(-limit);
+    if (selected.length < 2) continue;
+    trends.push({ name, unit: selected[selected.length - 1].unit ?? null, points: selected });
+  }
+  return trends.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export type PacketSource = { label: string; day: string };
+
+/** Distinct source labs with the day they were seen, oldest first. */
+export function packetSources(rows: PacketLabRow[]): PacketSource[] {
+  const seen = new Map<string, PacketSource>();
+  for (const row of rows) {
+    const day = packetDay(row.date);
+    if (!day) continue;
+    const label = cleanPacketText(row.sourceLab || row.source || "Report");
+    const key = `${label}::${day}`;
+    if (!seen.has(key)) seen.set(key, { label, day });
+  }
+  return [...seen.values()].sort(
+    (a, b) => a.day.localeCompare(b.day) || a.label.localeCompare(b.label),
+  );
+}
 
 const PINE: RGB = [16, 44, 42];
 const TEAL: RGB = [11, 118, 110];
@@ -329,20 +394,75 @@ export function buildDoctorPacket(pdf: PacketDoc, report: PacketReport): void {
     y += 12;
   };
 
+  // History is the user's earlier results for these analytes; it already
+  // contains this report, so it is the only source for trends and sources.
+  const history = report.history ?? [];
+  const allRows = history;
+  const days = allRows
+    .map((row) => packetDay(row.date))
+    .filter(Boolean)
+    .sort();
+  const firstDay = days[0];
+  const lastDay = days[days.length - 1];
+
+  // Cover page: who it is for (optional), the period it covers, and what is
+  // inside. The content pages start after it.
   pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(20);
+  pdf.setFontSize(22);
   pdf.setTextColor(...PINE);
-  pdf.text("MediClarity doctor packet", MARGIN, y);
-  y += 8;
+  pdf.text("MediClarity", MARGIN, 120);
+  pdf.setFontSize(30);
+  pdf.text("Doctor packet", MARGIN, 156);
+  pdf.setFont("helvetica", "normal");
+  pdf.setFontSize(11);
+  pdf.setTextColor(...GRAY);
+  pdf.text("A summary of your lab results to bring to a visit", MARGIN, 180);
   pdf.setDrawColor(...TEAL);
   pdf.setLineWidth(2);
-  pdf.line(MARGIN, y, MARGIN + WIDTH, y);
-  y += 18;
+  pdf.line(MARGIN, 194, MARGIN + WIDTH, 194);
+
+  let coverY = 230;
+  const coverLine = (text: string, size = 11, bold = false, color: RGB = BLACK) => {
+    pdf.setFont("helvetica", bold ? "bold" : "normal");
+    pdf.setFontSize(size);
+    pdf.setTextColor(...color);
+    for (const line of pdf.splitTextToSize(text, WIDTH)) {
+      pdf.text(line, MARGIN, coverY);
+      coverY += size + 6;
+    }
+  };
+  if (report.patientName) {
+    coverLine(`Prepared for: ${cleanPacketText(report.patientName)}`, 12, true, PINE);
+  }
+  coverLine(
+    firstDay && lastDay
+      ? firstDay === lastDay
+        ? `Report date: ${firstDay}`
+        : `Reports from ${firstDay} to ${lastDay}`
+      : `Report date: ${packetDay(report.createdAt) || "unknown"}`,
+  );
+  coverLine(`Generated: ${packetDay(new Date())}`);
+  coverY += 14;
+  coverLine("What is inside", 13, true, PINE);
+  for (const item of [
+    "Values that need prompt clinical attention, when any",
+    "A findings table with the range each report printed",
+    "Trends at a glance for repeated analytes",
+    "A plain-language summary and questions to ask",
+    "The source reports this packet was built from",
+  ]) {
+    coverLine(`-  ${item}`, 10);
+  }
   pdf.setFont("helvetica", "normal");
   pdf.setFontSize(9);
-  pdf.setTextColor(...GRAY);
-  pdf.text(`Report date: ${new Date(report.createdAt).toLocaleDateString()}`, MARGIN, y);
-  y += 10;
+  pdf.setTextColor(120, 120, 120);
+  let coverDisclaimerY = 730;
+  for (const line of pdf.splitTextToSize(aiDisclaimer("packet"), WIDTH)) {
+    pdf.text(line, MARGIN, coverDisclaimerY);
+    coverDisclaimerY += 12;
+  }
+  pdf.addPage();
+  y = 48;
 
   sectionHeading("Abnormal structured results");
   const labs = report.labs ?? [];
@@ -465,13 +585,94 @@ export function buildDoctorPacket(pdf: PacketDoc, report: PacketReport): void {
     }
   }
 
-  y += 10;
-  ensureSpace(60);
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(13);
-  pdf.setTextColor(...PINE);
-  pdf.text("Questions to ask", MARGIN, y);
-  y += 18;
+  sectionHeading("Trends at a glance");
+  const trends = recentTrends(allRows);
+  if (trends.length === 0) {
+    paragraph("Not enough dated results yet for a trend.");
+  } else {
+    paragraph(
+      "The last results for each analyte, oldest first, with the range printed on each report.",
+      MARGIN,
+      8.5,
+    );
+    const nameWidth = 150;
+    const chartWidth = 96;
+    const valueWidth = WIDTH - nameWidth - chartWidth - 12;
+    for (const trend of trends) {
+      const values = trend.points
+        .map((point) => {
+          const range =
+            point.refMin != null || point.refMax != null
+              ? ` (${formatPacketRange({
+                  test: "",
+                  value: "",
+                  refMin: point.refMin ?? null,
+                  refMax: point.refMax ?? null,
+                  flag: point.flag,
+                })})`
+              : "";
+          return `${packetDay(point.date)}: ${formatPacketValue({
+            test: "",
+            value: String(point.value),
+            unit: point.unit ?? null,
+            flag: point.flag,
+          })}${range}`;
+        })
+        .join("\n");
+      const lines = pdf.splitTextToSize(values, valueWidth);
+      const rowHeight = Math.max(lines.length * 11, 26);
+      ensureSpace(rowHeight + 12);
+
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(9);
+      pdf.setTextColor(...PINE);
+      pdf.text(cleanPacketText(trend.name), MARGIN, y + 9);
+      pdf.setFont("helvetica", "normal");
+      pdf.setTextColor(...BLACK);
+      lines.forEach((line, index) => pdf.text(line, MARGIN + nameWidth, y + 9 + index * 11));
+
+      // A sparkline only when every point shares one unit; mixing units in one
+      // line would imply a comparison that does not exist.
+      const units = new Set(trend.points.map((point) => (point.unit ?? "").toLowerCase()));
+      const numeric = trend.points
+        .map((point) => toFiniteNumber(point.value))
+        .filter((value): value is number => value !== null);
+      if (units.size === 1 && numeric.length >= 2) {
+        const min = Math.min(...numeric);
+        const max = Math.max(...numeric);
+        const span = max - min || 1;
+        const chartX = MARGIN + WIDTH - chartWidth;
+        const chartY = y + 6;
+        const chartHeight = 22;
+        pdf.setDrawColor(...TEAL);
+        pdf.setLineWidth(1.2);
+        for (let i = 1; i < numeric.length; i += 1) {
+          pdf.line(
+            chartX + ((i - 1) * chartWidth) / (numeric.length - 1),
+            chartY + chartHeight - ((numeric[i - 1] - min) / span) * chartHeight,
+            chartX + (i * chartWidth) / (numeric.length - 1),
+            chartY + chartHeight - ((numeric[i] - min) / span) * chartHeight,
+          );
+        }
+      }
+
+      y += rowHeight + 6;
+      pdf.setDrawColor(220, 220, 220);
+      pdf.setLineWidth(0.5);
+      pdf.line(MARGIN, y, MARGIN + WIDTH, y);
+      y += 8;
+    }
+  }
+
+  const sources = packetSources(allRows);
+  if (sources.length > 0) {
+    sectionHeading("Source reports");
+    for (const source of sources) {
+      paragraph(`-  ${source.label} (${source.day})`, MARGIN + 6);
+    }
+  }
+
+  sectionHeading("Questions to ask");
   for (const question of [
     "Which results need follow-up?",
     "Should any test be repeated, and when?",
@@ -488,5 +689,17 @@ export function buildDoctorPacket(pdf: PacketDoc, report: PacketReport): void {
     ensureSpace(13);
     pdf.text(line, MARGIN, y);
     y += 13;
+  }
+
+  // Every page carries the information-only line, not just the last one: a
+  // printed packet is read page by page, out of order.
+  const pages = pdf.getNumberOfPages();
+  for (let page = 1; page <= pages; page += 1) {
+    pdf.setPage(page);
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(8);
+    pdf.setTextColor(120, 120, 120);
+    pdf.text("MediClarity - information only, not medical advice", MARGIN, 812);
+    pdf.text(`Page ${page} of ${pages}`, 595.28 - MARGIN - 50, 812);
   }
 }
