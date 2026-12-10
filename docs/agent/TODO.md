@@ -91,7 +91,11 @@ Tick only after gates green. Each commit ships its own files.
   - allowlisted + PHI-scrubbed span attributes; ingest pipeline spans
   - deploy/compose stack; OTLP wire capture verified all four spans
   - unverified: Jaeger UI ingestion in this environment
-- NEXT :: P5.5 PostHog product analytics (event allowlist)
+- P5 T5.6 CHECK :: product analytics :: e9120bd
+  - closed event vocabulary + per-event property specs; invalid/PII props dropped
+  - no browser SDK (no autocapture/replay), HMAC person ids, server-side capture
+  - ADR-0011; funnels in docs/analytics/FUNNELS.md
+- NEXT :: P5.5 error tracking (GlitchTip/Sentry beforeSend scrubber)
 - NEXT :: P1 T1.4 grow golden set toward 30 reports + OCR/LLM stages in runner
 - NEXT :: P2 identity sweep + tenant filter audit (repository layer)
 - NEXT :: P3 AI gateway + queue + Groq removal from PHI paths
