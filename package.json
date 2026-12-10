@@ -33,7 +33,8 @@
     "bench:extraction": "node --experimental-strip-types scripts/benchmark-extraction.mjs",
     "bench:scheduling": "node --experimental-strip-types scripts/benchmark-scheduling.mjs",
     "bench:voice-auth": "node --experimental-strip-types tests/benchmarks/voice-auth.mjs",
-    "bench:trends": "node --experimental-strip-types scripts/benchmark-trends.mjs"
+    "bench:trends": "node --experimental-strip-types scripts/benchmark-trends.mjs",
+    "bench:share": "node --import ./tests/integration/register.mjs --experimental-strip-types tests/benchmarks/share.mjs"
   },
   "dependencies": {
     "@clerk/nextjs": "^6.15.1",
