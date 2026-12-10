@@ -13,7 +13,7 @@ import {
   type ReportQuotaReservation,
 } from "@/lib/report-quota";
 import { summarizeReport } from "@/lib/report-summary";
-import { durationBucket, track } from "@/lib/analytics";
+import { durationBucket, errorClassOf, track } from "@/lib/analytics";
 import { withSpan } from "@/lib/telemetry";
 import { guardSummary } from "@/lib/summary-guard";
 import {
@@ -275,11 +275,7 @@ export async function POST(request: Request) {
     );
   } catch (error) {
     logger.error({ err: error }, "Server-owned report ingest failed");
-    void track(
-      "report_failed",
-      { errorClass: error instanceof Error ? error.name : "Unknown" },
-      { distinctId: userId },
-    );
+    void track("report_failed", { errorClass: errorClassOf(error) }, { distinctId: userId });
     return Response.json({ error: "Report processing failed" }, { status: 500 });
   } finally {
     if (!committed) {

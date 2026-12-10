@@ -117,18 +117,26 @@ type SpanLike = {
   [key: string]: unknown;
 };
 
-/** A span as it may leave the process: allowlisted attributes, no events. */
+/**
+ * A span as it may leave the process: allowlisted attributes, no events, no
+ * status message. A Proxy rather than a spread, because the exporter calls
+ * prototype methods (`spanContext()`) and reads getters (`duration`) that a
+ * plain-object copy would lose.
+ */
 export function sanitizeSpan<T extends SpanLike>(span: T): T {
-  return {
-    ...span,
-    name: sanitizeSpanName(span.name),
-    attributes: safeAttributes(span.attributes ?? {}),
-    // Exception events can carry message text; the trace correlation lives in
-    // the span context, which is random and kept.
-    events: [],
-    links: [],
-    status: span.status ? { code: span.status.code } : undefined,
-  };
+  return new Proxy(span, {
+    get(target, property) {
+      if (property === "name") return sanitizeSpanName(target.name);
+      if (property === "attributes") return safeAttributes(target.attributes ?? {});
+      // Exception events can carry message text; the trace correlation lives in
+      // the span context, which is random and kept.
+      if (property === "events") return [];
+      if (property === "links") return [];
+      if (property === "status") return target.status ? { code: target.status.code } : undefined;
+      const value = Reflect.get(target, property, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
 }
 
 type DataPointLike = { attributes?: Attributes; [key: string]: unknown };

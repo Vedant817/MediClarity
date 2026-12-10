@@ -91,3 +91,11 @@ test("child bindings are redacted before they are bound", async () => {
   assert.ok(!JSON.stringify(entry).includes("user_1"));
   assert.ok(!JSON.stringify(entry).includes("Asha"));
 });
+
+test("the ordinary child() idiom redacts too", async () => {
+  const { withRedactingChildren } = await import("../src/lib/logger.ts");
+  const { lines, log } = capture();
+  withRedactingChildren(log).child({ userId: "user_1", patientName: "Asha Verma" }).info("x");
+  assert.equal(lines[0].userId, "[REDACTED:ID]");
+  assert.equal(lines[0].patientName, "[REDACTED:10]");
+});

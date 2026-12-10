@@ -22,6 +22,28 @@ type PropSpec =
 
 const DURATION_BUCKETS = ["under_10s", "10_30s", "30_60s", "over_60s"] as const;
 const MODALITIES = ["pdf", "image"] as const;
+/**
+ * Error classes are a closed list, not `err.message`: a message can carry a
+ * patient name or lab text that no regex would catch.
+ */
+export const ERROR_CLASSES = [
+  "Error",
+  "TypeError",
+  "RangeError",
+  "TimeoutError",
+  "AbortError",
+  "ValidationError",
+  "MongoServerError",
+  "StripeError",
+  "Unknown",
+] as const;
+export type ErrorClass = (typeof ERROR_CLASSES)[number];
+/** Collapse any thrown value to an allowlisted class. */
+export function errorClassOf(error: unknown): ErrorClass {
+  const name = error instanceof Error ? error.name : "";
+  return (ERROR_CLASSES as readonly string[]).includes(name) ? (name as ErrorClass) : "Unknown";
+}
+const PAYWALL_FEATURES = ["trends", "share", "packet", "api", "voice", "chat"] as const;
 
 /**
  * The complete event vocabulary. A property not listed for its event is not
@@ -37,12 +59,12 @@ export const EVENT_SPECS = {
     durationBucket: { type: "string", enum: DURATION_BUCKETS },
     success: { type: "boolean", required: true },
   },
-  report_failed: { errorClass: { type: "string", maxLength: 64, required: true } },
+  report_failed: { errorClass: { type: "string", enum: ERROR_CLASSES, required: true } },
   results_viewed: { surface: { type: "string", enum: ["dashboard", "share", "packet"] } },
   trend_viewed: { series: { type: "number", min: 0, max: 1_000 } },
   share_created: {},
   packet_downloaded: {},
-  paywall_shown: { feature: { type: "string", maxLength: 48, required: true } },
+  paywall_shown: { feature: { type: "string", enum: PAYWALL_FEATURES, required: true } },
   checkout_started: { plan: { type: "string", enum: ["pro", "lab"] } },
   subscription_started: { plan: { type: "string", enum: ["pro", "lab"] } },
   subscription_canceled: { plan: { type: "string", enum: ["pro", "lab"] } },

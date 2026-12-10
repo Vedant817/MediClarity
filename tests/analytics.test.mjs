@@ -2,7 +2,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { durationBucket, EVENT_SPECS, track, validateEvent } from "../src/lib/analytics.ts";
+import {
+  durationBucket,
+  errorClassOf,
+  EVENT_SPECS,
+  track,
+  validateEvent,
+} from "../src/lib/analytics.ts";
 
 /** A minimal valid payload for one event, from its own spec. */
 function minimal(event) {
@@ -53,7 +59,7 @@ test("types, enums, ranges and required properties are enforced", () => {
 test("a value that looks like PII is rejected even on an allowlisted key", () => {
   const result = validateEvent("report_failed", { errorClass: "failed for asha@example.in" });
   assert.equal(result.ok, false);
-  assert.match(result.errors.join(" "), /PII/);
+  assert.match(result.errors.join(" "), /must be one of/);
 });
 
 test("track sends only validated data, with a hashed person id", async () => {
@@ -126,4 +132,19 @@ test("duration buckets are short and non-identifying", () => {
   assert.equal(durationBucket(10_000), "10_30s");
   assert.equal(durationBucket(30_000), "30_60s");
   assert.equal(durationBucket(90_000), "over_60s");
+});
+
+test("every string property is a closed enum", () => {
+  for (const [event, spec] of Object.entries(EVENT_SPECS)) {
+    for (const [key, rule] of Object.entries(spec)) {
+      if (rule.type === "string") assert.ok(rule.enum, `${event}.${key} must be an enum`);
+    }
+  }
+});
+
+test("errorClassOf never forwards an arbitrary message or name", () => {
+  assert.equal(errorClassOf(new TypeError("Asha Verma")), "TypeError");
+  assert.equal(errorClassOf(new Error("x")), "Error");
+  assert.equal(errorClassOf("a string"), "Unknown");
+  assert.equal(errorClassOf(null), "Unknown");
 });

@@ -197,11 +197,17 @@ type Context = {
   seen: WeakSet<object>;
 };
 
-function redactString(value: string, key: string, context: Context, phi: boolean): string {
+function redactString(
+  value: string,
+  key: string,
+  context: Context,
+  phi: boolean,
+  idForced: boolean,
+): string {
   const lower = key.toLowerCase();
   if (phi) return `[REDACTED:${value.length}]`;
   if (ALLOWED_KEYS.has(lower)) return value;
-  if (isIdKey(key)) {
+  if (idForced) {
     return context.secret ? hashIdentifier(value, context.secret) : "[REDACTED:ID]";
   }
   if (PHI_KEYS.has(lower)) return `[REDACTED:${value.length}]`;
@@ -212,23 +218,49 @@ function isBinary(value: object): boolean {
   return value instanceof Uint8Array || (typeof Buffer !== "undefined" && Buffer.isBuffer(value));
 }
 
+/** A key that is itself an identifier value (map keyed by user id, ObjectId). */
+function looksLikeIdentifier(key: string): boolean {
+  if (
+    /^(?:user|org|patient|report|session|conversation|lab|sub|acct|txn|cus|price|prod|evt|msg|thread|doc|file|share|api|key)_[A-Za-z0-9_-]{2,}$/i.test(
+      key,
+    )
+  ) {
+    return true;
+  }
+  // Opaque tokens carry digits; a long English word does not.
+  return key.length >= 16 && /\d/.test(key) && /^[A-Za-z0-9_-]+$/.test(key);
+}
+
+function redactKey(key: string, context: Context): string {
+  const scrubbed = scrubPii(key, context.names);
+  if (scrubbed !== key) return scrubbed;
+  if (looksLikeIdentifier(key)) {
+    return context.secret ? hashIdentifier(key, context.secret) : "[REDACTED:ID]";
+  }
+  return key;
+}
+
 function redactValue(
   value: unknown,
   key: string,
   context: Context,
   depth: number,
   forced = false,
+  forcedId = false,
 ): unknown {
   const lower = key.toLowerCase();
   // A PHI-class key taints everything under it, including primitives that a
-  // regex cannot recognise (a numeric phone, a numeric Aadhaar).
+  // regex cannot recognise (a numeric phone, a numeric Aadhaar). An id key does
+  // the same for identifier purposes.
   const phi = forced || PHI_KEYS.has(lower);
+  const idForced = forcedId || isIdKey(key);
 
-  if (typeof value === "string") return redactString(value, key, context, phi);
+  if (typeof value === "string") return redactString(value, key, context, phi, idForced);
   if (value === null || value === undefined) return value;
   if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") {
     if (phi) return "[REDACTED]";
-    if (isIdKey(key)) {
+    if (ALLOWED_KEYS.has(lower)) return value;
+    if (idForced) {
       return context.secret ? hashIdentifier(String(value), context.secret) : "[REDACTED:ID]";
     }
     return value;
@@ -236,7 +268,9 @@ function redactValue(
   if (typeof value !== "object") return value;
   if (isBinary(value)) return "[REDACTED:BINARY]";
   if (value instanceof Error) {
-    // Errors have no enumerable fields; keep the useful parts, scrubbed.
+    // An Error under a PHI key is a container of free text; nothing of it is
+    // safe to keep.
+    if (phi) return "[REDACTED]";
     return {
       name: value.name,
       message: scrubPii(value.message, context.names),
@@ -247,21 +281,21 @@ function redactValue(
   context.seen.add(value);
   if (depth >= context.maxDepth) return "[REDACTED:DEPTH]";
   if (value instanceof Date) {
-    return redactString(value.toISOString(), key, context, phi);
+    return redactString(value.toISOString(), key, context, phi, idForced);
   }
   if (Array.isArray(value)) {
-    return value.map((item) => redactValue(item, key, context, depth + 1, phi));
+    return value.map((item) => redactValue(item, key, context, depth + 1, phi, idForced));
   }
   const out: Record<string, unknown> = {};
   for (const [childKey, childValue] of Object.entries(value as Record<string, unknown>)) {
-    // Keys can be data too (a map keyed by email). Scrub them, and keep a
-    // collision suffix so no field silently disappears.
-    const safeKey = scrubPii(childKey, context.names);
+    // Keys can be data too (a map keyed by email or user id). Scrub them, and
+    // keep a collision suffix so no field silently disappears.
+    const safeKey = redactKey(childKey, context);
     let outputKey = safeKey;
     for (let suffix = 2; Object.hasOwn(out, outputKey); suffix += 1) {
       outputKey = `${safeKey}_${suffix}`;
     }
-    out[outputKey] = redactValue(childValue, childKey, context, depth + 1, phi);
+    out[outputKey] = redactValue(childValue, childKey, context, depth + 1, phi, idForced);
   }
   return out;
 }

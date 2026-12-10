@@ -128,3 +128,30 @@ test("non-HTTP span names are scrubbed and bounded", async () => {
   assert.equal(sanitizeSpanName("contact 9876543210"), "contact [REDACTED:PHONE]");
   assert.equal(sanitizeSpanName("x".repeat(500)).length, 128);
 });
+
+test("sanitizeSpan keeps the ReadableSpan prototype contract", async () => {
+  const { sanitizeSpan } = await import("../src/lib/telemetry.ts");
+  class FakeSpan {
+    constructor() {
+      this.name = "GET /api/reports/68f3a1b2c9";
+      this.attributes = { "http.route": "/api/reports/:id", "url.full": "https://x/68f3" };
+      this.events = [{ name: "exception" }];
+      this.links = [];
+      this.status = { code: 2, message: "phi" };
+    }
+    spanContext() {
+      return { traceId: "abc", spanId: "def" };
+    }
+    get duration() {
+      return 42;
+    }
+  }
+  const span = sanitizeSpan(new FakeSpan());
+  // The exporter calls these: a spread copy would have lost them.
+  assert.deepEqual(span.spanContext(), { traceId: "abc", spanId: "def" });
+  assert.equal(span.duration, 42);
+  assert.equal(span.name, "GET");
+  assert.deepEqual(span.attributes, { "http.route": "/api/reports/:id" });
+  assert.deepEqual(span.events, []);
+  assert.equal(span.status.message, undefined);
+});

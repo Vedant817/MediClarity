@@ -178,3 +178,14 @@ test("the fuzz guarantee holds without a names list for regex-detectable PII", (
     assert.ok(!serialized.toLowerCase().includes(leak.toLowerCase()), `leaked ${leak}`);
   }
 });
+
+test("PHI and id taint reach Errors, nested objects and map keys", () => {
+  const out = redact({
+    prompt: new Error("Asha Verma"),
+    userId: { raw: "user_123" },
+    user_123: 1,
+  });
+  assert.equal(out.prompt, "[REDACTED]");
+  assert.equal(out.userId.raw, "[REDACTED:ID]");
+  assert.ok(Object.keys(out).includes("[REDACTED:ID]"), JSON.stringify(Object.keys(out)));
+});

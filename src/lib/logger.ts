@@ -67,7 +67,27 @@ export function createLogger(destination?: pino.DestinationStream): Logger {
   );
 }
 
-export const logger: Logger = createLogger();
+/**
+ * Wrap a logger so the ordinary `.child()` idiom also redacts its bindings.
+ * pino's logMethod hook never sees child bindings, so the wrapper is the only
+ * place that can enforce it for every caller.
+ */
+export function withRedactingChildren(parent: Logger): Logger {
+  return new Proxy(parent, {
+    get(target, property) {
+      if (property === "child") {
+        return (bindings?: Record<string, unknown>, options?: unknown) =>
+          withRedactingChildren(
+            target.child(redact(bindings ?? {}) as Record<string, unknown>, options as never),
+          );
+      }
+      const value = Reflect.get(target, property, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+}
+
+export const logger: Logger = withRedactingChildren(createLogger());
 
 const REQUEST_ID = /^[A-Za-z0-9._:-]{1,128}$/;
 
@@ -89,7 +109,8 @@ export function requestLogger(
   bindings: Record<string, unknown> = {},
 ): { requestId: string; log: Logger } {
   const requestId = requestIdFor(request);
-  return { requestId, log: childLogger(logger, { requestId, ...bindings }) };
+  // `logger` is the redacting-child wrapper, so the bindings are filtered.
+  return { requestId, log: logger.child({ requestId, ...bindings }) };
 }
 
 /**
