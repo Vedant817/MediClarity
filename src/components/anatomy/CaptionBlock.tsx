@@ -54,8 +54,8 @@ export default function CaptionBlock({
               aria-pressed={lang === option}
               className={`rounded-full px-3 py-1 text-xs font-semibold ${
                 lang === option
-                  ? "bg-teal-700 text-white"
-                  : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  ? "bg-brand-teal text-white"
+                  : "border border-brand-line bg-white text-brand-muted hover:bg-brand-paper"
               }`}
             >
               {option === "en" ? "English" : "हिन्दी"}
@@ -68,28 +68,28 @@ export default function CaptionBlock({
           <div className="space-y-2" role="status" aria-busy="true">
             <span className="sr-only">Translating caption…</span>
             <div className="flex items-center gap-2">
-              <Loader2 className="size-4 animate-spin text-teal-700" aria-hidden="true" />
-              <div className="h-3 flex-1 animate-pulse rounded bg-slate-200" aria-hidden="true" />
+              <Loader2 className="size-4 animate-spin text-brand-teal" aria-hidden="true" />
+              <div className="h-3 flex-1 animate-pulse rounded bg-brand-line" aria-hidden="true" />
             </div>
-            <div className="h-3 w-4/5 animate-pulse rounded bg-slate-200" aria-hidden="true" />
-            <div className="h-3 w-3/5 animate-pulse rounded bg-slate-200" aria-hidden="true" />
+            <div className="h-3 w-4/5 animate-pulse rounded bg-brand-line" aria-hidden="true" />
+            <div className="h-3 w-3/5 animate-pulse rounded bg-brand-line" aria-hidden="true" />
           </div>
         ) : translated ? (
-          <p className="text-sm leading-6 text-slate-600" lang="hi">
+          <p className="text-sm leading-6 text-brand-muted" lang="hi">
             {translated}
           </p>
         ) : (
           <>
-            <p className="text-sm leading-6 text-slate-600">{text}</p>
+            <p className="text-sm leading-6 text-brand-muted">{text}</p>
             {failed && (
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-brand-muted">
                 Hindi translation is unavailable right now — showing English.
               </p>
             )}
           </>
         )
       ) : (
-        <p className="text-sm leading-6 text-slate-600">{text}</p>
+        <p className="text-sm leading-6 text-brand-muted">{text}</p>
       )}
     </div>
   );

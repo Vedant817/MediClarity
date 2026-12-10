@@ -45,16 +45,16 @@ export default function LabBrandPage() {
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 p-4 md:p-8">
-      <header className="border-l-4 border-teal-600 pl-5">
-        <p className="font-mono text-xs uppercase tracking-[0.2em] text-teal-700">Lab plan</p>
+      <header className="border-l-4 border-brand-teal pl-5">
+        <p className="font-mono text-xs uppercase tracking-[0.2em] text-brand-teal">Lab plan</p>
         <h1 className="mt-2 text-3xl font-semibold">Shared-report branding</h1>
-        <p className="mt-2 text-slate-600">
+        <p className="mt-2 text-brand-muted">
           Add your organization identity to public report links. Custom domains are not included.
         </p>
       </header>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_0.8fr]">
-        <form onSubmit={save} className="space-y-5 border border-slate-200 bg-white p-6 shadow-sm">
+        <form onSubmit={save} className="space-y-5 border border-brand-line bg-white p-6 shadow-sm">
           <label className="block text-sm font-medium">
             Organization name
             <Input
@@ -68,7 +68,7 @@ export default function LabBrandPage() {
             />
           </label>
           <label className="block text-sm font-medium">
-            Logo URL <span className="font-normal text-slate-500">(optional, HTTPS)</span>
+            Logo URL <span className="font-normal text-brand-muted">(optional, HTTPS)</span>
             <Input
               className="mt-2"
               type="url"
@@ -100,17 +100,21 @@ export default function LabBrandPage() {
             </span>
           </label>
           <div className="flex items-center gap-3">
-            <Button type="submit" className="bg-teal-700 hover:bg-teal-800" disabled={!canEdit}>
+            <Button
+              type="submit"
+              className="bg-brand-teal hover:bg-brand-teal-deep"
+              disabled={!canEdit}
+            >
               Save branding
             </Button>
-            <span className="text-sm text-slate-500" aria-live="polite">
+            <span className="text-sm text-brand-muted" aria-live="polite">
               {status}
             </span>
           </div>
         </form>
 
-        <section className="border border-slate-200 bg-slate-50 p-6" aria-label="Brand preview">
-          <p className="font-mono text-xs uppercase tracking-wider text-slate-500">
+        <section className="border border-brand-line bg-brand-paper p-6" aria-label="Brand preview">
+          <p className="font-mono text-xs uppercase tracking-wider text-brand-muted">
             Public share preview
           </p>
           <div
@@ -133,7 +137,7 @@ export default function LabBrandPage() {
               {brand.organizationName || "Your laboratory"}
             </p>
             <h2 className="mt-1 text-xl font-semibold">Lab report overview</h2>
-            <p className="mt-3 text-xs text-slate-500">
+            <p className="mt-3 text-xs text-brand-muted">
               Structured and shared securely through MediClarity.
             </p>
           </div>

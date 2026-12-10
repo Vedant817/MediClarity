@@ -25,7 +25,7 @@ import {
 const OrganCompare = dynamic(() => import("@/components/anatomy/OrganCompare"), {
   ssr: false,
   loading: () => (
-    <div className="rounded-2xl border border-slate-200 bg-white p-6">
+    <div className="rounded-2xl border border-brand-line bg-white p-6">
       <Skeleton className="h-5 w-48" />
       <Skeleton className="mt-4 h-72 w-full" />
     </div>
@@ -127,7 +127,7 @@ export default function ReportVisualize({
         {state.upgradeUrl ? (
           <a
             href={state.upgradeUrl}
-            className="mt-4 inline-block rounded-md bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
+            className="mt-4 inline-block rounded-md bg-brand-teal px-4 py-2 text-sm font-semibold text-white hover:bg-brand-teal-deep"
           >
             View plans
           </a>
@@ -135,7 +135,7 @@ export default function ReportVisualize({
           <button
             type="button"
             onClick={() => setAttempt((n) => n + 1)}
-            className="mt-4 rounded-md bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
+            className="mt-4 rounded-md bg-brand-teal px-4 py-2 text-sm font-semibold text-white hover:bg-brand-teal-deep"
           >
             Retry
           </button>
@@ -146,13 +146,15 @@ export default function ReportVisualize({
 
   if (state.visualizations.length === 0) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div className="rounded-2xl border border-brand-line bg-white p-6 shadow-sm">
         <h3 className="font-semibold">No specific organ detected</h3>
-        <p className="mt-2 text-sm leading-6 text-slate-600">
+        <p className="mt-2 text-sm leading-6 text-brand-muted">
           This report reads like general lab work with no single area standing out, so there is
           nothing specific to illustrate. Your summary, labs, and trends above still apply.
         </p>
-        <p className="mt-3 text-xs font-semibold text-slate-700">{VISUALIZATION_COPY.disclaimer}</p>
+        <p className="mt-3 text-xs font-semibold text-brand-ink-soft">
+          {VISUALIZATION_COPY.disclaimer}
+        </p>
       </div>
     );
   }
@@ -182,8 +184,8 @@ export default function ReportVisualize({
             aria-pressed={detail === option}
             className={`rounded-full px-3 py-1 font-mono text-[11px] font-semibold capitalize ${
               detail === option
-                ? "bg-teal-700 text-white"
-                : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                ? "bg-brand-teal text-white"
+                : "border border-brand-line bg-white text-brand-muted hover:bg-brand-paper"
             }`}
           >
             {option === "simple" ? "Simple view" : "Detailed view"}
@@ -191,13 +193,13 @@ export default function ReportVisualize({
         ))}
       </div>
       {detail === "detailed" && (
-        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="text-sm leading-7 text-slate-700">
+        <div className="space-y-4 rounded-2xl border border-brand-line bg-white p-5 shadow-sm">
+          <div className="text-sm leading-7 text-brand-ink-soft">
             <Markdown>{summary}</Markdown>
           </div>
           {abnormalLabs.length > 0 ? (
             <div>
-              <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-brand-muted">
                 Abnormal results ({abnormalLabs.length})
               </p>
               <ul className="mt-2 space-y-1 text-sm">
@@ -207,7 +209,7 @@ export default function ReportVisualize({
                     className="flex items-center justify-between gap-2"
                   >
                     <span className="font-medium">{lab.canonicalName || lab.test}</span>
-                    <span className="font-mono text-xs text-slate-600">
+                    <span className="font-mono text-xs text-brand-muted">
                       <LabValue
                         value={lab.value}
                         unit={lab.unit}
@@ -225,7 +227,7 @@ export default function ReportVisualize({
               </ul>
             </div>
           ) : (
-            <p className="text-sm text-slate-500">No abnormal results in this report.</p>
+            <p className="text-sm text-brand-muted">No abnormal results in this report.</p>
           )}
         </div>
       )}
@@ -256,8 +258,8 @@ export default function ReportVisualize({
           allowTranslate
         />
       )}
-      <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
-        <label className="flex flex-col gap-2 text-sm text-slate-600 sm:flex-row sm:items-center">
+      <div className="rounded-xl border border-brand-line bg-white px-4 py-3">
+        <label className="flex flex-col gap-2 text-sm text-brand-muted sm:flex-row sm:items-center">
           <span className="font-semibold">Not the right area?</span>
           <Select
             value={manualOrgan || undefined}
@@ -275,11 +277,11 @@ export default function ReportVisualize({
             </SelectContent>
           </Select>
         </label>
-        <p className="mt-2 text-xs text-slate-500">
+        <p className="mt-2 text-xs text-brand-muted">
           Exploring an organ yourself is for learning only — it says nothing about your report.
         </p>
       </div>
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-brand-muted">
         Areas:{" "}
         {state.visualizations.map((s) => ORGAN_DISPLAY_NAMES[s.organId]).join(" · ") ||
           "none detected"}

@@ -431,29 +431,29 @@ export default function PatientVoiceAgent() {
       className="mx-auto h-full w-full max-w-[1500px] p-2 sm:p-3 lg:p-4"
       aria-labelledby="voice-agent-title"
     >
-      <div className="grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)_auto_auto] overflow-hidden rounded-xl border border-slate-300 bg-white">
-        <header className="border-b border-slate-200 bg-white px-4 py-3 sm:px-5">
+      <div className="grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)_auto_auto] overflow-hidden rounded-xl border border-brand-line bg-white">
+        <header className="border-b border-brand-line bg-white px-4 py-3 sm:px-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-teal-700">
+              <div className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-brand-teal">
                 Secure patient voice
               </div>
               <h1
                 id="voice-agent-title"
-                className="truncate text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl"
+                className="truncate text-xl font-semibold tracking-tight text-brand-pine sm:text-2xl"
               >
                 Talk through your health record
               </h1>
-              <p className="mt-1 hidden text-xs text-slate-500 lg:block">
+              <p className="mt-1 hidden text-xs text-brand-muted lg:block">
                 Ask about saved reports, lab trends, medications, or upcoming visits.
               </p>
             </div>
             <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:flex-initial">
-              <label className="flex min-w-0 items-center gap-2 text-xs font-medium text-slate-700">
-                <Languages className="hidden h-4 w-4 text-teal-700 sm:block" aria-hidden="true" />
+              <label className="flex min-w-0 items-center gap-2 text-xs font-medium text-brand-ink-soft">
+                <Languages className="hidden h-4 w-4 text-brand-teal sm:block" aria-hidden="true" />
                 <span className="sr-only">Spoken language</span>
                 <span
-                  className={`h-2 w-2 shrink-0 rounded-full ${deviceVoiceAvailable === null ? "bg-slate-300" : deviceVoiceAvailable ? "bg-emerald-500" : "bg-rose-500"}`}
+                  className={`h-2 w-2 shrink-0 rounded-full ${deviceVoiceAvailable === null ? "bg-brand-line" : deviceVoiceAvailable ? "bg-emerald-500" : "bg-rose-500"}`}
                   title={
                     deviceVoiceAvailable === null
                       ? "Checking installed device voices…"
@@ -475,7 +475,7 @@ export default function PatientVoiceAgent() {
                   <SelectTrigger
                     aria-label="Spoken language"
                     size="sm"
-                    className="w-[9.5rem] border-slate-300 bg-white sm:w-[13rem]"
+                    className="w-[9.5rem] border-brand-line bg-white sm:w-[13rem]"
                   >
                     <SelectValue />
                   </SelectTrigger>
@@ -489,8 +489,8 @@ export default function PatientVoiceAgent() {
                   </SelectContent>
                 </Select>
               </label>
-              <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
-                <Wind className="hidden h-4 w-4 text-slate-500 sm:block" aria-hidden="true" />
+              <label className="flex items-center gap-2 text-xs font-medium text-brand-ink-soft">
+                <Wind className="hidden h-4 w-4 text-brand-muted sm:block" aria-hidden="true" />
                 <span className="sr-only">Room noise</span>
                 <Select
                   value={noiseMode}
@@ -500,7 +500,7 @@ export default function PatientVoiceAgent() {
                   <SelectTrigger
                     aria-label="Room noise"
                     size="sm"
-                    className="w-[6.5rem] border-slate-300 bg-white sm:w-[8.5rem]"
+                    className="w-[6.5rem] border-brand-line bg-white sm:w-[8.5rem]"
                   >
                     <SelectValue />
                   </SelectTrigger>
@@ -510,9 +510,9 @@ export default function PatientVoiceAgent() {
                   </SelectContent>
                 </Select>
               </label>
-              <div className="hidden items-center gap-2 border-l border-slate-200 pl-3 font-mono text-[10px] uppercase tracking-wide text-slate-500 xl:flex">
+              <div className="hidden items-center gap-2 border-l border-brand-line pl-3 font-mono text-[10px] uppercase tracking-wide text-brand-muted xl:flex">
                 <span
-                  className={`h-2 w-2 rounded-full ${connected ? "bg-emerald-500" : "bg-slate-300"}`}
+                  className={`h-2 w-2 rounded-full ${connected ? "bg-emerald-500" : "bg-brand-line"}`}
                   aria-hidden="true"
                 />
                 {connected ? "Connected" : "Not connected"}
@@ -522,11 +522,11 @@ export default function PatientVoiceAgent() {
         </header>
 
         <div className="grid min-h-0 grid-rows-[minmax(190px,0.8fr)_minmax(170px,1.2fr)] md:grid-cols-[minmax(280px,0.82fr)_minmax(360px,1.18fr)] md:grid-rows-1">
-          <div className="flex min-h-0 flex-col items-center justify-center overflow-hidden border-b border-slate-200 bg-slate-50 px-4 py-3 md:border-b-0 md:border-r sm:px-6">
+          <div className="flex min-h-0 flex-col items-center justify-center overflow-hidden border-b border-brand-line bg-brand-paper px-4 py-3 md:border-b-0 md:border-r sm:px-6">
             <div className="flex flex-col items-center text-center">
               <div
                 className={`relative grid h-28 w-28 place-items-center rounded-full border sm:h-32 sm:w-32 lg:h-40 lg:w-40 ${
-                  active ? "border-teal-500 bg-white" : "border-slate-300 bg-white"
+                  active ? "border-brand-teal bg-white" : "border-brand-line bg-white"
                 }`}
                 aria-label={`${currentState.label}. Microphone level ${Math.round(audioLevel * 100)} percent.`}
               >
@@ -538,7 +538,7 @@ export default function PatientVoiceAgent() {
                     return (
                       <span
                         key={index}
-                        className={`w-0.5 rounded-full bg-teal-200 transition-[height] duration-100 motion-reduce:transition-none sm:w-1 ${
+                        className={`w-0.5 rounded-full bg-brand-mint transition-[height] duration-100 motion-reduce:transition-none sm:w-1 ${
                           effectiveStatus === "thinking" ? "motion-safe:animate-pulse" : ""
                         }`}
                         style={{ height: `${liveHeight}px`, transitionDelay: `${index * 16}ms` }}
@@ -547,18 +547,18 @@ export default function PatientVoiceAgent() {
                     );
                   })}
                 </div>
-                <span className="absolute -bottom-3 border border-slate-300 bg-white px-2.5 py-1 font-mono text-[9px] font-semibold uppercase tracking-widest text-teal-800">
+                <span className="absolute -bottom-3 border border-brand-line bg-white px-2.5 py-1 font-mono text-[9px] font-semibold uppercase tracking-widest text-brand-teal-deep">
                   {effectiveStatus}
                 </span>
               </div>
 
               <h2
-                className="mt-5 text-base font-semibold text-slate-950 sm:text-lg"
+                className="mt-5 text-base font-semibold text-brand-pine sm:text-lg"
                 aria-live="polite"
               >
                 {currentState.label}
               </h2>
-              <p className="mt-0.5 hidden max-w-sm text-xs leading-5 text-slate-500 sm:block">
+              <p className="mt-0.5 hidden max-w-sm text-xs leading-5 text-brand-muted sm:block">
                 {currentState.detail}
               </p>
 
@@ -578,7 +578,7 @@ export default function PatientVoiceAgent() {
                   <>
                     <Button
                       variant="outline"
-                      className="h-10 rounded-md border-slate-300 px-4"
+                      className="h-10 rounded-md border-brand-line px-4"
                       onClick={toggleMute}
                       aria-pressed={isMuted}
                     >
@@ -612,15 +612,15 @@ export default function PatientVoiceAgent() {
           </div>
 
           <div className="flex min-h-0 flex-col bg-white">
-            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5 sm:px-5">
+            <div className="flex items-center justify-between border-b border-brand-line px-4 py-2.5 sm:px-5">
               <div>
-                <h2 className="text-sm font-semibold text-slate-900">Conversation</h2>
-                <p className="hidden text-[11px] text-slate-500 sm:block">
+                <h2 className="text-sm font-semibold text-brand-pine">Conversation</h2>
+                <p className="hidden text-[11px] text-brand-muted sm:block">
                   Voice and typed questions appear here.
                 </p>
               </div>
               <Volume2
-                className={`h-4 w-4 ${effectiveStatus === "speaking" ? "text-teal-700" : "text-slate-300"}`}
+                className={`h-4 w-4 ${effectiveStatus === "speaking" ? "text-brand-teal" : "text-brand-line"}`}
                 aria-hidden="true"
               />
             </div>
@@ -634,9 +634,9 @@ export default function PatientVoiceAgent() {
               {transcript.length === 0 && !interimTranscript ? (
                 <div className="grid h-full min-h-28 place-items-center text-center">
                   <div className="max-w-xs">
-                    <Bot className="mx-auto h-6 w-6 text-slate-400" aria-hidden="true" />
-                    <p className="mt-2 text-sm font-medium text-slate-700">No messages yet</p>
-                    <p className="mt-1 text-xs leading-5 text-slate-500">
+                    <Bot className="mx-auto h-6 w-6 text-brand-muted" aria-hidden="true" />
+                    <p className="mt-2 text-sm font-medium text-brand-ink-soft">No messages yet</p>
+                    <p className="mt-1 text-xs leading-5 text-brand-muted">
                       Try “Explain my latest lab results simply.”
                     </p>
                   </div>
@@ -655,11 +655,11 @@ export default function PatientVoiceAgent() {
                           className={`max-w-[88%] rounded-lg px-3 py-2 text-sm leading-5 ${
                             fromPatient
                               ? "rounded-br-sm bg-[#245b56] text-white"
-                              : "rounded-bl-sm border border-slate-200 bg-slate-50 text-slate-700"
+                              : "rounded-bl-sm border border-brand-line bg-brand-paper text-brand-ink-soft"
                           }`}
                         >
                           <p
-                            className={`mb-1 font-mono text-[9px] font-semibold uppercase tracking-widest ${fromPatient ? "text-teal-100" : "text-teal-700"}`}
+                            className={`mb-1 font-mono text-[9px] font-semibold uppercase tracking-widest ${fromPatient ? "text-brand-mint" : "text-brand-teal"}`}
                           >
                             {fromPatient ? "You" : "MediClarity AI"}
                           </p>
@@ -670,8 +670,8 @@ export default function PatientVoiceAgent() {
                   })}
                   {interimTranscript && (
                     <div className="flex justify-end" aria-live="off">
-                      <div className="max-w-[88%] rounded-lg rounded-br-sm border border-dashed border-teal-400 bg-teal-50 px-3 py-2 text-sm italic text-teal-900">
-                        <p className="mb-1 font-mono text-[9px] font-semibold uppercase tracking-widest text-teal-700">
+                      <div className="max-w-[88%] rounded-lg rounded-br-sm border border-dashed border-brand-teal bg-brand-mint px-3 py-2 text-sm italic text-brand-pine">
+                        <p className="mb-1 font-mono text-[9px] font-semibold uppercase tracking-widest text-brand-teal">
                           Hearing now
                         </p>
                         {interimTranscript}
@@ -683,7 +683,7 @@ export default function PatientVoiceAgent() {
               )}
             </ScrollArea>
 
-            <form onSubmit={submitText} className="border-t border-slate-200 bg-slate-50 p-3">
+            <form onSubmit={submitText} className="border-t border-brand-line bg-brand-paper p-3">
               <label htmlFor="voice-text-fallback" className="sr-only">
                 Type a question for the voice assistant
               </label>
@@ -697,7 +697,7 @@ export default function PatientVoiceAgent() {
                   }
                   disabled={!connected}
                   maxLength={1_000}
-                  className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-100"
+                  className="min-w-0 flex-1 rounded-md border border-brand-line bg-white px-3 py-2 text-sm outline-none transition focus:border-brand-teal focus:ring-2 focus:ring-brand-mint disabled:bg-muted"
                 />
                 <Button
                   type="submit"
@@ -740,15 +740,15 @@ export default function PatientVoiceAgent() {
           </div>
         )}
 
-        <footer className="grid grid-cols-2 border-t border-slate-200 bg-slate-50 text-[10px] leading-4 text-slate-600 sm:text-[11px]">
-          <div className="flex gap-2 border-r border-slate-200 px-3 py-2 sm:px-4">
+        <footer className="grid grid-cols-2 border-t border-brand-line bg-brand-paper text-[10px] leading-4 text-brand-muted sm:text-[11px]">
+          <div className="flex gap-2 border-r border-brand-line px-3 py-2 sm:px-4">
             <HeartPulse
-              className="mt-0.5 hidden h-3.5 w-3.5 shrink-0 text-teal-700 sm:block"
+              className="mt-0.5 hidden h-3.5 w-3.5 shrink-0 text-brand-teal sm:block"
               aria-hidden="true"
             />
             <p>
-              <strong className="text-slate-800">Information only.</strong> This AI does not replace
-              a doctor or diagnosis.
+              <strong className="text-brand-pine">Information only.</strong> This AI does not
+              replace a doctor or diagnosis.
             </p>
           </div>
           <div className="flex gap-2 px-3 py-2 sm:px-4">
@@ -757,7 +757,7 @@ export default function PatientVoiceAgent() {
               aria-hidden="true"
             />
             <p>
-              <strong className="text-slate-800">Not for emergencies.</strong> Call local emergency
+              <strong className="text-brand-pine">Not for emergencies.</strong> Call local emergency
               services for immediate danger.
             </p>
           </div>

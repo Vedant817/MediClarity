@@ -93,26 +93,26 @@ export default function MedicationsPage() {
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 p-4 md:p-8">
-      <header className="border-l-4 border-teal-600 pl-5">
-        <p className="font-mono text-xs uppercase tracking-[0.2em] text-teal-700">
+      <header className="border-l-4 border-brand-teal pl-5">
+        <p className="font-mono text-xs uppercase tracking-[0.2em] text-brand-teal">
           Medication record
         </p>
         <h1 className="mt-2 text-3xl font-semibold">Medicines found in reports</h1>
-        <p className="mt-2 text-slate-600">
+        <p className="mt-2 text-brand-muted">
           Confirm OCR-derived entries against the prescription or packaging.
         </p>
       </header>
       {paywalled && (
-        <section className="flex flex-col gap-3 border border-teal-700/30 bg-teal-50 p-5 sm:flex-row sm:items-center">
-          <Crown className="h-6 w-6 shrink-0 text-teal-700" />
+        <section className="flex flex-col gap-3 border border-brand-teal/30 bg-brand-mint p-5 sm:flex-row sm:items-center">
+          <Crown className="h-6 w-6 shrink-0 text-brand-teal" />
           <div className="flex-1">
-            <h2 className="font-semibold text-teal-950">Medication tools need Pro</h2>
-            <p className="mt-1 text-sm text-teal-900">
+            <h2 className="font-semibold text-brand-pine">Medication tools need Pro</h2>
+            <p className="mt-1 text-sm text-brand-pine">
               Your plan does not include the medication record or interaction review. Upgrade to
               track medicines and check them against your reports.
             </p>
           </div>
-          <Button asChild className="bg-teal-700 hover:bg-teal-800">
+          <Button asChild className="bg-brand-teal hover:bg-brand-teal-deep">
             <Link href="/pricing">Compare plans</Link>
           </Button>
         </section>
@@ -120,7 +120,7 @@ export default function MedicationsPage() {
       {!paywalled && (
         <form
           onSubmit={addMedication}
-          className="grid gap-3 border border-slate-200 bg-white p-5 shadow-sm md:grid-cols-[1fr_160px_1fr_auto]"
+          className="grid gap-3 border border-brand-line bg-white p-5 shadow-sm md:grid-cols-[1fr_160px_1fr_auto]"
         >
           <Input
             aria-label="Medicine name"
@@ -141,11 +141,11 @@ export default function MedicationsPage() {
             value={form.frequency}
             onChange={(event) => setForm({ ...form, frequency: event.target.value })}
           />
-          <Button className="bg-teal-700 hover:bg-teal-800">Add medicine</Button>
+          <Button className="bg-brand-teal hover:bg-brand-teal-deep">Add medicine</Button>
         </form>
       )}
       {loadingSignals && !paywalled && (
-        <p className="text-xs text-slate-500" aria-live="polite">
+        <p className="text-xs text-brand-muted" aria-live="polite">
           Checking medicine combinations against FDA labels…
         </p>
       )}
@@ -163,7 +163,7 @@ export default function MedicationsPage() {
       )}
       {!paywalled && (
         <section
-          className="divide-y border border-slate-200 bg-white shadow-sm"
+          className="divide-y border border-brand-line bg-white shadow-sm"
           aria-busy={loadingMeds}
         >
           {loadingMeds ? (
@@ -183,26 +183,26 @@ export default function MedicationsPage() {
             <>
               {medications.map((medication) => (
                 <article key={medication._id} className="flex items-center gap-4 p-5">
-                  <Pill className="h-5 w-5 text-teal-700" />
+                  <Pill className="h-5 w-5 text-brand-teal" />
                   <div className="flex-1">
                     <h2 className="font-semibold">{medication.name}</h2>
-                    <p className="text-sm text-slate-600">
+                    <p className="text-sm text-brand-muted">
                       {[medication.dose, medication.frequency].filter(Boolean).join(" · ") ||
                         "Dose not recorded"}{" "}
                       · {medication.source}
                     </p>
                     {medication.report ? (
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="mt-1 text-xs text-brand-muted">
                         From report ·{" "}
                         <Link
                           href="/dashboard/reports"
-                          className="font-medium text-teal-700 hover:underline"
+                          className="font-medium text-brand-teal hover:underline"
                         >
                           {reportLabel(medication.report)}
                         </Link>
                       </p>
                     ) : medication.source === "ocr" ? (
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="mt-1 text-xs text-brand-muted">
                         From report · original report no longer available
                       </p>
                     ) : null}
@@ -213,7 +213,7 @@ export default function MedicationsPage() {
                 </article>
               ))}
               {medications.length === 0 && (
-                <p className="p-8 text-center text-slate-500">
+                <p className="p-8 text-center text-brand-muted">
                   No medicines recorded. Add one or upload a report that lists medicines.
                 </p>
               )}
@@ -221,7 +221,7 @@ export default function MedicationsPage() {
           )}
         </section>
       )}
-      <AiDisclaimer variant="meds" className="text-xs text-slate-500" />
+      <AiDisclaimer variant="meds" className="text-xs text-brand-muted" />
     </main>
   );
 }

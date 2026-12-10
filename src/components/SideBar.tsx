@@ -62,7 +62,7 @@ const SidebarNavLinkContent = ({
     <span
       aria-disabled={pending || undefined}
       className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-opacity ${
-        active ? "bg-teal-50 text-teal-600" : "text-gray-600 hover:bg-gray-100"
+        active ? "bg-brand-mint text-brand-teal" : "text-brand-muted hover:bg-muted"
       }${pending ? " opacity-60" : ""}`}
     >
       {pending ? (
@@ -90,7 +90,7 @@ const SidebarNavLink = ({
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className="block rounded-md focus-visible:outline-2 focus-visible:outline-teal-600"
+      className="block rounded-md focus-visible:outline-2 focus-visible:outline-brand-teal"
     >
       <SidebarNavLinkContent active={active} icon={icon} label={label} />
     </Link>
@@ -109,7 +109,7 @@ const MobileNavLinkContent = ({
   const { pending } = useLinkStatus();
   return (
     <span
-      className={`flex min-w-0 flex-col items-center gap-1 px-1 py-2 text-[10px] transition-opacity ${active ? "text-teal-700" : "text-slate-500"}${pending ? " opacity-60" : ""}`}
+      className={`flex min-w-0 flex-col items-center gap-1 px-1 py-2 text-[10px] transition-opacity ${active ? "text-brand-teal" : "text-brand-muted"}${pending ? " opacity-60" : ""}`}
     >
       {pending ? (
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -139,7 +139,7 @@ const MobileNavLink = ({
       href={href}
       aria-label={label}
       aria-current={active ? "page" : undefined}
-      className="block min-w-0 focus-visible:outline-2 focus-visible:outline-teal-600"
+      className="block min-w-0 focus-visible:outline-2 focus-visible:outline-brand-teal"
     >
       <MobileNavLinkContent active={active} icon={icon} label={label} />
     </Link>
@@ -163,14 +163,14 @@ const SideBar = ({ labs = false }: { labs?: boolean }) => {
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r bg-white md:flex">
         <div className="flex h-16 shrink-0 items-center border-b px-4">
           <Link href="/" className="flex items-center gap-2">
-            <Brain className="h-6 w-6 text-teal-600" aria-hidden="true" />
+            <Brain className="h-6 w-6 text-brand-teal" aria-hidden="true" />
             <span className="text-xl font-bold">MediClarity</span>
           </Link>
         </div>
         <nav className="flex-1 space-y-5 overflow-y-auto p-4">
           {groups.map((group) => (
             <div key={group.label}>
-              <p className="mb-2 px-3 font-mono text-[10px] uppercase tracking-wider text-slate-500">
+              <p className="mb-2 px-3 font-mono text-[10px] uppercase tracking-wider text-brand-muted">
                 {group.label}
               </p>
               <div className="space-y-1">

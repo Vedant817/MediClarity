@@ -9,7 +9,7 @@ import type { VisualizationSuggestion } from "@/lib/anatomy/types";
 const OrganCompare = dynamic(() => import("@/components/anatomy/OrganCompare"), {
   ssr: false,
   loading: () => (
-    <div className="rounded-2xl border border-slate-200 bg-white p-6">
+    <div className="rounded-2xl border border-brand-line bg-white p-6">
       <Skeleton className="h-5 w-48" />
       <Skeleton className="mt-4 h-72 w-full" />
     </div>
@@ -29,8 +29,8 @@ export default function ShareVisualize({
 }) {
   if (visualizations.length === 0) return null;
   return (
-    <section className="overflow-hidden border border-slate-200 bg-white shadow-sm">
-      <div className="border-b border-slate-200 px-5 py-3 font-mono text-xs uppercase tracking-wider text-slate-500">
+    <section className="overflow-hidden border border-brand-line bg-white shadow-sm">
+      <div className="border-b border-brand-line px-5 py-3 font-mono text-xs uppercase tracking-wider text-brand-muted">
         3D explanation
       </div>
       <div className="space-y-8 p-5">
@@ -42,7 +42,7 @@ export default function ShareVisualize({
             caption={caption}
           />
         ))}
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-brand-muted">
           Areas: {visualizations.map((s) => ORGAN_DISPLAY_NAMES[s.organId]).join(" · ")}. Tap and
           drag to rotate; scroll to zoom.
         </p>

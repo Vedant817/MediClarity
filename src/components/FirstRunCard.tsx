@@ -39,10 +39,10 @@ export default function FirstRunCard() {
   const selected = goalById(goal);
 
   return (
-    <Card className="border-teal-700/30">
+    <Card className="border-brand-teal/30">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Compass className="h-5 w-5 text-teal-700" />
+          <Compass className="h-5 w-5 text-brand-teal" />
           Start here
         </CardTitle>
         <CardDescription>
@@ -60,12 +60,12 @@ export default function FirstRunCard() {
               onClick={() => void choose(item.id)}
               className={`rounded-lg border p-3 text-left text-sm ${
                 goal === item.id
-                  ? "border-teal-700 bg-teal-50"
-                  : "border-slate-200 bg-white hover:bg-slate-50"
+                  ? "border-brand-teal bg-brand-mint"
+                  : "border-brand-line bg-white hover:bg-brand-paper"
               }`}
             >
-              <span className="block font-medium text-slate-900">{item.label}</span>
-              <span className="mt-1 block text-xs text-slate-500">{item.description}</span>
+              <span className="block font-medium text-brand-pine">{item.label}</span>
+              <span className="mt-1 block text-xs text-brand-muted">{item.description}</span>
             </button>
           ))}
         </div>
@@ -75,11 +75,11 @@ export default function FirstRunCard() {
           </p>
         )}
         {selected && (
-          <div className="rounded-lg border bg-slate-50 p-4">
-            <p className="font-medium text-slate-900">{selected.nextTitle}</p>
-            <p className="mt-1 text-sm text-slate-600">{selected.nextBody}</p>
+          <div className="rounded-lg border bg-brand-paper p-4">
+            <p className="font-medium text-brand-pine">{selected.nextTitle}</p>
+            <p className="mt-1 text-sm text-brand-muted">{selected.nextBody}</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button asChild className="bg-teal-700 hover:bg-teal-800">
+              <Button asChild className="bg-brand-teal hover:bg-brand-teal-deep">
                 <Link href="/dashboard/upload">{selected.action}</Link>
               </Button>
               <Button asChild variant="outline">

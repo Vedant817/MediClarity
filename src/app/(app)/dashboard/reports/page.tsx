@@ -25,7 +25,7 @@ import AiDisclaimer from "@/components/AiDisclaimer";
 // they load on demand instead of in the route's initial chunk.
 const ReportVisualize = dynamic(() => import("@/components/anatomy/ReportVisualize"), {
   ssr: false,
-  loading: () => <div className="h-64 animate-pulse rounded-lg bg-gray-100" aria-busy="true" />,
+  loading: () => <div className="h-64 animate-pulse rounded-lg bg-muted" aria-busy="true" />,
 });
 
 type Lab = {
@@ -280,7 +280,7 @@ export default function ReportsPage() {
                 href={selectedReport.fileUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-teal-600 hover:underline font-bold text-lg"
+                className="text-brand-teal hover:underline font-bold text-lg"
               >
                 View Full Report Here
               </a>
@@ -302,7 +302,7 @@ export default function ReportsPage() {
                   </TabsTrigger>
                 </TabsList>
                 <TabsContent value="summary" className="min-h-0 flex-1 overflow-y-auto pr-1">
-                  <div className="text-sm leading-7 text-gray-800">
+                  <div className="text-sm leading-7 text-brand-pine">
                     <Markdown>{selectedReport.summary}</Markdown>
                   </div>
                   {selectedReport.education && selectedReport.education.length > 0 && (
@@ -310,7 +310,7 @@ export default function ReportsPage() {
                       {selectedReport.education.map((card) => (
                         <div key={card._id} className="border p-3">
                           <p className="font-semibold">{card.title}</p>
-                          <p className="mt-1 text-xs text-gray-600">{card.summary}</p>
+                          <p className="mt-1 text-xs text-brand-muted">{card.summary}</p>
                         </div>
                       ))}
                     </div>
@@ -318,13 +318,13 @@ export default function ReportsPage() {
                 </TabsContent>
                 <TabsContent value="labs" className="min-h-0 flex-1 overflow-y-auto pr-1">
                   {!selectedReport.labs || selectedReport.labs.length === 0 ? (
-                    <p className="border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
+                    <p className="border border-brand-line bg-white p-6 text-center text-sm text-brand-muted">
                       No structured lab rows were extracted from this report.
                     </p>
                   ) : (
-                    <div className="overflow-auto border border-slate-200">
+                    <div className="overflow-auto border border-brand-line">
                       <table className="w-full text-left text-sm">
-                        <thead className="bg-slate-100 text-xs uppercase text-slate-600">
+                        <thead className="bg-muted text-xs uppercase text-brand-muted">
                           <tr>
                             <th className="px-4 py-2">Test</th>
                             <th className="px-4 py-2">Result</th>
@@ -334,7 +334,7 @@ export default function ReportsPage() {
                         </thead>
                         <tbody>
                           {selectedReport.labs.map((lab) => (
-                            <tr key={lab._id} className="border-t border-slate-100">
+                            <tr key={lab._id} className="border-t border-muted">
                               <td className="px-4 py-2 font-medium">
                                 {lab.canonicalName || lab.test}
                               </td>
@@ -347,7 +347,7 @@ export default function ReportsPage() {
                                   canonicalValue={lab.canonicalValue}
                                 />
                               </td>
-                              <td className="px-4 py-2 font-mono text-slate-600">
+                              <td className="px-4 py-2 font-mono text-brand-muted">
                                 {formatReferenceRange(
                                   lab.original
                                     ? {
@@ -359,11 +359,11 @@ export default function ReportsPage() {
                                 )}
                               </td>
                               <td
-                                className={`px-4 py-2 font-semibold ${lab.flag === "normal" ? "text-teal-700" : lab.flag === "unknown" ? "text-slate-500" : "text-rose-700"}`}
+                                className={`px-4 py-2 font-semibold ${lab.flag === "normal" ? "text-brand-teal" : lab.flag === "unknown" ? "text-brand-muted" : "text-rose-700"}`}
                               >
                                 {lab.flag}
                                 {lab.flagDiscrepancy ? (
-                                  <div className="text-[10px] font-normal text-slate-500">
+                                  <div className="text-[10px] font-normal text-brand-muted">
                                     lab printed: {lab.flagAsPrinted}
                                   </div>
                                 ) : null}
@@ -379,11 +379,11 @@ export default function ReportsPage() {
                     const available = derived.filter((item) => item.status === "ok");
                     if (available.length === 0) return null;
                     return (
-                      <div className="mt-4 border border-slate-200 bg-white p-4">
-                        <p className="text-sm font-semibold text-slate-900">
+                      <div className="mt-4 border border-brand-line bg-white p-4">
+                        <p className="text-sm font-semibold text-brand-pine">
                           Calculated from this report
                         </p>
-                        <p className="mt-1 text-xs text-slate-500">
+                        <p className="mt-1 text-xs text-brand-muted">
                           Arithmetic on the results above, not measured values and not a diagnosis.
                           Your lab may print some of these directly.
                         </p>
@@ -396,7 +396,7 @@ export default function ReportsPage() {
                                   {item.value} {item.unit}
                                 </span>
                               </div>
-                              <div className="text-xs text-slate-500">
+                              <div className="text-xs text-brand-muted">
                                 {item.formula} · from{" "}
                                 {item.inputs
                                   .map((input) => `${input.name} ${input.value} ${input.unit}`)
@@ -427,7 +427,7 @@ export default function ReportsPage() {
                 </TabsContent>
               </Tabs>
               <AiDisclaimer variant="reports" className="font-semibold text-red-600" />
-              <div className="-mx-6 -mb-6 space-y-2 border-t border-slate-200 bg-white px-6 py-3 shadow-[0_-6px_16px_rgba(16,44,42,0.10)]">
+              <div className="-mx-6 -mb-6 space-y-2 border-t border-brand-line bg-white px-6 py-3 shadow-[0_-6px_16px_rgba(16,44,42,0.10)]">
                 <div className="grid gap-2 md:grid-cols-[1fr_auto_auto_auto]">
                   <Input
                     aria-label="Doctor or family email for sharing"
@@ -450,7 +450,7 @@ export default function ReportsPage() {
                   </Button>
                 </div>
                 {shareUrl && (
-                  <div className="flex items-center gap-2 border border-teal-200 bg-teal-50 p-3">
+                  <div className="flex items-center gap-2 border border-brand-mint bg-brand-mint p-3">
                     <code className="min-w-0 flex-1 truncate text-xs">{shareUrl}</code>
                     <Button
                       size="sm"
@@ -461,7 +461,7 @@ export default function ReportsPage() {
                       <Copy className="h-4 w-4" aria-hidden="true" />
                     </Button>
                     <a
-                      className="text-xs font-semibold text-teal-700"
+                      className="text-xs font-semibold text-brand-teal"
                       href={`https://wa.me/?text=${encodeURIComponent(`Medical report: ${shareUrl}`)}`}
                       target="_blank"
                       rel="noreferrer"

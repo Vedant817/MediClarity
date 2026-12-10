@@ -107,12 +107,12 @@ function Row({
           ))}
         </SelectContent>
       </Select>
-      <span className="text-xs text-gray-500">
+      <span className="text-xs text-brand-muted">
         {reminder?.nextDueDay
           ? `next due ${formatDay(reminder.nextDueDay)} (last report ${formatDay(reminder.lastReportDay)})`
           : "Will start after your first matching report"}
       </span>
-      <span className="ml-auto text-xs text-gray-500" role="status">
+      <span className="ml-auto text-xs text-brand-muted" role="status">
         {saving ? "Saving…" : status}
       </span>
     </li>
@@ -139,11 +139,11 @@ export default function RemindersPage() {
   return (
     <main className="min-w-0 flex-1 overflow-y-auto p-4 md:p-8">
       <div className="mx-auto max-w-4xl space-y-6">
-        <header className="border-l-4 border-teal-600 pl-5">
+        <header className="border-l-4 border-brand-teal pl-5">
           <h1 className="flex items-center gap-2 text-2xl font-bold">
-            <BellRing className="h-6 w-6 text-teal-600" /> Retest reminders
+            <BellRing className="h-6 w-6 text-brand-teal" /> Retest reminders
           </h1>
-          <p className="mt-1 text-sm text-gray-600">
+          <p className="mt-1 text-sm text-brand-muted">
             Choose how often you want a reminder to retest. These are reminders you set; your doctor
             can advise how often to retest.
           </p>
@@ -165,7 +165,7 @@ export default function RemindersPage() {
           </CardHeader>
           <CardContent>
             {!data ? (
-              <div className="h-32 animate-pulse rounded-lg bg-gray-100" />
+              <div className="h-32 animate-pulse rounded-lg bg-muted" />
             ) : (
               <>
                 <ul className="divide-y">
@@ -179,7 +179,7 @@ export default function RemindersPage() {
                     />
                   ))}
                 </ul>
-                <p className="mt-4 flex items-start gap-2 border-t pt-4 text-xs text-gray-500">
+                <p className="mt-4 flex items-start gap-2 border-t pt-4 text-xs text-brand-muted">
                   <Mail className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>
                     When a reminder is due we email the address on your MediClarity account. The
@@ -194,7 +194,7 @@ export default function RemindersPage() {
           </CardContent>
         </Card>
 
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-brand-muted">
           MediClarity is information only and not medical advice. For urgent symptoms contact your
           doctor or emergency services (112 in India).
         </p>

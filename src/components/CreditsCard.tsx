@@ -107,13 +107,13 @@ export default function CreditsCard() {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Coins className="h-5 w-5 text-teal-700" />
+          <Coins className="h-5 w-5 text-brand-teal" />
           Report credits
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-3 text-sm text-slate-600">
+      <CardContent className="space-y-3 text-sm text-brand-muted">
         <p>
-          Balance: <strong className="text-slate-900">{balance === null ? "…" : balance}</strong>{" "}
+          Balance: <strong className="text-brand-pine">{balance === null ? "…" : balance}</strong>{" "}
           credit
           {balance === 1 ? "" : "s"}. Credits cover a report beyond your monthly plan limit and
           never expire in this release.
@@ -121,14 +121,14 @@ export default function CreditsCard() {
         <div className="flex flex-wrap gap-3">
           {packs.map((pack) => (
             <div key={pack.id} className="rounded-lg border p-3">
-              <p className="font-medium text-slate-900">{pack.credits} report credits</p>
+              <p className="font-medium text-brand-pine">{pack.credits} report credits</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {pack.prices.USD != null && (
                   <Button
                     size="sm"
                     disabled={busy}
                     onClick={() => void buy(pack, "USD")}
-                    className="bg-teal-700 hover:bg-teal-800"
+                    className="bg-brand-teal hover:bg-brand-teal-deep"
                   >
                     Buy for {formatMoney(pack.prices.USD, "USD")}
                   </Button>
@@ -147,7 +147,7 @@ export default function CreditsCard() {
             </div>
           ))}
         </div>
-        <p className="text-xs text-slate-500" aria-live="polite">
+        <p className="text-xs text-brand-muted" aria-live="polite">
           {status}
         </p>
       </CardContent>

@@ -17,6 +17,17 @@
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
   --color-chart-5: var(--chart-5);
+  --color-brand-cream: #f7f3e9;
+  --color-brand-surface: #fffdf7;
+  --color-brand-paper: #faf7f0;
+  --color-brand-mint: #dcece7;
+  --color-brand-pine: #102c2a;
+  --color-brand-ink-soft: #36514e;
+  --color-brand-teal: #0b766e;
+  --color-brand-teal-deep: #075e58;
+  --color-brand-muted: #526864;
+  --color-brand-line: #e4e0d5;
+  --color-brand-shadow: #c7ddd6;
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
   --color-chart-2: var(--chart-2);
@@ -45,37 +56,38 @@
 
 :root {
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.511 0.096 186.416);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  /* The brand palette, tuned for a warm, calm clinical surface. */
+  --background: #faf7f0;
+  --foreground: #102c2a;
+  --card: #fffdf7;
+  --card-foreground: #102c2a;
+  --popover: #fffdf7;
+  --popover-foreground: #102c2a;
+  --primary: #0b766e;
+  --primary-foreground: #ffffff;
+  --secondary: #dcece7;
+  --secondary-foreground: #102c2a;
+  --muted: #f0ede4;
+  --muted-foreground: #526864;
+  --accent: #dcece7;
+  --accent-foreground: #102c2a;
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.6 0.118 184.704);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.511 0.096 186.416);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.6 0.118 184.704);
+  --border: #e4e0d5;
+  --input: #e4e0d5;
+  --ring: #0b766e;
+  --chart-1: #0b766e;
+  --chart-2: #c2410c;
+  --chart-3: #102c2a;
+  --chart-4: #a16207;
+  --chart-5: #526864;
+  --sidebar: #fffdf7;
+  --sidebar-foreground: #102c2a;
+  --sidebar-primary: #0b766e;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #dcece7;
+  --sidebar-accent-foreground: #102c2a;
+  --sidebar-border: #e4e0d5;
+  --sidebar-ring: #0b766e;
 }
 
 .dark {

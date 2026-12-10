@@ -6,10 +6,10 @@ import HealthTimeline from "@/components/HealthTimeline";
 
 // The schedulers live in inactive tabs; keep them out of the first chunk.
 const AppointmentScheduler = dynamic(() => import("@/components/AppointmentScheduler"), {
-  loading: () => <div className="h-64 animate-pulse rounded-lg bg-gray-100" aria-busy="true" />,
+  loading: () => <div className="h-64 animate-pulse rounded-lg bg-muted" aria-busy="true" />,
 });
 const ConversationalScheduler = dynamic(() => import("@/components/AISchedular"), {
-  loading: () => <div className="h-64 animate-pulse rounded-lg bg-gray-100" aria-busy="true" />,
+  loading: () => <div className="h-64 animate-pulse rounded-lg bg-muted" aria-busy="true" />,
 });
 
 function AppointmentsContent() {
@@ -21,13 +21,13 @@ function AppointmentsContent() {
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="mb-4">
         <TabsList className="grid grid-cols-3 mb-2 space-x-2">
-          <TabsTrigger className="cursor-pointer hover:bg-teal-100" value="timeline">
+          <TabsTrigger className="cursor-pointer hover:bg-brand-mint" value="timeline">
             Timeline
           </TabsTrigger>
-          <TabsTrigger className="cursor-pointer hover:bg-teal-100" value="schedule">
+          <TabsTrigger className="cursor-pointer hover:bg-brand-mint" value="schedule">
             Schedule
           </TabsTrigger>
-          <TabsTrigger className="cursor-pointer hover:bg-teal-100" value="ai-scheduler">
+          <TabsTrigger className="cursor-pointer hover:bg-brand-mint" value="ai-scheduler">
             AI Scheduler
           </TabsTrigger>
         </TabsList>

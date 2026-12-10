@@ -148,9 +148,9 @@ export default function TrendsPage() {
       <div className="mx-auto max-w-6xl space-y-6">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold">
-            <LineChartIcon className="h-6 w-6 text-teal-600" /> Lab trends
+            <LineChartIcon className="h-6 w-6 text-brand-teal" /> Lab trends
           </h1>
-          <p className="mt-1 text-sm text-gray-600">
+          <p className="mt-1 text-sm text-brand-muted">
             Compare repeated measurements after transparent name and unit normalization. Each series
             is one test in one unit.
           </p>
@@ -168,9 +168,9 @@ export default function TrendsPage() {
           </div>
         )}
         {upgradeRequired && <PaywallCard feature="trends" />}
-        {loading && <div className="h-64 animate-pulse rounded-xl bg-gray-100" />}
+        {loading && <div className="h-64 animate-pulse rounded-xl bg-muted" />}
         {!loading && !error && labs.length === 0 && (
-          <div className="rounded-xl border border-dashed p-10 text-center text-gray-500">
+          <div className="rounded-xl border border-dashed p-10 text-center text-brand-muted">
             No structured lab results yet. Upload a lab report to begin.
           </div>
         )}
@@ -212,8 +212,8 @@ export default function TrendsPage() {
                   unit={series.unit}
                 />
                 {delta && (
-                  <div className="mt-4 rounded-lg border bg-slate-50 p-4">
-                    <p className="flex items-center gap-2 text-sm font-medium text-slate-800">
+                  <div className="mt-4 rounded-lg border bg-brand-paper p-4">
+                    <p className="flex items-center gap-2 text-sm font-medium text-brand-pine">
                       {delta.direction === "higher" ? (
                         <ArrowUpRight className="h-4 w-4" aria-hidden />
                       ) : delta.direction === "lower" ? (
@@ -223,10 +223,10 @@ export default function TrendsPage() {
                       )}
                       {delta.headline}
                     </p>
-                    <p className="mt-1 text-xs text-slate-600">{delta.rangeCopy}</p>
+                    <p className="mt-1 text-xs text-brand-muted">{delta.rangeCopy}</p>
                   </div>
                 )}
-                <p className="mt-3 text-xs text-gray-500">
+                <p className="mt-3 text-xs text-brand-muted">
                   Vertical bars show each report&apos;s own range in the series unit; ranges can
                   differ by lab, method, age and sex. MediClarity does not substitute a regional
                   clinical range.
@@ -252,8 +252,8 @@ export default function TrendsPage() {
                       onClick={() => setBundle(item.id)}
                       className={`rounded-full border px-3 py-1 text-xs font-medium ${
                         bundle === item.id
-                          ? "border-teal-700 bg-teal-700 text-white"
-                          : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                          ? "border-brand-teal bg-brand-teal text-white"
+                          : "border-brand-line bg-white text-brand-ink-soft hover:bg-brand-paper"
                       }`}
                     >
                       {item.label}
@@ -270,17 +270,17 @@ export default function TrendsPage() {
                           type="button"
                           disabled={!row.series}
                           onClick={() => row.series && setSelected(row.series.key)}
-                          className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 py-3 text-left text-sm enabled:hover:text-teal-800 disabled:text-gray-400"
+                          className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 py-3 text-left text-sm enabled:hover:text-brand-teal-deep disabled:text-brand-muted"
                         >
                           <span className="w-40 font-medium">{row.label}</span>
                           {latest ? (
                             <>
                               <span className="font-mono">{latestValue(row.series!)}</span>
-                              <span className="text-xs text-gray-500">
+                              <span className="text-xs text-brand-muted">
                                 {formatDay(dayInTimeZone(latest.date))}
                               </span>
                               {rowDelta && rowDelta.direction !== "unchanged" && (
-                                <span className="text-xs text-gray-500">
+                                <span className="text-xs text-brand-muted">
                                   {rowDelta.direction} than last time
                                 </span>
                               )}
@@ -307,7 +307,7 @@ export default function TrendsPage() {
               </CardHeader>
               <CardContent className="overflow-x-auto">
                 <table className="w-full min-w-[760px] text-left text-sm">
-                  <thead className="border-b text-xs uppercase text-gray-500">
+                  <thead className="border-b text-xs uppercase text-brand-muted">
                     <tr>
                       <th className="py-3">Report date</th>
                       <th>Test</th>
@@ -327,7 +327,7 @@ export default function TrendsPage() {
                           <td className="py-3">
                             {formatDay(reportDay)}
                             {uploadDay && uploadDay !== reportDay && (
-                              <div className="text-xs text-gray-500">
+                              <div className="text-xs text-brand-muted">
                                 uploaded {formatDay(uploadDay)}
                               </div>
                             )}
@@ -335,7 +335,7 @@ export default function TrendsPage() {
                           <td>
                             <div className="font-medium">{lab.canonicalName}</div>
                             {lab.test !== lab.canonicalName && (
-                              <div className="text-xs text-gray-500">printed: {lab.test}</div>
+                              <div className="text-xs text-brand-muted">printed: {lab.test}</div>
                             )}
                           </td>
                           <td>
@@ -347,7 +347,7 @@ export default function TrendsPage() {
                               canonicalValue={lab.canonicalValue}
                             />
                             {lab.normalization.unitConverted && (
-                              <div className="text-xs text-gray-500">
+                              <div className="text-xs text-brand-muted">
                                 {lab.normalization.conversion}
                               </div>
                             )}
@@ -377,7 +377,7 @@ export default function TrendsPage() {
                 </table>
               </CardContent>
             </Card>
-            <AiDisclaimer variant="trends" className="text-xs text-gray-500" />
+            <AiDisclaimer variant="trends" className="text-xs text-brand-muted" />
           </>
         )}
       </div>

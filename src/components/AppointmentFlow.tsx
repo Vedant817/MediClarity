@@ -104,7 +104,7 @@ export default function EnhancedAppointmentFlow({ providers }: { providers: Prov
               onClick={() => setSelectedType(type.id)}
             >
               <h3 className="font-semibold">{type.name}</h3>
-              <p className="text-sm text-gray-600">{type.description}</p>
+              <p className="text-sm text-brand-muted">{type.description}</p>
             </div>
           ))}
         </div>
@@ -183,7 +183,7 @@ export default function EnhancedAppointmentFlow({ providers }: { providers: Prov
                 <label className="block text-sm font-medium mb-1">Reason for visit</label>
                 <textarea name="reason" className="w-full border rounded p-2" required rows={4} />
               </div>
-              <p className="text-sm text-gray-600">
+              <p className="text-sm text-brand-muted">
                 Follow only preparation instructions supplied directly by the selected provider.
               </p>
               <SubmitButton />
@@ -225,18 +225,18 @@ export default function EnhancedAppointmentFlow({ providers }: { providers: Prov
             >
               <div
                 className={`flex items-center justify-center w-8 h-8 rounded-full 
-                                ${activeStep >= index ? "bg-blue-600 text-white" : "bg-gray-200"}`}
+                                ${activeStep >= index ? "bg-blue-600 text-white" : "bg-brand-line"}`}
               >
                 {index + 1}
               </div>
               <div
-                className={`ml-2 text-sm font-medium ${activeStep >= index ? "text-blue-600" : "text-gray-500"}`}
+                className={`ml-2 text-sm font-medium ${activeStep >= index ? "text-blue-600" : "text-brand-muted"}`}
               >
                 {step.title}
               </div>
               {index !== steps.length - 1 && (
                 <div
-                  className={`flex-1 h-0.5 mx-4 ${activeStep > index ? "bg-blue-600" : "bg-gray-200"}`}
+                  className={`flex-1 h-0.5 mx-4 ${activeStep > index ? "bg-blue-600" : "bg-brand-line"}`}
                 ></div>
               )}
             </li>
@@ -251,7 +251,7 @@ export default function EnhancedAppointmentFlow({ providers }: { providers: Prov
             type="button"
             onClick={handleBack}
             disabled={activeStep === 0}
-            className="px-4 py-2 border rounded text-gray-600 disabled:opacity-50 cursor-pointer"
+            className="px-4 py-2 border rounded text-brand-muted disabled:opacity-50 cursor-pointer"
           >
             Back
           </button>

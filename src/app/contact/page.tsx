@@ -4,8 +4,8 @@ import Link from "next/link";
 export default function ContactPage() {
   const supportEmail = clientEnv.NEXT_PUBLIC_SUPPORT_EMAIL?.trim();
   return (
-    <main className="min-h-screen bg-[#102321] px-5 py-16 text-[#f7f3e9]">
-      <div className="mx-auto max-w-2xl border border-[#f7f3e9]/20 p-7 md:p-10">
+    <main className="min-h-screen bg-[#102321] px-5 py-16 text-brand-cream">
+      <div className="mx-auto max-w-2xl border border-brand-cream/20 p-7 md:p-10">
         <Link className="font-mono text-sm text-[#9fc8bf] underline" href="/">
           ← MediClarity
         </Link>
@@ -17,7 +17,7 @@ export default function ContactPage() {
         </p>
         {supportEmail ? (
           <a
-            className="mt-8 inline-flex bg-[#0b766e] px-5 py-3 font-semibold text-[#f7f3e9] hover:bg-[#0d9488]"
+            className="mt-8 inline-flex bg-brand-teal px-5 py-3 font-semibold text-brand-cream hover:bg-[#0d9488]"
             href={`mailto:${supportEmail}`}
           >
             {supportEmail}

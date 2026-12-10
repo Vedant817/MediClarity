@@ -196,7 +196,7 @@ export default function UploadReportPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="rounded-lg border-2 border-dashed border-gray-300 p-6 text-center">
+            <div className="rounded-lg border-2 border-dashed border-brand-line p-6 text-center">
               <Input
                 id="file-upload"
                 type="file"
@@ -206,12 +206,12 @@ export default function UploadReportPage() {
               />
               <label htmlFor="file-upload" className="cursor-pointer">
                 <div className="flex flex-col items-center justify-center space-y-2">
-                  <Upload className="h-10 w-10 text-slate-400" />
+                  <Upload className="h-10 w-10 text-brand-muted" />
                   <p className="text-sm font-medium">Drag and drop or click to upload</p>
-                  <p className="text-xs text-gray-500">Support for images and PDF files</p>
+                  <p className="text-xs text-brand-muted">Support for images and PDF files</p>
                 </div>
               </label>
-              <ul className="mt-4 space-y-1 text-left text-xs text-gray-500">
+              <ul className="mt-4 space-y-1 text-left text-xs text-brand-muted">
                 {PHOTO_TIPS.map((tip) => (
                   <li key={tip}>- {tip}</li>
                 ))}
@@ -239,26 +239,26 @@ export default function UploadReportPage() {
                 aria-label="Report date"
               />
             </div>
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-brand-muted">
               Source metadata keeps results from different labs and countries traceable. Printed
               reference ranges remain authoritative.
             </p>
 
             {file && (
-              <div className="flex items-center space-x-2 rounded-md bg-gray-50 p-3">
-                <File className="h-5 w-5 text-teal-600" />
+              <div className="flex items-center space-x-2 rounded-md bg-brand-paper p-3">
+                <File className="h-5 w-5 text-brand-teal" />
                 <span className="flex-1 truncate text-sm">{file.name}</span>
                 {uploadStatus === "success" && <CheckCircle className="h-5 w-5 text-green-500" />}
                 {uploadStatus === "error" && <AlertCircle className="h-5 w-5 text-red-500" />}
               </div>
             )}
             {uploading && (
-              <div className="flex items-center gap-3 rounded-md border border-teal-200 bg-teal-50 p-3">
+              <div className="flex items-center gap-3 rounded-md border border-brand-mint bg-brand-mint p-3">
                 <span
-                  className="h-3 w-3 animate-pulse rounded-full bg-teal-600"
+                  className="h-3 w-3 animate-pulse rounded-full bg-brand-teal"
                   aria-hidden="true"
                 />
-                <p className="text-xs text-teal-900">{statusMessage}</p>
+                <p className="text-xs text-brand-pine">{statusMessage}</p>
               </div>
             )}
             {quotaExhausted && (
@@ -285,7 +285,7 @@ export default function UploadReportPage() {
             <Button
               onClick={handleUpload}
               disabled={!file || uploading}
-              className="w-full bg-teal-600 hover:bg-teal-700"
+              className="w-full bg-brand-teal hover:bg-brand-teal"
             >
               {uploading ? statusMessage : "Upload Report"}
             </Button>
@@ -302,15 +302,17 @@ export default function UploadReportPage() {
           )}
           {summary && (
             <div className="border-t p-4 text-sm">
-              <p className="font-medium text-slate-900">Have an older report for the same tests?</p>
-              <p className="mt-1 text-slate-600">
+              <p className="font-medium text-brand-pine">
+                Have an older report for the same tests?
+              </p>
+              <p className="mt-1 text-brand-muted">
                 Add it and the Lab trends page shows the change since your last test.
               </p>
               <div className="mt-2 flex flex-wrap gap-3">
-                <Link className="font-semibold text-teal-700 underline" href="/dashboard/trends">
+                <Link className="font-semibold text-brand-teal underline" href="/dashboard/trends">
                   Open lab trends
                 </Link>
-                <Link className="font-semibold text-teal-700 underline" href="/dashboard/upload">
+                <Link className="font-semibold text-brand-teal underline" href="/dashboard/upload">
                   Upload another report
                 </Link>
               </div>

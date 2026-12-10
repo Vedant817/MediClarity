@@ -677,13 +677,13 @@ export default function ConversationalScheduler() {
     <div className="w-full max-w-7xl mx-auto flex flex-col h-[calc(100vh-160px)] bg-white rounded-lg shadow-md">
       <div className="p-4 border-b">
         <h2 className="text-2xl font-bold text-center">MediClarity AI Scheduler</h2>
-        <p className="text-sm text-gray-600 text-center">
+        <p className="text-sm text-brand-muted text-center">
           I can help you find the right doctor. A booking is complete only after you select Schedule
           Appointment.
         </p>
       </div>
 
-      <div ref={chatContainerRef} className="flex-1 p-4 space-y-4 overflow-y-auto bg-gray-50">
+      <div ref={chatContainerRef} className="flex-1 p-4 space-y-4 overflow-y-auto bg-brand-paper">
         {messages
           .filter((m) => m.role !== "system")
           .map((m) => (
@@ -692,7 +692,7 @@ export default function ConversationalScheduler() {
               className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
             >
               <div
-                className={`w-fit min-w-0 max-w-[80%] break-words p-3 rounded-lg ${m.role === "user" ? "bg-blue-500 text-white rounded-br-none" : "bg-gray-200 text-gray-800 rounded-bl-none overflow-hidden"}`}
+                className={`w-fit min-w-0 max-w-[80%] break-words p-3 rounded-lg ${m.role === "user" ? "bg-blue-500 text-white rounded-br-none" : "bg-brand-line text-brand-pine rounded-bl-none overflow-hidden"}`}
               >
                 <Markdown>
                   {m.role === "assistant"
@@ -705,7 +705,7 @@ export default function ConversationalScheduler() {
             </div>
           ))}
         {isLoading && (
-          <div className="bg-gray-200 rounded-lg p-3 animate-pulse mr-auto max-w-[80%]">
+          <div className="bg-brand-line rounded-lg p-3 animate-pulse mr-auto max-w-[80%]">
             Thinking...
           </div>
         )}
@@ -725,7 +725,7 @@ export default function ConversationalScheduler() {
                 {suggestedDoctors.map((doctor: Doctor) => (
                   <div key={doctor.id} className="p-4 border rounded-lg">
                     <h3 className="font-bold">{doctorDisplayName(doctor.name)}</h3>
-                    <p className="text-sm text-gray-600">{doctor.specialty}</p>
+                    <p className="text-sm text-brand-muted">{doctor.specialty}</p>
                     {doctor.justification ? (
                       <p className="text-sm mt-2">{doctor.justification}</p>
                     ) : null}
@@ -763,7 +763,7 @@ export default function ConversationalScheduler() {
                     </h3>
                     {[...byDate.entries()].map(([date, times]) => (
                       <div key={date}>
-                        <p className="mb-2 text-sm font-medium text-slate-700">
+                        <p className="mb-2 text-sm font-medium text-brand-ink-soft">
                           {formatSlotHeading(date)}
                         </p>
                         <div className="flex flex-wrap gap-2">
@@ -876,7 +876,7 @@ export default function ConversationalScheduler() {
           <Button
             type="submit"
             disabled={isLoading || !input.trim() || isBookingReady || isRescheduleReady}
-            className="bg-teal-500 hover:bg-teal-600 text-white"
+            className="bg-brand-teal hover:bg-brand-teal text-white"
           >
             Send
           </Button>

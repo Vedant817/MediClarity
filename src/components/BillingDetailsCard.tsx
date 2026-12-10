@@ -64,7 +64,7 @@ export default function BillingDetailsCard() {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <FileText className="h-5 w-5 text-teal-700" />
+          <FileText className="h-5 w-5 text-brand-teal" />
           Invoice details
         </CardTitle>
       </CardHeader>
@@ -131,10 +131,10 @@ export default function BillingDetailsCard() {
           />
         </label>
         <div className="flex items-center gap-3 md:col-span-2">
-          <Button onClick={save} className="bg-teal-700 hover:bg-teal-800">
+          <Button onClick={save} className="bg-brand-teal hover:bg-brand-teal-deep">
             Save invoice details
           </Button>
-          <span className="text-sm text-slate-500" aria-live="polite">
+          <span className="text-sm text-brand-muted" aria-live="polite">
             {status}
           </span>
         </div>

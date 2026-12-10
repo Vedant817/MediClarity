@@ -113,7 +113,7 @@ export default function DashboardPage() {
     <div className="flex-1">
       <header className="border-b bg-white px-6 py-4">
         <h1 className="text-xl font-semibold">Health Dashboard</h1>
-        <p className="text-sm text-gray-500">
+        <p className="text-sm text-brand-muted">
           Welcome back, {user?.firstName || "there"}. Here is your latest health activity.
         </p>
       </header>
@@ -138,7 +138,7 @@ export default function DashboardPage() {
               </Link>
             </div>
           ) : (
-            <div className="flex flex-wrap items-center justify-between gap-3 border-l-4 border-teal-600 bg-teal-50 px-4 py-3 text-sm text-teal-950">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-l-4 border-brand-teal bg-brand-mint px-4 py-3 text-sm text-brand-pine">
               <span>
                 <strong>
                   {data.reportQuota.used}/{data.reportQuota.limit}
@@ -155,7 +155,7 @@ export default function DashboardPage() {
         <div className="grid gap-4 md:grid-cols-3">
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-gray-600">Total Reports</CardTitle>
+              <CardTitle className="text-sm font-medium text-brand-muted">Total Reports</CardTitle>
             </CardHeader>
             <CardContent className="text-2xl font-semibold">
               {loading ? "--" : (data?.metrics.totalReports ?? 0)}
@@ -164,7 +164,7 @@ export default function DashboardPage() {
 
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-gray-600">
+              <CardTitle className="text-sm font-medium text-brand-muted">
                 Active Appointments
               </CardTitle>
             </CardHeader>
@@ -175,7 +175,9 @@ export default function DashboardPage() {
 
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-gray-600">Completed Visits</CardTitle>
+              <CardTitle className="text-sm font-medium text-brand-muted">
+                Completed Visits
+              </CardTitle>
             </CardHeader>
             <CardContent className="text-2xl font-semibold">
               {loading ? "--" : (data?.metrics.completedAppointments ?? 0)}
@@ -193,7 +195,7 @@ export default function DashboardPage() {
             </CardHeader>
             <CardContent className="space-y-3">
               {!loading && (data?.latestAbnormalLabs.length ?? 0) === 0 && (
-                <p className="text-sm text-gray-500">No high or low structured results yet.</p>
+                <p className="text-sm text-brand-muted">No high or low structured results yet.</p>
               )}
               {data?.latestAbnormalLabs.map((lab) => (
                 <div
@@ -202,7 +204,7 @@ export default function DashboardPage() {
                 >
                   <div>
                     <p className="font-medium">{lab.canonicalName}</p>
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-brand-muted">
                       {new Date(lab.date).toLocaleDateString()}
                     </p>
                   </div>
@@ -227,7 +229,7 @@ export default function DashboardPage() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <Pill className="h-5 w-5 text-teal-600" />
+                <Pill className="h-5 w-5 text-brand-teal" />
                 Medication list
               </CardTitle>
             </CardHeader>
@@ -235,7 +237,7 @@ export default function DashboardPage() {
               <p className="text-3xl font-semibold">
                 {loading ? "--" : (data?.activeMedicationCount ?? 0)}
               </p>
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-brand-muted">
                 Active medications extracted from reports or added manually.
               </p>
               <Button asChild variant="outline" className="w-full">
@@ -249,19 +251,19 @@ export default function DashboardPage() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <CalendarCheck className="h-5 w-5 text-teal-600" />
+                <CalendarCheck className="h-5 w-5 text-brand-teal" />
                 Upcoming Appointments
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               {(data?.upcomingAppointments || []).length === 0 && !loading && (
-                <p className="text-sm text-gray-500">No upcoming appointments scheduled.</p>
+                <p className="text-sm text-brand-muted">No upcoming appointments scheduled.</p>
               )}
 
               {(data?.upcomingAppointments || []).map((appointment) => (
                 <div key={appointment._id} className="rounded-md border p-3">
                   <p className="font-medium">{formatProviderId(appointment.providerId)}</p>
-                  <div className="mt-1 flex items-center gap-2 text-sm text-gray-500">
+                  <div className="mt-1 flex items-center gap-2 text-sm text-brand-muted">
                     <Clock className="h-4 w-4" />
                     <span>
                       {new Date(appointment.date).toLocaleDateString("en-US", {
@@ -272,7 +274,7 @@ export default function DashboardPage() {
                       {appointment.time ? ` at ${appointment.time}` : ""}
                     </span>
                   </div>
-                  <p className="mt-2 text-sm text-gray-700">{appointment.reason}</p>
+                  <p className="mt-2 text-sm text-brand-ink-soft">{appointment.reason}</p>
                 </div>
               ))}
 
@@ -285,13 +287,13 @@ export default function DashboardPage() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <FileText className="h-5 w-5 text-teal-600" />
+                <FileText className="h-5 w-5 text-brand-teal" />
                 Recent Reports
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               {recentReportPreview.length === 0 && !loading && (
-                <p className="text-sm text-gray-500">No reports available yet.</p>
+                <p className="text-sm text-brand-muted">No reports available yet.</p>
               )}
 
               {recentReportPreview.map((report, index) => (
@@ -302,7 +304,7 @@ export default function DashboardPage() {
                       {new Date(report.createdAt).toLocaleDateString()}
                     </Badge>
                   </div>
-                  <p className="mt-2 line-clamp-2 text-sm text-gray-700">
+                  <p className="mt-2 line-clamp-2 text-sm text-brand-ink-soft">
                     {toPlainExcerpt(report.summary)}
                   </p>
                 </div>
@@ -316,7 +318,7 @@ export default function DashboardPage() {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-3">
-          <Button asChild className="bg-teal-600 hover:bg-teal-700">
+          <Button asChild className="bg-brand-teal hover:bg-brand-teal">
             <Link href="/dashboard/upload">
               <Upload className="mr-2 h-4 w-4" />
               Upload Report

@@ -20,11 +20,11 @@ export default function AppointmentScheduler() {
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <p className="p-6 text-sm text-gray-500">Loading configured providers…</p>;
+  if (loading) return <p className="p-6 text-sm text-brand-muted">Loading configured providers…</p>;
   if (error) return <p className="p-6 text-sm text-red-700">{error}</p>;
   if (providers.length === 0)
     return (
-      <p className="p-6 text-sm text-gray-500">
+      <p className="p-6 text-sm text-brand-muted">
         No providers are currently configured for appointment booking.
       </p>
     );

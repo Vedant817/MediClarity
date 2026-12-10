@@ -17,7 +17,7 @@ export default async function SampleReportPage() {
       <div className="mx-auto max-w-4xl space-y-6">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="flex items-center gap-2 text-2xl font-bold">
-            <FlaskConical className="h-6 w-6 text-teal-600" /> {SAMPLE_REPORT.title}
+            <FlaskConical className="h-6 w-6 text-brand-teal" /> {SAMPLE_REPORT.title}
           </h1>
           <Badge variant="outline">{SAMPLE_REPORT.label}</Badge>
         </div>
@@ -28,7 +28,7 @@ export default async function SampleReportPage() {
           </CardHeader>
           <CardContent className="overflow-x-auto">
             <table className="w-full min-w-[520px] text-left text-sm">
-              <thead className="border-b text-xs uppercase text-gray-500">
+              <thead className="border-b text-xs uppercase text-brand-muted">
                 <tr>
                   <th className="py-3">Test</th>
                   <th>Result</th>
@@ -50,14 +50,14 @@ export default async function SampleReportPage() {
           </CardContent>
         </Card>
         <div className="flex flex-wrap gap-3">
-          <Link className="font-semibold text-teal-700 underline" href="/dashboard/upload">
+          <Link className="font-semibold text-brand-teal underline" href="/dashboard/upload">
             Upload your own report
           </Link>
-          <Link className="font-semibold text-teal-700 underline" href="/dashboard">
+          <Link className="font-semibold text-brand-teal underline" href="/dashboard">
             Back to the dashboard
           </Link>
         </div>
-        <AiDisclaimer variant="reports" className="text-xs text-gray-500" />
+        <AiDisclaimer variant="reports" className="text-xs text-brand-muted" />
       </div>
     </main>
   );

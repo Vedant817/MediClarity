@@ -28,7 +28,7 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
   );
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-10 text-slate-950">
+    <main className="min-h-screen bg-brand-paper px-4 py-10 text-brand-pine">
       <div className="mx-auto max-w-5xl space-y-6">
         <header
           className="border-l-4 bg-white p-6 shadow-sm"
@@ -51,23 +51,23 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
             {data.brand?.organizationName || "Shared health record"}
           </p>
           <h1 className="mt-2 text-3xl font-semibold">Lab report overview</h1>
-          <p className="mt-2 text-sm text-slate-600">
+          <p className="mt-2 text-sm text-brand-muted">
             Available until {new Date(data.share.expiresAt).toLocaleDateString()}
           </p>
           {data.brand && (
-            <p className="mt-3 text-xs text-slate-500">
+            <p className="mt-3 text-xs text-brand-muted">
               Structured and shared securely through MediClarity.
             </p>
           )}
         </header>
 
-        <section className="overflow-hidden border border-slate-200 bg-white shadow-sm">
-          <div className="border-b border-slate-200 px-5 py-3 font-mono text-xs uppercase tracking-wider text-slate-500">
+        <section className="overflow-hidden border border-brand-line bg-white shadow-sm">
+          <div className="border-b border-brand-line px-5 py-3 font-mono text-xs uppercase tracking-wider text-brand-muted">
             Structured results
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-100 text-xs uppercase text-slate-600">
+              <thead className="bg-muted text-xs uppercase text-brand-muted">
                 <tr>
                   <th className="px-5 py-3">Test</th>
                   <th className="px-5 py-3">Result</th>
@@ -97,7 +97,7 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
                     },
                     index: number,
                   ) => (
-                    <tr key={`lab-${index}`} className="border-t border-slate-100">
+                    <tr key={`lab-${index}`} className="border-t border-muted">
                       <td className="px-5 py-3 font-medium">{lab.canonicalName || lab.test}</td>
                       <td className="px-5 py-3">
                         <LabValue
@@ -108,7 +108,7 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
                           canonicalValue={lab.canonicalValue}
                         />
                       </td>
-                      <td className="px-5 py-3 font-mono text-slate-600">
+                      <td className="px-5 py-3 font-mono text-brand-muted">
                         {formatReferenceRange(
                           lab.original
                             ? {
@@ -120,11 +120,11 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
                         )}
                       </td>
                       <td
-                        className={`px-5 py-3 font-semibold ${lab.flag === "normal" ? "text-teal-700" : lab.flag === "unknown" ? "text-slate-500" : "text-rose-700"}`}
+                        className={`px-5 py-3 font-semibold ${lab.flag === "normal" ? "text-brand-teal" : lab.flag === "unknown" ? "text-brand-muted" : "text-rose-700"}`}
                       >
                         {lab.flag}
                         {lab.flagDiscrepancy ? (
-                          <div className="text-[10px] font-normal text-slate-500">
+                          <div className="text-[10px] font-normal text-brand-muted">
                             lab printed: {lab.flagAsPrinted}
                           </div>
                         ) : null}
@@ -134,7 +134,7 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
                 )}
                 {data.labs.length === 0 && (
                   <tr>
-                    <td className="px-5 py-8 text-slate-500" colSpan={4}>
+                    <td className="px-5 py-8 text-brand-muted" colSpan={4}>
                       No structured lab rows were extracted from this report.
                     </td>
                   </tr>
@@ -152,9 +152,9 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
           }
         />
 
-        <section className="border border-slate-200 bg-white p-6 shadow-sm">
+        <section className="border border-brand-line bg-white p-6 shadow-sm">
           <h2 className="text-lg font-semibold">Plain-language summary</h2>
-          <div className="mt-3 text-sm leading-7 text-slate-700">
+          <div className="mt-3 text-sm leading-7 text-brand-ink-soft">
             <Markdown>{data.report.summary}</Markdown>
           </div>
         </section>

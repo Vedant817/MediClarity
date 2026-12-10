@@ -138,7 +138,7 @@ function LesionMarker({
 function CanvasLoader() {
   return (
     <Html center>
-      <span className="animate-pulse rounded-full bg-white/90 px-3 py-1 font-mono text-[11px] text-slate-500 shadow-sm">
+      <span className="animate-pulse rounded-full bg-white/90 px-3 py-1 font-mono text-[11px] text-brand-muted shadow-sm">
         Loading 3D…
       </span>
     </Html>
@@ -256,7 +256,7 @@ function OrganCanvas({
         />
         {!booted ? (
           <Html center zIndexRange={[50, 0]}>
-            <span className="animate-pulse rounded-full bg-white/90 px-3 py-1 font-mono text-[11px] text-slate-500 shadow-sm">
+            <span className="animate-pulse rounded-full bg-white/90 px-3 py-1 font-mono text-[11px] text-brand-muted shadow-sm">
               Preparing 3D view…
             </span>
           </Html>
@@ -266,8 +266,8 @@ function OrganCanvas({
         <span
           className={`pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium shadow-sm ${
             interactive
-              ? "bg-teal-800/90 text-white"
-              : "border border-slate-200 bg-white/90 text-slate-600"
+              ? "bg-brand-teal-deep/90 text-white"
+              : "border border-brand-line bg-white/90 text-brand-muted"
           }`}
         >
           {interactive ? "3D controls active · scroll to zoom" : "Drag to rotate in 3D"}
@@ -307,13 +307,13 @@ function PlaceholderCard({
 }: OrganCompareProps) {
   const hotspots = Object.values(entry.hotspots);
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <div className="rounded-2xl border border-brand-line bg-white p-6 shadow-sm">
       <div className="flex items-center gap-3">
-        <span className="grid size-11 place-items-center rounded-full bg-teal-50">
-          <Activity className="h-5 w-5 text-teal-700" aria-hidden="true" />
+        <span className="grid size-11 place-items-center rounded-full bg-brand-mint">
+          <Activity className="h-5 w-5 text-brand-teal" aria-hidden="true" />
         </span>
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
+          <p className="font-mono text-[11px] uppercase tracking-wider text-brand-muted">
             Educational illustration
           </p>
           <h3 className="text-lg font-semibold">{ORGAN_DISPLAY_NAMES[entry.organId]}</h3>
@@ -327,18 +327,18 @@ function PlaceholderCard({
         </p>
       ) : null}
       {hotspots.length > 0 ? (
-        <ul className="mt-3 space-y-2 text-sm text-slate-600">
+        <ul className="mt-3 space-y-2 text-sm text-brand-muted">
           {hotspots.map((hotspot) => {
             const key =
               Object.entries(entry.hotspots).find(([, value]) => value === hotspot)?.[0] ?? "";
             return (
               <li key={hotspot.label} className="flex gap-2">
                 <span
-                  className="mt-1.5 size-1.5 shrink-0 rounded-full bg-teal-600"
+                  className="mt-1.5 size-1.5 shrink-0 rounded-full bg-brand-teal"
                   aria-hidden="true"
                 />
                 <span>
-                  <strong className="font-semibold text-slate-800">{hotspot.label}.</strong>{" "}
+                  <strong className="font-semibold text-brand-pine">{hotspot.label}.</strong>{" "}
                   {getHighlightMeaning(entry.organId, key)}
                 </span>
               </li>
@@ -346,7 +346,7 @@ function PlaceholderCard({
           })}
         </ul>
       ) : null}
-      <p className="mt-3 font-mono text-[11px] text-slate-500">
+      <p className="mt-3 font-mono text-[11px] text-brand-muted">
         3D model for this organ is being added — same explanation, no 3D yet.
       </p>
       <div className="mt-4">
@@ -359,9 +359,9 @@ function PlaceholderCard({
 
 function DisclaimerFooter({ entry }: { entry: OrganModelEntry }) {
   return (
-    <div className="mt-4 space-y-1 border-t border-slate-100 pt-3">
-      <p className="text-xs font-semibold text-slate-700">{VISUALIZATION_COPY.disclaimer}</p>
-      <p className="text-[11px] text-slate-500">
+    <div className="mt-4 space-y-1 border-t border-muted pt-3">
+      <p className="text-xs font-semibold text-brand-ink-soft">{VISUALIZATION_COPY.disclaimer}</p>
+      <p className="text-[11px] text-brand-muted">
         Illustrative reference geometry, not your scan. Source: {entry.attribution} ({entry.license}
         ).
       </p>
@@ -385,7 +385,7 @@ function LoadErrorCard({
       <button
         type="button"
         onClick={onRetry}
-        className="mt-4 rounded-md bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
+        className="mt-4 rounded-md bg-brand-teal px-4 py-2 text-sm font-semibold text-white hover:bg-brand-teal-deep"
       >
         Retry 3D
       </button>
@@ -475,7 +475,7 @@ export default function OrganCompare(props: OrganCompareProps) {
     titleClass: string,
     borderClass: string,
   ) => (
-    <figure className={`overflow-hidden rounded-2xl border bg-slate-50 ${borderClass}`}>
+    <figure className={`overflow-hidden rounded-2xl border bg-brand-paper ${borderClass}`}>
       <figcaption
         className={`border-b bg-white px-4 py-2 font-mono text-[11px] uppercase tracking-widest ${titleClass}`}
       >
@@ -503,7 +503,7 @@ export default function OrganCompare(props: OrganCompareProps) {
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-lg font-semibold">{ORGAN_DISPLAY_NAMES[entry.organId]}</h3>
         <span
-          className="rounded-full bg-teal-50 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-teal-700"
+          className="rounded-full bg-brand-mint px-2.5 py-0.5 font-mono text-[11px] font-semibold text-brand-teal"
           title={
             manual
               ? "You chose this organ yourself to explore — not a system suggestion"
@@ -513,7 +513,7 @@ export default function OrganCompare(props: OrganCompareProps) {
           {manual ? "Manual choice" : `Illustration relevance ${confidence}%`}
         </span>
         {suggestion.relatedTo ? (
-          <span className="text-sm text-slate-600">
+          <span className="text-sm text-brand-muted">
             {VISUALIZATION_COPY.relatedPrefix}: {suggestion.relatedTo}
           </span>
         ) : null}
@@ -533,7 +533,7 @@ export default function OrganCompare(props: OrganCompareProps) {
           : ""}
       </p>
 
-      <p className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600">
+      <p className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl border border-brand-line bg-white px-4 py-2.5 text-xs text-brand-muted">
         <span>
           Both panels show the same {ORGAN_DISPLAY_NAMES[entry.organId]} mesh — left is the healthy
           reference, right is{" "}
@@ -550,7 +550,7 @@ export default function OrganCompare(props: OrganCompareProps) {
             Marker 1 links to the explanation below; it is not tissue
           </span>
         ) : null}
-        <span className="text-slate-500">
+        <span className="text-brand-muted">
           Drag in any direction for 3D · scroll after dragging to zoom
         </span>
       </p>
@@ -558,8 +558,8 @@ export default function OrganCompare(props: OrganCompareProps) {
         {canvasFigure(
           "reference",
           "Healthy reference",
-          "text-slate-500 border-slate-200",
-          "border-slate-200",
+          "text-brand-muted border-brand-line",
+          "border-brand-line",
         )}
         {canvasFigure(
           "guided",
@@ -568,27 +568,27 @@ export default function OrganCompare(props: OrganCompareProps) {
             : hasReportEvidence
               ? "Report-guided organ context"
               : "Anatomy exploration",
-          hasReportEvidence ? "text-rose-700 border-rose-200" : "text-teal-700 border-teal-200",
-          hasReportEvidence ? "border-rose-200" : "border-teal-200",
+          hasReportEvidence ? "text-rose-700 border-rose-200" : "text-brand-teal border-brand-mint",
+          hasReportEvidence ? "border-rose-200" : "border-brand-mint",
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
-        <span className="text-sm font-medium text-teal-800">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-brand-line bg-white px-4 py-3">
+        <span className="text-sm font-medium text-brand-teal-deep">
           Views stay synchronized · no automatic rotation
         </span>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="3D camera views">
           <button
             type="button"
             onClick={() => applyPreset([0, 0, 3.2])}
-            className="flex items-center gap-1 rounded-full border border-slate-200 px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-50"
+            className="flex items-center gap-1 rounded-full border border-brand-line px-2.5 py-1 text-xs text-brand-muted hover:bg-brand-paper"
           >
             <Eye className="h-3.5 w-3.5" aria-hidden="true" /> Front
           </button>
           <button
             type="button"
             onClick={() => applyPreset([0, 0, -3.2])}
-            className="flex items-center gap-1 rounded-full border border-slate-200 px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-50"
+            className="flex items-center gap-1 rounded-full border border-brand-line px-2.5 py-1 text-xs text-brand-muted hover:bg-brand-paper"
           >
             <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" /> Back
           </button>
@@ -603,7 +603,7 @@ export default function OrganCompare(props: OrganCompareProps) {
           ) : null}
         </div>
         {hasMarker ? (
-          <label className="flex items-center gap-2 text-sm text-slate-600">
+          <label className="flex items-center gap-2 text-sm text-brand-muted">
             Marker visibility
             <input
               type="range"
@@ -619,7 +619,7 @@ export default function OrganCompare(props: OrganCompareProps) {
         <button
           type="button"
           onClick={() => applyPreset([...entry.camera.position])}
-          className="ml-auto flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1 text-sm text-slate-600 hover:bg-slate-50"
+          className="ml-auto flex items-center gap-1.5 rounded-full border border-brand-line px-3 py-1 text-sm text-brand-muted hover:bg-brand-paper"
           title="Put both panels back to the default camera — no need to hunt for the organ"
         >
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -631,17 +631,17 @@ export default function OrganCompare(props: OrganCompareProps) {
         aria-label={
           hasReportEvidence ? "Report-guided anatomy explanation" : "Anatomy exploration guide"
         }
-        className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+        className="overflow-hidden rounded-2xl border border-brand-line bg-white shadow-sm"
       >
         <div className="grid lg:grid-cols-[0.9fr_1.1fr]">
-          <div className="border-b border-slate-200 p-5 lg:border-b-0 lg:border-r">
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-teal-700">
+          <div className="border-b border-brand-line p-5 lg:border-b-0 lg:border-r">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-brand-teal">
               Reference anatomy
             </p>
-            <h4 className="mt-2 text-base font-semibold text-slate-900">
+            <h4 className="mt-2 text-base font-semibold text-brand-pine">
               What this structure normally does
             </h4>
-            <p className="mt-2 text-sm leading-6 text-slate-700">{organSummary}</p>
+            <p className="mt-2 text-sm leading-6 text-brand-ink-soft">{organSummary}</p>
 
             <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50/60 p-4">
               <h5 className="flex items-center gap-2 text-sm font-semibold text-rose-950">
@@ -661,9 +661,9 @@ export default function OrganCompare(props: OrganCompareProps) {
               <p className="mt-2 text-sm leading-6 text-rose-950">{meaning}</p>
             </div>
 
-            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <h5 className="text-sm font-semibold text-slate-900">What this view cannot show</h5>
-              <p className="mt-1 text-sm leading-6 text-slate-600">
+            <div className="mt-4 rounded-xl border border-brand-line bg-brand-paper p-4">
+              <h5 className="text-sm font-semibold text-brand-pine">What this view cannot show</h5>
+              <p className="mt-1 text-sm leading-6 text-brand-muted">
                 {hasMarker
                   ? "This is generic reference anatomy, not your scan. The marker links a report cue to a learning location; it does not show damage, severity, or a disease shape."
                   : hasReportEvidence
@@ -675,7 +675,7 @@ export default function OrganCompare(props: OrganCompareProps) {
 
           <div className="space-y-5 p-5">
             <div>
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-brand-muted">
                 {hasReportEvidence ? "Report cues used by the explainer" : "Exploration status"}
               </p>
               {hasReportEvidence ? (
@@ -683,10 +683,10 @@ export default function OrganCompare(props: OrganCompareProps) {
                   {suggestion.evidence.map((line) => (
                     <li
                       key={line}
-                      className="flex gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm leading-5 text-slate-700"
+                      className="flex gap-2 rounded-lg border border-brand-line bg-brand-paper px-3 py-2 text-sm leading-5 text-brand-ink-soft"
                     >
                       <Quote
-                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-700"
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-teal"
                         aria-hidden="true"
                       />
                       <span>{line}</span>
@@ -694,7 +694,7 @@ export default function OrganCompare(props: OrganCompareProps) {
                   ))}
                 </ul>
               ) : (
-                <p className="mt-2 text-sm leading-6 text-slate-600">
+                <p className="mt-2 text-sm leading-6 text-brand-muted">
                   You selected this organ for learning. No report evidence is attached, so no
                   report-linked marker or conclusion is shown.
                 </p>
@@ -704,29 +704,29 @@ export default function OrganCompare(props: OrganCompareProps) {
             {drivingLabs.length > 0 ? (
               <div>
                 <div className="flex items-center justify-between gap-3">
-                  <h5 className="text-sm font-semibold text-slate-900">
+                  <h5 className="text-sm font-semibold text-brand-pine">
                     Related structured results
                   </h5>
                   <a
                     href="/dashboard/trends"
-                    className="text-xs font-semibold text-teal-700 hover:text-teal-800 hover:underline"
+                    className="text-xs font-semibold text-brand-teal hover:text-brand-teal-deep hover:underline"
                   >
                     Compare past reports
                   </a>
                 </div>
-                <div className="mt-2 overflow-x-auto rounded-xl border border-slate-200">
+                <div className="mt-2 overflow-x-auto rounded-xl border border-brand-line">
                   <table className="min-w-[34rem] w-full text-left text-sm">
-                    <thead className="bg-slate-50 font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                    <thead className="bg-brand-paper font-mono text-[10px] uppercase tracking-wider text-brand-muted">
                       <tr>
                         <th className="px-3 py-2 font-medium">Test</th>
                         <th className="px-3 py-2 font-medium">Result</th>
                         <th className="px-3 py-2 font-medium">Printed range</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-muted">
                       {drivingLabs.map((lab) => (
                         <tr key={lab.test}>
-                          <td className="px-3 py-2 font-medium text-slate-800">{lab.test}</td>
+                          <td className="px-3 py-2 font-medium text-brand-pine">{lab.test}</td>
                           <td
                             className={`px-3 py-2 font-mono text-xs font-semibold ${lab.flag === "high" ? "text-rose-700" : "text-amber-700"}`}
                           >
@@ -739,7 +739,7 @@ export default function OrganCompare(props: OrganCompareProps) {
                             />{" "}
                             · {lab.flag}
                           </td>
-                          <td className="px-3 py-2 font-mono text-xs text-slate-500">
+                          <td className="px-3 py-2 font-mono text-xs text-brand-muted">
                             {lab.refMin !== undefined || lab.refMax !== undefined
                               ? `${lab.refMin ?? "—"}–${lab.refMax ?? "—"}${lab.unit ? ` ${lab.unit}` : ""}`
                               : "Not printed"}
@@ -751,20 +751,20 @@ export default function OrganCompare(props: OrganCompareProps) {
                 </div>
               </div>
             ) : hasReportEvidence ? (
-              <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-6 text-slate-600">
+              <p className="rounded-xl border border-brand-line bg-brand-paper p-3 text-sm leading-6 text-brand-muted">
                 No abnormal structured lab was safely matched to these report cues, so none is
                 linked to this explanation.
               </p>
             ) : null}
 
             <div>
-              <h5 className="text-sm font-semibold text-slate-900">
+              <h5 className="text-sm font-semibold text-brand-pine">
                 Questions to take to your clinician
               </h5>
-              <ol className="mt-2 space-y-2 text-sm leading-5 text-slate-700">
+              <ol className="mt-2 space-y-2 text-sm leading-5 text-brand-ink-soft">
                 {doctorQuestions.map((question, index) => (
                   <li key={question} className="flex gap-2">
-                    <span className="grid size-5 shrink-0 place-items-center rounded-full bg-teal-50 font-mono text-[10px] font-bold text-teal-800">
+                    <span className="grid size-5 shrink-0 place-items-center rounded-full bg-brand-mint font-mono text-[10px] font-bold text-brand-teal-deep">
                       {index + 1}
                     </span>
                     <span>{question}</span>

@@ -54,7 +54,7 @@ export default function TrendChart({
   );
   if (ordered.length < 2) {
     return (
-      <div className="grid h-64 place-items-center rounded-lg border border-dashed text-sm text-gray-500">
+      <div className="grid h-64 place-items-center rounded-lg border border-dashed text-sm text-brand-muted">
         Upload another report with this test to see a trend.
       </div>
     );
@@ -144,14 +144,14 @@ export default function TrendChart({
                 x={x(index)}
                 y={height - 18}
                 textAnchor="middle"
-                className="fill-slate-500 text-[10px]"
+                className="fill-brand-muted text-[10px]"
               >
                 {monthLabel(point.date)}
               </text>
             </g>
           );
         })}
-        <text x={8} y={18} className="fill-slate-500 text-xs">
+        <text x={8} y={18} className="fill-brand-muted text-xs">
           {unit ?? "value"}
         </text>
       </svg>

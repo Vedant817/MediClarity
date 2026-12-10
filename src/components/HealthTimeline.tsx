@@ -286,7 +286,7 @@ export default function HealthTimeline() {
                   {getStatusBadge(event.status || "")}
                 </CardHeader>
                 <CardContent>
-                  <div className="flex items-center space-x-2 text-sm text-gray-500">
+                  <div className="flex items-center space-x-2 text-sm text-brand-muted">
                     <Calendar className="h-4 w-4" />
                     <span>
                       {new Date(event.date).toLocaleDateString("en-US", {
@@ -302,12 +302,12 @@ export default function HealthTimeline() {
                       </>
                     ) : null}
                   </div>
-                  <div className="flex items-center space-x-2 mt-2 text-sm text-gray-500">
+                  <div className="flex items-center space-x-2 mt-2 text-sm text-brand-muted">
                     <Stethoscope className="h-4 w-4" />
                     <span>{event.description}</span>
                   </div>
                   {(event.createdAt || event.updatedAt) && (
-                    <p className="mt-3 text-xs text-gray-500">
+                    <p className="mt-3 text-xs text-brand-muted">
                       {event.createdAt ? `Booked ${formatStamp(event.createdAt)}` : null}
                       {event.updatedAt &&
                       event.createdAt &&
@@ -418,7 +418,7 @@ export default function HealthTimeline() {
                 onChange={(event) => setRescheduleDate(event.target.value)}
               />
               {rescheduleClinicDays ? (
-                <p className="mt-1 text-xs text-slate-500">Clinic days: {rescheduleClinicDays}</p>
+                <p className="mt-1 text-xs text-brand-muted">Clinic days: {rescheduleClinicDays}</p>
               ) : null}
             </div>
             <div>

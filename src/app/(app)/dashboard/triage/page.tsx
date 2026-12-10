@@ -70,17 +70,19 @@ export default function TriagePage() {
 
   return (
     <main className="mx-auto max-w-4xl space-y-6 p-4 md:p-8">
-      <header className="border-l-4 border-teal-600 pl-5">
-        <p className="font-mono text-xs uppercase tracking-[0.2em] text-teal-700">Care direction</p>
-        <h1 className="mt-2 text-3xl font-semibold text-slate-950">
+      <header className="border-l-4 border-brand-teal pl-5">
+        <p className="font-mono text-xs uppercase tracking-[0.2em] text-brand-teal">
+          Care direction
+        </p>
+        <h1 className="mt-2 text-3xl font-semibold text-brand-pine">
           Where should I take these findings?
         </h1>
-        <p className="mt-2 text-slate-600">
+        <p className="mt-2 text-brand-muted">
           Describe symptoms in plain language. This directs care; it does not diagnose.
         </p>
       </header>
 
-      <form onSubmit={submit} className="space-y-4 border border-slate-200 bg-white p-6 shadow-sm">
+      <form onSubmit={submit} className="space-y-4 border border-brand-line bg-white p-6 shadow-sm">
         <label className="block text-sm font-medium">
           Symptoms, separated by commas
           <Input
@@ -102,7 +104,7 @@ export default function TriagePage() {
             className="mt-2 max-w-40"
           />
         </label>
-        <Button disabled={loading} className="bg-teal-700 hover:bg-teal-800">
+        <Button disabled={loading} className="bg-brand-teal hover:bg-brand-teal-deep">
           {loading ? "Checking…" : "Check care urgency"}
         </Button>
       </form>
@@ -115,28 +117,28 @@ export default function TriagePage() {
 
       {result && (
         <section
-          className={`border-l-4 bg-white p-6 shadow-sm ${result.urgency === "high" ? "border-rose-600" : result.urgency === "medium" ? "border-amber-500" : "border-teal-600"}`}
+          className={`border-l-4 bg-white p-6 shadow-sm ${result.urgency === "high" ? "border-rose-600" : result.urgency === "medium" ? "border-amber-500" : "border-brand-teal"}`}
         >
           <div className="flex items-center gap-3">
             <AlertTriangle className="h-5 w-5" />
             <span className="font-mono text-sm uppercase">{result.urgency} urgency</span>
           </div>
           <h2 className="mt-4 text-2xl font-semibold">{result.timeframe}</h2>
-          <p className="mt-2 flex items-center gap-2 text-slate-700">
+          <p className="mt-2 flex items-center gap-2 text-brand-ink-soft">
             <Stethoscope className="h-4 w-4" /> {result.specialist}
           </p>
-          <ul className="mt-5 list-disc space-y-2 pl-5 text-sm text-slate-700">
+          <ul className="mt-5 list-disc space-y-2 pl-5 text-sm text-brand-ink-soft">
             {result.redFlags.map((flag) => (
               <li key={flag}>{flag}</li>
             ))}
           </ul>
           <Link
             href="/dashboard/appointments"
-            className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-teal-700"
+            className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-brand-teal"
           >
             View appointments <ArrowRight className="h-4 w-4" />
           </Link>
-          <p className="mt-6 border-t pt-4 text-xs text-slate-500">{result.disclaimer}</p>
+          <p className="mt-6 border-t pt-4 text-xs text-brand-muted">{result.disclaimer}</p>
         </section>
       )}
     </main>

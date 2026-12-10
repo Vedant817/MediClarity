@@ -104,11 +104,11 @@ export default function ChatWithAI({ summary, ocr }: Props) {
   return (
     <div className="mt-4 rounded-md border bg-white p-4 shadow">
       <h2 className="text-lg font-bold mb-2">Ask about your report</h2>
-      <div className="h-64 overflow-y-auto space-y-3 p-2 bg-gray-50 border rounded">
+      <div className="h-64 overflow-y-auto space-y-3 p-2 bg-brand-paper border rounded">
         {chatHistory.map((msg, idx) => (
           <div key={idx} className={`text-sm ${msg.role === "user" ? "text-right" : "text-left"}`}>
             <div
-              className={`inline-block p-2 rounded ${msg.role === "user" ? "bg-green-200" : "bg-gray-200"}`}
+              className={`inline-block p-2 rounded ${msg.role === "user" ? "bg-green-200" : "bg-brand-line"}`}
             >
               <Markdown>{msg.content}</Markdown>
             </div>

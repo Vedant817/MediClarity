@@ -28,7 +28,7 @@ export default function LabValue({ className, ...lab }: Props) {
           aria-pressed={si}
           aria-label={si ? "Show the unit the lab printed" : "Show the value in SI units"}
           title={si ? "Show the unit the lab printed" : "Show the value in SI units"}
-          className="ml-2 rounded border border-slate-300 px-1 text-[10px] font-semibold uppercase tracking-wide text-slate-600 hover:bg-slate-100"
+          className="ml-2 rounded border border-brand-line px-1 text-[10px] font-semibold uppercase tracking-wide text-brand-muted hover:bg-muted"
         >
           {si ? "printed" : "SI"}
         </button>

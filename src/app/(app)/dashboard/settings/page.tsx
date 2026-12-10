@@ -88,8 +88,8 @@ export default function SettingsPage() {
 
   return (
     <main className="flex-1 p-4 md:p-8">
-      <header className="mb-6 border-l-4 border-teal-600 pl-5">
-        <p className="font-mono text-xs uppercase tracking-[0.2em] text-teal-700">
+      <header className="mb-6 border-l-4 border-brand-teal pl-5">
+        <p className="font-mono text-xs uppercase tracking-[0.2em] text-brand-teal">
           Account controls
         </p>
         <h1 className="mt-2 text-3xl font-semibold">Settings</h1>
@@ -98,7 +98,7 @@ export default function SettingsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Globe className="h-5 w-5 text-teal-700" />
+              <Globe className="h-5 w-5 text-brand-teal" />
               Locale pack
             </CardTitle>
           </CardHeader>
@@ -175,17 +175,17 @@ export default function SettingsPage() {
               />
               <span>
                 Labs features
-                <span className="mt-1 block font-normal text-slate-500">
+                <span className="mt-1 block font-normal text-brand-muted">
                   Show voice, 3D Explain, care direction and appointments in the sidebar. Their
                   pages stay reachable by URL either way.
                 </span>
               </span>
             </label>
             <div className="flex items-center gap-3 md:col-span-2">
-              <Button onClick={save} className="bg-teal-700 hover:bg-teal-800">
+              <Button onClick={save} className="bg-brand-teal hover:bg-brand-teal-deep">
                 Save preferences
               </Button>
-              <span className="text-sm text-slate-500" aria-live="polite">
+              <span className="text-sm text-brand-muted" aria-live="polite">
                 {status}
               </span>
             </div>
@@ -195,11 +195,11 @@ export default function SettingsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Shield className="h-5 w-5 text-teal-700" />
+              <Shield className="h-5 w-5 text-brand-teal" />
               Deployment and compliance boundary
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3 text-sm leading-6 text-slate-600">
+          <CardContent className="space-y-3 text-sm leading-6 text-brand-muted">
             <p>
               Profiles record customer requirements; they do not certify compliance. The current
               hosted product provides authenticated access, expiring shares, and access logs.
@@ -218,13 +218,13 @@ export default function SettingsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Crown className="h-5 w-5 text-teal-700" />
+              <Crown className="h-5 w-5 text-brand-teal" />
               Current plan
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2 text-sm text-slate-600">
+          <CardContent className="space-y-2 text-sm text-brand-muted">
             <p>
-              You are on the <strong className="capitalize text-slate-900">{plan ?? "…"}</strong>{" "}
+              You are on the <strong className="capitalize text-brand-pine">{plan ?? "…"}</strong>{" "}
               plan
               {quota && quota.limit !== null ? (
                 <>
@@ -246,7 +246,7 @@ export default function SettingsPage() {
               </p>
             )}
             <div className="flex flex-wrap gap-3 pt-1">
-              <Button asChild className="bg-teal-700 hover:bg-teal-800">
+              <Button asChild className="bg-brand-teal hover:bg-brand-teal-deep">
                 <Link href="/pricing">Compare plans</Link>
               </Button>
             </div>
@@ -256,12 +256,12 @@ export default function SettingsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <CreditCard className="h-5 w-5 text-teal-700" />
+              <CreditCard className="h-5 w-5 text-brand-teal" />
               Billing
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="mb-4 text-sm text-slate-600">
+            <p className="mb-4 text-sm text-brand-muted">
               Manage payment methods, invoices, and subscription cancellation from the billing
               portal.
             </p>
@@ -279,7 +279,7 @@ export default function SettingsPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="mb-4 text-sm text-slate-600">
+            <p className="mb-4 text-sm text-brand-muted">
               End this signed-in session on this device.
             </p>
             <Button

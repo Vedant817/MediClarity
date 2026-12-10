@@ -2,17 +2,17 @@ import Link from "next/link";
 
 export default function PrivacyPage() {
   return (
-    <main className="min-h-screen bg-[#f7f3e9] px-5 py-12 text-[#102321]">
+    <main className="min-h-screen bg-brand-cream px-5 py-12 text-[#102321]">
       <article className="mx-auto max-w-3xl space-y-8 border border-[#102321]/15 bg-white p-6 shadow-sm md:p-10">
-        <Link className="font-mono text-sm text-teal-800 underline" href="/">
+        <Link className="font-mono text-sm text-brand-teal-deep underline" href="/">
           ← MediClarity
         </Link>
         <div>
-          <p className="font-mono text-xs uppercase tracking-[0.2em] text-teal-700">
+          <p className="font-mono text-xs uppercase tracking-[0.2em] text-brand-teal">
             Privacy notice · launch draft
           </p>
           <h1 className="mt-3 text-4xl font-semibold">How report data is handled</h1>
-          <p className="mt-3 text-sm text-slate-600">
+          <p className="mt-3 text-sm text-brand-muted">
             Last updated 6 September 2026. Have qualified counsel review this notice for every
             launch region before accepting customers.
           </p>

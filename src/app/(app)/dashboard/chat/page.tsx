@@ -178,7 +178,7 @@ const AIChatPage = () => {
   if (isLoadingData) {
     return (
       <div className="flex items-center justify-center h-screen w-full">
-        <LoaderCircle className="w-8 h-8 animate-spin text-teal-600" />
+        <LoaderCircle className="w-8 h-8 animate-spin text-brand-teal" />
         <span className="ml-2">Loading your data...</span>
       </div>
     );
@@ -192,7 +192,7 @@ const AIChatPage = () => {
             <div className="flex items-center justify-between border-b pb-3 mb-4">
               <div>
                 <h1 className="text-2xl font-bold">💬 Record Chat</h1>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-brand-muted">
                   Ask questions and discuss precautions based on your medical records
                 </p>
               </div>
@@ -211,7 +211,7 @@ const AIChatPage = () => {
             </div>
 
             {messages.length === 0 && (
-              <div className="text-center text-gray-500 py-8">
+              <div className="text-center text-brand-muted py-8">
                 <p>Ask me anything about your medical reports, test results, or precautions.</p>
                 {!isSessionInitialized && (
                   <div className="mt-2 flex items-center justify-center gap-2">
@@ -228,13 +228,13 @@ const AIChatPage = () => {
                 className={clsx(
                   "px-4 py-3 rounded-lg shadow-sm",
                   msg.role === "user"
-                    ? "ml-auto max-w-md md:max-w-lg bg-teal-100 text-teal-900 whitespace-pre-wrap"
-                    : "mr-auto max-w-2xl lg:max-w-3xl w-full bg-slate-50 border border-slate-200 text-slate-800",
+                    ? "ml-auto max-w-md md:max-w-lg bg-brand-mint text-brand-pine whitespace-pre-wrap"
+                    : "mr-auto max-w-2xl lg:max-w-3xl w-full bg-brand-paper border border-brand-line text-brand-pine",
                 )}
               >
                 <Markdown>{msg.content}</Markdown>
                 {msg.role === "assistant" && (msg.sources?.length ?? 0) > 0 && (
-                  <p className="mt-2 border-t border-slate-200 pt-2 text-xs text-slate-500">
+                  <p className="mt-2 border-t border-brand-line pt-2 text-xs text-brand-muted">
                     From your record:{" "}
                     {(msg.sources ?? [])
                       .map((source) =>
@@ -247,7 +247,7 @@ const AIChatPage = () => {
             ))}
 
             {isThinking && (
-              <div className="mr-auto text-gray-600 text-sm flex items-center gap-2 animate-pulse">
+              <div className="mr-auto text-brand-muted text-sm flex items-center gap-2 animate-pulse">
                 <LoaderCircle className="w-4 h-4 animate-spin" />
                 Thinking...
               </div>
@@ -273,7 +273,7 @@ const AIChatPage = () => {
             aria-label="Send message"
             onClick={sendMessage}
             disabled={isThinking || !input.trim() || !isSessionInitialized}
-            className="bg-teal-700"
+            className="bg-brand-teal"
           >
             {isThinking ? (
               <LoaderCircle className="w-4 h-4 animate-spin" />

@@ -63,9 +63,9 @@ const productLayers = [
 type FeatureTier = "free" | "pro" | "lab";
 
 const tierBadge: Record<FeatureTier, { label: string; className: string }> = {
-  free: { label: "Included free", className: "border-[#0b766e]/40 text-[#0b766e]" },
-  pro: { label: "Pro", className: "border-[#102c2a]/40 bg-[#102c2a] text-[#f7f3e9]" },
-  lab: { label: "Lab plan", className: "border-[#0b766e] bg-[#0b766e] text-white" },
+  free: { label: "Included free", className: "border-brand-teal/40 text-brand-teal" },
+  pro: { label: "Pro", className: "border-brand-pine/40 bg-brand-pine text-brand-cream" },
+  lab: { label: "Lab plan", className: "border-brand-teal bg-brand-teal text-white" },
 };
 
 type Feature = { title: string; description: string; icon: typeof FileText; tier: FeatureTier };
@@ -170,48 +170,48 @@ const boundaries = [
 
 export default function Home() {
   return (
-    <main className="min-h-screen bg-[#f7f3e9] text-[#102c2a] selection:bg-[#0b766e]/25">
+    <main className="min-h-screen bg-brand-cream text-brand-pine selection:bg-brand-teal/25">
       <a
         href="#main-content"
-        className="sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:not-sr-only focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:font-semibold focus:text-[#102c2a] focus:shadow-lg"
+        className="sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:not-sr-only focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:font-semibold focus:text-brand-pine focus:shadow-lg"
       >
         Skip to main content
       </a>
-      <header className="sticky top-0 z-50 border-b border-[#102c2a]/15 bg-[#f7f3e9]/95 backdrop-blur">
+      <header className="sticky top-0 z-50 border-b border-brand-pine/15 bg-brand-cream/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 lg:px-8">
           <Link
             href="/"
             className="flex items-center gap-2 py-1.5 font-semibold tracking-tight"
             aria-label="MediClarity home"
           >
-            <span className="grid size-8 place-items-center rounded-full bg-[#0b766e] text-[#f7f3e9]">
+            <span className="grid size-8 place-items-center rounded-full bg-brand-teal text-brand-cream">
               <ScanLine className="size-4" aria-hidden="true" />
             </span>
             MediClarity
           </Link>
           <nav className="hidden items-center gap-7 text-sm md:flex" aria-label="Main navigation">
             {navLinks.map((link) => (
-              <Link key={link.href} href={link.href} className="hover:text-[#0b766e]">
+              <Link key={link.href} href={link.href} className="hover:text-brand-teal">
                 {link.label}
               </Link>
             ))}
           </nav>
           <details className="group relative md:hidden">
             <summary
-              className="flex size-11 cursor-pointer list-none items-center justify-center rounded-md border border-[#102c2a]/20 [&::-webkit-details-marker]:hidden"
+              className="flex size-11 cursor-pointer list-none items-center justify-center rounded-md border border-brand-pine/20 [&::-webkit-details-marker]:hidden"
               aria-label="Open menu"
             >
               <Menu className="size-4" aria-hidden="true" />
             </summary>
             <nav
-              className="absolute right-0 top-11 z-50 grid w-44 gap-1 rounded-xl border border-[#102c2a]/15 bg-[#f7f3e9] p-2 text-sm shadow-xl"
+              className="absolute right-0 top-11 z-50 grid w-44 gap-1 rounded-xl border border-brand-pine/15 bg-brand-cream p-2 text-sm shadow-xl"
               aria-label="Mobile navigation"
             >
               {navLinks.map((link) => (
                 <Link
                   key={link.href}
                   href={link.href}
-                  className="rounded-md px-3 py-3 hover:bg-[#dcece7]"
+                  className="rounded-md px-3 py-3 hover:bg-brand-mint"
                 >
                   {link.label}
                 </Link>
@@ -224,7 +224,7 @@ export default function Home() {
             </Button>
             <Button
               asChild
-              className="min-h-11 bg-[#102c2a] text-[#f7f3e9] hover:bg-[#0b766e] md:min-h-9"
+              className="min-h-11 bg-brand-pine text-brand-cream hover:bg-brand-teal md:min-h-9"
             >
               <Link href="/signup">
                 <span className="sm:hidden">Upload</span>
@@ -236,22 +236,26 @@ export default function Home() {
         </div>
       </header>
 
-      <section id="main-content" className="border-b border-[#102c2a]/15">
+      <section id="main-content" className="border-b border-brand-pine/15">
         <div className="mx-auto grid max-w-7xl gap-12 px-5 py-16 lg:grid-cols-[1.05fr_.95fr] lg:px-8 lg:py-24">
           <div className="self-center">
-            <p className="mb-5 font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#0b766e]">
+            <p className="mb-5 font-mono text-xs font-semibold uppercase tracking-[0.2em] text-brand-teal">
               For the tests you repeat
             </p>
             <h1 className="max-w-3xl text-5xl font-semibold leading-[.98] tracking-[-0.045em] sm:text-6xl lg:text-7xl">
               Understand your lab report. Track it over time.
             </h1>
-            <p className="mt-7 max-w-2xl text-lg leading-8 text-[#36514e]">
+            <p className="mt-7 max-w-2xl text-lg leading-8 text-brand-ink-soft">
               MediClarity turns lab reports and phone photos into structured results you can
               understand, compare across retests, and share as a clean summary with your doctor.
               Every value stays connected to its source document.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Button size="lg" asChild className="bg-[#0b766e] text-white hover:bg-[#075e58]">
+              <Button
+                size="lg"
+                asChild
+                className="bg-brand-teal text-white hover:bg-brand-teal-deep"
+              >
                 <Link href="/signup">
                   Start with 3 free reports <ArrowRight aria-hidden="true" />
                 </Link>
@@ -260,7 +264,7 @@ export default function Home() {
                 size="lg"
                 variant="outline"
                 asChild
-                className="border-[#102c2a]/30 bg-transparent"
+                className="border-brand-pine/30 bg-transparent"
               >
                 <Link href="#product">See how it works</Link>
               </Button>
@@ -273,15 +277,15 @@ export default function Home() {
                 ["Source", "range printed by your lab"],
               ].map(([value, label]) => (
                 <div key={label} className="flex items-baseline gap-2">
-                  <dt className="order-2 max-w-28 text-xs leading-4 text-[#526864]">{label}</dt>
-                  <dd className="order-1 text-2xl font-semibold tracking-tight text-[#102c2a]">
+                  <dt className="order-2 max-w-28 text-xs leading-4 text-brand-muted">{label}</dt>
+                  <dd className="order-1 text-2xl font-semibold tracking-tight text-brand-pine">
                     {value}
                   </dd>
                 </div>
               ))}
             </dl>
-            <div className="mt-7 flex max-w-xl items-start gap-3 border-l-2 border-[#0b766e] pl-4 text-sm leading-6 text-[#526864]">
-              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-[#0b766e]" aria-hidden="true" />
+            <div className="mt-7 flex max-w-xl items-start gap-3 border-l-2 border-brand-teal pl-4 text-sm leading-6 text-brand-muted">
+              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-brand-teal" aria-hidden="true" />
               <p>
                 For information only, not medical advice or diagnosis. Always discuss results and
                 urgent symptoms with a qualified clinician.
@@ -289,33 +293,33 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="self-center overflow-hidden rounded-2xl border border-[#102c2a]/20 bg-[#fffdf7] shadow-[12px_12px_0_#c7ddd6]">
-            <div className="flex items-center justify-between border-b border-[#102c2a]/15 px-5 py-4 font-mono text-xs uppercase tracking-widest">
+          <div className="self-center overflow-hidden rounded-2xl border border-brand-pine/20 bg-brand-surface shadow-[12px_12px_0_var(--color-brand-shadow)]">
+            <div className="flex items-center justify-between border-b border-brand-pine/15 px-5 py-4 font-mono text-xs uppercase tracking-widest">
               <span>Result provenance</span>
-              <span className="text-[#0b766e]">Traceable pipeline</span>
+              <span className="text-brand-teal">Traceable pipeline</span>
             </div>
-            <div className="divide-y divide-[#102c2a]/10">
+            <div className="divide-y divide-brand-pine/10">
               {pipeline.map((item, index) => (
                 <div
                   key={item.label}
                   className="grid grid-cols-[2.5rem_1fr_auto] items-center gap-3 px-5 py-5"
                 >
-                  <span className="grid size-10 place-items-center rounded-full border border-[#0b766e]/30 bg-[#dcece7] text-[#0b766e]">
+                  <span className="grid size-10 place-items-center rounded-full border border-brand-teal/30 bg-brand-mint text-brand-teal">
                     <item.icon className="size-5" aria-hidden="true" />
                   </span>
                   <div>
-                    <p className="font-mono text-xs uppercase tracking-wider text-[#526864]">
+                    <p className="font-mono text-xs uppercase tracking-wider text-brand-muted">
                       {index + 1}. {item.label}
                     </p>
                     <p className="font-semibold">{item.value}</p>
                   </div>
-                  <span className="hidden rounded-full bg-[#f7f3e9] px-3 py-1 font-mono text-xs text-[#526864] sm:block">
+                  <span className="hidden rounded-full bg-brand-cream px-3 py-1 font-mono text-xs text-brand-muted sm:block">
                     {item.note}
                   </span>
                 </div>
               ))}
             </div>
-            <div className="grid grid-cols-3 border-t border-[#102c2a]/15 bg-[#102c2a] px-5 py-4 text-[#f7f3e9]">
+            <div className="grid grid-cols-3 border-t border-brand-pine/15 bg-brand-pine px-5 py-4 text-brand-cream">
               <div>
                 <p className="font-mono text-xs uppercase text-[#9fc8bf]">Test</p>
                 <p className="text-sm">Hemoglobin</p>
@@ -336,23 +340,23 @@ export default function Home() {
       <section id="product" className="mx-auto max-w-7xl px-5 py-20 lg:px-8">
         <div className="grid gap-8 lg:grid-cols-[.7fr_1.3fr]">
           <div>
-            <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#0b766e]">
+            <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-brand-teal">
               The chronic-care wedge
             </p>
             <h2 className="mt-4 text-4xl font-semibold tracking-tight">
               Built for the report you get every few months.
             </h2>
-            <p className="mt-5 leading-7 text-[#526864]">
+            <p className="mt-5 leading-7 text-brand-muted">
               Diabetes, thyroid, lipids, kidney, vitamin D: the same tests come back. MediClarity
               keeps each result readable, comparable, and ready to share.
             </p>
           </div>
-          <div className="grid gap-px overflow-hidden rounded-2xl border border-[#102c2a]/15 bg-[#102c2a]/15 sm:grid-cols-2">
+          <div className="grid gap-px overflow-hidden rounded-2xl border border-brand-pine/15 bg-brand-pine/15 sm:grid-cols-2">
             {productLayers.map((feature) => (
-              <article key={feature.title} className="bg-[#fffdf7] p-7">
-                <feature.icon className="size-6 text-[#0b766e]" aria-hidden="true" />
+              <article key={feature.title} className="bg-brand-surface p-7">
+                <feature.icon className="size-6 text-brand-teal" aria-hidden="true" />
                 <h3 className="mt-8 text-xl font-semibold">{feature.title}</h3>
-                <p className="mt-3 text-sm leading-6 text-[#526864]">{feature.description}</p>
+                <p className="mt-3 text-sm leading-6 text-brand-muted">{feature.description}</p>
               </article>
             ))}
           </div>
@@ -361,13 +365,13 @@ export default function Home() {
 
       <section id="features" className="mx-auto max-w-7xl scroll-mt-20 px-5 py-20 lg:px-8">
         <div className="max-w-2xl">
-          <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#0b766e]">
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-brand-teal">
             Features
           </p>
           <h2 className="mt-4 text-4xl font-semibold tracking-tight">
             Understand it once. Follow it for years.
           </h2>
-          <p className="mt-4 leading-7 text-[#526864]">
+          <p className="mt-4 leading-7 text-brand-muted">
             Badges show which plan each capability needs. Start free; upgrade when your record
             grows.
           </p>
@@ -376,11 +380,11 @@ export default function Home() {
           {featureGroups.map((group) => (
             <div key={group.kicker}>
               <div className="max-w-2xl">
-                <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#0b766e]">
+                <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-brand-teal">
                   {group.kicker}
                 </p>
                 <h3 className="mt-2 text-2xl font-semibold tracking-tight">{group.heading}</h3>
-                <p className="mt-2 text-sm leading-6 text-[#526864]">{group.blurb}</p>
+                <p className="mt-2 text-sm leading-6 text-brand-muted">{group.blurb}</p>
               </div>
               <div
                 className={`mt-6 grid gap-5 sm:grid-cols-2 ${group.features.length === 2 ? "lg:grid-cols-2" : "lg:grid-cols-3"}`}
@@ -388,10 +392,13 @@ export default function Home() {
                 {group.features.map((feature) => (
                   <article
                     key={feature.title}
-                    className="flex flex-col rounded-2xl border border-[#102c2a]/15 bg-[#fffdf7] p-7 shadow-[4px_4px_0_rgba(16,44,42,0.06)]"
+                    className="flex flex-col rounded-2xl border border-brand-pine/15 bg-brand-surface p-7 shadow-[4px_4px_0_rgba(16,44,42,0.06)]"
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <feature.icon className="size-6 shrink-0 text-[#0b766e]" aria-hidden="true" />
+                      <feature.icon
+                        className="size-6 shrink-0 text-brand-teal"
+                        aria-hidden="true"
+                      />
                       <span
                         className={`rounded-full border px-2.5 py-0.5 font-mono text-xs font-semibold uppercase tracking-wider ${tierBadge[feature.tier].className}`}
                       >
@@ -399,7 +406,7 @@ export default function Home() {
                       </span>
                     </div>
                     <h4 className="mt-6 text-lg font-semibold">{feature.title}</h4>
-                    <p className="mt-2 flex-1 text-sm leading-6 text-[#526864]">
+                    <p className="mt-2 flex-1 text-sm leading-6 text-brand-muted">
                       {feature.description}
                     </p>
                   </article>
@@ -410,40 +417,40 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="border-y border-[#102c2a]/15 bg-[#dcece7]">
+      <section className="border-y border-brand-pine/15 bg-brand-mint">
         <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 lg:grid-cols-3 lg:px-8">
           <div>
-            <p className="font-mono text-xs uppercase tracking-widest text-[#075e58]">
+            <p className="font-mono text-xs uppercase tracking-widest text-brand-teal-deep">
               Provenance over black boxes
             </p>
             <h3 className="mt-3 text-2xl font-semibold">
               Every result links back to its source document.
             </h3>
-            <p className="mt-3 text-sm leading-6 text-[#36514e]">
+            <p className="mt-3 text-sm leading-6 text-brand-ink-soft">
               Summaries, lab rows, and trend points all carry their report, date, and range—so a
               doctor can verify, not just trust.
             </p>
           </div>
           <div>
-            <p className="font-mono text-xs uppercase tracking-widest text-[#075e58]">
+            <p className="font-mono text-xs uppercase tracking-widest text-brand-teal-deep">
               Cross-lab, cross-border by design
             </p>
             <h3 className="mt-3 text-2xl font-semibold">
               Aliases, units, and ranges normalized to LOINC-coded rows.
             </h3>
-            <p className="mt-3 text-sm leading-6 text-[#36514e]">
+            <p className="mt-3 text-sm leading-6 text-brand-ink-soft">
               Results from different labs and countries share one timeline, each plotted against its
               own source reference range.
             </p>
           </div>
           <div>
-            <p className="font-mono text-xs uppercase tracking-widest text-[#075e58]">
+            <p className="font-mono text-xs uppercase tracking-widest text-brand-teal-deep">
               Messaging-first sharing
             </p>
             <h3 className="mt-3 text-2xl font-semibold">
               Expiring links that work over WhatsApp—with an audit trail.
             </h3>
-            <p className="mt-3 text-sm leading-6 text-[#36514e]">
+            <p className="mt-3 text-sm leading-6 text-brand-ink-soft">
               No EHR login needed for family or a doctor. Open-weight models keep the pipeline
               portable toward private deployment.
             </p>
@@ -453,13 +460,13 @@ export default function Home() {
 
       <section id="pricing" className="mx-auto max-w-7xl px-5 py-20 lg:px-8">
         <div className="max-w-2xl">
-          <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#0b766e]">
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-brand-teal">
             Launch pricing
           </p>
           <h2 className="mt-4 text-4xl font-semibold tracking-tight">
             Start free. Go Pro when you want the timeline.
           </h2>
-          <p className="mt-4 text-[#526864]">
+          <p className="mt-4 text-brand-muted">
             Free covers an occasional report. Pro keeps the record going with trends and sharing.
             Recurring plans are managed through Stripe; usage billing for the Lab API begins when
             API access is enabled.
@@ -469,20 +476,20 @@ export default function Home() {
           {plans.map((plan) => (
             <article
               key={plan.name}
-              className={`flex flex-col rounded-2xl border p-7 ${plan.name === "Pro" ? "border-[#0b766e] bg-[#fffdf7] shadow-[7px_7px_0_#0b766e]" : "border-[#102c2a]/20 bg-[#fffdf7]"}`}
+              className={`flex flex-col rounded-2xl border p-7 ${plan.name === "Pro" ? "border-brand-teal bg-brand-surface shadow-[7px_7px_0_#0b766e]" : "border-brand-pine/20 bg-brand-surface"}`}
             >
-              <p className="font-mono text-xs uppercase tracking-widest text-[#0b766e]">
+              <p className="font-mono text-xs uppercase tracking-widest text-brand-teal">
                 {plan.name}
               </p>
               <div className="mt-5 flex items-end gap-2">
                 <span className="text-5xl font-semibold tracking-tight">{plan.price}</span>
-                <span className="pb-1 text-sm text-[#526864]">{plan.suffix}</span>
+                <span className="pb-1 text-sm text-brand-muted">{plan.suffix}</span>
               </div>
-              <p className="mt-4 text-sm text-[#526864]">{plan.description}</p>
+              <p className="mt-4 text-sm text-brand-muted">{plan.description}</p>
               <ul className="my-7 flex-1 space-y-3">
                 {plan.features.map((feature) => (
                   <li key={feature} className="flex gap-2 text-sm">
-                    <Check className="mt-0.5 size-4 shrink-0 text-[#0b766e]" aria-hidden="true" />
+                    <Check className="mt-0.5 size-4 shrink-0 text-brand-teal" aria-hidden="true" />
                     {feature}
                   </li>
                 ))}
@@ -491,7 +498,7 @@ export default function Home() {
                 <Button
                   asChild
                   variant="outline"
-                  className="min-h-11 w-full border-[#102c2a]/30 md:min-h-9"
+                  className="min-h-11 w-full border-brand-pine/30 md:min-h-9"
                 >
                   <Link href="/signup">Create free account</Link>
                 </Button>
@@ -505,7 +512,10 @@ export default function Home() {
         </div>
       </section>
 
-      <section id="boundaries" className="border-y border-[#102c2a]/15 bg-[#102c2a] text-[#f7f3e9]">
+      <section
+        id="boundaries"
+        className="border-y border-brand-pine/15 bg-brand-pine text-brand-cream"
+      >
         <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 lg:grid-cols-[.8fr_1.2fr] lg:px-8">
           <div>
             <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#9fc8bf]">
@@ -528,7 +538,7 @@ export default function Home() {
               {boundaries.map((item) => (
                 <div
                   key={item}
-                  className="flex items-center gap-3 rounded-lg border border-[#f7f3e9]/15 px-4 py-3 text-sm"
+                  className="flex items-center gap-3 rounded-lg border border-brand-cream/15 px-4 py-3 text-sm"
                 >
                   <CircleDashed className="size-4 text-[#5eead4]" aria-hidden="true" />
                   {item}
@@ -540,7 +550,7 @@ export default function Home() {
       </section>
 
       <section className="mx-auto max-w-7xl px-5 py-20 lg:px-8">
-        <div className="rounded-2xl bg-[#0b766e] p-8 text-[#f7f3e9] md:flex md:items-end md:justify-between md:p-12">
+        <div className="rounded-2xl bg-brand-teal p-8 text-brand-cream md:flex md:items-end md:justify-between md:p-12">
           <div className="max-w-2xl">
             <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[#eef6f3]">
               Start with the source
@@ -548,7 +558,7 @@ export default function Home() {
             <h2 className="mt-4 text-4xl font-semibold tracking-tight">
               Bring the report you already have.
             </h2>
-            <p className="mt-4 leading-7 text-[#f7f3e9]">
+            <p className="mt-4 leading-7 text-brand-cream">
               Upload a PDF or photo. Keep the original beside every explanation and structured
               result.
             </p>
@@ -556,7 +566,7 @@ export default function Home() {
           <Button
             size="lg"
             asChild
-            className="mt-7 bg-[#f7f3e9] text-[#102c2a] hover:bg-white md:mt-0"
+            className="mt-7 bg-brand-cream text-brand-pine hover:bg-white md:mt-0"
           >
             <Link href="/signup">
               Upload a report <ArrowRight aria-hidden="true" />
@@ -565,17 +575,17 @@ export default function Home() {
         </div>
       </section>
 
-      <footer className="border-t border-[#102c2a]/15">
-        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-8 text-sm text-[#526864] sm:flex-row sm:items-center sm:justify-between lg:px-8">
+      <footer className="border-t border-brand-pine/15">
+        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-8 text-sm text-brand-muted sm:flex-row sm:items-center sm:justify-between lg:px-8">
           <p>© {new Date().getFullYear()} MediClarity. Information only, not medical advice.</p>
           <div className="flex gap-5">
-            <Link href="/privacy" className="inline-block px-1 py-3 hover:text-[#0b766e]">
+            <Link href="/privacy" className="inline-block px-1 py-3 hover:text-brand-teal">
               Privacy
             </Link>
-            <Link href="/terms" className="inline-block px-1 py-3 hover:text-[#0b766e]">
+            <Link href="/terms" className="inline-block px-1 py-3 hover:text-brand-teal">
               Terms
             </Link>
-            <Link href="/contact" className="inline-block px-1 py-3 hover:text-[#0b766e]">
+            <Link href="/contact" className="inline-block px-1 py-3 hover:text-brand-teal">
               Contact
             </Link>
           </div>

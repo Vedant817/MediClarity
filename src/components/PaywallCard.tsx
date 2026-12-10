@@ -77,7 +77,7 @@ export default function PaywallCard({
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss"
-          className="absolute right-3 top-3 rounded p-1 text-slate-500 hover:bg-slate-100"
+          className="absolute right-3 top-3 rounded p-1 text-brand-muted hover:bg-muted"
         >
           <X className="h-4 w-4" />
         </button>
@@ -85,12 +85,12 @@ export default function PaywallCard({
       <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-amber-800">
         <Lock className="h-3.5 w-3.5" aria-hidden="true" /> Pro
       </div>
-      <h2 className="mt-2 text-xl font-semibold text-slate-900">{copy.title}</h2>
-      <p className="mt-1 max-w-xl text-sm text-slate-600">{copy.body}</p>
+      <h2 className="mt-2 text-xl font-semibold text-brand-pine">{copy.title}</h2>
+      <p className="mt-1 max-w-xl text-sm text-brand-muted">{copy.body}</p>
 
       {/* Real axes, blurred line, no values. */}
       <div className="mt-4 max-w-sm" aria-hidden="true">
-        <svg viewBox="0 0 320 96" className="h-24 w-full text-slate-300" role="presentation">
+        <svg viewBox="0 0 320 96" className="h-24 w-full text-brand-line" role="presentation">
           <line x1="28" y1="8" x2="28" y2="80" stroke="currentColor" strokeWidth="1" />
           <line x1="28" y1="80" x2="312" y2="80" stroke="currentColor" strokeWidth="1" />
           <line
@@ -107,12 +107,12 @@ export default function PaywallCard({
             fill="none"
             stroke="currentColor"
             strokeWidth="3"
-            className="text-teal-500 blur-[3px]"
+            className="text-brand-teal blur-[3px]"
           />
         </svg>
       </div>
 
-      <Button asChild className="mt-5 bg-[#0b766e] text-white hover:bg-[#075e58]">
+      <Button asChild className="mt-5 bg-brand-teal text-white hover:bg-brand-teal-deep">
         <Link href="/pricing">See plans</Link>
       </Button>
     </section>

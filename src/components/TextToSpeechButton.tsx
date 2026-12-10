@@ -105,7 +105,7 @@ const TextToSpeechButton = ({ text, lang }: TextToSpeechButtonProps) => {
           disabled
           aria-disabled="true"
           title={`No ${targetLang} voice is installed in this browser or OS, so read-aloud is unavailable for this language.`}
-          className="w-full cursor-not-allowed bg-slate-200 text-slate-500"
+          className="w-full cursor-not-allowed bg-brand-line text-brand-muted"
         >
           🔊 Read Aloud unavailable ({targetLang})
         </Button>
@@ -121,7 +121,7 @@ const TextToSpeechButton = ({ text, lang }: TextToSpeechButtonProps) => {
         aria-pressed={speaking}
         aria-label={speaking ? "Stop reading aloud" : "Read aloud"}
         title={speaking ? "Stop reading aloud" : "Read aloud"}
-        className={`w-full cursor-pointer text-white ${speaking ? "bg-red-600 hover:bg-red-700" : "bg-teal-600 hover:bg-teal-700"}`}
+        className={`w-full cursor-pointer text-white ${speaking ? "bg-red-600 hover:bg-red-700" : "bg-brand-teal hover:bg-brand-teal"}`}
       >
         {speaking ? "⏹ Stop" : "🔊 Read Aloud"}
       </Button>
