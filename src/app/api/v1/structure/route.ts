@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { serverEnv } from "../../../../lib/env.ts";
 import { z } from "zod";
 import { authenticateAndMeterApiKey } from "@/lib/api-keys";
@@ -57,10 +58,7 @@ export async function POST(request: Request) {
   try {
     url = await assertSafeDocumentUrl(parsed.data.documentUrl);
   } catch (error) {
-    console.warn(
-      "Lab Structure API rejected document URL",
-      error instanceof Error ? error.message : error,
-    );
+    logger.warn({ err: error }, "Lab Structure API rejected document URL");
     return Response.json(
       { error: "documentUrl must resolve to a public HTTPS resource" },
       { status: 400 },
@@ -109,7 +107,7 @@ export async function POST(request: Request) {
       usageEventId: reportEventId,
     });
   } catch (error) {
-    console.error("Lab Structure API failed", error);
+    logger.error({ err: error }, "Lab Structure API failed");
     return Response.json({ error: "Document processing failed" }, { status: 422 });
   }
 }

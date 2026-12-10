@@ -1,3 +1,4 @@
+import { logger } from "../logger.ts";
 import { z } from "zod";
 import { getLLM, invokeWithRetry, llmContentToText } from "../llm.ts";
 import {
@@ -93,10 +94,7 @@ export async function resolveVisualizations(options: {
     const refined = await refine();
     if (refined.length > 0) return { suggestions: refined, usedLlm: true };
   } catch (error) {
-    console.warn(
-      "Organ LLM refinement failed, keeping deterministic results",
-      error instanceof Error ? error.message : error,
-    );
+    logger.warn({ err: error }, "Organ LLM refinement failed, keeping deterministic results");
   }
   return { suggestions: deterministic, usedLlm: false };
 }

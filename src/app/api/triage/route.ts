@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { auth } from "@clerk/nextjs/server";
 import { getLLM } from "@/lib/llm";
 import {
@@ -65,7 +66,7 @@ The disclaimer must state that this is information only, not medical advice or d
     const parsed = triageResultSchema.parse(jsonObject(responseText(result.content)));
     return Response.json(applyDeterministicSafetyRules(input.data, parsed));
   } catch (error) {
-    console.error("Triage generation failed", error);
+    logger.error({ err: error }, "Triage generation failed");
     return Response.json(
       {
         status: "unavailable",

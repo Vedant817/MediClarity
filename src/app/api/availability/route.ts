@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { NextResponse } from "next/server";
 import { isCanonicalAppointmentDate } from "@/lib/appointment-slot";
 import { getAvailabilityForDate } from "@/lib/availability";
@@ -47,7 +48,7 @@ export async function GET(req: Request) {
       usedDefaultHours: result.usedDefaultHours,
     });
   } catch (error) {
-    console.error("Failed to fetch availability:", error);
+    logger.error({ err: error }, "Failed to fetch availability:");
     return NextResponse.json(
       { error: "An error occurred while fetching availability." },
       { status: 500 },

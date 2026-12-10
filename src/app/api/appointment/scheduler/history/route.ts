@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { NextRequest, NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import Conversation from "@/models/conversation";
@@ -53,7 +54,7 @@ export async function GET(req: NextRequest) {
       scheduledAppointments,
     });
   } catch (error) {
-    console.error("Error fetching conversation:", error);
+    logger.error({ err: error }, "Error fetching conversation:");
     return NextResponse.json({ error: "Failed to fetch conversation" }, { status: 500 });
   }
 }

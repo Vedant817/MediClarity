@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@clerk/nextjs/server";
@@ -80,7 +81,7 @@ export async function POST(req: Request) {
       },
     });
   } catch (error) {
-    console.error("Visualize audit failed", error instanceof Error ? error.message : error);
+    logger.error({ err: error instanceof Error ? error.message : error }, "Visualize audit failed");
   }
 
   return NextResponse.json({

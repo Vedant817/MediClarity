@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
@@ -50,7 +51,7 @@ export async function POST(req: Request) {
       messages: conversation.messages,
     });
   } catch (error) {
-    console.error("Error initializing session:", error);
+    logger.error({ err: error }, "Error initializing session:");
     return NextResponse.json({ error: "Failed to initialize session" }, { status: 500 });
   }
 }

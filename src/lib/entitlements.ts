@@ -1,3 +1,4 @@
+import { logger } from "./logger.ts";
 import connectDB from "@/lib/db";
 import Subscription, { type BillingPlan } from "@/models/subscription";
 import { PRODUCT_CATALOG } from "@/config/product";
@@ -69,7 +70,7 @@ export async function getEntitlements(userId: string): Promise<Entitlements> {
     }
     return { ...ENTITLEMENTS[subscription.plan] };
   } catch (error) {
-    console.error("Entitlement lookup failed; applying the free plan", error);
+    logger.error({ err: error }, "Entitlement lookup failed; applying the free plan");
     return { ...FREE_ENTITLEMENTS };
   }
 }

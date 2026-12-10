@@ -1,3 +1,4 @@
+import { requestLogger } from "@/lib/logger";
 import { auth } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -43,6 +44,7 @@ Report content:
 `;
 
 export async function POST(req: NextRequest) {
+  const { requestId, log } = requestLogger(req, { route: "/api/summaries" });
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -93,7 +95,7 @@ Structured results (JSON): ${JSON.stringify(labs)}`,
       summaryGuard: { attempts: guarded.attempts, fellBack: guarded.fellBack },
     });
   } catch (err) {
-    console.error("Summary Error:", err);
-    return NextResponse.json({ error: "Failed to generate summary" }, { status: 500 });
+    log.error({ err: err }, "Summary Error:");
+    return NextResponse.json({ error: "Failed to generate summary", requestId }, { status: 500 });
   }
 }

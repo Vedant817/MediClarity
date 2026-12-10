@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { NextRequest, NextResponse } from "next/server";
 import { runOcrFromImageUrl, runOcrFromPdfUrl } from "@/lib/ocr";
 import { auth } from "@clerk/nextjs/server";
@@ -45,7 +46,7 @@ export async function POST(request: NextRequest) {
     });
     return NextResponse.json({ extractedText: extractedText || [] });
   } catch (error: Error | unknown) {
-    console.error("OCR processing failed:", error);
+    logger.error({ err: error }, "OCR processing failed:");
     return NextResponse.json({ error: "Failed to process document" }, { status: 500 });
   }
 }

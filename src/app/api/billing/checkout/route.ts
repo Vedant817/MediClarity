@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -60,7 +61,7 @@ export async function POST(request: Request) {
     if (!session.url) throw new Error("Stripe did not return a Checkout URL");
     return NextResponse.json({ url: session.url });
   } catch (error) {
-    console.error("Unable to create Stripe Checkout session", error);
+    logger.error({ err: error }, "Unable to create Stripe Checkout session");
     return NextResponse.json({ error: "Billing is temporarily unavailable" }, { status: 503 });
   }
 }

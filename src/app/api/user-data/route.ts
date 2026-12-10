@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import Report from "@/models/report";
@@ -82,7 +83,7 @@ export async function GET() {
       reportQuota: { used: quota.used, limit: quota.limit },
     });
   } catch (error) {
-    console.error("Failed to fetch user data:", error);
+    logger.error({ err: error }, "Failed to fetch user data:");
     return NextResponse.json(
       { error: "An error occurred while fetching user data." },
       { status: 500 },

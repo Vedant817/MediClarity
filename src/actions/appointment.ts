@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server";
+import { logger } from "@/lib/logger";
 import { z } from "zod";
 import connectDB from "@/lib/db";
 import { revalidatePath } from "next/cache";
@@ -66,7 +67,7 @@ export async function createAppointment(prevState: any, formData: FormData) {
     revalidatePath("/dashboard/appointments");
     return { success: true };
   } catch (error) {
-    console.error("Appointment creation error:", error);
+    logger.error({ err: error }, "Appointment creation error:");
     if (error instanceof z.ZodError) {
       return { error: error.issues.map((issue) => issue.message).join(", ") };
     }
@@ -128,7 +129,7 @@ export async function updateAppointmentStatus(appointmentId: string, status: str
       message: `Appointment ${labels[parsed.data] ?? "updated"} successfully`,
     };
   } catch (error) {
-    console.error("Appointment status update error:", error);
+    logger.error({ err: error }, "Appointment status update error:");
     return { error: "Failed to update appointment" };
   }
 }
@@ -195,7 +196,7 @@ export async function rescheduleAppointment(appointmentId: string, date: string,
       message: `Appointment rescheduled to ${parsed.data.date} at ${parsed.data.time}`,
     };
   } catch (error) {
-    console.error("Appointment reschedule error:", error);
+    logger.error({ err: error }, "Appointment reschedule error:");
     if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) {
       return { error: "That time slot is already booked. Please select another." };
     }
@@ -212,7 +213,7 @@ export async function getAppointments() {
     const appointments = await Appointment.find({ patientId: userId }).lean();
     return JSON.parse(JSON.stringify(appointments));
   } catch (error) {
-    console.error("Error fetching appointments:", error);
+    logger.error({ err: error }, "Error fetching appointments:");
     return [];
   }
 }

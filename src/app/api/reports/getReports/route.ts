@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import Report from "@/models/report";
@@ -18,7 +19,7 @@ export async function POST() {
       .lean();
     return NextResponse.json({ reports });
   } catch (err) {
-    console.error(err);
+    logger.error({ err });
     return NextResponse.json({ error: "Failed to fetch reports" }, { status: 500 });
   }
 }

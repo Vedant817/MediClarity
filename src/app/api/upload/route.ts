@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { uploader, type UploadResult } from "../../../lib/cloudinary";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
@@ -85,7 +86,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: "upload failed" }, { status: 500 });
     }
   } catch (error) {
-    console.error("Upload error:", error);
+    logger.error({ err: error }, "Upload error:");
     return NextResponse.json({ message: "Upload failed" }, { status: 500 });
   }
 }

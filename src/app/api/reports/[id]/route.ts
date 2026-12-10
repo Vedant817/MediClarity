@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import Report from "@/models/report";
@@ -27,7 +28,7 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
     ]);
     return NextResponse.json({ report: { ...report, labs, education } });
   } catch (err) {
-    console.error(err);
+    logger.error({ err });
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }

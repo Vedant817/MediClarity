@@ -1,3 +1,4 @@
+import { logger } from "./logger.ts";
 import { getLLM, invokeWithRetry } from "./llm.ts";
 import { extractedLabSchema, parseJsonArray, type ExtractedLab } from "./labs.ts";
 
@@ -105,10 +106,7 @@ export async function extractStructuredLabs(
         sourceCountry: lab.sourceCountry ?? metadata?.sourceCountry,
       }));
     } catch (error) {
-      console.warn(
-        `Lab extraction validation attempt ${attempt + 1} failed`,
-        error instanceof Error ? error.message : error,
-      );
+      logger.warn({ err: error, attempt: attempt + 1 }, "Lab extraction validation attempt failed");
     }
   }
 

@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { NextRequest, NextResponse } from "next/server";
 import Report from "@/models/report";
 import Appointment from "@/models/appointment";
@@ -418,7 +419,7 @@ ${formattedSlots || "None"}
       },
     });
   } catch (error) {
-    console.error("Error in AI scheduler:", error);
+    logger.error({ err: error }, "Error in AI scheduler:");
     const transient = isTransientLLMError(error);
     return NextResponse.json(
       {

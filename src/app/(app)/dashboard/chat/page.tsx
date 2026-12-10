@@ -160,7 +160,6 @@ const AIChatPage = () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ sessionId: sessionIdRef.current, endSession: true }),
       });
-      console.log("Session ended successfully ✅");
     } catch (error) {
       console.error("Failed to end session:", error);
     }

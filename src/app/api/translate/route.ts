@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { auth } from "@clerk/nextjs/server";
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { NextRequest, NextResponse } from "next/server";
@@ -52,7 +53,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ translatedText }, { status: 200 });
   } catch (error) {
-    console.error("Translation Error:", error);
+    logger.error({ err: error }, "Translation Error:");
     return NextResponse.json({ error: "Failed to translate" }, { status: 500 });
   }
 }

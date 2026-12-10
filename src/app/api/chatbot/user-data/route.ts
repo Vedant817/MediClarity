@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import Report from "@/models/report";
@@ -23,7 +24,7 @@ export async function GET() {
       ocr: report.ocr,
     });
   } catch (error) {
-    console.error("Error fetching user report:", error);
+    logger.error({ err: error }, "Error fetching user report:");
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }

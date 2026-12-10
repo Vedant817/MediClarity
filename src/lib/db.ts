@@ -1,3 +1,4 @@
+import { logger } from "./logger.ts";
 import { serverEnv } from "./env.ts";
 import mongoose from "mongoose";
 
@@ -43,13 +44,13 @@ export default async function connectDB(): Promise<typeof mongoose> {
       .connect(MONGODB_URL)
       .then((connected) => {
         cache.conn = connected;
-        console.log("MongoDB Connected");
+        logger.info("MongoDB Connected");
         return connected;
       })
       .catch((error) => {
         cache.promise = null;
         cache.conn = null;
-        console.error("Database connection error:", error);
+        logger.error({ err: error }, "Database connection error:");
         throw new Error("Failed to connect to MongoDB");
       });
   }

@@ -1,3 +1,4 @@
+import { logger } from "./logger.ts";
 import { z } from "zod";
 import { getLLM, invokeWithRetry, llmContentToText } from "@/lib/llm";
 
@@ -35,10 +36,7 @@ REPORT:\n${text}`;
     const response = await invokeWithRetry(() => getLLM("enrich").invoke(prompt));
     return enrichmentSchema.parse(parseObject(llmContentToText(response.content)));
   } catch (error) {
-    console.warn(
-      "Report enrichment validation failed",
-      error instanceof Error ? error.message : error,
-    );
+    logger.warn({ err: error }, "Report enrichment validation failed");
     return { medications: [], education: [] };
   }
 }

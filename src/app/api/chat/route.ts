@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { auth } from "@clerk/nextjs/server";
 import { AIMessage, HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { NextRequest, NextResponse } from "next/server";
@@ -124,7 +125,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ reply, conversationId: conversation._id });
   } catch (err) {
-    console.error("Chat error:", err);
+    logger.error({ err: err }, "Chat error:");
     return NextResponse.json({ error: "Chat failed" }, { status: 500 });
   }
 }

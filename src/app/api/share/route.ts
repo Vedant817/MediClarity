@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { clientEnv } from "../../../lib/env.ts";
 import { auth } from "@clerk/nextjs/server";
 import { z } from "zod";
@@ -79,10 +80,7 @@ export async function POST(request: Request) {
       }
     }
   } catch (error) {
-    console.error(
-      "Share visualization snapshot failed",
-      error instanceof Error ? error.message : error,
-    );
+    logger.error({ err: error }, "Share visualization snapshot failed");
   }
 
   const baseUrl = clientEnv.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;

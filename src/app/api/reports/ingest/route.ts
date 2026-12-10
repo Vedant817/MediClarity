@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { auth } from "@clerk/nextjs/server";
 import { z } from "zod";
 import { uploader } from "@/lib/cloudinary";
@@ -176,9 +177,9 @@ export async function POST(request: Request) {
     const normalizedLabs = normalizeLabs(extractedLabs, reportDate ?? new Date());
     const guarded = await guardSummary({ summary, labs: normalizedLabs });
     if (guarded.fellBack) {
-      console.warn(
+      logger.warn(
+        { issueKinds: guarded.issues.map((issue) => issue.kind) },
         "Summary guard replaced an unfaithful summary",
-        guarded.issues.map((issue) => issue.kind),
       );
     }
     const report = await Report.create({
@@ -244,7 +245,7 @@ export async function POST(request: Request) {
       { status: 201 },
     );
   } catch (error) {
-    console.error("Server-owned report ingest failed", error);
+    logger.error({ err: error }, "Server-owned report ingest failed");
     return Response.json({ error: "Report processing failed" }, { status: 500 });
   } finally {
     if (!committed) {

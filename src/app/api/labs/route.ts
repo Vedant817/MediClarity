@@ -1,3 +1,4 @@
+import { requestLogger } from "@/lib/logger";
 import { auth } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
 import connectDB from "@/lib/db";
@@ -6,6 +7,7 @@ import { getEntitlements } from "@/lib/entitlements";
 import { mappingProvenance } from "@/lib/loinc";
 
 export async function GET(request: NextRequest) {
+  const { requestId, log } = requestLogger(request, { route: "/api/labs" });
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const entitlements = await getEntitlements(userId);
@@ -72,7 +74,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ labs });
   } catch (error) {
-    console.error("Lab results fetch failed", error);
-    return NextResponse.json({ error: "Failed to fetch lab results" }, { status: 500 });
+    log.error({ err: error }, "Lab results fetch failed");
+    return NextResponse.json({ error: "Failed to fetch lab results", requestId }, { status: 500 });
   }
 }

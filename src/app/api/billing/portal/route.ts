@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
@@ -26,7 +27,7 @@ export async function POST() {
     });
     return NextResponse.json({ url: session.url });
   } catch (error) {
-    console.error("Unable to create Stripe portal session", error);
+    logger.error({ err: error }, "Unable to create Stripe portal session");
     return NextResponse.json({ error: "Billing is temporarily unavailable" }, { status: 503 });
   }
 }

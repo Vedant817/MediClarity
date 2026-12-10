@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { serverEnv } from "../../../../lib/env.ts";
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
@@ -59,7 +60,7 @@ export async function POST(request: Request) {
     const rawBody = await request.text();
     event = getStripe().webhooks.constructEvent(rawBody, signature, webhookSecret);
   } catch (error) {
-    console.error("Rejected Stripe webhook", error);
+    logger.error({ err: error }, "Rejected Stripe webhook");
     return NextResponse.json({ error: "Invalid webhook signature" }, { status: 400 });
   }
 
@@ -84,7 +85,7 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({ received: true });
   } catch (error) {
-    console.error(`Failed to process Stripe event ${event.id}`, error);
+    logger.error({ err: error, eventId: event.id }, "Failed to process Stripe event");
     return NextResponse.json({ error: "Webhook processing failed" }, { status: 500 });
   }
 }
