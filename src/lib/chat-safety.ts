@@ -169,6 +169,7 @@ const TRIGGERS: RegExp[] = [
   /\bmight i have\b\s*([\s\S]+?)(\?|$)/i,
   /\bdo you think i(?: (?:might|may|could))? have\b\s*([\s\S]+?)(\?|$)/i,
   /\bis it possible (?:that )?i have\b\s*([\s\S]+?)(\?|$)/i,
+  /\b(?:could|might) (?:it|this) be\b\s*([\s\S]+?)(\?|$)/i,
   /\bi think i have\b\s*([\s\S]+?)(\?|$)/i,
   /\bwhat do i have\b\s*([\s\S]*?)(\?|$)/i,
   /\b(?:if|whether)\s+i\s+(?:(?:might|may|could)\s+)?have\b\s*([\s\S]+?)(\?|$)/i,
