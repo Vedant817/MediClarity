@@ -6,6 +6,7 @@ import connectDB from "@/lib/db";
 import { extractStructuredLabs } from "@/lib/lab-extraction";
 import { normalizeLabs } from "@/lib/labs";
 import { runOcrFromImageUrl, runOcrFromPdfUrl } from "@/lib/ocr";
+import { extractPdfTextLayer } from "@/lib/pdf-text-layer";
 import { extractReportEnrichment } from "@/lib/report-enrichment";
 import {
   releaseReportQuota,
@@ -147,14 +148,24 @@ export async function POST(request: Request) {
     }
 
     upload = await uploadReport(file, bytes);
-    const ocr =
-      file.type === "application/pdf"
-        ? await runOcrFromPdfUrl(upload.secure_url)
-        : await runOcrFromImageUrl(upload.secure_url);
-    const fullText = ((ocr.pages ?? []) as OcrPage[])
-      .map((page) => page.markdown || page.text || "")
-      .join("\n\n")
-      .trim();
+
+    // A born-digital PDF already carries its text: read it in-house and skip
+    // the vision OCR vendor. Scans and photos have no usable layer and keep
+    // the OCR path.
+    const textLayer = file.type === "application/pdf" ? await extractPdfTextLayer(bytes) : null;
+    let fullText: string;
+    if (textLayer?.usable) {
+      fullText = textLayer.text;
+    } else {
+      const ocr =
+        file.type === "application/pdf"
+          ? await runOcrFromPdfUrl(upload.secure_url)
+          : await runOcrFromImageUrl(upload.secure_url);
+      fullText = ((ocr.pages ?? []) as OcrPage[])
+        .map((page) => page.markdown || page.text || "")
+        .join("\n\n")
+        .trim();
+    }
     if (!fullText) {
       return Response.json(
         { error: "No text could be extracted from the report" },
