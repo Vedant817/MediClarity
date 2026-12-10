@@ -13,6 +13,7 @@ import {
   type ReportQuotaReservation,
 } from "@/lib/report-quota";
 import { summarizeReport } from "@/lib/report-summary";
+import { durationBucket, track } from "@/lib/analytics";
 import { withSpan } from "@/lib/telemetry";
 import { guardSummary } from "@/lib/summary-guard";
 import {
@@ -83,6 +84,9 @@ async function destroyUpload(upload: CloudinaryUpload | null): Promise<void> {
 export async function POST(request: Request) {
   const { userId } = await auth();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  // P5 T5.6: process-level analytics only; the person id is hashed inside
+  // track() and no clinical content is ever a property.
+  const startedAt = performance.now();
 
   const contentLength = Number(request.headers.get("content-length"));
   if (Number.isFinite(contentLength) && contentLength > MAX_UPLOAD_BODY_BYTES) {
@@ -249,6 +253,11 @@ export async function POST(request: Request) {
     }
 
     committed = true;
+    void track(
+      "report_processed",
+      { success: true, durationBucket: durationBucket(performance.now() - startedAt) },
+      { distinctId: userId },
+    );
     return Response.json(
       {
         message: "Report processed and saved",
@@ -266,6 +275,11 @@ export async function POST(request: Request) {
     );
   } catch (error) {
     logger.error({ err: error }, "Server-owned report ingest failed");
+    void track(
+      "report_failed",
+      { errorClass: error instanceof Error ? error.name : "Unknown" },
+      { distinctId: userId },
+    );
     return Response.json({ error: "Report processing failed" }, { status: 500 });
   } finally {
     if (!committed) {
