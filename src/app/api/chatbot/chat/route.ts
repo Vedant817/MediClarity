@@ -17,7 +17,9 @@ import {
   buildReportCatalog,
   formatScopedRecordContext,
   selectReports,
+  // grounding list
 } from "@/lib/record-retrieval";
+import { recordSources } from "@/lib/record-sources";
 import LabResult from "@/models/labResult";
 import Medication from "@/models/medication";
 import Report from "@/models/report";
@@ -63,7 +65,10 @@ export async function POST(req: Request) {
     }
 
     const route = classifyRecordChat(userMessage);
-    const persist = async (reply: string) => {
+    const persist = async (
+      reply: string,
+      sources: Array<{ type: string; label: string; date?: string | null }> = [],
+    ) => {
       const timestamp = new Date();
       await Conversation.updateOne(
         { _id: conversation._id, userId },
@@ -79,7 +84,7 @@ export async function POST(req: Request) {
           $set: { updatedAt: timestamp },
         },
       );
-      return NextResponse.json({ reply, conversationId: conversation._id });
+      return NextResponse.json({ reply, conversationId: conversation._id, sources });
     };
 
     if (route.kind === "emergency") return persist(EMERGENCY_REPLY);
@@ -211,7 +216,12 @@ export async function POST(req: Request) {
     if (!reply.includes(disclaimer)) {
       reply = `${reply}\n\n${disclaimer}`;
     }
-    return persist(reply);
+    const sources = recordSources({
+      reports: selectedMeta.map((report) => ({ label: report.label, date: report.date })),
+      medicationCount: route.attachMeds ? medications.length : 0,
+      appointmentCount: route.attachAppointments ? upcomingAppointments.length : 0,
+    });
+    return persist(reply, sources);
   } catch (error) {
     logger.error({ err: error }, "Chat API error:");
     return NextResponse.json(

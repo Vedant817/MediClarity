@@ -13,6 +13,8 @@ import Markdown from "@/components/Markdown";
 type Message = {
   role: "user" | "assistant";
   content: string;
+  /** What the server grounded this answer in (no ids, no values). */
+  sources?: Array<{ type: string; label: string; date?: string | null }>;
 };
 
 const AIChatPage = () => {
@@ -132,7 +134,11 @@ const AIChatPage = () => {
       if (!res.ok) throw new Error("Chat request failed");
 
       const data = await res.json();
-      const assistantMessage: Message = { role: "assistant", content: data.reply };
+      const assistantMessage: Message = {
+        role: "assistant",
+        content: data.reply,
+        sources: Array.isArray(data.sources) ? data.sources : [],
+      };
       setMessages((prev) => [...prev, assistantMessage]);
     } catch (error) {
       console.error("Chat error:", error);
@@ -227,6 +233,16 @@ const AIChatPage = () => {
                 )}
               >
                 <Markdown>{msg.content}</Markdown>
+                {msg.role === "assistant" && (msg.sources?.length ?? 0) > 0 && (
+                  <p className="mt-2 border-t border-slate-200 pt-2 text-xs text-slate-500">
+                    From your record:{" "}
+                    {(msg.sources ?? [])
+                      .map((source) =>
+                        source.date ? `${source.label} (${source.date})` : source.label,
+                      )
+                      .join(" · ")}
+                  </p>
+                )}
               </div>
             ))}
 
