@@ -15,6 +15,7 @@ const nextConfig: NextConfig = {
     "@opentelemetry/instrumentation-http",
     "@opentelemetry/instrumentation-mongodb",
     "@opentelemetry/instrumentation-undici",
+    "@sentry/nextjs",
   ],
 };
 

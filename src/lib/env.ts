@@ -49,6 +49,8 @@ const serverSchema = z
     // Product analytics is server-side capture only; no key means no events.
     POSTHOG_API_KEY: optionalString,
     POSTHOG_HOST: optionalString,
+    // Error tracking is off unless a Sentry-compatible DSN is configured.
+    SENTRY_DSN: optionalString,
     ALLOW_DEVELOPMENT_FIXTURES: z
       .enum(["true", "false"])
       .optional()

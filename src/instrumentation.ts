@@ -10,6 +10,8 @@
 //
 // The failure paths are dynamic imports, not inline code, so this file contains
 // no Node API for the edge compiler to reject.
+import type { Instrumentation } from "next";
+
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
     const { assertProductionReady } = await import("./lib/env");
@@ -19,8 +21,8 @@ export async function register() {
     } catch (error) {
       failProductionBoot(error instanceof Error ? error.message : String(error));
     }
-    // P5: tracing is opt-in through the collector endpoint and must never stop
-    // the app from booting.
+    // P5: tracing and error tracking are opt-in through their endpoints and
+    // must never stop the app from booting.
     try {
       const { initTelemetry } = await import("./lib/telemetry");
       await initTelemetry();
@@ -28,5 +30,23 @@ export async function register() {
       const { logger } = await import("./lib/logger");
       logger.warn({ err: error }, "Telemetry failed to start; continuing without it");
     }
+    try {
+      const { initErrorTracking } = await import("./lib/error-tracking");
+      await initErrorTracking();
+    } catch (error) {
+      const { logger } = await import("./lib/logger");
+      logger.warn({ err: error }, "Error tracking failed to start; continuing without it");
+    }
   }
 }
+
+/**
+ * Next 15 forwards uncaught server errors here. The Sentry SDK is reached only
+ * in the Node runtime and only when a DSN is configured (inside the helper).
+ */
+export const onRequestError: Instrumentation.onRequestError = async (error, request, context) => {
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    const { captureServerRequestError } = await import("./lib/error-tracking");
+    await captureServerRequestError(error, request, context);
+  }
+};
