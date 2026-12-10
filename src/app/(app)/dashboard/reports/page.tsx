@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { useAuth, useUser } from "@clerk/nextjs";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,11 +15,17 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import ReportVisualize from "@/components/anatomy/ReportVisualize";
 import LabValue from "@/components/LabValue";
 import PaywallCard from "@/components/PaywallCard";
 import type { GatedFeature } from "@/lib/paywall";
 import AiDisclaimer from "@/components/AiDisclaimer";
+
+// Three.js and its loaders are heavy and only needed on the visual tab, so
+// they load on demand instead of in the route's initial chunk.
+const ReportVisualize = dynamic(() => import("@/components/anatomy/ReportVisualize"), {
+  ssr: false,
+  loading: () => <div className="h-64 animate-pulse rounded-lg bg-gray-100" aria-busy="true" />,
+});
 
 type Lab = {
   _id: string;

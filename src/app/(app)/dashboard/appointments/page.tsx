@@ -1,9 +1,16 @@
 "use client";
 import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import dynamic from "next/dynamic";
 import HealthTimeline from "@/components/HealthTimeline";
-import AppointmentScheduler from "@/components/AppointmentScheduler";
-import ConversationalScheduler from "@/components/AISchedular";
+
+// The schedulers live in inactive tabs; keep them out of the first chunk.
+const AppointmentScheduler = dynamic(() => import("@/components/AppointmentScheduler"), {
+  loading: () => <div className="h-64 animate-pulse rounded-lg bg-gray-100" aria-busy="true" />,
+});
+const ConversationalScheduler = dynamic(() => import("@/components/AISchedular"), {
+  loading: () => <div className="h-64 animate-pulse rounded-lg bg-gray-100" aria-busy="true" />,
+});
 
 function AppointmentsContent() {
   const [activeTab, setActiveTab] = useState("timeline");

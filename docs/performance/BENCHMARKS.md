@@ -106,30 +106,58 @@ Other measured improvements:
 ## Client render: the measured ceiling
 
 Interaction timing (hydration, input latency) needs a signed-in browser and
-seeded data, which is blocked on Clerk credentials (HA-006). The measurable
-proxy today is bundle weight from the production build:
+seeded data, which is blocked on Clerk credentials (HA-006). What is measured
+today is bundle weight from the production build, plus the cuts below.
 
-| Metric                     | Value  |
-| -------------------------- | ------ |
-| Shared First Load JS       | 103 kB |
-| Landing page First Load JS | 117 kB |
+| Route                   | Before | After  | Change         |
+| ----------------------- | ------ | ------ | -------------- |
+| /dashboard/appointments | 293 kB | 235 kB | -58 kB (1.25x) |
+| /dashboard/reports      | 284 kB | 262 kB | -22 kB (1.08x) |
+| Shared First Load JS    | 103 kB | 103 kB | unchanged      |
 
-No 100x exists here: a bundle cannot shrink 100x and still ship the product.
-The trends table renders up to 500 rows at once; virtualization is the
-remaining idea, and it needs the browser timing that HA-006 blocks before it
-can be claimed as a win rather than a guess.
+The two cuts move components that only render inside inactive tabs (the
+three.js visualizer, the two schedulers) behind `next/dynamic`, so they load on
+demand.
+
+**Hard floor (from the build itself).** `/_not-found` is a 1 kB page with a
+104 kB First Load JS: every route pays ~103 kB of shared React/Next runtime
+before any product code runs. A 100x cut (to ~1 kB) cannot contain a React
+runtime, so it is impossible by construction, not just unlikely. The only
+reducible part is route-specific code; the heaviest route carried 190 kB of it
+above the floor, so the maximum possible route reduction is ~2.8x. The
+remaining idea, virtualizing the 500-row trends table, needs browser timing
+(HA-006) before it can be claimed as a win rather than a guess.
+
+## API floor: /api/labs at 500 rows
+
+Component profile on in-memory MongoDB (single run, 30 iterations):
+
+| Component                           | Time     |
+| ----------------------------------- | -------- |
+| Mongoose lean read, 500 rows        | 7.37 ms  |
+| Same read with a projection         | 7.09 ms  |
+| JSON.stringify the payload (288 KB) | 4.51 ms  |
+| Full route                          | 13.79 ms |
+
+The route sits ~2 ms above the sum of its irreducible parts (read + serialize
+= 11.9 ms). Serializing 288 KB alone costs 4.5 ms, so a 100x target (0.14 ms)
+is below the serialization floor: it is impossible without returning about
+100x less data. A projection saves 0.3 ms and was not taken; pagination, not
+optimization, is the only lever left, and the API already caps the page.
 
 ## Inventory: what has been measured
 
-| Dimension                 | Measured         | Result                               |
-| ------------------------- | ---------------- | ------------------------------------ |
-| Pure CPU hot paths        | yes              | 1 path >100x, others unchanged       |
-| Memory / allocation       | yes              | 6.3-6.8x on the trends path          |
-| API handler latency       | yes              | 8 handlers; sweep ~9x, rest recorded |
-| Database index plan       | yes              | 1.3x at 20k in-memory rows           |
-| Network payload           | yes              | trends response roughly halved       |
-| Tooling timings           | yes              | recorded, unchanged                  |
-| Client render/interaction | blocked (HA-006) | bundle ceiling recorded              |
+| Dimension                 | Measured         | Result                                      |
+| ------------------------- | ---------------- | ------------------------------------------- |
+| Pure CPU hot paths        | yes              | 1 path >100x, others unchanged              |
+| Memory / allocation       | yes              | 6.3-6.8x on the trends path                 |
+| API handler latency       | yes              | 8 handlers; sweep ~9x, rest recorded        |
+| API per-handler floor     | yes              | /api/labs within ~2 ms of read + serialize  |
+| Database index plan       | yes              | 1.3x at 20k in-memory rows                  |
+| Network payload           | yes              | trends response roughly halved              |
+| Route bundles             | yes              | 1.08-1.25x cuts; 103 kB shared floor proven |
+| Tooling timings           | yes              | recorded, unchanged                         |
+| Client render/interaction | blocked (HA-006) | bundle evidence recorded                    |
 
 ## Tooling timings (baseline, unchanged)
 
