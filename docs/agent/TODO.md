@@ -95,7 +95,11 @@ Tick only after gates green. Each commit ships its own files.
   - closed event vocabulary + per-event property specs; invalid/PII props dropped
   - no browser SDK (no autocapture/replay), HMAC person ids, server-side capture
   - ADR-0011; funnels in docs/analytics/FUNNELS.md
-- NEXT :: P5.5 error tracking (GlitchTip/Sentry beforeSend scrubber)
+- P5 T5.5 CHECK :: error tracking :: 039fdd0
+  - Sentry-protocol init only with a DSN; every data-collection category off
+  - beforeSend/beforeBreadcrumb run the T5.1 redactor; onRequestError forwards
+  - remaining: GlitchTip/Sentry deployment, source-map upload token (HA)
+- NEXT :: P5.7 SLOs, dashboards and alert rules
 - NEXT :: P1 T1.4 grow golden set toward 30 reports + OCR/LLM stages in runner
 - NEXT :: P2 identity sweep + tenant filter audit (repository layer)
 - NEXT :: P3 AI gateway + queue + Groq removal from PHI paths
