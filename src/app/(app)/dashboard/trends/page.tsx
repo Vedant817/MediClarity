@@ -168,9 +168,9 @@ export default function TrendsPage() {
           </div>
         )}
         {upgradeRequired && <PaywallCard feature="trends" />}
-        {loading && <div className="h-64 animate-pulse rounded-xl bg-muted" />}
+        {loading && <div className="h-64 animate-pulse rounded-2xl bg-muted" />}
         {!loading && !error && labs.length === 0 && (
-          <div className="rounded-xl border border-dashed p-10 text-center text-brand-muted">
+          <div className="rounded-2xl border border-dashed p-10 text-center text-brand-muted">
             No structured lab results yet. Upload a lab report to begin.
           </div>
         )}

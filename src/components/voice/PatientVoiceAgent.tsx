@@ -431,7 +431,7 @@ export default function PatientVoiceAgent() {
       className="mx-auto h-full w-full max-w-[1500px] p-2 sm:p-3 lg:p-4"
       aria-labelledby="voice-agent-title"
     >
-      <div className="grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)_auto_auto] overflow-hidden rounded-xl border border-brand-line bg-card">
+      <div className="grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)_auto_auto] overflow-hidden rounded-2xl border border-brand-line bg-card">
         <header className="border-b border-brand-line bg-card px-4 py-3 sm:px-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">

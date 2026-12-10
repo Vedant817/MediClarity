@@ -53,7 +53,14 @@ amber for advisory, green for success. The theme is locked to light
 ## Audit matrix
 
 `node scripts/design-audit.mjs <url> [--static]` checks overflow, contrast,
-tap targets, type sizes, heading structure and the mobile menu.
+tap targets, type sizes, heading structure, the mobile menu, keyboard focus
+visibility and shape/palette consistency.
+
+Measured consistency on every renderable page (2026-12-11): **9 distinct text
+colors, 8 background colors, 4 corner radii** (8px controls, 10px default,
+16px cards, full pills), and every reachable control shows a focus outline or
+ring. The palette count fell from 11 when the last off-token literals
+(`#5eead4`, `#9fc8bf`, `#c7d8d4`) were normalized to `brand-mint`.
 
 | Page                | Desktop | Mobile  | Evidence                   |
 | ------------------- | ------- | ------- | -------------------------- |

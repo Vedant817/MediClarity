@@ -389,7 +389,7 @@ function LoadErrorCard({
       >
         Retry 3D
       </button>
-      <div className="mt-4 rounded-xl bg-card p-4">
+      <div className="mt-4 rounded-2xl bg-card p-4">
         <PlaceholderCard
           entry={entry}
           suggestion={suggestion}
@@ -533,7 +533,7 @@ export default function OrganCompare(props: OrganCompareProps) {
           : ""}
       </p>
 
-      <p className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl border border-brand-line bg-card px-4 py-2.5 text-xs text-brand-muted">
+      <p className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-2xl border border-brand-line bg-card px-4 py-2.5 text-xs text-brand-muted">
         <span>
           Both panels show the same {ORGAN_DISPLAY_NAMES[entry.organId]} mesh — left is the healthy
           reference, right is{" "}
@@ -573,7 +573,7 @@ export default function OrganCompare(props: OrganCompareProps) {
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-brand-line bg-card px-4 py-3">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border border-brand-line bg-card px-4 py-3">
         <span className="text-sm font-medium text-brand-teal-deep">
           Views stay synchronized · no automatic rotation
         </span>
@@ -643,7 +643,7 @@ export default function OrganCompare(props: OrganCompareProps) {
             </h4>
             <p className="mt-2 text-sm leading-6 text-brand-ink-soft">{organSummary}</p>
 
-            <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50/60 p-4">
+            <div className="mt-4 rounded-2xl border border-rose-200 bg-rose-50/60 p-4">
               <h5 className="flex items-center gap-2 text-sm font-semibold text-rose-950">
                 {hasMarker ? (
                   <span className="grid size-5 place-items-center rounded-full bg-rose-700 font-mono text-[10px] text-white">
@@ -661,7 +661,7 @@ export default function OrganCompare(props: OrganCompareProps) {
               <p className="mt-2 text-sm leading-6 text-rose-950">{meaning}</p>
             </div>
 
-            <div className="mt-4 rounded-xl border border-brand-line bg-brand-paper p-4">
+            <div className="mt-4 rounded-2xl border border-brand-line bg-brand-paper p-4">
               <h5 className="text-sm font-semibold text-brand-pine">What this view cannot show</h5>
               <p className="mt-1 text-sm leading-6 text-brand-muted">
                 {hasMarker
@@ -714,7 +714,7 @@ export default function OrganCompare(props: OrganCompareProps) {
                     Compare past reports
                   </a>
                 </div>
-                <div className="mt-2 overflow-x-auto rounded-xl border border-brand-line">
+                <div className="mt-2 overflow-x-auto rounded-2xl border border-brand-line">
                   <table className="min-w-[34rem] w-full text-left text-sm">
                     <thead className="bg-brand-paper font-mono text-[10px] uppercase tracking-wider text-brand-muted">
                       <tr>
@@ -751,7 +751,7 @@ export default function OrganCompare(props: OrganCompareProps) {
                 </div>
               </div>
             ) : hasReportEvidence ? (
-              <p className="rounded-xl border border-brand-line bg-brand-paper p-3 text-sm leading-6 text-brand-muted">
+              <p className="rounded-2xl border border-brand-line bg-brand-paper p-3 text-sm leading-6 text-brand-muted">
                 No abnormal structured lab was safely matched to these report cues, so none is
                 linked to this explanation.
               </p>

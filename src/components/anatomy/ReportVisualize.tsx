@@ -258,7 +258,7 @@ export default function ReportVisualize({
           allowTranslate
         />
       )}
-      <div className="rounded-xl border border-brand-line bg-card px-4 py-3">
+      <div className="rounded-2xl border border-brand-line bg-card px-4 py-3">
         <label className="flex flex-col gap-2 text-sm text-brand-muted sm:flex-row sm:items-center">
           <span className="font-semibold">Not the right area?</span>
           <Select

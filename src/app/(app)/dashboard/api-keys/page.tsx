@@ -124,7 +124,7 @@ export default function ApiKeysPage() {
         )}
       </section>
       <section className="border border-brand-pine bg-brand-pine p-5 text-brand-cream">
-        <p className="font-mono text-xs uppercase tracking-wider text-[#5eead4]">Request</p>
+        <p className="font-mono text-xs uppercase tracking-wider text-brand-mint">Request</p>
         <pre className="mt-3 overflow-x-auto text-xs leading-6 text-brand-mint">{`curl -X POST https://your-domain/api/v1/structure \\\n  -H "x-api-key: mc_live_…" \\\n  -H "content-type: application/json" \\\n  -d '{"documentUrl":"https://lab.example/report.pdf"}'`}</pre>
       </section>
     </main>

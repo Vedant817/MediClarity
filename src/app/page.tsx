@@ -204,7 +204,7 @@ export default function Home() {
               <Menu className="size-4" aria-hidden="true" />
             </summary>
             <nav
-              className="absolute right-0 top-11 z-50 grid w-44 gap-1 rounded-xl border border-brand-pine/15 bg-brand-cream p-2 text-sm shadow-xl"
+              className="absolute right-0 top-11 z-50 grid w-44 gap-1 rounded-2xl border border-brand-pine/15 bg-brand-cream p-2 text-sm shadow-xl"
               aria-label="Mobile navigation"
             >
               {navLinks.map((link) => (
@@ -321,16 +321,16 @@ export default function Home() {
             </div>
             <div className="grid grid-cols-3 border-t border-brand-pine/15 bg-brand-pine px-5 py-4 text-brand-cream">
               <div>
-                <p className="font-mono text-xs uppercase text-[#9fc8bf]">Test</p>
+                <p className="font-mono text-xs uppercase text-brand-mint">Test</p>
                 <p className="text-sm">Hemoglobin</p>
               </div>
               <div>
-                <p className="font-mono text-xs uppercase text-[#9fc8bf]">Value</p>
+                <p className="font-mono text-xs uppercase text-brand-mint">Value</p>
                 <p className="text-sm">13.2 g/dL</p>
               </div>
               <div>
-                <p className="font-mono text-xs uppercase text-[#9fc8bf]">Flag</p>
-                <p className="text-sm text-[#5eead4]">Source range</p>
+                <p className="font-mono text-xs uppercase text-brand-mint">Flag</p>
+                <p className="text-sm text-brand-mint">Source range</p>
               </div>
             </div>
           </div>
@@ -518,20 +518,20 @@ export default function Home() {
       >
         <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 lg:grid-cols-[.8fr_1.2fr] lg:px-8">
           <div>
-            <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#9fc8bf]">
+            <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-brand-mint">
               Deliberate boundaries
             </p>
             <h2 className="mt-4 text-4xl font-semibold tracking-tight">
               Useful now. Clear about the limits.
             </h2>
-            <p className="mt-5 max-w-lg leading-7 text-[#c7d8d4]">
+            <p className="mt-5 max-w-lg leading-7 text-brand-mint">
               MediClarity explains documents and tracks values. It does not diagnose, treat,
               prescribe, dose, triage symptoms, or replace emergency services. For urgent symptoms,
               contact your doctor or emergency services (112 in India).
             </p>
           </div>
           <div>
-            <p className="mb-4 font-mono text-xs uppercase tracking-widest text-[#9fc8bf]">
+            <p className="mb-4 font-mono text-xs uppercase tracking-widest text-brand-mint">
               What MediClarity is not
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -540,7 +540,7 @@ export default function Home() {
                   key={item}
                   className="flex items-center gap-3 rounded-lg border border-brand-cream/15 px-4 py-3 text-sm"
                 >
-                  <CircleDashed className="size-4 text-[#5eead4]" aria-hidden="true" />
+                  <CircleDashed className="size-4 text-brand-mint" aria-hidden="true" />
                   {item}
                 </div>
               ))}

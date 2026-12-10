@@ -15,7 +15,7 @@ export default function OrganRedFlags({ organId }: { organId: OrganId }) {
   return (
     <section
       aria-label="When to seek prompt care"
-      className="rounded-xl border border-amber-300 bg-amber-50 p-4"
+      className="rounded-2xl border border-amber-300 bg-amber-50 p-4"
     >
       <h4 className="flex items-center gap-2 text-sm font-semibold text-amber-950">
         <TriangleAlert className="h-4 w-4" aria-hidden="true" />

@@ -6,12 +6,14 @@ export default function ContactPage() {
   return (
     <main className="min-h-screen bg-[#102321] px-5 py-16 text-brand-cream">
       <div className="mx-auto max-w-2xl border border-brand-cream/20 p-7 md:p-10">
-        <Link className="font-mono text-sm text-[#9fc8bf] underline" href="/">
+        <Link className="font-mono text-sm text-brand-mint underline" href="/">
           ← MediClarity
         </Link>
-        <p className="mt-10 font-mono text-xs uppercase tracking-[0.2em] text-[#9fc8bf]">Contact</p>
+        <p className="mt-10 font-mono text-xs uppercase tracking-[0.2em] text-brand-mint">
+          Contact
+        </p>
         <h1 className="mt-3 text-4xl font-semibold">Talk about a report workflow.</h1>
-        <p className="mt-5 leading-7 text-[#c7d8d4]">
+        <p className="mt-5 leading-7 text-brand-mint">
           For account help, a lab pilot, security questions, or deletion requests, contact the
           support address configured for this deployment. Do not send medical records by email.
         </p>
@@ -27,7 +29,7 @@ export default function ContactPage() {
             The deployment owner has not configured a public support address yet.
           </p>
         )}
-        <p className="mt-8 text-sm text-[#9fc8bf]">
+        <p className="mt-8 text-sm text-brand-mint">
           For urgent symptoms, contact local emergency services. MediClarity does not provide
           emergency support.
         </p>

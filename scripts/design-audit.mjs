@@ -187,7 +187,33 @@ for (const [name, viewport] of [
       previous = heading.level;
     }
 
-    // 6. Images without alt.
+    // 6. Shape and palette consistency.
+    const radii = new Map();
+    const textColors = new Map();
+    const backgroundColors = new Set();
+    for (const element of document.querySelectorAll("body *")) {
+      if (!visible(element)) continue;
+      const style = getComputedStyle(element);
+      if (style.borderTopLeftRadius !== "0px") {
+        radii.set(style.borderTopLeftRadius, (radii.get(style.borderTopLeftRadius) ?? 0) + 1);
+      }
+      const hasText = [...element.childNodes].some(
+        (node) => node.nodeType === 3 && node.textContent.trim(),
+      );
+      if (hasText && !textColors.has(style.color)) {
+        textColors.set(style.color, describe(element));
+      }
+      if (style.backgroundColor !== "rgba(0, 0, 0, 0)") {
+        backgroundColors.add(style.backgroundColor);
+      }
+    }
+    issues.radii = [...radii.keys()].sort();
+    issues.textColors = [...textColors]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([color, example]) => `${color}  ${example}`);
+    issues.backgroundColors = [...backgroundColors].sort();
+
+    // 7. Images without alt.
     for (const image of document.querySelectorAll("img")) {
       if (!image.hasAttribute("alt")) issues.images.push(image.src.slice(0, 80));
     }
@@ -196,6 +222,36 @@ for (const [name, viewport] of [
       Object.entries(issues).map(([key, value]) => [key, [...new Set(value)]]),
     );
   }, name === "mobile");
+
+  // Keyboard focus: every reachable control must show something.
+  if (name === "desktop") {
+    report.focus = [];
+    const seen = new Set();
+    for (let step = 0; step < 40; step += 1) {
+      await page.keyboard.press("Tab");
+      const info = await page.evaluate(() => {
+        const element = document.activeElement;
+        if (!element || element === document.body) return null;
+        const style = getComputedStyle(element);
+        const outline = style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0;
+        const shadow = style.boxShadow && style.boxShadow !== "none";
+        return {
+          tag: element.tagName.toLowerCase(),
+          text: (element.getAttribute("aria-label") ?? element.textContent ?? "")
+            .trim()
+            .replace(/\s+/g, " ")
+            .slice(0, 40),
+          visible: Boolean(outline || shadow),
+          detail: `outline=${style.outlineStyle} ${style.outlineWidth} shadow=${shadow ? "yes" : "none"}`,
+        };
+      });
+      if (!info) continue;
+      const key = `${info.tag}|${info.text}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (!info.visible) report.focus.push(`${info.tag} "${info.text}" ${info.detail}`);
+    }
+  }
 
   // Interaction: on mobile, a header disclosure must actually reveal links.
   if (name === "mobile") {
@@ -215,6 +271,12 @@ for (const [name, viewport] of [
   console.log(`\n== ${name} (${viewport.width}x${viewport.height})`);
   let failed = false;
   for (const [check, items] of Object.entries(report)) {
+    if (check === "radii" || check === "textColors" || check === "backgroundColors") {
+      console.log(
+        `  ${check}: ${items.length} distinct${items.length <= 12 ? ` (${items.join(", ")})` : ""}`,
+      );
+      continue;
+    }
     if (items.length === 0) continue;
     failed = true;
     failures += items.length;
