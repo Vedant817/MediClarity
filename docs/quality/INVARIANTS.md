@@ -66,6 +66,7 @@ and each row says which it has.
 | 45  | The scheduler context is bounded (messages, reports, slots) and never invents a provider                 | fix(scheduler) bounds              | `scheduler-context.ts`                  | `tests/property-scheduler-bounds.test.mjs`                                   | property                                       |
 | 46  | A red flag always wins over the model, and reassurance never survives                                    | fix(triage) 95b30f3, 0335408       | `triage.ts`                             | `tests/property-triage.test.mjs`                                             | property                                       |
 | 47  | Relative dates resolve deterministically, extraction invents no doctor, and display names are idempotent | fix(scheduler) 80ef247, 31f273b    | `scheduler-context.ts`                  | `tests/property-scheduler-extraction.test.mjs`                               | property                                       |
+| 48  | Record tools are selected deterministically, bounded, and grounded only in the user's attached data      | ADR-0014                           | `record-tools.ts`                       | `tests/record-tools.test.mjs`                                                | property                                       |
 
 ## Every fix commit and its evidence level
 

@@ -20,6 +20,7 @@ import {
   // grounding list
 } from "@/lib/record-retrieval";
 import { recordSources } from "@/lib/record-sources";
+import { runTool, selectTools } from "@/lib/record-tools";
 import LabResult from "@/models/labResult";
 import Medication from "@/models/medication";
 import Report from "@/models/report";
@@ -140,7 +141,18 @@ export async function POST(req: Request) {
         ? LabResult.find(
             intent.includeLabHistory ? { userId } : { userId, reportId: { $in: selectedIds } },
           )
-            .select({ reportId: 1, canonicalName: 1, test: 1, value: 1, unit: 1, flag: 1, date: 1 })
+            .select({
+              reportId: 1,
+              canonicalName: 1,
+              test: 1,
+              value: 1,
+              unit: 1,
+              ucumUnit: 1,
+              refMin: 1,
+              refMax: 1,
+              flag: 1,
+              date: 1,
+            })
             .sort({ date: -1 })
             .limit(intent.includeLabHistory ? 80 : 40)
             .lean()
@@ -194,6 +206,36 @@ export async function POST(req: Request) {
         : undefined,
     });
 
+    // Typed record tools: the deterministic selector chooses at most two,
+    // each runs over this user's attached data only, and the formatted output
+    // (no ids, no extra rows) is the only thing added to the prompt.
+    const toolOutput = selectTools(userMessage, [
+      ...new Set(labHistory.map((lab) => lab.canonicalName)),
+    ])
+      .map((call) =>
+        runTool(call, {
+          labs: labHistory.map((lab) => ({
+            canonicalName: lab.canonicalName,
+            value: lab.value,
+            unit: lab.unit,
+            ucumUnit: lab.ucumUnit,
+            refMin: lab.refMin,
+            refMax: lab.refMax,
+            date: new Date(lab.date).toISOString(),
+          })),
+          reportCount: catalog.length,
+          nextAppointment: upcomingAppointments[0] ?? null,
+          medications: medications.map((medication) => ({
+            name: medication.name,
+            dose: medication.dose,
+            frequency: medication.frequency,
+          })),
+        }),
+      )
+      .filter((result) => result !== null)
+      .map((result) => `${result.title}:\n${result.lines.map((line) => `- ${line}`).join("\n")}`)
+      .join("\n\n");
+
     const model = getLLM("chat");
     const history = compactChatHistory(conversation.messages).map((message) =>
       message.role === "assistant"
@@ -203,7 +245,11 @@ export async function POST(req: Request) {
     const payload =
       route.kind === "general_education"
         ? `GENERAL QUESTION (do not use patient labs):\n${userMessage.trim()}`
-        : `TURN TYPE: ${route.kind}\n\nMEDICAL-RECORD CONTEXT:\n${recordContext}\n\nUSER QUESTION:\n${userMessage.trim()}`;
+        : `TURN TYPE: ${route.kind}\n\nMEDICAL-RECORD CONTEXT:\n${recordContext}${
+            toolOutput
+              ? `\n\nRECORD TOOL OUTPUT (exact values from the user's own record; restate, never interpret):\n${toolOutput}`
+              : ""
+          }\n\nUSER QUESTION:\n${userMessage.trim()}`;
     const result = await model.invoke([
       new SystemMessage(systemPromptFor(route.kind)),
       ...history,
