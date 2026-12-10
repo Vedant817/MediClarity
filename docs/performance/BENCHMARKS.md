@@ -59,15 +59,41 @@ redaction fast path (skip the regex scans when text has no digit, `@`, and no
 names) is correct but only helps digit-free strings, so its effect here is
 inside the noise.
 
+## Memory (same-process A/B, `--expose-gc`)
+
+Heap churn per `buildSeries` call over 2,000 rows, old vs new implementation:
+
+| Round | Old churn | New churn | Old retained | New retained |
+| ----- | --------- | --------- | ------------ | ------------ |
+| 1     | 404 KB    | 65 KB     | 11 KB        | 3 KB         |
+| 2     | 447 KB    | 66 KB     | 10 KB        | 0 KB         |
+
+**6.3-6.8x less allocation** per call. The old code allocated an
+`Intl.DateTimeFormat` per comparison; the new code allocates one day string
+per point. Not 100x, but measured and repeatable, and it is the reason the CPU
+win is possible.
+
 ## API level (in-memory MongoDB)
 
-| Handler                  | us/op    | Where the time goes                              |
-| ------------------------ | -------- | ------------------------------------------------ |
-| getEntitlements          | ~810-910 | one MongoDB round trip + Mongoose                |
-| GET /api/labs (500 rows) | ~13,600  | Mongo find 7.3ms + JSON 4.1ms + map/auth ~1.5ms  |
-| sweep, 200 reminders     | ~163,000 | 200 newest-report reads + 200 sends + 400 writes |
+Baseline was one run before batching; final values are the range of three runs.
 
-Two real improvements were taken from this:
+| Handler                      | Baseline | Final                 | Verdict                        |
+| ---------------------------- | -------- | --------------------- | ------------------------------ |
+| sweep, 200 reminders all due | 557 ms   | 57-116 ms (median 60) | **~9x** (batched reads/writes) |
+| getEntitlements              | 1.49 ms  | 0.81-1.49 ms          | unchanged within noise         |
+| GET /api/labs (500 rows)     | 21.0 ms  | 13.6-20.1 ms          | unchanged within noise         |
+| GET /api/reminders           | 1.67 ms  | 1.67 ms               | inventory baseline             |
+| GET /api/settings            | 1.42 ms  | 1.42 ms               | inventory baseline             |
+| GET /api/user-data           | 4.14 ms  | 4.14 ms               | inventory baseline             |
+| GET /api/meds                | 3.08 ms  | 3.08 ms               | inventory baseline             |
+| POST /api/reports/getReports | 1.98 ms  | 1.98 ms               | inventory baseline             |
+
+The sweep now does one aggregate for the newest report per (user, analyte),
+one bulk claim, one claim read and one bulk finalize instead of 200 reads and
+400 writes. The exactly-once and concurrent-sweep tests still pass: the
+per-reminder filter inside the bulk claim is the same lease.
+
+Other measured improvements:
 
 - `LabResult` gained a `{ userId: 1, date: -1 }` index. At 20,000 rows on
   in-memory Mongo the sorted 500-row read went from 12.5 ms to 9.3 ms (1.3x);
@@ -76,6 +102,34 @@ Two real improvements were taken from this:
 - The trends page stopped requesting `?groupBy=test`. The route's `grouped`
   half duplicates the whole labs array and had no consumer (verified by
   grep), so the page's payload and serialization are roughly halved.
+
+## Client render: the measured ceiling
+
+Interaction timing (hydration, input latency) needs a signed-in browser and
+seeded data, which is blocked on Clerk credentials (HA-006). The measurable
+proxy today is bundle weight from the production build:
+
+| Metric                     | Value  |
+| -------------------------- | ------ |
+| Shared First Load JS       | 103 kB |
+| Landing page First Load JS | 117 kB |
+
+No 100x exists here: a bundle cannot shrink 100x and still ship the product.
+The trends table renders up to 500 rows at once; virtualization is the
+remaining idea, and it needs the browser timing that HA-006 blocks before it
+can be claimed as a win rather than a guess.
+
+## Inventory: what has been measured
+
+| Dimension                 | Measured         | Result                               |
+| ------------------------- | ---------------- | ------------------------------------ |
+| Pure CPU hot paths        | yes              | 1 path >100x, others unchanged       |
+| Memory / allocation       | yes              | 6.3-6.8x on the trends path          |
+| API handler latency       | yes              | 8 handlers; sweep ~9x, rest recorded |
+| Database index plan       | yes              | 1.3x at 20k in-memory rows           |
+| Network payload           | yes              | trends response roughly halved       |
+| Tooling timings           | yes              | recorded, unchanged                  |
+| Client render/interaction | blocked (HA-006) | bundle ceiling recorded              |
 
 ## Tooling timings (baseline, unchanged)
 

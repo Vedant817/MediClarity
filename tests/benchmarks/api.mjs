@@ -22,6 +22,11 @@ const { default: RetestReminder } = await import("../../src/models/retestReminde
 const { getEntitlements } = await import("../../src/lib/entitlements.ts");
 const { sweepRetestReminders } = await import("../../src/lib/retest-sweep.ts");
 const { GET: labsGet } = await import("../../src/app/api/labs/route.ts");
+const { GET: remindersGet } = await import("../../src/app/api/reminders/route.ts");
+const { GET: settingsGet } = await import("../../src/app/api/settings/route.ts");
+const { GET: userDataGet } = await import("../../src/app/api/user-data/route.ts");
+const { GET: medsGet } = await import("../../src/app/api/meds/route.ts");
+const { POST: reportsPost } = await import("../../src/app/api/reports/getReports/route.ts");
 
 await connectDB();
 
@@ -120,15 +125,24 @@ const results = [
   await bench("GET /api/labs (500 rows)", () => labsGet(new Request("http://localhost/api/labs")), {
     iterations: 20,
   }),
+  await bench("GET /api/reminders", () => remindersGet(), { iterations: 50 }),
+  await bench("GET /api/settings", () => settingsGet(), { iterations: 100 }),
+  await bench("GET /api/user-data", () => userDataGet(), { iterations: 50 }),
+  await bench("GET /api/meds", () => medsGet(), { iterations: 100 }),
+  await bench("POST /api/reports/getReports", () => reportsPost(), { iterations: 50 }),
   await bench(
-    "sweep 200 reminders",
-    () =>
-      sweepRetestReminders({
+    "sweep 200 reminders (all due)",
+    async () => {
+      // The sweep is once-per-due-day by design; reset so every iteration
+      // measures the full path instead of skips.
+      await RetestReminder.updateMany({}, { $set: { lastSentFor: null, pendingSend: null } });
+      return sweepRetestReminders({
         now: new Date("2026-06-01T05:00:00.000Z"), // 10:30 IST
         transport: { send: async () => {} },
         resolveEmail: async () => "bench@example.test",
         secret: "s".repeat(32),
-      }),
+      });
+    },
     { iterations: 5, warmup: 1 },
   ),
 ];

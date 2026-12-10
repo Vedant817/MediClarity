@@ -34,6 +34,7 @@ const RetestReminderSchema = new Schema<IRetestReminder>(
       type: {
         dueDay: { type: String, required: true },
         claimedAt: { type: Date, required: true },
+        claimId: String,
       },
       default: null,
     },
