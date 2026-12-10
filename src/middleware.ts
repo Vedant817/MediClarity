@@ -59,6 +59,18 @@ const clerkProtected = clerkMiddleware(async (auth, req) => {
     return;
   }
   if (!unprotectedRoute(req) && !routeAuthenticatedApi(req)) await auth.protect();
+
+  // P5: one correlation id per request, shared by logs, traces and the
+  // response the client sees. An inbound value is honoured only when it is a
+  // sane token; it is never reflected blindly.
+  const incoming = req.headers.get("x-request-id");
+  const requestId =
+    incoming && /^[A-Za-z0-9._:-]{1,128}$/.test(incoming) ? incoming : crypto.randomUUID();
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.set("x-request-id", requestId);
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  response.headers.set("x-request-id", requestId);
+  return response;
 });
 
 export default clerkProtected;

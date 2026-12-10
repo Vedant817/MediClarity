@@ -256,6 +256,8 @@ export async function fetchPatientContext(
     method: "POST",
     headers: {
       "content-type": "application/json",
+      // P5: correlate the worker's call with the web app's logs and traces.
+      "x-request-id": crypto.randomUUID(),
       "x-voice-timestamp": timestamp,
       "x-voice-nonce": nonce,
       "x-voice-signature": signed.signature,
