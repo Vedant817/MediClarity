@@ -64,6 +64,7 @@ and each row says which it has.
 | 43  | A share token is valid only in its exact 43-char base64url shape                          | fix(share) 4433e76                 | `share-token.ts`                        | `tests/property-share-upload.test.mjs`                                       | property                              |
 | 44  | Upload validation requires the declared type AND the magic bytes, and file names are safe | upload hardening                   | `upload-security.ts`                    | same file                                                                    | property                              |
 | 45  | The scheduler context is bounded (messages, reports, slots) and never invents a provider  | fix(scheduler) bounds              | `scheduler-context.ts`                  | `tests/property-scheduler-bounds.test.mjs`                                   | property                              |
+| 46  | A red flag always wins over the model, and reassurance never survives                     | fix(triage) 95b30f3, 0335408       | `triage.ts`                             | `tests/property-triage.test.mjs`                                             | property                              |
 
 ## Every fix commit and its evidence level
 

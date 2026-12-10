@@ -237,12 +237,14 @@ export function applyDeterministicSafetyRules(
   // Layer 2 runs regardless of layer 1: reassurance is never acceptable here.
   const safeSelfCare = scrubReassurance(result.selfCare);
   const safeTimeframe = containsReassurance(result.timeframe) ? SAFE_FALLBACK : result.timeframe;
+  const safeRedFlags = result.redFlags.filter((line) => !containsReassurance(line));
 
   if (!emergency) {
     return {
       ...result,
       timeframe: safeTimeframe,
       selfCare: safeSelfCare,
+      redFlags: safeRedFlags,
       disclaimer,
     };
   }
