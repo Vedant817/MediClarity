@@ -11,6 +11,7 @@ import Markdown from "@/components/Markdown";
 import { toPlainExcerpt } from "@/lib/summary-excerpt";
 import CriticalValuesBanner from "@/components/CriticalValuesBanner";
 import { formatReferenceRange } from "@/lib/range-display";
+import { deriveValues } from "@/lib/derived-values";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -373,6 +374,49 @@ export default function ReportsPage() {
                       </table>
                     </div>
                   )}
+                  {(() => {
+                    const derived = deriveValues(selectedReport.labs ?? []);
+                    const available = derived.filter((item) => item.status === "ok");
+                    if (available.length === 0) return null;
+                    return (
+                      <div className="mt-4 border border-slate-200 bg-white p-4">
+                        <p className="text-sm font-semibold text-slate-900">
+                          Calculated from this report
+                        </p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          Arithmetic on the results above, not measured values and not a diagnosis.
+                          Your lab may print some of these directly.
+                        </p>
+                        <ul className="mt-3 space-y-3">
+                          {available.map((item) => (
+                            <li key={item.id} className="text-sm">
+                              <div className="flex flex-wrap items-baseline gap-2">
+                                <span className="font-medium">{item.label}:</span>
+                                <span className="font-mono">
+                                  {item.value} {item.unit}
+                                </span>
+                              </div>
+                              <div className="text-xs text-slate-500">
+                                {item.formula} · from{" "}
+                                {item.inputs
+                                  .map((input) => `${input.name} ${input.value} ${input.unit}`)
+                                  .join(", ")}{" "}
+                                ·{" "}
+                                <a
+                                  className="underline"
+                                  href={item.source.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  formula source
+                                </a>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    );
+                  })()}
                 </TabsContent>
                 <TabsContent value="visual" className="min-h-0 flex-1 overflow-y-auto pr-1">
                   <ReportVisualize
