@@ -1,7 +1,7 @@
-import { serverEnv, clientEnv } from "./env.ts";
+import { serverEnv } from "./env.ts";
 import Stripe from "stripe";
 import type { BillingPlan } from "@/models/subscription";
-import { PRODUCT_CATALOG } from "@/config/product";
+import { planPrices, PRODUCT_CATALOG } from "@/config/product";
 
 let stripeClient: Stripe | null = null;
 const catalogValidations = new Map<string, Promise<void>>();
@@ -13,14 +13,7 @@ export function getStripe(): Stripe {
   return stripeClient;
 }
 
-export function getAppUrl(): string {
-  const configuredUrl = clientEnv.NEXT_PUBLIC_APP_URL;
-  if (configuredUrl) return configuredUrl.replace(/\/$/, "");
-  if (serverEnv.NODE_ENV === "production") {
-    throw new Error("NEXT_PUBLIC_APP_URL is not configured");
-  }
-  return "http://localhost:3000";
-}
+export { getAppUrl } from "./app-url.ts";
 
 export function getPriceId(plan: Exclude<BillingPlan, "free">): string {
   const priceId = plan === "pro" ? serverEnv.STRIPE_PRO_PRICE_ID : serverEnv.STRIPE_LAB_PRICE_ID;
@@ -45,10 +38,8 @@ type CatalogPriceExpectation = {
 async function assertStripePrice(expectation: CatalogPriceExpectation): Promise<void> {
   const price = await getStripe().prices.retrieve(expectation.id);
   if (!price.active) throw new Error(`${expectation.label} Stripe price is inactive`);
-  if (price.currency !== PRODUCT_CATALOG.currency) {
-    throw new Error(
-      `${expectation.label} Stripe price must use ${PRODUCT_CATALOG.currency.toUpperCase()}`,
-    );
+  if (price.currency !== "usd") {
+    throw new Error(`${expectation.label} Stripe price must use USD`);
   }
   if (price.unit_amount !== expectation.amount) {
     throw new Error(`${expectation.label} Stripe price amount does not match the product catalog`);
@@ -71,20 +62,20 @@ export function validateBillingCatalog(plan: Exclude<BillingPlan, "free">): Prom
     plan === "pro"
       ? assertStripePrice({
           id: getPriceId("pro"),
-          amount: PRODUCT_CATALOG.pro.monthlyPriceCents,
+          amount: planPrices("pro", "USD"),
           usageType: "licensed",
           label: "Pro",
         })
       : Promise.all([
           assertStripePrice({
             id: getPriceId("lab"),
-            amount: PRODUCT_CATALOG.lab.monthlyPriceCents,
+            amount: planPrices("lab", "USD"),
             usageType: "licensed",
             label: "Lab base",
           }),
           assertStripePrice({
             id: serverEnv.STRIPE_LAB_USAGE_PRICE_ID!,
-            amount: PRODUCT_CATALOG.lab.usagePriceCents,
+            amount: PRODUCT_CATALOG.lab.prices.USD?.usage ?? 0,
             usageType: "metered",
             label: "Lab usage",
           }),

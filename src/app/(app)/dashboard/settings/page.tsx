@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useClerk } from "@clerk/nextjs";
 import { CreditCard, Crown, Globe, LogOut, Shield } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import BillingDetailsCard from "@/components/BillingDetailsCard";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -209,6 +210,8 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
 
+        <BillingDetailsCard />
+
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -230,7 +233,7 @@ export default function SettingsPage() {
             </p>
             {plan && plan !== "free" ? (
               <p>
-                Manage payment methods, invoices, and cancellation in Stripe’s customer portal, or
+                Manage payment methods, invoices, and cancellation from the billing portal, or
                 compare plans.
               </p>
             ) : (
@@ -256,7 +259,7 @@ export default function SettingsPage() {
           </CardHeader>
           <CardContent>
             <p className="mb-4 text-sm text-slate-600">
-              Manage payment methods, invoices, and subscription cancellation in Stripe’s customer
+              Manage payment methods, invoices, and subscription cancellation from the billing
               portal.
             </p>
             <Button variant="outline" onClick={manageBilling}>

@@ -6,6 +6,7 @@ import AiDisclaimer from "@/components/AiDisclaimer";
 import { BillingButton } from "@/components/BillingButton";
 import { Button } from "@/components/ui/button";
 import { getPlanDisplay } from "@/config/pricing-display";
+import { isCurrency, SUPPORTED_CURRENCIES, type Currency } from "@/config/product";
 import { getEntitlements } from "@/lib/entitlements";
 
 /**
@@ -18,14 +19,19 @@ import { getEntitlements } from "@/lib/entitlements";
 export default async function PricingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ billing?: string }>;
+  searchParams: Promise<{ billing?: string; currency?: string }>;
 }) {
   const { userId } = await auth();
   if (!userId) redirect(`/login?redirect_url=${encodeURIComponent("/pricing")}`);
 
-  const [{ billing }, entitlements] = await Promise.all([searchParams, getEntitlements(userId)]);
+  const [{ billing, currency: currencyParam }, entitlements] = await Promise.all([
+    searchParams,
+    getEntitlements(userId),
+  ]);
   const currentPlan = entitlements.plan;
-  const plans = getPlanDisplay();
+  // The billing country is the user's choice; nothing is inferred from IP.
+  const currency: Currency = isCurrency(currencyParam) ? currencyParam : "USD";
+  const plans = getPlanDisplay(currency);
 
   return (
     <main className="min-h-screen bg-[#f7f3e9] text-[#102c2a]">
@@ -46,7 +52,7 @@ export default async function PricingPage({
           <p className="mt-4 text-[#526864]">
             Current plan: <strong className="capitalize">{currentPlan}</strong>. Free covers an
             occasional report; Pro keeps the timeline going with trends and sharing. Recurring plans
-            are managed through Stripe.
+            are managed through your payment provider.
           </p>
         </div>
 
@@ -59,7 +65,26 @@ export default async function PricingPage({
           </p>
         )}
 
-        <div className="mt-10 grid gap-5 lg:grid-cols-3">
+        <div className="mt-8 flex items-center gap-2" role="group" aria-label="Currency">
+          <span className="text-sm text-[#526864]">Show prices in</span>
+          {SUPPORTED_CURRENCIES.map((option) => (
+            <Button
+              key={option}
+              asChild
+              size="sm"
+              variant={option === currency ? "default" : "outline"}
+              className={
+                option === currency ? "bg-[#0b766e] hover:bg-[#085f59]" : "border-[#102c2a]/30"
+              }
+            >
+              <Link href={`/pricing?currency=${option}`} aria-pressed={option === currency}>
+                {option}
+              </Link>
+            </Button>
+          ))}
+        </div>
+
+        <div className="mt-6 grid gap-5 lg:grid-cols-3">
           {plans.map((plan) => {
             const isCurrent =
               (plan.action === "free" && currentPlan === "free") || plan.action === currentPlan;

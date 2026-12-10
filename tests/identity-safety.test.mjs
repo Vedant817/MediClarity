@@ -20,6 +20,7 @@ test("no route trusts a client-supplied userId (N6 / P2.L)", () => {
     const normalized = file.replaceAll("\\", "/");
     // Sessionless exceptions, each authenticated by its own mechanism:
     //   webhooks/stripe       provider signature
+    //   webhooks/razorpay     provider signature
     //   v1/structure          API-key partner endpoint
     //   voice/context         worker service secret
     //   share/[token]         signed share capability
@@ -27,6 +28,7 @@ test("no route trusts a client-supplied userId (N6 / P2.L)", () => {
     //   reminders/unsubscribe signed unsubscribe token, no session by design
     const forceOpen = [
       "webhooks/stripe",
+      "webhooks/razorpay",
       "v1/structure",
       "voice/context",
       "share/[token]",

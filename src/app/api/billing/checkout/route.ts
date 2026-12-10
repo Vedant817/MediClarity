@@ -4,10 +4,15 @@ import { track } from "@/lib/analytics";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import connectDB from "@/lib/db";
-import { getAppUrl, getCheckoutPriceIds, getStripe, validateBillingCatalog } from "@/lib/stripe";
+import { BillingConflict, providerFor, ProviderUnsupported } from "@/lib/billing";
+import { primaryEmailOf } from "@/lib/clerk-email";
 import Subscription from "@/models/subscription";
 
-const CheckoutRequest = z.object({ plan: z.enum(["pro", "lab"]) });
+const CheckoutRequest = z.object({
+  plan: z.enum(["pro", "lab"]),
+  currency: z.enum(["USD", "INR"]).default("USD"),
+  interval: z.enum(["month", "year"]).default("month"),
+});
 
 export async function POST(request: Request) {
   const { userId } = await auth();
@@ -17,54 +22,39 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Plan must be pro or lab" }, { status: 400 });
   }
+  const { plan, currency, interval } = parsed.data;
 
   try {
     await connectDB();
-    const stripe = getStripe();
-    await validateBillingCatalog(parsed.data.plan);
+    const provider = providerFor(currency);
     const existing = await Subscription.findOne({ userId });
-    if (existing && ["active", "trialing"].includes(existing.status)) {
-      return NextResponse.json(
-        { error: "An active plan already exists. Manage it from the billing portal." },
-        { status: 409 },
-      );
-    }
-    let customerId = existing?.stripeCustomerId as string | undefined;
+    const customerId =
+      provider.id === "stripe"
+        ? ((existing?.stripeCustomerId as string | undefined) ?? null)
+        : ((existing?.razorpayCustomerId as string | undefined) ?? null);
+    const email =
+      provider.id === "razorpay" ? await primaryEmailOf(userId).catch(() => null) : null;
 
-    if (!customerId) {
-      const customer = await stripe.customers.create({ metadata: { clerkUserId: userId } });
-      customerId = customer.id;
-      await Subscription.findOneAndUpdate(
-        { userId },
-        {
-          $set: { stripeCustomerId: customerId },
-          $setOnInsert: { plan: "free", status: "inactive" },
-        },
-        { upsert: true, new: true, setDefaultsOnInsert: true },
-      );
-    }
-
-    const appUrl = getAppUrl();
-    const session = await stripe.checkout.sessions.create({
-      mode: "subscription",
-      customer: customerId,
-      line_items: getCheckoutPriceIds(parsed.data.plan).map((price, index) =>
-        parsed.data.plan === "lab" && index === 1 ? { price } : { price, quantity: 1 },
-      ),
-      allow_promotion_codes: true,
-      success_url: `${appUrl}/dashboard?billing=success`,
-      cancel_url: `${appUrl}/pricing?billing=cancelled`,
-      client_reference_id: userId,
-      metadata: { clerkUserId: userId, plan: parsed.data.plan },
-      subscription_data: { metadata: { clerkUserId: userId, plan: parsed.data.plan } },
+    const checkout = await provider.createCheckout({
+      userId,
+      plan,
+      currency,
+      interval,
+      customerId,
+      email,
     });
 
-    if (!session.url) throw new Error("Stripe did not return a Checkout URL");
     // P6 T6.2: the conversion funnel, server-side and PHI-free.
-    void track("checkout_started", { plan: parsed.data.plan }, { distinctId: userId });
-    return NextResponse.json({ url: session.url });
+    void track("checkout_started", { plan }, { distinctId: userId });
+    return NextResponse.json({ url: checkout.url, provider: checkout.provider });
   } catch (error) {
-    logger.error({ err: error }, "Unable to create Stripe Checkout session");
+    if (error instanceof BillingConflict) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
+    if (error instanceof ProviderUnsupported) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    logger.error({ err: error }, "Unable to create a checkout session");
     return NextResponse.json({ error: "Billing is temporarily unavailable" }, { status: 503 });
   }
 }
