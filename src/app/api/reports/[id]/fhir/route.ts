@@ -4,6 +4,7 @@ import { labToFhirObservation } from "@/lib/fhir";
 import LabResult from "@/models/labResult";
 import Report from "@/models/report";
 import type { NormalizedLab } from "@/lib/labs";
+import { appendAuditEvent } from "@/lib/audit-log";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { userId } = await auth();
@@ -13,6 +14,14 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const report = await Report.findOne({ _id: id, userId }).select({ _id: 1 }).lean();
   if (!report) return Response.json({ error: "Report not found" }, { status: 404 });
   const labs = await LabResult.find({ reportId: id, userId }).lean<NormalizedLab[]>();
+  await appendAuditEvent({
+    scope: userId,
+    actorId: userId,
+    action: "export_fhir",
+    resourceType: "report",
+    resourceId: id,
+    metadata: { labs: labs.length },
+  });
   return Response.json({
     resourceType: "Bundle",
     type: "collection",

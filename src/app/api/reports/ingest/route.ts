@@ -14,6 +14,7 @@ import {
 } from "@/lib/report-quota";
 import { summarizeReport } from "@/lib/report-summary";
 import { durationBucket, errorClassOf, track } from "@/lib/analytics";
+import { appendAuditEvent } from "@/lib/audit-log";
 import { withSpan } from "@/lib/telemetry";
 import { guardSummary } from "@/lib/summary-guard";
 import {
@@ -223,6 +224,14 @@ export async function POST(request: Request) {
           normalizedLabs.map((lab) => ({ ...lab, userId, reportId: report._id })),
         )
       : [];
+    await appendAuditEvent({
+      scope: userId,
+      actorId: userId,
+      action: "ingest_complete",
+      resourceType: "report",
+      resourceId: reportId,
+      metadata: { labs: savedLabs.length },
+    });
     const [savedMedications, savedEducation] = await Promise.all([
       reservation.entitlements.medications && enrichment.medications.length
         ? Medication.insertMany(

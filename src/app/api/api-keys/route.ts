@@ -4,6 +4,7 @@ import { generateApiKey } from "@/lib/api-keys";
 import connectDB from "@/lib/db";
 import { getEntitlements } from "@/lib/entitlements";
 import ApiKey from "@/models/apiKey";
+import { appendAuditEvent } from "@/lib/audit-log";
 import { API_LIMITS } from "@/config/product";
 
 const nameSchema = z.object({ name: z.string().trim().min(1).max(80) });
@@ -58,6 +59,14 @@ export async function POST(request: Request) {
     prefix: generated.prefix,
     usageMonth: new Date().toISOString().slice(0, 7),
   });
+  await appendAuditEvent({
+    scope: userId,
+    actorId: userId,
+    action: "api_key_created",
+    resourceType: "api_key",
+    resourceId: String(key._id),
+    metadata: { prefix: generated.prefix },
+  });
   return Response.json(
     { id: key._id, key: generated.rawKey, prefix: generated.prefix },
     { status: 201 },
@@ -75,5 +84,12 @@ export async function DELETE(request: Request) {
     { $set: { revokedAt: new Date() } },
   );
   if (!key) return Response.json({ error: "Key not found" }, { status: 404 });
+  await appendAuditEvent({
+    scope: userId,
+    actorId: userId,
+    action: "api_key_revoked",
+    resourceType: "api_key",
+    resourceId: String(key._id),
+  });
   return Response.json({ revoked: true });
 }

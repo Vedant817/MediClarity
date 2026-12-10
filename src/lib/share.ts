@@ -3,7 +3,8 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 import { Types } from "mongoose";
 import connectDB from "@/lib/db";
 import { isValidShareToken } from "@/lib/share-token";
-import AuditLog, { type AuditAction } from "@/models/auditLog";
+import { type AuditAction } from "@/models/auditLog";
+import { appendAuditEvent } from "@/lib/audit-log";
 import LabResult from "@/models/labResult";
 import { resolvePublicVisualizations } from "@/lib/anatomy/share-visualize";
 import LabBrand from "@/models/labBrand";
@@ -98,14 +99,14 @@ export async function writeAuditLog(input: {
   userAgent?: string | null;
   metadata?: Record<string, unknown>;
 }) {
-  await connectDB();
-  await AuditLog.create({
-    actorId: input.actorId,
+  await appendAuditEvent({
+    scope: input.actorId ?? "public",
+    actorId: input.actorId ?? null,
     action: input.action,
     resourceId: input.resourceId,
     resourceType: input.resourceType,
     ipHash: hashAuditIp(input.ip ?? null),
-    userAgent: input.userAgent?.slice(0, 512),
-    metadata: input.metadata ?? {},
+    userAgent: input.userAgent ?? null,
+    metadata: input.metadata,
   });
 }
