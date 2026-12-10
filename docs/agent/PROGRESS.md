@@ -5,7 +5,7 @@ _Last updated: 2026-12-10 by Orchestrator (session 7): T4.4 implemented on `main
 ## Current position
 
 - Phase: P4 Clinical Correctness in progress on `main` (the P0/P1/P4 history is merged; the objective runs on main from here)
-- Active task: P5 exit review (8d02f51, 451cc03) — request-id propagation and the telemetry processors are in; a Technical/Privacy Verifier pass is running
+- Active task: P5 exit review (8d02f51, 451cc03) — request-id propagation and the telemetry processors are in; the Technical/Privacy Verifier returned FAIL with 5 findings, all fixed in e3b2f26, and a re-review is running
 - Note: cloudflare/voice-agent has 4 pre-existing voice-safety test failures (reproduced without this session's change) recorded in TODO.md
 - Next 3: P5 verifier verdict, then P6.1 (positioning and scope freeze)
 - Open risks: HA-003/HA-004 (real credentials in git history awaiting revocation) and HA-005 (a real push was rejected by GitHub push protection GH013 because an earlier ledger row quoted key fragments; sanitizing unpushed history needs the human's authorization, so the phase branch cannot be pushed yet). Worker production deps carry high/critical audit findings (assigned to T0.7). Hosted CI green/red proof is therefore still pending for T0.4. Sandbox note: this workspace intermittently masks `.git`, which breaks worktree git commands until re-run; it also deleted `node_modules` twice, so gates are run atomically with the commit.
