@@ -17,6 +17,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PHOTO_TIPS } from "@/lib/onboarding";
 
 const UploadResults = dynamic(() => import("@/components/UploadResults"), {
   ssr: false,
@@ -210,6 +211,11 @@ export default function UploadReportPage() {
                   <p className="text-xs text-gray-500">Support for images and PDF files</p>
                 </div>
               </label>
+              <ul className="mt-4 space-y-1 text-left text-xs text-gray-500">
+                {PHOTO_TIPS.map((tip) => (
+                  <li key={tip}>- {tip}</li>
+                ))}
+              </ul>
             </div>
             <div className="grid gap-3 md:grid-cols-3">
               <Input
@@ -293,6 +299,22 @@ export default function UploadReportPage() {
               onLanguageChange={(value) => void handleLanguageChange(value)}
               ocrResult={ocrResult}
             />
+          )}
+          {summary && (
+            <div className="border-t p-4 text-sm">
+              <p className="font-medium text-slate-900">Have an older report for the same tests?</p>
+              <p className="mt-1 text-slate-600">
+                Add it and the Lab trends page shows the change since your last test.
+              </p>
+              <div className="mt-2 flex flex-wrap gap-3">
+                <Link className="font-semibold text-teal-700 underline" href="/dashboard/trends">
+                  Open lab trends
+                </Link>
+                <Link className="font-semibold text-teal-700 underline" href="/dashboard/upload">
+                  Upload another report
+                </Link>
+              </div>
+            </div>
           )}
         </Card>
       </div>

@@ -52,6 +52,14 @@ const PAYWALL_FEATURES = ["trends", "share", "packet", "api", "voice", "chat"] a
  */
 export const EVENT_SPECS = {
   signup_completed: {},
+  onboarding_goal_selected: {
+    goal: {
+      type: "string",
+      enum: ["understand_one", "track_condition", "family_member"],
+      required: true,
+    },
+  },
+  sample_report_viewed: {},
   report_upload_started: { modality: { type: "string", enum: MODALITIES } },
   report_processed: {
     pages: { type: "number", min: 1, max: 10_000 },

@@ -16,6 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { toPlainExcerpt } from "@/lib/summary-excerpt";
 import InformationOnlyNotice from "@/components/InformationOnlyNotice";
+import FirstRunCard from "@/components/FirstRunCard";
 import LabValue from "@/components/LabValue";
 
 type Report = {
@@ -149,6 +150,8 @@ export default function DashboardPage() {
               </Link>
             </div>
           ))}
+        {!loading && (data?.metrics.totalReports ?? 0) === 0 && <FirstRunCard />}
+
         <div className="grid gap-4 md:grid-cols-3">
           <Card>
             <CardHeader className="pb-2">

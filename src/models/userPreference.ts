@@ -24,6 +24,12 @@ const UserPreferenceSchema = new Schema(
       enum: ["YYYY-MM-DD", "DD/MM/YYYY", "MM/DD/YYYY"],
       default: "YYYY-MM-DD",
     },
+    /** P6 T6.10: the goal chosen in the first-run card (null until chosen). */
+    onboardingGoal: {
+      type: String,
+      enum: ["understand_one", "track_condition", "family_member"],
+      default: null,
+    },
     /**
      * P6 T6.1 scope freeze: when true, the sidebar also shows the parked
      * destinations (voice, 3D Explain, care direction, appointments). Their
