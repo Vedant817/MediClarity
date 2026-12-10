@@ -104,7 +104,11 @@ Tick only after gates green. Each commit ships its own files.
   - two Grafana dashboards + 11 Prometheus rules + Alertmanager example
   - verified: promtool 11 rules, both dashboards load in Grafana 13.4
   - remaining: Alertmanager webhook destination (human action)
-- NEXT :: P5.4 LLM observability
+- P5 T5.4 CHECK :: LLM observability :: 5bab6a0
+  - OTel GenAI spans per invoke: task, model, prompt version, tokens, latency
+  - content never recorded; test proves metadata-only attributes
+  - remaining: Langfuse datasets/eval scores, synthetic-eval content capture
+- NEXT :: request-id rollout across the remaining routes and the voice worker
 - NEXT :: P1 T1.4 grow golden set toward 30 reports + OCR/LLM stages in runner
 - NEXT :: P2 identity sweep + tenant filter audit (repository layer)
 - NEXT :: P3 AI gateway + queue + Groq removal from PHI paths
