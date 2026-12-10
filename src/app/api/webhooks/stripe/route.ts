@@ -4,48 +4,18 @@ import { serverEnv } from "../../../../lib/env.ts";
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import connectDB from "@/lib/db";
-import { getStripe, planForPrices } from "@/lib/stripe";
-import Subscription from "@/models/subscription";
+import { getStripe } from "@/lib/stripe";
+import { handleStripeEvent, type StripeEventDeps } from "@/lib/stripe-events";
+import { applySubscriptionSnapshot } from "@/lib/subscription-sync";
+import { claimWebhookEventForRetry, finishWebhookEvent } from "@/lib/webhook-events";
 
 export const runtime = "nodejs";
 
-function periodEnd(subscription: Stripe.Subscription): Date | undefined {
-  const timestamps = subscription.items.data
-    .map((item) => item.current_period_end)
-    .filter((value): value is number => typeof value === "number");
-  return timestamps.length ? new Date(Math.max(...timestamps) * 1000) : undefined;
-}
-
-async function persistSubscription(
-  subscription: Stripe.Subscription,
-  fallbackUserId?: string | null,
-) {
-  const userId = subscription.metadata.clerkUserId || fallbackUserId;
-  if (!userId) throw new Error(`Stripe subscription ${subscription.id} has no Clerk user ID`);
-
-  const customerId =
-    typeof subscription.customer === "string" ? subscription.customer : subscription.customer.id;
-  const { plan, basePriceId: priceId } = planForPrices(
-    subscription.items.data.map((item) => item.price.id),
-  );
-
-  await Subscription.findOneAndUpdate(
-    { userId },
-    {
-      $set: {
-        stripeCustomerId: customerId,
-        stripeSubscriptionId: subscription.id,
-        stripePriceId: priceId,
-        plan,
-        status: subscription.status,
-        currentPeriodEnd: periodEnd(subscription),
-        cancelAtPeriodEnd: subscription.cancel_at_period_end,
-      },
-    },
-    { upsert: true, setDefaultsOnInsert: true },
-  );
-}
-
+/**
+ * Stripe webhook. The signature is verified before anything is stored; the
+ * event is then claimed (idempotency) and applied through the monotonic
+ * subscription guard, so duplicates and late deliveries cannot change state.
+ */
 export async function POST(request: Request) {
   const signature = request.headers.get("stripe-signature");
   const webhookSecret = serverEnv.STRIPE_WEBHOOK_SECRET;
@@ -71,24 +41,14 @@ export async function POST(request: Request) {
 
   try {
     await connectDB();
-    if (event.type === "checkout.session.completed") {
-      const session = event.data.object;
-      const subscriptionId =
-        typeof session.subscription === "string" ? session.subscription : session.subscription?.id;
-      if (subscriptionId) {
-        const subscription = await getStripe().subscriptions.retrieve(subscriptionId);
-        await persistSubscription(subscription, session.client_reference_id);
-      }
-    }
-
-    if (
-      event.type === "customer.subscription.created" ||
-      event.type === "customer.subscription.updated" ||
-      event.type === "customer.subscription.deleted"
-    ) {
-      await persistSubscription(event.data.object);
-    }
-    return NextResponse.json({ received: true });
+    const deps: StripeEventDeps = {
+      retrieveSubscription: (id) => getStripe().subscriptions.retrieve(id),
+      apply: applySubscriptionSnapshot,
+      claim: claimWebhookEventForRetry,
+      finish: finishWebhookEvent,
+    };
+    const outcome = await handleStripeEvent(event, deps);
+    return NextResponse.json({ received: true, duplicate: outcome === "duplicate" });
   } catch (error) {
     logger.error({ err: error, eventId: event.id }, "Failed to process Stripe event");
     recordCount("mediclarity.webhook.failures", 1, {

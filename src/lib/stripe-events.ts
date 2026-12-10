@@ -1,0 +1,116 @@
+// T2.13: apply Stripe webhook events idempotently and in order.
+//
+// The event payload is never trusted as the final state: for subscription
+// events the subscription is re-fetched from Stripe, and the snapshot is
+// applied through the monotonic guard in subscription-sync. A duplicate
+// delivery is acknowledged without running the handler again.
+
+import type Stripe from "stripe";
+import { planForPrices } from "./stripe.ts";
+import type { ApplyResult, SubscriptionSnapshot } from "./subscription-sync.ts";
+
+export type StripeEventDeps = {
+  retrieveSubscription: (id: string) => Promise<Stripe.Subscription>;
+  apply: (snapshot: SubscriptionSnapshot) => Promise<ApplyResult>;
+  claim: (input: {
+    provider: "stripe";
+    eventId: string;
+    type: string;
+    created: number;
+  }) => Promise<string | null>;
+  finish: (claimId: string, status: "processed" | "failed", error?: unknown) => Promise<void>;
+};
+
+function customerIdOf(subscription: Stripe.Subscription): string {
+  return typeof subscription.customer === "string"
+    ? subscription.customer
+    : subscription.customer.id;
+}
+
+function periodEnd(subscription: Stripe.Subscription): Date | undefined {
+  const timestamps = subscription.items.data
+    .map((item) => item.current_period_end)
+    .filter((value): value is number => typeof value === "number");
+  return timestamps.length ? new Date(Math.max(...timestamps) * 1000) : undefined;
+}
+
+export function snapshotFromStripeSubscription(
+  subscription: Stripe.Subscription,
+  eventCreated: number,
+  fallbackUserId?: string | null,
+): SubscriptionSnapshot {
+  const userId = subscription.metadata.clerkUserId || fallbackUserId;
+  if (!userId) throw new Error(`Stripe subscription ${subscription.id} has no Clerk user ID`);
+  const { plan } = planForPrices(subscription.items.data.map((item) => item.price.id));
+  return {
+    userId,
+    provider: "stripe",
+    customerId: customerIdOf(subscription),
+    subscriptionId: subscription.id,
+    plan,
+    status: subscription.status,
+    currentPeriodEnd: periodEnd(subscription),
+    cancelAtPeriodEnd: subscription.cancel_at_period_end,
+    eventCreated,
+  };
+}
+
+function subscriptionIdOf(value: unknown): string | null {
+  if (!value) return null;
+  if (typeof value === "string") return value;
+  const id = (value as { id?: unknown }).id;
+  return typeof id === "string" ? id : null;
+}
+
+export async function handleStripeEvent(
+  event: Stripe.Event,
+  deps: StripeEventDeps,
+): Promise<"processed" | "duplicate"> {
+  const claimId = await deps.claim({
+    provider: "stripe",
+    eventId: event.id,
+    type: event.type,
+    created: event.created,
+  });
+  if (!claimId) return "duplicate";
+
+  try {
+    let subscriptionId: string | null = null;
+    let fallbackUserId: string | null = null;
+
+    if (event.type === "checkout.session.completed") {
+      const session = event.data.object as Stripe.Checkout.Session;
+      subscriptionId = subscriptionIdOf(session.subscription);
+      fallbackUserId = session.client_reference_id ?? null;
+    } else if (event.type.startsWith("customer.subscription.")) {
+      subscriptionId = (event.data.object as Stripe.Subscription).id;
+    } else if (event.type.startsWith("invoice.")) {
+      const invoice = event.data.object as Stripe.Invoice;
+      subscriptionId = subscriptionIdOf(
+        (invoice as unknown as { subscription?: unknown }).subscription,
+      );
+    }
+
+    if (subscriptionId) {
+      let subscription: Stripe.Subscription;
+      try {
+        subscription = await deps.retrieveSubscription(subscriptionId);
+      } catch (error) {
+        // A deleted subscription can no longer be fetched; its event payload
+        // is then the authoritative last state.
+        if (event.type === "customer.subscription.deleted") {
+          subscription = event.data.object as Stripe.Subscription;
+        } else {
+          throw error;
+        }
+      }
+      await deps.apply(snapshotFromStripeSubscription(subscription, event.created, fallbackUserId));
+    }
+
+    await deps.finish(claimId, "processed");
+    return "processed";
+  } catch (error) {
+    await deps.finish(claimId, "failed", error);
+    throw error;
+  }
+}
