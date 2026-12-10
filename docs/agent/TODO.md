@@ -86,7 +86,12 @@ Tick only after gates green. Each commit ships its own files.
   - pino + T5.1 redactor in logMethod; request-id helpers; LOG_LEVEL
   - 29 server files migrated; no-console rule; 385 tests green
   - follow-up: request-id binding in the remaining routes and the voice worker
-- NEXT :: P5.3 OpenTelemetry tracing
+- P5 T5.3 CHECK :: OpenTelemetry tracing and metrics :: 97052d4
+  - opt-in SDK, OTLP HTTP traces + metrics, http/mongodb/undici
+  - allowlisted + PHI-scrubbed span attributes; ingest pipeline spans
+  - deploy/compose stack; OTLP wire capture verified all four spans
+  - unverified: Jaeger UI ingestion in this environment
+- NEXT :: P5.5 PostHog product analytics (event allowlist)
 - NEXT :: P1 T1.4 grow golden set toward 30 reports + OCR/LLM stages in runner
 - NEXT :: P2 identity sweep + tenant filter audit (repository layer)
 - NEXT :: P3 AI gateway + queue + Groq removal from PHI paths
