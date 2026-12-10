@@ -127,11 +127,14 @@ test.describe("trends page", () => {
     const body = (await page.textContent("body")) ?? "";
     // T6.3: the delta view may say higher/lower and within/outside the printed
     // range, never what a value means or what condition it points to.
-    expect(body).not.toMatch(/\b(you have|suggests?|indicates?|diagnos(is|ed)|likely)\b/i);
+    expect(body).not.toMatch(
+      /\b(you have|suggests?|indicates?|diagnos(is|ed)|likely|concerning|worrying|improv(ing|ed)|worsen(ing|ed)|deteriorat(ing|ed)|healthy|reassuring)\b/i,
+    );
     // With seeded reports the chronic panels render; each row is one analyte.
+    // Seeding needs real Clerk credentials (HA-006).
     if (/chronic panels/i.test(body)) {
-      await expect(page.getByRole("tab", { name: "Diabetes" })).toBeVisible();
-      await expect(page.getByRole("tab", { name: "Thyroid" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Diabetes" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Thyroid" })).toBeVisible();
     }
   });
 });

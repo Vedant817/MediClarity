@@ -18,6 +18,7 @@ test("the wedge navigation hides every parked destination", () => {
     "/dashboard/upload",
     "/dashboard/reports",
     "/dashboard/trends",
+    "/dashboard/reminders",
   ]) {
     assert.ok(WEDGE.includes(href), href);
   }

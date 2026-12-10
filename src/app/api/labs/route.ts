@@ -67,6 +67,7 @@ export async function GET(request: NextRequest) {
       normalization: lab.normalization,
       seriesKey: seriesKeyOf({
         canonicalName: lab.canonicalName,
+        test: lab.test,
         unit: lab.unit,
         ucumUnit: lab.ucumUnit,
         localCode: lab.localCode,

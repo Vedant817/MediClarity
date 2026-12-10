@@ -56,10 +56,17 @@ test("glucose variants with the same name and unit never share a series", () => 
   const series = buildSeries([fasting, postMeal]);
   assert.equal(series.length, 2);
   assert.equal(new Set(series.map((item) => item.label)).size, 2);
+
+  // Without a code the printed name is the only identity: still separate.
+  const uncodedFasting = lab({ canonicalName: "Glucose", test: "Fasting Blood Sugar" });
+  const uncodedPostMeal = lab({ canonicalName: "Glucose", test: "Postprandial Blood Sugar" });
+  assert.notEqual(seriesKeyOf(uncodedFasting), seriesKeyOf(uncodedPostMeal));
+  assert.equal(buildSeries([uncodedFasting, uncodedPostMeal]).length, 2);
 });
 
 test("points are ordered by report date, oldest first, not by upload date", () => {
-  const older = lab({ date: "2026-03-01T00:00:00.000Z", uploadedAt: "2026-03-05T00:00:00.000Z" });
+  // The older report is uploaded last: an upload-date sort would invert this.
+  const older = lab({ date: "2026-03-01T00:00:00.000Z", uploadedAt: "2026-07-01T00:00:00.000Z" });
   const newer = lab({ date: "2026-06-01T00:00:00.000Z", uploadedAt: "2026-06-01T00:00:00.000Z" });
   const series = buildSeries([newer, older]);
   assert.equal(series.length, 1);
@@ -145,7 +152,7 @@ test("a single point has no delta, and an unchanged value says so", () => {
   assert.match(unchanged.headline, /\(no change\), unchanged since last time\./);
 });
 
-test("delta uses printed values only when both printouts share a unit", () => {
+test("delta never mixes a printed value with a stored one", () => {
   const mixed = deltaFor(
     buildSeries([
       lab({
@@ -165,10 +172,45 @@ test("delta uses printed values only when both printouts share a unit", () => {
     ])[0],
   );
   assert.ok(mixed);
-  // Different printed units: fall back to the stored axis, never mix 90 and 5.5.
+  // The stored axis is the one the range and the flag use: 5 mmol/L, not 90.
   assert.equal(mixed.unit, "mmol/L");
   assert.equal(mixed.from, "5 mmol/L");
   assert.equal(mixed.to, "5.5 mmol/L");
+});
+
+test("a stored range still counts when the original bounds are absent", () => {
+  const delta = deltaFor(
+    buildSeries([
+      lab({ value: 4.8, date: "2026-01-01T00:00:00.000Z" }),
+      lab({
+        value: 7.1,
+        date: "2026-06-01T00:00:00.000Z",
+        original: { value: 7.1, unit: "%" },
+        refMin: 4,
+        refMax: 5.6,
+        referenceRangeSource: "lab_provided",
+      }),
+    ])[0],
+  );
+  assert.ok(delta);
+  assert.equal(delta.range, "outside");
+});
+
+test("a row the lab printed no range for never shows stray bounds", () => {
+  const delta = deltaFor(
+    buildSeries([
+      lab({ value: 4.8, date: "2026-01-01T00:00:00.000Z" }),
+      lab({
+        value: 5,
+        date: "2026-06-01T00:00:00.000Z",
+        refMin: 4,
+        refMax: 5.6,
+        referenceRangeSource: "not_provided",
+      }),
+    ])[0],
+  );
+  assert.equal(delta?.range, "no_range_printed");
+  assert.equal(delta.rangeCopy, "Your lab printed no range for this result.");
 });
 
 test("every bundle resolves real analytes and reports absent ones honestly", () => {
@@ -206,6 +248,18 @@ test("every bundle resolves real analytes and reports absent ones honestly", () 
   const vitamins = bundleRows("vitamins", labs);
   assert.equal(vitamins[0].series, null); // no Vitamin D yet
   assert.ok(vitamins[1].series);
+
+  // Every bundle is exercised: rows always exist, and only seeded analytes resolve.
+  for (const bundle of CHRONIC_BUNDLES) {
+    const rows = bundleRows(bundle.id, labs);
+    assert.ok(rows.length > 0, bundle.id);
+    for (const row of rows) assert.equal(typeof row.label, "string");
+  }
+  assert.ok(bundleRows("thyroid", labs)[0].series); // TSH is seeded
+  assert.equal(
+    bundleRows("lipids", labs).every((row) => row.series === null),
+    true,
+  ); // no lipid is seeded
 
   // Every bundle is a real, distinct definition.
   assert.equal(new Set(CHRONIC_BUNDLES.map((bundle) => bundle.id)).size, CHRONIC_BUNDLES.length);

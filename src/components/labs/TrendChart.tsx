@@ -1,5 +1,7 @@
 "use client";
 
+import { dayInTimeZone } from "@/lib/trend-series";
+
 type TrendPoint = {
   id: string;
   value: number;
@@ -19,9 +21,25 @@ const width = 760;
 const height = 280;
 const padding = 42;
 
-function day(iso: string) {
-  const date = new Date(iso);
-  return Number.isNaN(date.valueOf()) ? iso : date.toLocaleDateString();
+function day(iso: string): string {
+  const istDay = dayInTimeZone(iso);
+  if (!istDay) return iso;
+  return new Date(`${istDay}T00:00:00.000Z`).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+function monthLabel(iso: string): string {
+  const istDay = dayInTimeZone(iso);
+  if (!istDay) return "";
+  return new Date(`${istDay}T00:00:00.000Z`).toLocaleDateString(undefined, {
+    month: "short",
+    year: "2-digit",
+    timeZone: "UTC",
+  });
 }
 
 export default function TrendChart({
@@ -58,12 +76,12 @@ export default function TrendChart({
     .join(" ");
 
   return (
-    <div className="overflow-x-auto" aria-label={`Lab trend chart in ${unit ?? "reported units"}`}>
+    <div className="overflow-x-auto">
       <svg viewBox={`0 0 ${width} ${height}`} className="min-w-[620px]" role="img">
         <title>{`Lab trend in ${unit ?? "reported units"}`}</title>
         <desc>
-          One point per report. Vertical bars show the range each report printed for its own result;
-          they are not a single reference band.
+          One point per report. Vertical bars show the range of each report&apos;s own result in
+          this chart&apos;s unit; they are not a single reference band.
         </desc>
         <line
           x1={padding}
@@ -73,25 +91,33 @@ export default function TrendChart({
           stroke="#d1d5db"
         />
         <line x1={padding} y1={padding} x2={padding} y2={height - padding} stroke="#d1d5db" />
-        {ordered.map((point, index) =>
-          point.refMin != null || point.refMax != null ? (
+        {ordered.map((point, index) => {
+          const hasMin = point.refMin != null;
+          const hasMax = point.refMax != null;
+          const low = point.refMin ?? point.value;
+          const high = point.refMax ?? point.value;
+          const rangeLabel =
+            hasMin && hasMax
+              ? `Range at this report: ${point.refMin}–${point.refMax}`
+              : hasMin
+                ? `Range at this report: at least ${point.refMin}`
+                : `Range at this report: at most ${point.refMax}`;
+          return hasMin || hasMax ? (
             <line
               key={`range-${point.id}`}
               x1={x(index)}
               x2={x(index)}
-              y1={y(point.refMax ?? point.refMin ?? point.value)}
-              y2={y(point.refMin ?? point.refMax ?? point.value)}
+              y1={y(high)}
+              y2={y(low)}
               stroke="#94a3b8"
               strokeWidth="10"
               strokeLinecap="round"
               opacity="0.28"
             >
-              <title>
-                {`Range printed on this report: ${point.refMin ?? "–"}–${point.refMax ?? "–"} ${unit ?? ""}`}
-              </title>
+              <title>{`${rangeLabel} ${unit ?? ""}`}</title>
             </line>
-          ) : null,
-        )}
+          ) : null;
+        })}
         <path d={path} fill="none" stroke="#0d9488" strokeWidth="3" />
         {ordered.map((point, index) => {
           const printed =
@@ -120,10 +146,7 @@ export default function TrendChart({
                 textAnchor="middle"
                 className="fill-slate-500 text-[10px]"
               >
-                {new Date(point.date).toLocaleDateString(undefined, {
-                  month: "short",
-                  year: "2-digit",
-                })}
+                {monthLabel(point.date)}
               </text>
             </g>
           );

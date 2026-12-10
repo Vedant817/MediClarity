@@ -33,6 +33,8 @@ export type TrendLab = {
   uploadedAt?: string | null;
   localCode?: string | null;
   loinc?: string | null;
+  /** `not_provided` means the lab printed no range, whatever bounds exist. */
+  referenceRangeSource?: "lab_provided" | "not_provided" | null;
 };
 
 export type TrendSeries = {
@@ -77,11 +79,15 @@ function analyteCode(lab: Pick<TrendLab, "localCode" | "loinc">): string {
  */
 export type SeriesIdentity = Pick<
   TrendLab,
-  "canonicalName" | "unit" | "ucumUnit" | "localCode" | "loinc"
+  "canonicalName" | "unit" | "ucumUnit" | "localCode" | "loinc" | "test"
 >;
 
 export function seriesKeyOf(lab: SeriesIdentity): string {
-  return `${lab.canonicalName}::${lab.ucumUnit ?? lab.unit ?? "unitless"}::${analyteCode(lab)}`;
+  // With a code, the code is the analyte identity. Without one, the printed
+  // name is the only identity we have: fasting and post-meal glucose must not
+  // merge just because both print "Glucose" in mg/dL.
+  const qualifier = analyteCode(lab) || lab.test.trim().toLowerCase();
+  return `${lab.canonicalName}::${lab.ucumUnit ?? lab.unit ?? "unitless"}::${qualifier}`;
 }
 
 function comparePoints(a: TrendLab, b: TrendLab): number {
@@ -138,35 +144,12 @@ function joinValue(value: number, unit: string | null): string {
   return unit === "%" ? `${formatNumber(value)}%` : `${formatNumber(value)} ${unit}`;
 }
 
-function sameUnit(a?: string | null, b?: string | null): boolean {
-  return (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
-}
-
-/** The printed axis when both points share one printed unit, else the stored one. */
-function comparableAxis(
-  latest: TrendLab,
-  previous: TrendLab,
-): { latestValue: number; previousValue: number; unit: string | null; printed: boolean } {
-  const printed =
-    latest.original != null &&
-    previous.original != null &&
-    sameUnit(latest.original.unit, previous.original.unit);
-  if (printed && latest.original && previous.original) {
-    return {
-      latestValue: latest.original.value,
-      previousValue: previous.original.value,
-      unit: latest.original.unit ?? null,
-      printed: true,
-    };
-  }
-  return {
-    latestValue: latest.value,
-    previousValue: previous.value,
-    unit: latest.ucumUnit ?? latest.unit ?? null,
-    printed: false,
-  };
-}
-
+/**
+ * The delta always uses the stored axis: `value`, `unit`, `refMin` and
+ * `refMax` were normalized together, so a value is only ever compared with a
+ * range in its own unit. The printed values stay visible in the table (and in
+ * the chart tooltip), where each row can carry its own unit.
+ */
 export type RangeStatus = "within" | "outside" | "no_range_printed";
 
 export type TrendDelta = {
@@ -197,14 +180,14 @@ export function deltaFor(series: TrendSeries): TrendDelta | null {
   const previous = series.points[series.points.length - 2];
   if (!latest || !previous) return null;
 
-  const axis = comparableAxis(latest, previous);
-  const change = axis.latestValue - axis.previousValue;
+  const unit = latest.ucumUnit ?? latest.unit ?? null;
+  const change = latest.value - previous.value;
   const direction = change > 0 ? "higher" : change < 0 ? "lower" : "unchanged";
   const magnitude = formatNumber(Math.abs(change));
-  const unitWord = axis.unit == null ? "" : axis.unit === "%" ? " points" : ` ${axis.unit}`;
+  const unitWord = unit == null ? "" : unit === "%" ? " points" : ` ${unit}`;
   const detail = change === 0 ? "no change" : `${change > 0 ? "+" : "−"}${magnitude}${unitWord}`;
-  const from = joinValue(axis.previousValue, axis.unit);
-  const to = joinValue(axis.latestValue, axis.unit);
+  const from = joinValue(previous.value, unit);
+  const to = joinValue(latest.value, unit);
   const directionCopy =
     direction === "higher"
       ? "higher than last time"
@@ -213,23 +196,24 @@ export function deltaFor(series: TrendSeries): TrendDelta | null {
         : "unchanged since last time";
   const headline = `Since last test: ${series.name} ${from} → ${to} (${detail}), ${directionCopy}.`;
 
-  // The range comes from the same axis as the displayed value, and only from
-  // a range the report printed.
-  const min = axis.printed ? (latest.original?.refMin ?? null) : (latest.refMin ?? null);
-  const max = axis.printed ? (latest.original?.refMax ?? null) : (latest.refMax ?? null);
+  // Only a range the report printed counts; a `not_provided` row's stray
+  // bounds are never shown (same policy as src/lib/range-display.ts).
+  const provided = latest.referenceRangeSource !== "not_provided";
+  const min = provided ? (latest.refMin ?? null) : null;
+  const max = provided ? (latest.refMax ?? null) : null;
   const range: RangeStatus =
     min == null && max == null
       ? "no_range_printed"
-      : (min != null && axis.latestValue < min) || (max != null && axis.latestValue > max)
+      : (min != null && latest.value < min) || (max != null && latest.value > max)
         ? "outside"
         : "within";
-  const interval = printedInterval(min, max, axis.unit);
+  const interval = printedInterval(min, max, unit);
   const rangeCopy =
     range === "no_range_printed"
       ? "Your lab printed no range for this result."
       : `${to} is ${range === "within" ? "within" : "outside"} the range printed by your lab${interval}.`;
 
-  return { direction, change, unit: axis.unit, from, to, headline, range, rangeCopy };
+  return { direction, change, unit, from, to, headline, range, rangeCopy };
 }
 
 // ---------------------------------------------------------------------------

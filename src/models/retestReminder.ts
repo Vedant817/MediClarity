@@ -1,0 +1,48 @@
+import mongoose, { Document, Schema } from "mongoose";
+import { RETEST_BUNDLES, RETEST_INTERVALS } from "@/lib/retest-schedule";
+
+export interface IRetestReminder extends Document {
+  userId: string;
+  bundleId: string;
+  /** Canonical analyte names followed by this reminder. */
+  analytes: string[];
+  intervalMonths: number;
+  enabled: boolean;
+  /** The due day already notified, so a retry never double-sends. */
+  lastSentFor?: string | null;
+  lastSentAt?: Date | null;
+  /** A send in progress; stale claims are retried after an hour. */
+  pendingSend?: { dueDay: string; claimedAt: Date } | null;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+const RetestReminderSchema = new Schema<IRetestReminder>(
+  {
+    userId: { type: String, required: true, index: true },
+    bundleId: {
+      type: String,
+      required: true,
+      enum: RETEST_BUNDLES.map((bundle) => bundle.id),
+    },
+    analytes: { type: [String], required: true },
+    intervalMonths: { type: Number, required: true, enum: [...RETEST_INTERVALS] },
+    enabled: { type: Boolean, default: true },
+    lastSentFor: { type: String, default: null },
+    lastSentAt: { type: Date, default: null },
+    pendingSend: {
+      type: {
+        dueDay: { type: String, required: true },
+        claimedAt: { type: Date, required: true },
+      },
+      default: null,
+    },
+  },
+  { timestamps: true },
+);
+
+RetestReminderSchema.index({ userId: 1, bundleId: 1 }, { unique: true });
+RetestReminderSchema.index({ enabled: 1 });
+
+export default mongoose.models.RetestReminder ??
+  mongoose.model<IRetestReminder>("RetestReminder", RetestReminderSchema);

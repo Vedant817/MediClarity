@@ -73,6 +73,30 @@ function latestValue(series: TrendSeries): string {
   return series.unit === "%" ? `${value}%` : `${value} ${series.unit}`;
 }
 
+function rangeCell(lab: Lab): string {
+  if (lab.referenceRangeSource !== "lab_provided") return "Not printed";
+  // One axis for both bounds and the unit: the original pair when present,
+  // otherwise the stored pair in the stored unit.
+  const hasOriginal = lab.original?.refMin != null || lab.original?.refMax != null;
+  const min = hasOriginal ? lab.original?.refMin : lab.refMin;
+  const max = hasOriginal ? lab.original?.refMax : lab.refMax;
+  const unit = (hasOriginal ? lab.original?.unit : lab.unit) ?? "";
+  const low = min ?? "–";
+  const high = max ?? "–";
+  return `${low}–${high} ${unit}`.trim();
+}
+
+/** Descriptive range status; never the lab's flag word on its own. */
+function rangeStatus(lab: Lab): { label: string; outside: boolean; notProvided: boolean } {
+  if (lab.referenceRangeSource !== "lab_provided" || (lab.refMin == null && lab.refMax == null)) {
+    return { label: "not provided", outside: false, notProvided: true };
+  }
+  const outside =
+    (lab.refMin != null && lab.value < lab.refMin) ||
+    (lab.refMax != null && lab.value > lab.refMax);
+  return { label: outside ? "outside range" : "within range", outside, notProvided: false };
+}
+
 export default function TrendsPage() {
   const [labs, setLabs] = useState<Lab[]>([]);
   const [selected, setSelected] = useState("");
@@ -196,7 +220,7 @@ export default function TrendsPage() {
                   </div>
                 )}
                 <p className="mt-3 text-xs text-gray-500">
-                  Vertical bars show the range each report printed for its own result; ranges can
+                  Vertical bars show each report&apos;s own range in the series unit; ranges can
                   differ by lab, method, age and sex. MediClarity does not substitute a regional
                   clinical range.
                 </p>
@@ -212,13 +236,12 @@ export default function TrendsPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="flex flex-wrap gap-2" role="tablist" aria-label="Chronic panels">
+                <div className="flex flex-wrap gap-2" aria-label="Chronic panels">
                   {CHRONIC_BUNDLES.map((item) => (
                     <button
                       key={item.id}
                       type="button"
-                      role="tab"
-                      aria-selected={bundle === item.id}
+                      aria-pressed={bundle === item.id}
                       onClick={() => setBundle(item.id)}
                       className={`rounded-full border px-3 py-1 text-xs font-medium ${
                         bundle === item.id
@@ -283,7 +306,7 @@ export default function TrendsPage() {
                       <th>Test</th>
                       <th>Result</th>
                       <th>Reported range</th>
-                      <th>Status</th>
+                      <th>Range status</th>
                       <th>Source</th>
                     </tr>
                   </thead>
@@ -291,11 +314,9 @@ export default function TrendsPage() {
                     {labs.map((lab) => {
                       const reportDay = dayInTimeZone(lab.date);
                       const uploadDay = lab.uploadedAt ? dayInTimeZone(lab.uploadedAt) : "";
+                      const status = rangeStatus(lab);
                       return (
-                        <tr
-                          key={lab.id}
-                          className={lab.flag === "normal" ? "border-b" : "border-b bg-red-50/60"}
-                        >
+                        <tr key={lab.id} className="border-b">
                           <td className="py-3">
                             {formatDay(reportDay)}
                             {uploadDay && uploadDay !== reportDay && (
@@ -324,20 +345,18 @@ export default function TrendsPage() {
                               </div>
                             )}
                           </td>
-                          <td>
-                            {lab.referenceRangeSource === "lab_provided"
-                              ? `${lab.original?.refMin ?? lab.refMin ?? "–"}–${lab.original?.refMax ?? lab.refMax ?? "–"} ${lab.original?.unit ?? lab.unit ?? ""}`
-                              : "Not printed"}
-                          </td>
+                          <td>{rangeCell(lab)}</td>
                           <td>
                             <Badge
                               variant={
-                                lab.flag === "high" || lab.flag === "low"
-                                  ? "destructive"
-                                  : "secondary"
+                                status.notProvided
+                                  ? "outline"
+                                  : status.outside
+                                    ? "destructive"
+                                    : "secondary"
                               }
                             >
-                              {lab.flag}
+                              {status.label}
                             </Badge>
                           </td>
                           <td>

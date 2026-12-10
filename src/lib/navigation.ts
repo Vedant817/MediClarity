@@ -13,6 +13,7 @@ const HEALTH_RECORD: NavLink[] = [
   { href: "/dashboard/upload", label: "Upload reports" },
   { href: "/dashboard/reports", label: "Reports & sharing" },
   { href: "/dashboard/trends", label: "Lab trends" },
+  { href: "/dashboard/reminders", label: "Retest reminders" },
 ];
 
 /** Destinations parked behind the `labs` setting (routes stay available). */

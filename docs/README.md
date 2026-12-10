@@ -48,6 +48,10 @@ Numbered, append-only, never deleted. A superseded ADR is marked as such and sta
 | [adr/0006-local-git-hooks.md](adr/0006-local-git-hooks.md)                                                                       | Local git hooks mirroring the CI gates, and the fail-closed policy.                                                |
 | [adr/0007-dependency-hygiene.md](adr/0007-dependency-hygiene.md)                                                                 | Verified dependency removals, explicitly declared type-only dependencies, and the knip gate.                       |
 | [adr/0008-worker-undici-exception.md](adr/0008-worker-undici-exception.md)                                                       | Accepted exception for the worker's transitive `undici` advisory, with scope and expiry.                           |
+| [adr/0009-curated-analyte-table.md](adr/0009-curated-analyte-table.md)                                                           | The curated analyte table: provenance, critical-bound policy, review states.                                       |
+| [adr/0010-mapper-and-renormalization.md](adr/0010-mapper-and-renormalization.md)                                                 | Table-driven name mapping and the re-normalization replay.                                                         |
+| [adr/0011-product-analytics-allowlist.md](adr/0011-product-analytics-allowlist.md)                                               | Product analytics through a closed event allowlist, with no browser SDK.                                           |
+| [adr/0012-retest-reminders.md](adr/0012-retest-reminders.md)                                                                     | Retest reminders: cron sweep, database idempotency, one PHI-free template, Resend over fetch.                      |
 
 ## Adding documentation
 

@@ -17,12 +17,22 @@ test("no route trusts a client-supplied userId (N6 / P2.L)", () => {
   const routes = walk("src/app/api");
   const offenders = [];
   for (const file of routes) {
-    const forceOpen =
-      file.includes("webhooks\\stripe") ||
-      file.includes("v1\\structure") ||
-      file.includes("voice\\context") ||
-      file.includes("share\\[token]") ||
-      file.includes("share/[token]");
+    const normalized = file.replaceAll("\\", "/");
+    // Sessionless exceptions, each authenticated by its own mechanism:
+    //   webhooks/stripe       provider signature
+    //   v1/structure          API-key partner endpoint
+    //   voice/context         worker service secret
+    //   share/[token]         signed share capability
+    //   reminders/sweep       shared-secret cron, acts across users
+    //   reminders/unsubscribe signed unsubscribe token, no session by design
+    const forceOpen = [
+      "webhooks/stripe",
+      "v1/structure",
+      "voice/context",
+      "share/[token]",
+      "reminders/sweep",
+      "reminders/unsubscribe",
+    ].some((path) => normalized.includes(path));
     if (forceOpen) continue;
     const src = readFileSync(file, "utf8");
     if (!/\bauth\s*\(/.test(src) && !/requireUser|requireAdmin/.test(src)) {

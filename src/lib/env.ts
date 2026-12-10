@@ -95,6 +95,12 @@ const serverSchema = z
     VOICE_SERVICE_SECRET: optionalString,
     CLOUDFLARE_VOICE_WORKER_URL: optionalString,
 
+    // Retest reminders (P6 T6.4). Without the secret nothing is sent; without
+    // the Resend key the sweep reports no transport instead of pretending.
+    RESEND_API_KEY: optionalString,
+    EMAIL_FROM: optionalString,
+    REMINDER_SECRET: optionalString,
+
     // Product behaviour.
     APPOINTMENT_TIME_ZONE: trimmed.optional().transform((value) => value || "Asia/Kolkata"),
   })
@@ -104,7 +110,11 @@ const serverSchema = z
     // missing key must never make an unrelated read fail.
     const isProduction = value.NODE_ENV === "production";
     const requireLength = (
-      key: "AUDIT_HASH_SECRET" | "VOICE_CAPABILITY_SECRET" | "VOICE_SERVICE_SECRET",
+      key:
+        | "AUDIT_HASH_SECRET"
+        | "VOICE_CAPABILITY_SECRET"
+        | "VOICE_SERVICE_SECRET"
+        | "REMINDER_SECRET",
     ) => {
       const secret = value[key];
       if (secret && Buffer.byteLength(secret, "utf8") < 32) {
@@ -119,6 +129,7 @@ const serverSchema = z
     requireLength("AUDIT_HASH_SECRET");
     requireLength("VOICE_CAPABILITY_SECRET");
     requireLength("VOICE_SERVICE_SECRET");
+    requireLength("REMINDER_SECRET");
 
     if (isProduction && value.ALLOW_DEVELOPMENT_FIXTURES) {
       ctx.addIssue({
