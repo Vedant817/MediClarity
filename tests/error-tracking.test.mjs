@@ -83,7 +83,7 @@ test("a thrown error event is scrubbed before it leaves the process", () => {
     "src/app/share/[REDACTED:EMAIL]/route.ts",
   );
   assert.match(scrubbed.logentry.message, /\[REDACTED:EMAIL\]/);
-  assert.match(scrubbed.transaction, /\[REDACTED:EMAIL\]/);
+  assert.equal(scrubbed.transaction, undefined, "transaction paths are dropped like request URLs");
   assert.match(scrubbed.exception.values[0].value, /REDACTED/);
 
   // The input event is not mutated.

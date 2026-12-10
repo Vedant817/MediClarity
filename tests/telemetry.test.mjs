@@ -155,3 +155,24 @@ test("sanitizeSpan keeps the ReadableSpan prototype contract", async () => {
   assert.deepEqual(span.events, []);
   assert.equal(span.status.message, undefined);
 });
+
+test("resource attributes are filtered as well", async () => {
+  const { sanitizeResourceMetrics, sanitizeSpan } = await import("../src/lib/telemetry.ts");
+  const resource = {
+    attributes: {
+      "service.name": "mediclarity",
+      "host.name": "founders-laptop",
+      "process.command_args": "--secret-token=abc",
+      "custom.tenant": "Asha",
+    },
+  };
+  const span = sanitizeSpan({
+    name: "GET",
+    attributes: {},
+    resource,
+  });
+  assert.deepEqual(span.resource.attributes, { "service.name": "mediclarity" });
+
+  const metrics = sanitizeResourceMetrics({ resource, scopeMetrics: [] });
+  assert.deepEqual(metrics.resource.attributes, { "service.name": "mediclarity" });
+});

@@ -114,8 +114,50 @@ type SpanLike = {
   events?: unknown[];
   links?: unknown[];
   status?: { code: number; message?: string };
+  resource?: ResourceLike;
   [key: string]: unknown;
 };
+
+type ResourceLike = { attributes?: Record<string, unknown>; [key: string]: unknown };
+
+/**
+ * Resource attributes are attached to every span and metric. Only these may
+ * leave: the OTel defaults also include the host name, the process command
+ * line and anything a deployment puts in OTEL_RESOURCE_ATTRIBUTES.
+ */
+export const RESOURCE_ATTRIBUTE_KEYS: ReadonlySet<string> = new Set([
+  "service.name",
+  "service.namespace",
+  "service.version",
+  "deployment.environment",
+  "telemetry.sdk.name",
+  "telemetry.sdk.language",
+  "telemetry.sdk.version",
+  "process.runtime.name",
+  "process.runtime.version",
+  "host.arch",
+  "os.type",
+]);
+
+export function safeResourceAttributes(input: Record<string, unknown> = {}): Attributes {
+  const out: Attributes = {};
+  for (const [key, value] of Object.entries(input)) {
+    if (!RESOURCE_ATTRIBUTE_KEYS.has(key)) continue;
+    if (typeof value === "string") out[key] = value.slice(0, 128);
+    else if (typeof value === "number" || typeof value === "boolean") out[key] = value;
+  }
+  return out;
+}
+
+function sanitizeResource(resource: ResourceLike): ResourceLike {
+  return new Proxy(resource, {
+    get(target, property) {
+      if (property === "attributes") return safeResourceAttributes(target.attributes);
+      const value = Reflect.get(target, property, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+}
 
 /**
  * A span as it may leave the process: allowlisted attributes, no events, no
@@ -133,6 +175,7 @@ export function sanitizeSpan<T extends SpanLike>(span: T): T {
       if (property === "events") return [];
       if (property === "links") return [];
       if (property === "status") return target.status ? { code: target.status.code } : undefined;
+      if (property === "resource" && target.resource) return sanitizeResource(target.resource);
       const value = Reflect.get(target, property, target);
       return typeof value === "function" ? value.bind(target) : value;
     },
@@ -141,6 +184,7 @@ export function sanitizeSpan<T extends SpanLike>(span: T): T {
 
 type DataPointLike = { attributes?: Attributes; [key: string]: unknown };
 type ResourceMetricsLike = {
+  resource?: ResourceLike;
   scopeMetrics?: Array<{
     metrics?: Array<{ dataPoints?: DataPointLike[]; [key: string]: unknown }>;
     [key: string]: unknown;
@@ -152,6 +196,9 @@ type ResourceMetricsLike = {
 export function sanitizeResourceMetrics<T extends ResourceMetricsLike>(input: T): T {
   return {
     ...input,
+    resource: input.resource
+      ? { ...input.resource, attributes: safeResourceAttributes(input.resource.attributes) }
+      : input.resource,
     scopeMetrics: (input.scopeMetrics ?? []).map((scope) => ({
       ...scope,
       metrics: (scope.metrics ?? []).map((metric) => ({

@@ -189,3 +189,30 @@ test("PHI and id taint reach Errors, nested objects and map keys", () => {
   assert.equal(out.userId.raw, "[REDACTED:ID]");
   assert.ok(Object.keys(out).includes("[REDACTED:ID]"), JSON.stringify(Object.keys(out)));
 });
+
+test("shared non-cyclic references are not mistaken for cycles", () => {
+  const date = new Date("2026-01-02T03:04:05.000Z");
+  const shared = { note: "same object" };
+  const out = redact({ createdAt: date, updatedAt: date, a: shared, b: shared });
+  assert.notEqual(out.updatedAt, "[Circular]");
+  assert.notEqual(out.b, "[Circular]");
+  assert.deepEqual(out.a, out.b);
+});
+
+test("id taint covers Errors and numeric map keys", () => {
+  const out = redact({ userId: new Error("user_123"), 12345: 1 });
+  assert.equal(out.userId, "[REDACTED]");
+  assert.ok(Object.keys(out).includes("[REDACTED:ID]"), JSON.stringify(Object.keys(out)));
+});
+
+test("documented residual: a name in free text under a non-PHI key is not regex-detectable", () => {
+  // Without a names list the scrubber can only remove patterned PII. This test
+  // records the limit on purpose so a future "fix" cannot silently claim more.
+  const out = redact({ note: "Asha Verma feels better" });
+  assert.equal(out.note, "Asha Verma feels better");
+  // With the tenant's names supplied, it is removed.
+  assert.equal(
+    redact({ note: "Asha Verma feels better" }, { names: ["Asha Verma"] }).note,
+    "[REDACTED:NAME] feels better",
+  );
+});

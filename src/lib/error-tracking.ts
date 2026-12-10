@@ -45,14 +45,19 @@ export function scrubErrorEvent<T extends Event>(event: T): T {
     // The route pattern is available as `transaction`, so only the method stays.
     out.request = { method: out.request.method };
   }
-  if (out.transaction) out.transaction = safeText(out.transaction);
+  // `transaction` and `request.url` can embed a raw path (share token, report
+  // id); both are dropped rather than regex-scrubbed.
+  delete out.transaction;
   if (out.logentry) {
     // Rebuilt, not spread: an unknown field on the log entry is exactly how a
-    // second message copy would survive the scrub.
+    // second message copy would survive the scrub. Params are interpolation
+    // values, so strings are redacted wholesale.
     out.logentry = {
       message: out.logentry.message ? safeText(out.logentry.message) : out.logentry.message,
       params: out.logentry.params
-        ? (redact(out.logentry.params) as typeof out.logentry.params)
+        ? (out.logentry.params.map((param) =>
+            typeof param === "string" ? `[REDACTED:${param.length}]` : redact(param),
+          ) as typeof out.logentry.params)
         : out.logentry.params,
     };
   }

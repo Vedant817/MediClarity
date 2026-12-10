@@ -194,7 +194,7 @@ type Context = {
   secret?: string;
   names: string[];
   maxDepth: number;
-  seen: WeakSet<object>;
+  seen: Set<object>;
 };
 
 function redactString(
@@ -227,8 +227,11 @@ function looksLikeIdentifier(key: string): boolean {
   ) {
     return true;
   }
-  // Opaque tokens carry digits; a long English word does not.
-  return key.length >= 16 && /\d/.test(key) && /^[A-Za-z0-9_-]+$/.test(key);
+  // Opaque tokens carry digits; a long English word does not. Pure-digit keys
+  // are usually ids too. The heuristic is deliberately conservative: an
+  // ambiguous short key like "abc123" is kept rather than mangled.
+  if (/^\d{5,}$/.test(key)) return true;
+  return key.length >= 10 && /\d/.test(key) && /^[A-Za-z0-9_-]+$/.test(key);
 }
 
 function redactKey(key: string, context: Context): string {
@@ -267,10 +270,15 @@ function redactValue(
   }
   if (typeof value !== "object") return value;
   if (isBinary(value)) return "[REDACTED:BINARY]";
+  if (value instanceof Date) {
+    // A Date is a leaf, not a container: it must never consume the `seen`
+    // slot, or a second reference to the same date would read as a cycle.
+    return redactString(value.toISOString(), key, context, phi, idForced);
+  }
   if (value instanceof Error) {
-    // An Error under a PHI key is a container of free text; nothing of it is
-    // safe to keep.
-    if (phi) return "[REDACTED]";
+    // An Error under a PHI or id key is a container of free text; nothing of it
+    // is safe to keep.
+    if (phi || idForced) return "[REDACTED]";
     return {
       name: value.name,
       message: scrubPii(value.message, context.names),
@@ -279,12 +287,14 @@ function redactValue(
   }
   if (context.seen.has(value)) return "[Circular]";
   context.seen.add(value);
-  if (depth >= context.maxDepth) return "[REDACTED:DEPTH]";
-  if (value instanceof Date) {
-    return redactString(value.toISOString(), key, context, phi, idForced);
+  if (depth >= context.maxDepth) {
+    context.seen.delete(value);
+    return "[REDACTED:DEPTH]";
   }
   if (Array.isArray(value)) {
-    return value.map((item) => redactValue(item, key, context, depth + 1, phi, idForced));
+    const items = value.map((item) => redactValue(item, key, context, depth + 1, phi, idForced));
+    context.seen.delete(value);
+    return items;
   }
   const out: Record<string, unknown> = {};
   for (const [childKey, childValue] of Object.entries(value as Record<string, unknown>)) {
@@ -297,6 +307,7 @@ function redactValue(
     }
     out[outputKey] = redactValue(childValue, childKey, context, depth + 1, phi, idForced);
   }
+  context.seen.delete(value);
   return out;
 }
 
@@ -309,7 +320,7 @@ export function redact<T>(input: T, options: RedactOptions = {}): T {
     secret: options.secret ?? defaultSecret(),
     names: options.names ?? [],
     maxDepth: options.maxDepth ?? MAX_DEPTH_DEFAULT,
-    seen: new WeakSet(),
+    seen: new Set(),
   };
   return redactValue(input, "", context, 0) as T;
 }
