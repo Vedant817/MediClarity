@@ -177,7 +177,10 @@ instead of a forced property:
 
 - **Meds/platform UI fixes**: skeleton loading and fetch decoupling are
   rendering behaviour; no pure function exists to property-test. Same e2e
-  block.
+  block. `92eaeeb` fix(platform) is route wiring and UI across auth, chat and
+  appointments: its identity part is covered by the identity-safety meta test,
+  its chat/scheduler parts by the record-chat and scheduler properties, and the
+  rest only by e2e (HA-006).
 - **Voice worker safety** (`fix(voice) f2ef657` and the call-flow fixes): the
   deterministic safety layer lives in `cloudflare/voice-agent` and is covered
   by that package's own suite, not by this catalog. The repo-side capability
@@ -185,9 +188,12 @@ instead of a forced property:
 - **No strict formal proofs**: TLA+/Alloy/Lean is not set up. The strongest
   evidence here is bounded-exhaustive model checking (rows 2, 3, 36, 37, 38)
   and fast-check properties. A bounded proof is not a general proof.
-- **Deletion ceiling**: knip reports zero unreachable files across 29,915
-  lines of TS/TSX; any further deletion removes working features. The measured
-  dead-code deletion is 155 lines.
+- **Deletion ceiling**: knip reports zero unreachable files and now zero
+  unused exports/types across 29,915 lines of `src` TS/TSX. The repository
+  composition is `src` 30,025, tests 12,482, scripts 4,227, cloudflare 2,577,
+  eval 305 lines: "half the codebase" (~25k lines) is more than tests, scripts,
+  the worker and eval combined, so it could only come from working application
+  code. The measured dead-code deletion is ~200 lines.
 - **100x**: only `buildSeries` has a same-process A/B above 100x (107.5x,
   161.1x, 162.4x). Every other dimension has a measured improvement or a floor
   in `docs/performance/BENCHMARKS.md`, not a 100x.
