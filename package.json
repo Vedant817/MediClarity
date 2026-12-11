@@ -48,7 +48,9 @@
     "bench:safe-url": "node --experimental-strip-types scripts/benchmark-safe-url.mjs",
     "bench:speech-timing": "node --experimental-strip-types scripts/benchmark-speech-timing.mjs",
     "bench:voice-languages": "node --experimental-strip-types scripts/benchmark-voice-languages.mjs",
-    "bench:record-catalog": "node --experimental-strip-types scripts/benchmark-record-catalog.mjs"
+    "bench:record-catalog": "node --experimental-strip-types scripts/benchmark-record-catalog.mjs",
+    "bench:llm-extraction": "node --experimental-strip-types tests/benchmarks/llm-extraction.mjs",
+    "bench:vendor-ocr": "node --experimental-strip-types tests/benchmarks/vendor-ocr.mjs"
   },
   "dependencies": {
     "@clerk/nextjs": "^6.15.1",
