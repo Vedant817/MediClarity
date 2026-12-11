@@ -36,7 +36,8 @@
     "bench:trends": "node --experimental-strip-types scripts/benchmark-trends.mjs",
     "bench:share": "node --import ./tests/integration/register.mjs --experimental-strip-types tests/benchmarks/share.mjs",
     "bench:summary": "node --experimental-strip-types scripts/benchmark-summary.mjs",
-    "bench:medications": "node --experimental-strip-types scripts/benchmark-medications.mjs"
+    "bench:medications": "node --experimental-strip-types scripts/benchmark-medications.mjs",
+    "bench:retrieval": "node --experimental-strip-types scripts/benchmark-retrieval.mjs"
   },
   "dependencies": {
     "@clerk/nextjs": "^6.15.1",
