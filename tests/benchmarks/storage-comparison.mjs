@@ -13,7 +13,7 @@ loadDotEnvIntoProcess(".env");
 import S3rver from "s3rver";
 import { jsPDF } from "jspdf";
 import { uploader } from "../../src/lib/cloudinary.ts";
-import { Client } from "minio";
+import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 
 const pdf = new jsPDF({ unit: "pt", format: "a4" });
 pdf.text("Storage comparison document", 40, 60);
@@ -29,22 +29,28 @@ const server = new S3rver({
 });
 await server.run();
 
-const client = new Client({
-  endPoint: "127.0.0.1",
-  port: 9200,
-  useSSL: false,
-  accessKey: "S3RVER",
-  secretKey: "S3RVER",
+const client = new S3Client({
+  endpoint: "http://127.0.0.1:9200",
+  region: "us-east-1",
+  credentials: { accessKeyId: "S3RVER", secretAccessKey: "S3RVER" },
+  forcePathStyle: true,
+  requestChecksumCalculation: "WHEN_REQUIRED",
 });
 
 async function localS3() {
-  await client.putObject("lag-inventory", "report.pdf", bytes, bytes.length, {
-    "Content-Type": "application/pdf",
-  });
-  const stream = await client.getObject("lag-inventory", "report.pdf");
-  const chunks = [];
-  for await (const chunk of stream) chunks.push(chunk);
-  const back = Buffer.concat(chunks);
+  await client.send(
+    new PutObjectCommand({
+      Bucket: "lag-inventory",
+      Key: "report.pdf",
+      Body: bytes,
+      ContentLength: bytes.length,
+      ContentType: "application/pdf",
+    }),
+  );
+  const got = await client.send(
+    new GetObjectCommand({ Bucket: "lag-inventory", Key: "report.pdf" }),
+  );
+  const back = Buffer.from(await got.Body.transformToByteArray());
   if (!back.equals(bytes)) throw new Error("bytes differ after round trip");
   return back.length;
 }
