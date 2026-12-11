@@ -1,6 +1,6 @@
 # Data flow policy v0 (T0.10 / T0.11)
 
-Scope: states which processor may receive which data class _now_, versus the target state. `Groq`, `Workers AI` (LLM + STT), `Mistral OCR`, and `Cloudinary` are all marked **transitional** (TARGET SCORE v1 will change these for S3-compatible India-region storage + self-hosted open-weight inference behind a gateway + envelope encryption).
+Scope: states which processor may receive which data class _now_, versus the target state. As of 2026-12-11 (Goal 2/7 gap B) the LLM default is **self-hosted Ollama on-box**; `Groq` is hosted-opt-in only (PHI tasks refuse it unless `ALLOW_HOSTED_PHI_LLM=true`). `Workers AI` (voice STT/TTS), `Mistral OCR`, and `Cloudinary` remain **transitional** until gaps C/HA-012 land.
 
 ## Data classes (from `docs/security` invariants and the playbook §1)
 
@@ -13,21 +13,45 @@ Scope: states which processor may receive which data class _now_, versus the tar
 
 ## Now vs Target
 
-| Processor                                     | Now                                                     | Target (P2/P3)                                                        | Data class allowed NOW             |
-| --------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------- |
-| Clerk                                         | live auth                                               | same                                                                  | D1 only                            |
-| MongoDB (`mongod`, single instance now)       | unsafe: single DB, app-side filters (`userId`)          | RLS-aware, encrypted at column/field level, per-tenant DEK            | D2/D4/D5                           |
-| Cloudinary (transitional)                     | hosts D3 uploads                                        | replaced by S3-compatible India-region with envelope encryption + KMS | D3 today                           |
-| Mistral OCR (transitional)                    | processes D3 PDFs/images                                | self-hosted OCR behind gateway, no egress of D3                       | D3 today                           |
-| Groq LLM (transitional)                       | handles D2/D4 on PHI paths including summary and triage | self-hosted open-weight inference behind gateway                      | D2/D4 today                        |
-| Workers AI (LLM + STT, voice)                 | STT + LLM on voice input; prompt injection surface      | sandboxed, no retention; sensitive transcript handling via policy     | D4 (transient)                     |
-| Stripe                                        | billing only                                            | same                                                                  | D1 only — reads no PHI             |
-| Cloudflare Voice infra                        | transport                                               | same                                                                  | D1 transport only                  |
-| OpenTelemetry collector (self-hosted, local)  | traces/metrics metadata only (P5)                       | same                                                                  | D0 only — no content               |
-| Sentry / GlitchTip (error tracking)           | scrubbed error events (P5)                              | same                                                                  | D0 only — no user, no request data |
-| PostHog (product analytics)                   | allowlisted events, hashed person id (P5)               | same                                                                  | D0 only                            |
-| pino structured logs                          | local stdout, no external shipper (P5)                  | same                                                                  | D0 only — redacted                 |
-| Patient-facing outputs (PDF, WhatsApp, email) | only safety disclaimers (no 112 yet on docs/email)      | same content + 112 + non-diagnostic copy                              | D2/D4 summary (redacted)           |
+| Processor                                     | Now                                                                                                                                           | Target (P2/P3)                                                        | Data class allowed NOW             |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------- |
+| Clerk                                         | live auth                                                                                                                                     | same                                                                  | D1 only                            |
+| MongoDB (`mongod`, single instance now)       | unsafe: single DB, app-side filters (`userId`)                                                                                                | RLS-aware, encrypted at column/field level, per-tenant DEK            | D2/D4/D5                           |
+| Cloudinary (transitional)                     | hosts D3 uploads                                                                                                                              | replaced by S3-compatible India-region with envelope encryption + KMS | D3 today                           |
+| Mistral OCR (transitional)                    | processes D3 PDFs/images                                                                                                                      | self-hosted OCR behind gateway, no egress of D3                       | D3 today                           |
+| Ollama (self-hosted, on-box default)          | LLM tasks on PHI paths (extract/summary/chat/triage/…)                                                                                        | same, behind gateway at scale                                         | D2/D4 — never leaves the machine   |
+| Groq LLM (hosted, opt-in only)                | refuses PHI tasks unless `ALLOW_HOSTED_PHI_LLM=true` (non-PHI/staging/synthetic); production boot refuses `AI_PROVIDER=groq` without the flag | removed from PHI paths                                                | D0 synthetic/staging only          |
+| Workers AI (LLM + STT, voice)                 | STT + LLM on voice input; prompt injection surface                                                                                            | sandboxed, no retention; sensitive transcript handling via policy     | D4 (transient)                     |
+| Stripe                                        | billing only                                                                                                                                  | same                                                                  | D1 only — reads no PHI             |
+| Cloudflare Voice infra                        | transport                                                                                                                                     | same                                                                  | D1 transport only                  |
+| OpenTelemetry collector (self-hosted, local)  | traces/metrics metadata only (P5)                                                                                                             | same                                                                  | D0 only — no content               |
+| Sentry / GlitchTip (error tracking)           | scrubbed error events (P5)                                                                                                                    | same                                                                  | D0 only — no user, no request data |
+| PostHog (product analytics)                   | allowlisted events, hashed person id (P5)                                                                                                     | same                                                                  | D0 only                            |
+| pino structured logs                          | local stdout, no external shipper (P5)                                                                                                        | same                                                                  | D0 only — redacted                 |
+| Patient-facing outputs (PDF, WhatsApp, email) | only safety disclaimers (no 112 yet on docs/email)                                                                                            | same content + 112 + non-diagnostic copy                              | D2/D4 summary (redacted)           |
+
+## Per-feature data flow (2026-12-11, gap B)
+
+Every patient-data feature and its default processor. "Egress" means PHI
+(D2–D4) leaves the machine running MediClarity.
+
+| Feature                                                                          | Default processor                                                                            | PHI egress by default         |
+| -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------- |
+| PDF text layer                                                                   | in-house pdf.js extraction, on-box                                                           | none                          |
+| OCR (scanned/photo)                                                              | Mistral OCR (vendor, transitional)                                                           | D3 to vendor — gap C          |
+| LLM extraction                                                                   | Ollama self-hosted (gpt-oss/qwen-class local)                                                | none                          |
+| Summary / chat / triage / scheduler / translate / enrich / visualize / follow-up | Ollama self-hosted                                                                           | none                          |
+| Voice STT/TTS                                                                    | Workers AI (transitional)                                                                    | D4 transient — gap C          |
+| Report storage                                                                   | Cloudinary (transitional default) or self-hosted S3 (`STORAGE_PROVIDER=s3`, HA-012 for prod) | D3 to vendor by default today |
+| Auth                                                                             | Clerk (session verified locally per request)                                                 | D1 only                       |
+| Billing                                                                          | Stripe / Razorpay                                                                            | D1 only                       |
+| Telemetry                                                                        | none external by default (see below)                                                         | none                          |
+
+The hosted-LLM opt-in (`ALLOW_HOSTED_PHI_LLM=true` + `AI_PROVIDER=groq`)
+exists for non-PHI, staging, and synthetic runs and benchmark comparisons.
+It is never the production PHI path: production boot fails without the
+self-hosted default, and `getLLM` refuses PHI tasks in every environment
+when the flag is absent (tests/llm-routing.test.mjs).
 
 ## Telemetry processors (P5)
 

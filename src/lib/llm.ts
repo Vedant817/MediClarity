@@ -149,10 +149,21 @@ export function getLLM(task: LLMTask = "chat"): ChatModel {
     });
   }
 
-  const provider = (serverEnv.AI_PROVIDER || "groq").trim().toLowerCase();
+  const provider = (serverEnv.AI_PROVIDER || "ollama").trim().toLowerCase();
   const options = taskOptions[task];
 
   if (provider === "groq") {
+    // Gap B (Goal 2/7): every LLM task here processes user health data.
+    // Hosted inference is refused unless explicitly opted in for
+    // non-PHI/staging/synthetic runs - open weights hosted by a third
+    // party still send PHI off-box. Self-hosted (ollama) is the default.
+    if (!serverEnv.ALLOW_HOSTED_PHI_LLM) {
+      throw new Error(
+        `Refusing to send PHI to hosted provider "groq" for task "${task}". ` +
+          "Self-hosted LLM is the default (AI_PROVIDER=ollama). For non-PHI/staging/synthetic runs only, " +
+          "set ALLOW_HOSTED_PHI_LLM=true.",
+      );
+    }
     const apiKey = serverEnv.GROQ_API_KEY?.trim();
     if (!apiKey) {
       throw new Error("GROQ_API_KEY is required when AI_PROVIDER=groq");

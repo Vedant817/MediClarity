@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  getLLM,
   groqModelForTask,
   invokeWithRetry,
   isTransientLLMError,
@@ -14,6 +15,12 @@ const ROUTING_KEYS = [
   "GROQ_ENRICH_MODEL",
   "GROQ_SUMMARY_MODEL",
   "GROQ_CHAT_MODEL",
+  "AI_PROVIDER",
+  "ALLOW_HOSTED_PHI_LLM",
+  "GROQ_API_KEY",
+  "OLLAMA_MODEL",
+  "OLLAMA_BASE_URL",
+  "ALLOW_DEVELOPMENT_FIXTURES",
 ];
 
 function withEnv(vars, fn) {
@@ -63,6 +70,43 @@ test("model routing honors per-task overrides for free-tier buckets", () => {
       assert.equal(groqModelForTask("summary"), "qwen/qwen3.6-27b");
       assert.equal(groqModelForTask("chat"), "groq/compound-mini");
       assert.equal(groqModelForTask("triage"), "groq/compound-mini");
+    },
+  );
+});
+
+test("PHI tasks refuse the hosted provider without the explicit opt-in", () => {
+  withEnv({ AI_PROVIDER: "groq", GROQ_API_KEY: "test-key" }, () => {
+    assert.throws(() => getLLM("extract"), /Refusing to send PHI to hosted provider "groq"/);
+    assert.throws(() => getLLM("summary"), /Refusing to send PHI/);
+    assert.throws(() => getLLM("chat"), /Refusing to send PHI/);
+  });
+});
+
+test("hosted provider works only behind ALLOW_HOSTED_PHI_LLM=true", () => {
+  withEnv(
+    {
+      AI_PROVIDER: "groq",
+      GROQ_API_KEY: "test-key",
+      GROQ_MODEL: "openai/gpt-oss-20b",
+      ALLOW_HOSTED_PHI_LLM: "true",
+    },
+    () => {
+      const model = getLLM("extract");
+      assert.equal(typeof model.invoke, "function");
+    },
+  );
+});
+
+test("self-hosted ollama is selectable as the default PHI provider", () => {
+  withEnv(
+    {
+      AI_PROVIDER: "ollama",
+      OLLAMA_MODEL: "qwen2.5:7b",
+      OLLAMA_BASE_URL: "http://127.0.0.1:11434",
+    },
+    () => {
+      const model = getLLM("summary");
+      assert.equal(typeof model.invoke, "function");
     },
   );
 });

@@ -53,7 +53,14 @@ const serverSchema = z
       .enum(["true", "false"])
       .optional()
       .transform((value) => value === "true"),
-    AI_PROVIDER: z.enum(PHI_ALLOWED_PROVIDERS).default("groq"),
+    AI_PROVIDER: z.enum(PHI_ALLOWED_PROVIDERS).default("ollama"),
+    // Hosted-LLM opt-in (Goal 2/7 gap B): PHI tasks refuse hosted providers
+    // unless this is explicitly "true". Intended only for non-PHI, staging,
+    // or synthetic runs - never as a production PHI path.
+    ALLOW_HOSTED_PHI_LLM: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((value) => value === "true"),
 
     // Clerk.
     CLERK_SECRET_KEY: optionalString,
@@ -306,12 +313,18 @@ export function assertProductionReady(source?: Record<string, string | undefined
         "Unsafe production configuration: ALLOW_DEVELOPMENT_FIXTURES must not be enabled in production.",
       );
     }
+    if (env.AI_PROVIDER === "groq" && !env.ALLOW_HOSTED_PHI_LLM) {
+      // Fail closed at boot (production): PHI tasks must stay on-box. The
+      // hosted path is an explicit opt-in for non-PHI/staging/synthetic runs
+      // only; getLLM enforces the same rule per call in every environment.
+      throw new Error(
+        "Unsafe production configuration: AI_PROVIDER=groq sends PHI to a hosted processor. " +
+          "Use AI_PROVIDER=ollama (self-hosted default), or set ALLOW_HOSTED_PHI_LLM=true only for non-PHI/staging/synthetic runs.",
+      );
+    }
     if (env.AI_PROVIDER === "groq") {
-      // Loud once, at boot: groq is transitional and is scheduled for removal
-      // from PHI paths in T3.12. Deliberately here rather than in the schema
-      // refinement, which runs on every property access.
       console.warn(
-        "[env] AI_PROVIDER=groq is transitional and is scheduled for removal from PHI paths in T3.12.",
+        "[env] AI_PROVIDER=groq with ALLOW_HOSTED_PHI_LLM=true: hosted LLM opt-in active - PHI tasks will leave this machine. Non-PHI/staging/synthetic only.",
       );
     }
   }
