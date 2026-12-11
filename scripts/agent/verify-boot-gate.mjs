@@ -59,6 +59,10 @@ failures += boot(
 failures += boot({ ...valid, AUDIT_HASH_SECRET: "short" }, "unsafe secret length");
 failures += boot({ ...valid, AI_PROVIDER: "some-vendor" }, "provider outside the allowlist");
 failures += boot(
+  { ...valid, AI_PROVIDER: "groq", GROQ_API_KEY: "x".repeat(40) },
+  "groq without hosted-PHI opt-in",
+);
+failures += boot(
   { ...valid, NODE_ENV: "development" },
   "development needs no production keys",
   true,

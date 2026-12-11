@@ -35,7 +35,7 @@ test("no route trusts a client-supplied userId (N6 / P2.L)", () => {
       "share/[token]",
       "reminders/sweep",
       "reminders/unsubscribe",
-      "api/health",
+      "/api/health/",
     ].some((path) => normalized.includes(path));
     if (forceOpen) continue;
     const src = readFileSync(file, "utf8");

@@ -24,7 +24,33 @@ async function fetchJson(fetchFn: typeof fetch, url: string, init?: RequestInit)
   return fetchFn(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
 }
 
+const CACHE_TTL_MS = 30_000;
+const healthCache = new Map<string, { at: number; value: ProviderHealth }>();
+
 export async function checkProviderHealth(fetchFn: typeof fetch = fetch): Promise<ProviderHealth> {
+  // Cache only the real-fetch path (tests inject their own fetchFn and must
+  // never see a stale result). Keyed by every input that changes the answer.
+  const cacheable = fetchFn === fetch;
+  const cacheKey = [
+    serverEnv.AI_PROVIDER ?? "",
+    serverEnv.OLLAMA_MODEL ?? "",
+    serverEnv.OLLAMA_BASE_URL ?? "",
+    serverEnv.GROQ_MODEL ?? "",
+    serverEnv.GROQ_EXTRACT_MODEL ?? "",
+    serverEnv.GROQ_ENRICH_MODEL ?? "",
+    serverEnv.GROQ_SUMMARY_MODEL ?? "",
+    serverEnv.GROQ_CHAT_MODEL ?? "",
+  ].join("|");
+  if (cacheable) {
+    const hit = healthCache.get(cacheKey);
+    if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
+  }
+  const result = await runProviderHealthCheck(fetchFn);
+  if (cacheable) healthCache.set(cacheKey, { at: Date.now(), value: result });
+  return result;
+}
+
+async function runProviderHealthCheck(fetchFn: typeof fetch): Promise<ProviderHealth> {
   const provider = (serverEnv.AI_PROVIDER || "ollama").trim().toLowerCase();
   const reasons: string[] = [];
   const checkedAt = new Date().toISOString();
@@ -39,7 +65,11 @@ export async function checkProviderHealth(fetchFn: typeof fetch = fetch): Promis
       } else {
         const body = (await res.json()) as { models?: { name?: string }[] };
         const names = (body.models ?? []).map((m) => m.name ?? "");
-        if (!names.includes(model)) reasons.push(`model_not_present:${model}`);
+        const present =
+          names.includes(model) ||
+          names.includes(`${model}:latest`) ||
+          (!model.includes(":") && names.some((n) => n.startsWith(`${model}:`)));
+        if (!present) reasons.push(`model_not_present:${model}`);
       }
     } catch {
       reasons.push("provider_unreachable");

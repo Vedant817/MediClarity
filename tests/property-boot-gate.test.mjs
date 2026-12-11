@@ -32,6 +32,19 @@ const REQUIRED = [
 ];
 const OPTIONAL = Object.keys(PROD).filter((key) => key !== "NODE_ENV" && !REQUIRED.includes(key));
 
+test("production refuses the hosted provider without the PHI opt-in", () => {
+  assert.throws(
+    () =>
+      assertProductionReady({
+        ...PROD,
+        AI_PROVIDER: "groq",
+        GROQ_API_KEY: "x".repeat(40),
+        OLLAMA_MODEL: undefined,
+      }),
+    /AI_PROVIDER=groq sends PHI/,
+  );
+});
+
 test("the complete environment boots", () => {
   assert.equal(assertProductionReady({ ...PROD }).MONGO_URI, PROD.MONGO_URI);
 });

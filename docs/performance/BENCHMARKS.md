@@ -291,7 +291,7 @@ identically to `bench:models`. Machine: this Windows box (24 threads, CPU).
 | ollama/qwen2.5:7b (local CPU)                       | 22/23        | 5/7               | 53/55 | 29,043           | 0        |
 | hosted openai/gpt-oss-120b (recorded, bench:models) | 23/23        | 7/7               | 55/55 | 9,100            | 0        |
 
-Local inference is the PHI default despite CPU latency; the hosted path is
+Ingest runs summary serially after extraction (the template fallback needs normalized labs first); on the CPU-Ollama default both stages are seconds-scale and extraction dominates - the summary round-trip is not yet measured separately (active measure task, gap F follow-up). Local inference is the PHI default despite CPU latency; the hosted path is
 opt-in for non-PHI/staging/synthetic runs only (gap B gate in getLLM/boot).
 
 ## Open ML speech + OCR (2026-12-11, gap C)

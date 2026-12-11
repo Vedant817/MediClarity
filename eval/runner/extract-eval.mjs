@@ -294,6 +294,13 @@ function main() {
   // when unpopulated is a loud NO_HELDOUT (exit 1), never a silent dev
   // fallback. `all` scores both and reports per-split results.
   const argv = process.argv.slice(2);
+  if (argv.includes("--split")) {
+    const next = argv[argv.indexOf("--split") + 1];
+    if (!next || next.startsWith("--")) {
+      console.error("eval runner: --split requires a value (dev|heldout|all)");
+      process.exit(1);
+    }
+  }
   const splitArg =
     argv.find((a) => a.startsWith("--split="))?.split("=")[1] ??
     (argv.includes("--split") ? argv[argv.indexOf("--split") + 1] : undefined) ??
@@ -309,8 +316,8 @@ function main() {
         JSON.stringify(
           {
             split: splitArg,
-            verdict: "NO_HELDOUT",
-            error: `${dir}/ground-truth.json not found - held-out set not populated yet (see eval/heldout/README.md)`,
+            verdict: splitArg === "heldout" ? "NO_HELDOUT" : "NO_DEV_SET",
+            error: `${dir}/ground-truth.json not found - this split is not populated (see eval/heldout/README.md for heldout)`,
           },
           null,
           2,
@@ -331,7 +338,20 @@ function main() {
     dev.verdict === "PASS" && heldout.verdict !== "FAIL on some gates"
       ? "PASS"
       : "FAIL on some gates";
-  console.log(JSON.stringify({ split: "all", verdict, splits: { dev, heldout } }, null, 2));
+  console.log(
+    JSON.stringify(
+      {
+        split: "all",
+        verdict,
+        heldout_warning: heldout.absent
+          ? "held-out absent - populated in Goal 3/7; --split all must require it once populated"
+          : undefined,
+        splits: { dev, heldout },
+      },
+      null,
+      2,
+    ),
+  );
   process.exit(verdict === "PASS" ? 0 : 2);
 }
 

@@ -14,7 +14,15 @@ export async function POST() {
 
     await connectDB();
     const reports = await Report.find({ userId })
-      .select({ fileUrl: 1, summary: 1, createdAt: 1, updatedAt: 1, labResults: 1 })
+      .select({
+        fileUrl: 1,
+        summary: 1,
+        summaryDegraded: 1,
+        summaryDegradationReason: 1,
+        createdAt: 1,
+        updatedAt: 1,
+        labResults: 1,
+      })
       .sort({ createdAt: -1 })
       .lean();
     return NextResponse.json({ reports });

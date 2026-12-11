@@ -20,8 +20,6 @@ Measures, on this machine (CPU only, no paid APIs):
 
 import json
 import re
-import subprocess
-import sys
 import time
 import urllib.request
 from pathlib import Path
@@ -68,16 +66,13 @@ def download(url, dest):
     if dest.exists():
         return dest
     print(f"downloading {url.split('/')[-1]} ...", flush=True)
-    urllib.request.urlretrieve(url, dest)
+    with urllib.request.urlopen(url, timeout=180) as response, open(dest, "wb") as fh:
+        while True:
+            chunk = response.read(1 << 20)
+            if not chunk:
+                break
+            fh.write(chunk)
     return dest
-
-
-def piper_binary():
-    candidate = Path(sys.executable).parent / "piper.exe"
-    if candidate.exists():
-        return str(candidate)
-    candidate = Path(sys.executable).parent / "piper"
-    return str(candidate)
 
 
 def synthesize(lang, text):

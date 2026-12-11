@@ -74,3 +74,15 @@ test("documented recognition gaps stay visible instead of turning green", () => 
     assert.ok(gap.issues.length > 0, `gap for ${gap.test} must state what differs`);
   }
 });
+
+test("the frozen dev snapshot matches the dataset on disk", async () => {
+  const { readFileSync } = await import("node:fs");
+  const frozen = JSON.parse(readFileSync("eval/dataset/FROZEN.json", "utf8"));
+  const ground = JSON.parse(readFileSync("eval/dataset/ground-truth.json", "utf8"));
+  const reports = Object.keys(ground.reports);
+  const rows = reports.reduce((n, id) => n + ground.reports[id].length, 0);
+  assert.equal(frozen.frozen, true);
+  assert.equal(frozen.split, "dev");
+  assert.equal(frozen.reports, reports.length, "FROZEN.json report count drifted from dataset");
+  assert.equal(frozen.rows, rows, "FROZEN.json row count drifted from dataset");
+});
