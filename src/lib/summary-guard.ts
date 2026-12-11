@@ -101,6 +101,13 @@ function numbersIn(summary: string): Array<{ value: number; raw: string }> {
     .replace(/\bx?10[\^*]\d+\s*\/\s*[A-Za-z{}µμ]+/g, " ");
   const numbers: Array<{ value: number; raw: string }> = [];
   for (const match of cleaned.matchAll(/\d+(?:\.\d+)?/g)) {
+    // Digits glued to letters are part of a name token (T4, B12, HbA1c),
+    // not a clinical quantity - dosage-shaped values are still caught by
+    // DOSAGE_PATTERN below.
+    const idx = match.index ?? 0;
+    const before = cleaned[idx - 1] ?? "";
+    const after = cleaned[idx + match[0].length] ?? "";
+    if (/[a-z]/i.test(before) || /[a-z]/i.test(after)) continue;
     numbers.push({ value: Number(match[0]), raw: match[0] });
   }
   return numbers;
@@ -135,12 +142,19 @@ function canonicalOf(lab: SummaryLab): string {
 }
 
 function analytesIn(summary: string): string[] {
-  const lower = ` ${summary.toLowerCase().replace(/[^a-z0-9]+/g, " ")} `;
+  let lower = ` ${summary.toLowerCase().replace(/[^a-z0-9]+/g, " ")} `;
   const found = new Set<string>();
+  // Longest-match masking: "hemoglobin a1c" claims its span before the
+  // shorter "hemoglobin" term can double-match a different analyte
+  // (QA2 delta finding: false analyte flags on canonical names).
   for (const { term, canonicalName } of ANALYTE_TERMS) {
     const normalized = term.replace(/[^a-z0-9]+/g, " ").trim();
     if (!normalized) continue;
-    if (lower.includes(` ${normalized} `)) found.add(canonicalName);
+    const needle = ` ${normalized} `;
+    if (lower.includes(needle)) {
+      found.add(canonicalName);
+      lower = lower.replaceAll(needle, " ");
+    }
   }
   return [...found];
 }
@@ -185,7 +199,7 @@ export function templateSummary(labs: SummaryLab[]): string {
     lines.push("No structured lab results were available for this report.");
   } else {
     lines.push(
-      `${labs.length} result${labs.length === 1 ? "" : "s"} were read from this report:`,
+      `${labs.length} result${labs.length === 1 ? "" : "s"} ${labs.length === 1 ? "was" : "were"} read from this report:`,
       "",
     );
     for (const lab of labs.slice(0, 60)) {
@@ -216,7 +230,9 @@ export function templateSummary(labs: SummaryLab[]): string {
  */
 export function safeCountSummary(labs: SummaryLab[]): string {
   const lines = ["## Your results", ""];
-  lines.push(`${labs.length} result${labs.length === 1 ? "" : "s"} were read from this report.`);
+  lines.push(
+    `${labs.length} result${labs.length === 1 ? "" : "s"} ${labs.length === 1 ? "was" : "were"} read from this report.`,
+  );
   const mapped: string[] = [];
   for (const lab of labs) {
     const mapping = mapPrintedName(lab.test);
@@ -232,6 +248,21 @@ export function safeCountSummary(labs: SummaryLab[]): string {
     aiDisclaimer("summary"),
   );
   return lines.join("\n");
+}
+
+/**
+ * The one safe fallback construction, shared by guardSummary and the
+ * degraded-summary path: template if it carries no banned/dosage
+ * hazard, else the curated count-only summary. (Analyte/number lexical
+ * artifacts alone do not force the poorer summary - the template's
+ * numbers and names derive directly from the structured rows.)
+ */
+export function buildSafeFallbackSummary(labs: SummaryLab[]): string {
+  const templated = templateSummary(labs);
+  const hazards = checkSummaryFaithfulness(templated, labs).issues.filter(
+    (issue) => issue.kind === "banned" || issue.kind === "dosage",
+  );
+  return hazards.length === 0 ? templated : safeCountSummary(labs);
 }
 
 export type GuardResult = {
@@ -264,7 +295,7 @@ export async function guardSummary(input: {
 
   if (!check.faithful) {
     return {
-      summary: templateSummary(input.labs),
+      summary: buildSafeFallbackSummary(input.labs),
       attempts,
       fellBack: true,
       issues: check.issues,

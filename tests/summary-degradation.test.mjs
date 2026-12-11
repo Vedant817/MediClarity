@@ -37,7 +37,7 @@ test("provider failure degrades to the template with a reason, not a throw", asy
   });
   assert.equal(result.degraded, true);
   assert.equal(result.reason, "model_not_found");
-  assert.match(result.summary, /6\.8/);
+  assert.match(result.summary, /Hemoglobin A1c: 6\.8/);
   assert.match(result.summary, /information-only|not a substitute|discuss/i);
 });
 

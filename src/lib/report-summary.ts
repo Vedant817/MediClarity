@@ -2,12 +2,7 @@ import { aiDisclaimer, ensureDisclaimer } from "./disclaimers.ts";
 import { getLLM, invokeWithRetry } from "./llm.ts";
 import { llmMessageText } from "./lab-extraction.ts";
 import { logger } from "./logger.ts";
-import {
-  checkSummaryFaithfulness,
-  safeCountSummary,
-  templateSummary,
-  type SummaryLab,
-} from "./summary-guard.ts";
+import { buildSafeFallbackSummary, type SummaryLab } from "./summary-guard.ts";
 
 const patientFriendlyPrompt = (text: string) => `
 You are a health-information assistant, not a doctor. Explain the supplied medical report in simple language. Do not diagnose, prescribe, or invent facts. Never name a condition, disease, deficiency, or possible cause for any finding. When the report does not contain an answer, say so plainly.
@@ -94,13 +89,8 @@ export async function settleSummary(
   } catch (err) {
     const reason = classifySummaryFailure(err);
     logger.error({ err, reason }, "summary_provider_failed_degraded_to_template");
-    // The template restates printed names/units verbatim, so a hostile or
-    // odd printed name can itself fail faithfulness ("you have ...", a
-    // dose-like unit). Check it; if it fails, drop to curated names only.
-    const templated = templateSummary(labs);
-    const summary = checkSummaryFaithfulness(templated, labs).faithful
-      ? templated
-      : safeCountSummary(labs);
-    return { summary, degraded: true, reason };
+    // Shared safe construction: template unless it carries a banned or
+    // dosage hazard from a printed name/unit, then curated names only.
+    return { summary: buildSafeFallbackSummary(labs), degraded: true, reason };
   }
 }

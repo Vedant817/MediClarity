@@ -147,3 +147,39 @@ test("the guard falls back when regeneration is still unfaithful", async () => {
   assert.ok(result.issues.length > 0);
   assert.match(result.summary, /## Your results/);
 });
+
+test("canonical-name templates check faithful (HbA1c, Free T4 digits in names)", () => {
+  const hba1c = [
+    {
+      test: "HbA1c",
+      canonicalName: "Hemoglobin A1c",
+      value: 6.8,
+      unit: "%",
+      refMin: 4,
+      refMax: 5.6,
+      flag: "high",
+    },
+  ];
+  assert.equal(checkSummaryFaithfulness(templateSummary(hba1c), hba1c).faithful, true);
+  const t4 = [
+    {
+      test: "Free T4",
+      canonicalName: "Free T4",
+      value: 1.05,
+      unit: "ng/dL",
+      refMin: 0.7,
+      refMax: 1.8,
+      flag: "normal",
+    },
+  ];
+  const t4Check = checkSummaryFaithfulness(templateSummary(t4), t4);
+  assert.equal(t4Check.issues.filter((i) => i.kind === "number").length, 0);
+});
+
+test("guard fallback itself is faithful even for hostile printed names", async () => {
+  const hostile = [{ test: "you have diabetes", value: 7.1, unit: "mmol/L", flag: "high" }];
+  const result = await guardSummary({ summary: "You have diabetes, take 500 mg.", labs: hostile });
+  assert.equal(result.fellBack, true);
+  assert.equal(checkSummaryFaithfulness(result.summary, hostile).faithful, true);
+  assert.equal(/you have/i.test(result.summary), false);
+});
