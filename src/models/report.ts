@@ -15,6 +15,8 @@ export interface IReport extends Document {
   userId: string;
   fileUrl: string;
   summary: string;
+  // Absent on pre-flag documents means "not flagged" (older template
+  // fallbacks are indistinguishable) - not "confirmed model summary".
   summaryDegraded?: boolean;
   summaryDegradationReason?: string;
   ocr: string;

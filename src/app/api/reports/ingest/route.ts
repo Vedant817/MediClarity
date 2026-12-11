@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { logger } from "@/lib/logger";
 import { auth } from "@clerk/nextjs/server";
 import { z } from "zod";
@@ -180,18 +181,13 @@ export async function POST(request: Request) {
     // (QA2 F2). The no-op catch marks it handled until settled below.
     const summaryPromise = summarizeReport(analysisText);
     summaryPromise.catch(() => {});
-    // Medications flag gates the enrichment LLM call itself (when both
-    // meds and education are off, no enrichment call runs at all).
-    const enrichmentPromise =
-      (reservation.entitlements.medications && isFeatureEnabled("medications")) ||
-      reservation.entitlements.education
-        ? extractReportEnrichment(analysisText)
-        : Promise.resolve({ medications: [], education: [] });
-    const [extractedLabs, enrichment] = await withSpan(
-      "ingest.extract",
-      { "pipeline.step": "extract" },
-      () => Promise.all([extractStructuredLabs(analysisText, metadata.data), enrichmentPromise]),
+    const [extractedLabs] = await withSpan("ingest.extract", { "pipeline.step": "extract" }, () =>
+      Promise.all([extractStructuredLabs(analysisText, metadata.data)]),
     );
+    // Enrichment (medications + education LLM extraction) runs AFTER the
+    // response via after() below: it must never stall the wedge upload,
+    // and FEATURE_MEDICATIONS=false removes the call entirely (the flag
+    // gates the call, not just the inserts - SysCrit [2/7] MAJOR-3).
 
     await connectDB();
     const reportDate = metadata.data.reportDate
@@ -256,31 +252,39 @@ export async function POST(request: Request) {
       resourceId: reportId,
       metadata: { labs: savedLabs.length },
     });
-    const [savedMedications, savedEducation] = await Promise.all([
-      reservation.entitlements.medications &&
-      isFeatureEnabled("medications") &&
-      enrichment.medications.length
-        ? Medication.insertMany(
-            enrichment.medications.map((medication) => ({
-              ...medication,
-              userId,
-              reportId: report._id,
-              status: "active",
-              source: "ocr",
-            })),
-          )
-        : [],
-      reservation.entitlements.education && enrichment.education.length
-        ? EducationCard.insertMany(
-            enrichment.education.map((card) => ({
-              ...card,
-              userId,
-              reportId: report._id,
-              locale: "en",
-            })),
-          )
-        : [],
-    ]);
+    const enrichmentEntitlements = reservation.entitlements;
+    after(async () => {
+      if (!isFeatureEnabled("medications")) return;
+      if (!enrichmentEntitlements.medications && !enrichmentEntitlements.education) return;
+      try {
+        const enrichment = await extractReportEnrichment(analysisText);
+        await Promise.all([
+          enrichmentEntitlements.medications && enrichment.medications.length
+            ? Medication.insertMany(
+                enrichment.medications.map((medication) => ({
+                  ...medication,
+                  userId,
+                  reportId: report._id,
+                  status: "active",
+                  source: "ocr",
+                })),
+              )
+            : [],
+          enrichmentEntitlements.education && enrichment.education.length
+            ? EducationCard.insertMany(
+                enrichment.education.map((card) => ({
+                  ...card,
+                  userId,
+                  reportId: report._id,
+                  locale: "en",
+                })),
+              )
+            : [],
+        ]);
+      } catch (err) {
+        logger.warn({ err }, "post-ingest enrichment failed (non-fatal)");
+      }
+    });
 
     if (savedLabs.length) {
       report.labResults = savedLabs.map((lab) => lab._id);
@@ -305,8 +309,9 @@ export async function POST(request: Request) {
           ocr: report.ocr,
         },
         labResultCount: savedLabs.length,
-        medicationCount: savedMedications.length,
-        educationCount: savedEducation.length,
+        // Enrichment runs post-response via after(); counts populate on next fetch.
+        medicationCount: 0,
+        educationCount: 0,
       },
       { status: 201 },
     );

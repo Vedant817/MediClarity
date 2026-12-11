@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
     summaryPromise.catch(() => {});
     const [labs, enrichment] = await Promise.all([
       extractStructuredLabs(text, metadata),
-      (entitlements.medications && isFeatureEnabled("medications")) || entitlements.education
+      isFeatureEnabled("medications") && (entitlements.medications || entitlements.education)
         ? extractReportEnrichment(text)
         : Promise.resolve({ medications: [], education: [] }),
     ]);

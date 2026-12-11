@@ -6,6 +6,7 @@ import Medication from "@/models/medication";
 import Report from "@/models/report";
 import Provider from "@/models/provider";
 import UserPreference from "@/models/userPreference";
+import { isFeatureEnabled } from "./features.ts";
 
 const REPORT_LIMIT = 8;
 const LAB_LIMIT = 100;
@@ -63,16 +64,20 @@ export async function getPatientVoiceContext(userId: string, voiceLocale?: strin
       .sort({ date: -1 })
       .limit(LAB_LIMIT)
       .lean(),
-    Medication.find({ userId, status: "active" })
-      .select({ name: 1, dose: 1, frequency: 1, startDate: 1, _id: 0 })
-      .sort({ updatedAt: -1 })
-      .limit(MEDICATION_LIMIT)
-      .lean(),
-    Medication.find({ userId })
-      .select({ name: 1, dose: 1, frequency: 1, startDate: 1, endDate: 1, status: 1, _id: 0 })
-      .sort({ updatedAt: -1 })
-      .limit(MEDICATION_LIMIT)
-      .lean(),
+    isFeatureEnabled("medications")
+      ? Medication.find({ userId, status: "active" })
+          .select({ name: 1, dose: 1, frequency: 1, startDate: 1, _id: 0 })
+          .sort({ updatedAt: -1 })
+          .limit(MEDICATION_LIMIT)
+          .lean()
+      : Promise.resolve([]),
+    isFeatureEnabled("medications")
+      ? Medication.find({ userId })
+          .select({ name: 1, dose: 1, frequency: 1, startDate: 1, endDate: 1, status: 1, _id: 0 })
+          .sort({ updatedAt: -1 })
+          .limit(MEDICATION_LIMIT)
+          .lean()
+      : Promise.resolve([]),
     Appointment.find({ patientId: userId, status: "scheduled", date: { $gte: today } })
       .select({ providerId: 1, appointmentType: 1, date: 1, time: 1, status: 1, _id: 0 })
       .sort({ date: 1, time: 1 })

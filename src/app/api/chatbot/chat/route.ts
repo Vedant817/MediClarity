@@ -108,7 +108,7 @@ export async function POST(req: Request) {
             }>
           >()
         : Promise.resolve([]),
-      route.attachMeds
+      route.attachMeds && isFeatureEnabled("medications")
         ? Medication.find({ userId, status: "active" })
             .select({ name: 1, dose: 1, frequency: 1 })
             .sort({ createdAt: -1 })

@@ -51,7 +51,7 @@ export function assertLoopbackOllamaEndpoint(baseUrl: string): void {
   } catch {
     throw new Error(`OLLAMA_BASE_URL is not a valid URL: ${baseUrl}`);
   }
-  const host = url.hostname.toLowerCase();
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
   const loopback = host === "127.0.0.1" || host === "localhost" || host === "::1";
   if (!loopback) {
     throw new Error(
