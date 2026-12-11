@@ -2,12 +2,12 @@
 
 Tick only after gates green. Each commit ships its own files.
 
-- P0 T0.10 CHECK :: docs/architecture/ROUTES.md + coverage probe :: b527de8
-- P0 T0.11 CHECK :: CURRENT.md + DATA_FLOW_POLICY v0 :: b527de8
-- P1 T1.1 CHECK :: eval/dataset/schema.json :: e6cafce
+- P0 T0.10 CHECK :: docs/architecture/ROUTES.md + coverage probe :: 361376b (b527de8 was the pre-sanitization twin, not on main)
+- P0 T0.11 CHECK :: CURRENT.md + DATA_FLOW_POLICY v0 :: 361376b
+- P1 T1.1 CHECK :: eval/dataset/schema.json :: 3224dc8 (e6cafce twin rewritten)
 - P1 T1.2 CHECK :: 4 synthetic golden reports :: eval/dataset/files/
-- P1 T1.3 CHECK :: eval/runner/extract-eval.mjs (`npm run eval`, 4/4 gates) ::
-  20225af^
+- P1 T1.3 CHECK :: eval/runner/extract-eval.mjs (`npm run eval`, 7/7 gates) ::
+  59c57af
 - P4 CHECK :: critical-value classifier, unit-aware rewrite (c7b7461, 30 tests)
 - P4 CHECK :: classifier reads Indian printout names + units (4561d89, 63 tests)
 - P4 CHECK :: 112 in triage + voice + record-chat emergency copy
