@@ -98,9 +98,12 @@ const B = 0.75;
 export function rankDocuments(
   query: string,
   documents: SearchDocument[],
-  options: { limit?: number } = {},
+  options: { limit?: number; k1?: number; b?: number } = {},
 ): SearchHit[] {
   const limit = Math.max(1, Math.min(options.limit ?? 3, 10));
+  // The classic defaults; overridable so they can be benchmarked.
+  const k1 = options.k1 ?? K1;
+  const b = options.b ?? B;
   const queryTerms = [...new Set(tokenize(query ?? ""))];
   if (queryTerms.length === 0 || documents.length === 0) return [];
 
@@ -130,8 +133,8 @@ export function rankDocuments(
       const idf = Math.log(1 + (tokenized.length - df + 0.5) / (df + 0.5));
       score +=
         idf *
-        ((frequency * (K1 + 1)) /
-          (frequency + K1 * (1 - B + (B * item.tokens.length) / averageLength)));
+        ((frequency * (k1 + 1)) /
+          (frequency + k1 * (1 - b + (b * item.tokens.length) / averageLength)));
     }
     if (score > 0) {
       hits.push({

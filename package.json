@@ -40,7 +40,8 @@
     "bench:retrieval": "node --experimental-strip-types scripts/benchmark-retrieval.mjs",
     "bench:fhir": "node --experimental-strip-types scripts/benchmark-fhir.mjs",
     "bench:audit": "node --experimental-strip-types scripts/benchmark-audit.mjs",
-    "bench:billing": "node --import ./tests/integration/register.mjs --experimental-strip-types tests/benchmarks/billing.mjs"
+    "bench:billing": "node --import ./tests/integration/register.mjs --experimental-strip-types tests/benchmarks/billing.mjs",
+    "bench:retrieval:tuning": "node --experimental-strip-types scripts/benchmark-retrieval-tuning.mjs"
   },
   "dependencies": {
     "@clerk/nextjs": "^6.15.1",
