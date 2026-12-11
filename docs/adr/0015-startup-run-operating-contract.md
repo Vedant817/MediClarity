@@ -19,7 +19,7 @@ Named routing from the goal text:
 
 - Orchestrator: Muse Ember 1.1 (`meta/muse-ember-1.1`, variant `max`)
 - Builders: Muse Ember 1.1 Free and SubQ Savant 1.4 Free
-  (`opencode/subq-savant-1.4-free`, for long-context audits and large refactors)
+  (`opencode/subq-savant-1.4-free`, for long-context audits and large refactors) — **large-refactor assignment superseded by the Amendment** (beta tier: read-only audits)
 - Hard Reviewer / System-Design Critic / Red Team: Grok 4.7 (`xai/grok-4.7`,
   `xhigh`), plus built-in subagents, CodeRabbit CLI, and static/security tools
 
@@ -95,7 +95,7 @@ passes, not routine work).
 
 ## Reversibility (cost to undo)
 
-Near zero. Routing is session practice recorded here and in `PROGRESS.md`; no
+Near zero for the practice itself. (**Superseded by the Amendment below**: spend and landed outputs are not reversible.) Routing is session practice recorded here and in `PROGRESS.md`; no
 product code, schema, or vendor contract depends on it. Undo = supersede this
 ADR. The only durable artifacts are the records it produces (ADRs, findings,
 benchmarks), which remain valuable under any routing.
