@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import connectDB from "@/lib/db";
 import ApiKey from "@/models/apiKey";
-import ApiUsageWindow from "@/models/apiUsageWindow";
+import ApiRateBucket from "@/models/apiRateBucket";
 import { API_LIMITS } from "@/config/product";
 
 function keyHash(value: string): string {
@@ -33,22 +33,47 @@ export async function authenticateAndMeterApiKey(rawKey: string | null, endpoint
     await apiKey.save();
   }
 
-  const windowStart = new Date(Math.floor(Date.now() / 60_000) * 60_000);
-  const window = await ApiUsageWindow.findOneAndUpdate(
-    { apiKeyId: apiKey._id, endpoint, windowStart },
-    {
-      $inc: { count: 1 },
-      $setOnInsert: {
-        expiresAt: new Date(
-          windowStart.getTime() + API_LIMITS.usageWindowRetentionDays * 24 * 60 * 60 * 1000,
-        ),
+  // Token bucket: refill from the elapsed time (atomic pipeline update; a
+  // concurrent refill sees the newer updatedAt and adds ~0), then take one
+  // token with a conditional decrement. The decrement is the only admission
+  // point, so concurrent requests can never exceed the capacity.
+  const now = new Date();
+  const capacity = API_LIMITS.requestsPerMinute;
+  await ApiRateBucket.updateOne(
+    { apiKeyId: apiKey._id, endpoint },
+    [
+      {
+        $set: {
+          tokens: {
+            $min: [
+              capacity,
+              {
+                $add: [
+                  { $ifNull: ["$tokens", capacity] },
+                  {
+                    $multiply: [
+                      {
+                        $divide: [{ $subtract: [now, { $ifNull: ["$updatedAt", now] }] }, 60_000],
+                      },
+                      capacity,
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+          updatedAt: now,
+        },
       },
-    },
-    { new: true, upsert: true, setDefaultsOnInsert: true },
+    ],
+    { upsert: true, updatePipeline: true },
   );
-  if (window.count > API_LIMITS.requestsPerMinute) {
-    return { ok: false as const, status: 429, error: "Rate limit exceeded" };
-  }
+  const bucket = await ApiRateBucket.findOneAndUpdate(
+    { apiKeyId: apiKey._id, endpoint, tokens: { $gte: 1 } },
+    { $inc: { tokens: -1 } },
+    { new: true },
+  );
+  if (!bucket) return { ok: false as const, status: 429, error: "Rate limit exceeded" };
 
   apiKey = await ApiKey.findOneAndUpdate(
     { _id: apiKey._id, monthlyUsage: { $lt: apiKey.quota } },

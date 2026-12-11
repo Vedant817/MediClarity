@@ -89,7 +89,6 @@ export const API_LIMITS = {
   requestsPerMinute: 10,
   defaultMonthlyQuota: 2_000,
   maxActiveKeysPerAccount: 5,
-  usageWindowRetentionDays: 2,
 } as const;
 
 /**

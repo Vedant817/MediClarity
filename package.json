@@ -42,7 +42,8 @@
     "bench:audit": "node --experimental-strip-types scripts/benchmark-audit.mjs",
     "bench:billing": "node --import ./tests/integration/register.mjs --experimental-strip-types tests/benchmarks/billing.mjs",
     "bench:retrieval:tuning": "node --experimental-strip-types scripts/benchmark-retrieval-tuning.mjs",
-    "bench:ocr-verify": "node --experimental-strip-types scripts/benchmark-ocr-verification.mjs"
+    "bench:ocr-verify": "node --experimental-strip-types scripts/benchmark-ocr-verification.mjs",
+    "bench:rate-limit": "node scripts/benchmark-rate-limit.mjs"
   },
   "dependencies": {
     "@clerk/nextjs": "^6.15.1",
