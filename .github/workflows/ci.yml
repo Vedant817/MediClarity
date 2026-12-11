@@ -8,6 +8,11 @@ on:
       - "playwright.config.ts"
       - "package.json"
       - ".github/workflows/ci.yml"
+      # Ledger/route gates live in the lint job; docs-only PRs to these
+      # paths are exactly the ones that can drift them (SysCrit delta).
+      - "docs/agent/**"
+      - "docs/architecture/**"
+      - "scripts/agent/**"
   push:
     branches: [main, "phase/**"]
   schedule:
