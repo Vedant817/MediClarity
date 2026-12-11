@@ -35,6 +35,10 @@ jobs:
       # --legacy-peer-deps is required while the LangChain peer range is unmet (README).
       - run: npm ci --legacy-peer-deps
       - run: npm run lint
+      # Ledger consistency (gauntlet F-SU-10/F-SU-11): task-ID coverage,
+      # DONE-row verifier cells, header sync point, route inventory count.
+      - run: node scripts/agent/check-ledger.mjs
+      - run: node scripts/agent/check-routes-coverage.mjs
 
   typecheck:
     name: typecheck

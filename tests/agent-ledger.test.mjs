@@ -112,3 +112,37 @@ test("check-ledger: bold IDs outside the phase section do not become requirement
     rmSync(scratch, { recursive: true, force: true });
   }
 });
+
+test("check-ledger: a DONE row with an empty Verifiers cell fails", () => {
+  const scratch = mkdtempSync(join(tmpdir(), "ledger-check-"));
+  try {
+    const playbook = join(scratch, "playbook.md");
+    const progress = join(scratch, "progress.md");
+    writeFileSync(playbook, "## 8. Phases\n\n**T0.1 Only task**\n");
+    // Full 9-column shape: ID, Title, Status, Depends, Branch, Commits, ADRs, Verifiers, Notes.
+    writeFileSync(progress, "| T0.1 | Only task | DONE | – | main | abc | |  | notes |\n");
+    assert.throws(
+      () => runChecker(playbook, progress),
+      (err) => err.status === 1 && /empty Verifiers cell: T0\.1/.test(err.stderr),
+    );
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+test("check-ledger: a DONE row with a Verifiers cell passes", () => {
+  const scratch = mkdtempSync(join(tmpdir(), "ledger-check-"));
+  try {
+    const playbook = join(scratch, "playbook.md");
+    const progress = join(scratch, "progress.md");
+    writeFileSync(playbook, "## 8. Phases\n\n**T0.1 Only task**\n");
+    writeFileSync(
+      progress,
+      "| T0.1 | Only task | DONE | – | main | abc | | T:PASS (cmd output 2026-12-11) | notes |\n",
+    );
+    const stdout = runChecker(playbook, progress);
+    assert.match(stdout, /OK: ledger matches the playbook — 1 task/);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});
