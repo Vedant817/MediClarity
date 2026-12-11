@@ -33,6 +33,15 @@ feature (`npm run bench:lag-inventory`):
 | Extraction        | Groq 1.84 s per report over OCR text                                                                  | curated mapper 0 ms on parsed rows | Split (as shipped): the LLM parses raw text, the mapper normalizes deterministically.                                       |
 | Medication labels | OpenFDA 1.55 s per label (cached 24 h)                                                                | local matcher ~0 ms on label text  | Keep OpenFDA as the only label source; the matcher is instant once the label is fetched. No local DDI dataset is available. |
 
+Model comparison for extraction (`npm run bench:models`, the three models the
+account can use, gold dataset): `openai/gpt-oss-20b` (previous) 23/23 pinned,
+7/7 exact counts, 55/55 rows, 17.6 s per report; `openai/gpt-oss-120b` the same
+23/23, 7/7, 55/55 at **9.1 s per report (1.9x faster)**; `qwen/qwen3.8-27b`
+20/23, 6/7, 46/55 at 38.5 s. Only the 120b model beats the current one on both
+accuracy (equal) and speed, so it is adopted as the extraction model
+(deployment config, with the 20b model still the shared default for other
+tasks). The qwen model is discarded.
+
 The one fix this produced: the summary model name. The provider was not slow,
 it was answering 404 on every summary call, so every summary silently fell
 back to the template.
