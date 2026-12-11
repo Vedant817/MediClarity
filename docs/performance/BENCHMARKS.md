@@ -188,7 +188,7 @@ number to trust.
 **Attribution and floor.** The two framework chunks are 340 kB raw (React +
 Next runtime) and must execute before anything hydrates, so a 100x cut is
 impossible. With Clerk gone from public pages, what remains is the framework
-floor. Dashboard interaction timing stays blocked on HA-006.
+floor. Dashboard interaction measured signed-in 2026-12-11 (dev server): LCP 3.4-13.3 s across runs (dev-compile + Clerk handshake dominated), CLS 0.17 stable, INP unavailable headless - production-build re-measure is an active task (Signed-in Web Vitals below).
 
 ## Route bundles
 
@@ -230,17 +230,17 @@ optimization, is the only lever left, and the API already caps the page.
 
 ## Inventory: what has been measured
 
-| Dimension                 | Measured         | Result                                      |
-| ------------------------- | ---------------- | ------------------------------------------- |
-| Pure CPU hot paths        | yes              | 1 path >100x, others unchanged              |
-| Memory / allocation       | yes              | 6.3-6.8x on the trends path                 |
-| API handler latency       | yes              | 8 handlers; sweep ~9x, rest recorded        |
-| API per-handler floor     | yes              | /api/labs within ~2 ms of read + serialize  |
-| Database index plan       | yes              | 1.3x at 20k in-memory rows                  |
-| Network payload           | yes              | trends response roughly halved              |
-| Route bundles             | yes              | 1.08-1.25x cuts; 103 kB shared floor proven |
-| Tooling timings           | yes              | lint ~2x, test 2.1x; typecheck at floor     |
-| Client render/interaction | blocked (HA-006) | bundle evidence recorded                    |
+| Dimension                 | Measured       | Result                                      |
+| ------------------------- | -------------- | ------------------------------------------- |
+| Pure CPU hot paths        | yes            | 1 path >100x, others unchanged              |
+| Memory / allocation       | yes            | 6.3-6.8x on the trends path                 |
+| API handler latency       | yes            | 8 handlers; sweep ~9x, rest recorded        |
+| API per-handler floor     | yes            | /api/labs within ~2 ms of read + serialize  |
+| Database index plan       | yes            | 1.3x at 20k in-memory rows                  |
+| Network payload           | yes            | trends response roughly halved              |
+| Route bundles             | yes            | 1.08-1.25x cuts; 103 kB shared floor proven |
+| Tooling timings           | yes            | lint ~2x, test 2.1x; typecheck at floor     |
+| Client render/interaction | measured (dev) | CLS 0.17; LCP/INP caveats below             |
 
 ## Tooling timings
 
@@ -280,3 +280,43 @@ npm run bench                      # pure paths, prints a table
 npm run bench -- --out out.json     # also writes raw numbers
 npm run bench:api                  # API handlers against in-memory MongoDB
 ```
+
+## Self-hosted LLM extraction (2026-12-11, gap B)
+
+`npm run bench:ollama` - real extraction path, frozen dev golden set, scored
+identically to `bench:models`. Machine: this Windows box (24 threads, CPU).
+
+| Model                                               | Pinned names | Exact-count files | Rows  | Steady ms/report | Failures |
+| --------------------------------------------------- | ------------ | ----------------- | ----- | ---------------- | -------- |
+| ollama/qwen2.5:7b (local CPU)                       | 22/23        | 5/7               | 53/55 | 29,043           | 0        |
+| hosted openai/gpt-oss-120b (recorded, bench:models) | 23/23        | 7/7               | 55/55 | 9,100            | 0        |
+
+Local inference is the PHI default despite CPU latency; the hosted path is
+opt-in for non-PHI/staging/synthetic runs only (gap B gate in getLLM/boot).
+
+## Open ML speech + OCR (2026-12-11, gap C)
+
+`scripts/benchmarks/ml_bench.py` (isolated venv; faster-whisper int8 CPU,
+Piper TTS, RapidOCR PP-OCR ONNX). STT/TTS sentences are Piper-synthesized
+(n=1 per language - directional only, not a clinical claim).
+
+| Component                                | Result                                           |
+| ---------------------------------------- | ------------------------------------------------ |
+| STT faster-whisper base, en              | WER 0.214, 1.0 s                                 |
+| STT faster-whisper small, en             | WER 0.357, 2.7 s                                 |
+| STT faster-whisper small, hi             | WER 0.64, 4.1 s                                  |
+| STT faster-whisper base, hi              | WER 1.0, 1.1 s (weak; confounded by synth voice) |
+| TTS Piper (en_US-lessac / hi_IN-pratham) | ~270 chars/s warm, both languages                |
+| OCR RapidOCR on rendered dev report      | 19/19 names, 19/19 values, 4.0 s first pass      |
+
+## Signed-in Web Vitals (2026-12-11, gap D)
+
+`tests/e2e/browser/signed-in.spec.ts` against the Clerk dev instance via
+@clerk/testing, dev server (Turbopack), headless Chromium:
+
+| Metric                     | Value                                        | Caveat                                                                                               |
+| -------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| LCP (signed-in /dashboard) | 3.4-13.3 s across runs                       | dev compile + Clerk handshake dominated; production-build re-measure required for a citable baseline |
+| CLS                        | 0.17 (stable, all runs)                      | above the 0.1 'good' threshold - layout shift to investigate on production build                     |
+| INP                        | unavailable (0 event-phase entries headless) | needs headed/real-user measurement                                                                   |
+| Long tasks                 | 0                                            | -                                                                                                    |
