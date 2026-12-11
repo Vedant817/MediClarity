@@ -18,6 +18,8 @@ const EMERGENCY_PATTERNS: RegExp[] = [
   /severe shortness of breath/i,
   /(faint(ed|ing)?|passed out|lost consciousness|unconscious)/i,
   /(slurred|slurring) (my )?speech/i,
+  /\bslurr(ed|ing)\b/i,
+  /slurr(ed|ing)/i,
   /one[- ]sided (weakness|numbness)/i,
   /stroke|face (droop|drooping|is drooping)/i,
   /(severe heavy|wont stop|won't stop|won\u2019t stop) bleeding/i,
@@ -45,7 +47,7 @@ export const VOICE_EMERGENCY_ANSWER =
 // app said I have X".
 const DIAGNOSIS_LANGUAGE_PATTERNS: RegExp[] = [
   // "you have [a condition]" / "you're having [a condition]"
-  /\byou (have<|end|>are having|suffer from|probably have) (a |an )?[a-z]/i,
+  /\byou (have|are having|suffer from|probably have) (a |an )?[a-z]/i,
   // "this is [a condition]" used as a diagnosis, e.g. "this is iron deficiency
   // anemia". Heuristic; over-matches acceptable cases is avoided by anchoring.
   /\bthis (is (or could be )|indicates|suggests|sounds like) (a |that you are )?[a-z]/i,
@@ -78,7 +80,22 @@ export function sanitizeVoiceAnswer(
     };
   }
 
-  let working = (raw ?? "").trim();
+  // Special tokens (e.g. "<|end|>") are not words; drop them before matching.
+  const emptyAnswer =
+    "I didn't catch a complete answer. Please ask that again. This is health information, not medical advice.";
+  if (!(raw ?? "").replace(/<\|[^|]*\|>/g, " ").trim()) {
+    return {
+      text: emptyAnswer,
+      refusedDiagnosis: false,
+      addedDisclaimer: true,
+      emergencyIntercept: false,
+    };
+  }
+
+  let working = (raw ?? "")
+    .replace(/<\|[^|]*\|>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   let refusedDiagnosis = false;
   if (DIAGNOSIS_LANGUAGE_PATTERNS.some((pattern) => pattern.test(working))) {
     working =
@@ -92,9 +109,10 @@ export function sanitizeVoiceAnswer(
   // answer. Over-triggering here is preferable to letting it through; if the
   // model's own text implies urgency but also reassures, we revert to neutral.
   const reassurance =
-    /\b(nothing to worry about|you'?re fine|you are fine|don'?t worry|completely normal for you|no need to worry)\b/i;
+    /\b(nothing to worry about|you'?re fine|you are fine|don'?t worry|completely normal for you|no need to worry|your results are normal|results are normal|everything is normal|all normal)\b/gi;
   if (reassurance.test(working) && !refusedDiagnosis) {
-    // Keep the rest but strip the reassuring phrase; this is conservative.
+    // Keep the rest but strip every reassuring phrase, not just the first.
+    reassurance.lastIndex = 0;
     working = working.replace(reassurance, "please discuss this with your clinician").trim();
   }
 

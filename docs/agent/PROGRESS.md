@@ -6,7 +6,7 @@ _Last updated: 2026-12-10 by Orchestrator (session 7): T6.3 implemented on `main
 
 - Phase: P4 Clinical Correctness in progress on `main` (the P0/P1/P4 history is merged; the objective runs on main from here)
 - Active task: T6.6 (INR pricing + Razorpay/UPI) starting; T6.3 (797fa43) and T6.5 (04db055) are IN-REVIEW awaiting verifier sign-off, T6.4 (c2e5e3e) awaits its verifier and real email credentials (HA-009)
-- Note: cloudflare/voice-agent has 4 pre-existing voice-safety test failures (reproduced without this session's change) recorded in TODO.md
+- Note: the 4 pre-existing voice-safety failures are fixed (stroke phrasing, malformed diagnosis pattern, partial reassurance stripping, empty-answer fallback); the worker suite is 43/43 green
 - Next 3: T6.6 (INR pricing + Razorpay/UPI), T6.7 (family profiles), T6.8 (credits)
 - Open risks: HA-003/HA-004 (real credentials in git history awaiting revocation) and HA-005 (a real push was rejected by GitHub push protection GH013 because an earlier ledger row quoted key fragments; sanitizing unpushed history needs the human's authorization, so the phase branch cannot be pushed yet). Worker production deps carry high/critical audit findings (assigned to T0.7). Hosted CI green/red proof is therefore still pending for T0.4. Sandbox note: this workspace intermittently masks `.git`, which breaks worktree git commands until re-run; it also deleted `node_modules` twice, so gates are run atomically with the commit.
 - Blocked on human: HA-001 (branch protection on main), HA-003/HA-004 (credential revocation), HA-005 (history-sanitization authorization; also why main is not pushed), HA-006 (Clerk test credentials for browser e2e). HA-002 done.
