@@ -1,7 +1,12 @@
 // Gap E / ADR-0016: secondary-feature flags default on, disable cleanly.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { FEATURE_NAMES, featureDisabledResponse, isFeatureEnabled } from "../src/lib/features.ts";
+import {
+  FEATURE_NAMES,
+  featureDisabledResponse,
+  isFeatureEnabled,
+  shouldRunEnrichment,
+} from "../src/lib/features.ts";
 
 const KEYS = [
   "FEATURE_VOICE",
@@ -47,4 +52,16 @@ test("featureDisabledResponse is a 404 with a machine-readable body", async () =
   assert.equal(res.status, 404);
   const body = await res.json();
   assert.deepEqual(body, { error: "feature_disabled", feature: "voice" });
+});
+
+test("education entitlement cannot reopen enrichment when the flag is off", () => {
+  const proLike = { medications: true, education: true };
+  withEnv({ FEATURE_MEDICATIONS: "false" }, () => {
+    assert.equal(shouldRunEnrichment(proLike), false);
+    assert.equal(shouldRunEnrichment({ medications: false, education: true }), false);
+  });
+  withEnv({}, () => {
+    assert.equal(shouldRunEnrichment(proLike), true);
+    assert.equal(shouldRunEnrichment({ medications: false, education: false }), false);
+  });
 });

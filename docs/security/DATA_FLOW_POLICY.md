@@ -1,6 +1,6 @@
 # Data flow policy v0 (T0.10 / T0.11)
 
-Scope: states which processor may receive which data class _now_, versus the target state. As of 2026-12-11 (Goal 2/7 gap B) the LLM default is **self-hosted Ollama on-box**; `Groq` is hosted-opt-in only (PHI tasks refuse it unless `ALLOW_HOSTED_PHI_LLM=true`). `Workers AI` (voice STT/TTS), `Mistral OCR`, and `Cloudinary` remain **transitional** until gaps C/HA-012 land.
+Scope: states which processor may receive which data class _now_, versus the target state. As of 2026-12-11 (Goal 2/7 gap B) the LLM default is **self-hosted Ollama on-box**; `Groq` is refused in production unconditionally and hosted-opt-in only elsewhere (non-production PHI tasks refuse it unless `ALLOW_HOSTED_PHI_LLM=true`). `Workers AI` (voice STT/TTS), `Mistral OCR`, and `Cloudinary` remain **transitional** until gaps C/HA-012 land.
 
 ## Data classes (from `docs/security` invariants and the playbook §1)
 

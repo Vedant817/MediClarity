@@ -30,6 +30,21 @@ export function isFeatureEnabled(name: FeatureName): boolean {
   return serverEnv[ENV_KEYS[name]] !== false;
 }
 
+/**
+ * Whether the enrichment LLM call may run at all (SysCrit delta):
+ * the medications flag is the master switch - education entitlement
+ * alone must not reopen the call when the flag is off (Pro/Lab both
+ * carry education: true). Pure so the bypass stays unit-pinned.
+ */
+export function shouldRunEnrichment(entitlements: {
+  medications?: boolean;
+  education?: boolean;
+}): boolean {
+  return (
+    isFeatureEnabled("medications") && Boolean(entitlements.medications || entitlements.education)
+  );
+}
+
 export function featureDisabledResponse(name: FeatureName): Response {
   return Response.json({ error: "feature_disabled", feature: name }, { status: 404 });
 }

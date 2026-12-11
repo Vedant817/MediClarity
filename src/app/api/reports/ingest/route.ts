@@ -15,7 +15,7 @@ import {
   type ReportQuotaReservation,
 } from "@/lib/report-quota";
 import { settleSummary, summarizeReport } from "@/lib/report-summary";
-import { isFeatureEnabled } from "@/lib/features";
+import { shouldRunEnrichment } from "@/lib/features";
 import { durationBucket, errorClassOf, track } from "@/lib/analytics";
 import { appendAuditEvent } from "@/lib/audit-log";
 import { withSpan } from "@/lib/telemetry";
@@ -252,10 +252,15 @@ export async function POST(request: Request) {
       resourceId: reportId,
       metadata: { labs: savedLabs.length },
     });
+    if (savedLabs.length) {
+      report.labResults = savedLabs.map((lab) => lab._id);
+      await report.save();
+    }
+
+    committed = true;
     const enrichmentEntitlements = reservation.entitlements;
     after(async () => {
-      if (!isFeatureEnabled("medications")) return;
-      if (!enrichmentEntitlements.medications && !enrichmentEntitlements.education) return;
+      if (!shouldRunEnrichment(enrichmentEntitlements)) return;
       try {
         const enrichment = await extractReportEnrichment(analysisText);
         await Promise.all([
@@ -286,12 +291,6 @@ export async function POST(request: Request) {
       }
     });
 
-    if (savedLabs.length) {
-      report.labResults = savedLabs.map((lab) => lab._id);
-      await report.save();
-    }
-
-    committed = true;
     void track(
       "report_processed",
       { success: true, durationBucket: durationBucket(performance.now() - startedAt) },

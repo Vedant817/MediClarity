@@ -97,7 +97,7 @@ export async function getPatientVoiceContext(userId: string, voiceLocale?: strin
       .catch(() => null),
     Report.countDocuments({ userId }),
     LabResult.countDocuments({ userId }),
-    Medication.countDocuments({ userId }),
+    isFeatureEnabled("medications") ? Medication.countDocuments({ userId }) : Promise.resolve(0),
     Appointment.countDocuments({ patientId: userId }),
   ]);
 
