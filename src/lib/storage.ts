@@ -76,22 +76,32 @@ async function ensureBucket(client: S3Client, bucket: string, region: string): P
   try {
     await client.send(new HeadBucketCommand({ Bucket: bucket }));
     return;
-  } catch {
-    // Missing (or unreachable-looking) bucket: try to create it. If creation
-    // also fails, the caller's put surfaces the real error.
+  } catch (err) {
+    // Only a missing bucket justifies creation; auth/network errors surface.
+    const name = (err as { name?: string })?.name ?? "";
+    if (name !== "NotFound" && name !== "NoSuchBucket") throw err;
   }
-  await client.send(
-    new CreateBucketCommand({
-      Bucket: bucket,
-      ...(region === "us-east-1"
-        ? {}
-        : {
-            CreateBucketConfiguration: {
-              LocationConstraint: region as BucketLocationConstraint,
-            },
-          }),
-    }),
-  );
+  try {
+    await client.send(
+      new CreateBucketCommand({
+        Bucket: bucket,
+        ...(region === "us-east-1"
+          ? {}
+          : {
+              CreateBucketConfiguration: {
+                // AWS uses the legacy "EU" constraint for eu-west-1.
+                LocationConstraint: (region === "eu-west-1"
+                  ? "EU"
+                  : region) as BucketLocationConstraint,
+              },
+            }),
+      }),
+    );
+  } catch (err) {
+    // Lost a create race against another writer: the bucket exists now.
+    const name = (err as { name?: string })?.name ?? "";
+    if (name !== "BucketAlreadyExists" && name !== "BucketAlreadyOwnedByYou") throw err;
+  }
 }
 
 const SIGNED_URL_SECONDS = 60 * 60;
