@@ -87,3 +87,13 @@ console.table([
     decision: "KEEP (WORM head required)",
   },
 ]);
+
+// Scalability: verification is O(n) by construction (one hash per event).
+// Measured at two sizes so the growth is shown, not assumed.
+for (const length of [1000, 10000]) {
+  const events = makeChain(length);
+  const start = performance.now();
+  const result = verifyAuditChainForScope(SCOPE, events);
+  const elapsed = performance.now() - start;
+  console.log(`${length} events: ${elapsed.toFixed(1)}ms ok=${result.ok}`);
+}
