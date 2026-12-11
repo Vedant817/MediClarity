@@ -108,3 +108,34 @@ benchmarks), which remain valuable under any routing.
   `analyze (javascript-typescript)` check; F-SU-02).
 - First tasks executed under this routing: verifier sign-off rounds for
   T6.3/T6.5/T6.6, then T1.4 (golden-set growth) and T2.1 (threat model).
+
+## Amendment (2026-12-11, gauntlet findings F-SU-08)
+
+The first gauntlet run under this ADR returned two FAILs on the very
+commits that introduced it. Corrections, binding from this amendment:
+
+- **Exact delegate IDs.** Execute via `providerInstanceId: opencode` with
+  models `opencode/muse-ember-1.1-free`, `opencode/subq-savant-1.4-free`,
+  and `xai/grok-4.7` (variant `xhigh`). The catalog id `xai` is NOT a
+  registered delegate instance ("Provider instance xai is not
+  registered"); grok runs through the opencode instance. IDs were
+  verified 2026-12-11 via capability/model search; re-verify per session
+  and record the executed model in PROGRESS.md.
+- **Ordered fallback per role:** named model -> same-family active/free
+  variant -> built-in subagents. Record every substitution.
+- **Beta-tier builders** (`subq-savant` beta) are restricted to read-only
+  audits. Never large refactors or hot-file-adjacent code without a
+  named-model builder or a delta re-check.
+- **PASS validity:** a verifier PASS counts only if it cites commands and
+  output. PASS-WITH-MINORS requires the minors filed in FINDINGS.md with
+  owners. The merge rule is evidence, not the word PASS.
+- **Reversibility corrected:** the routing practice is reversible;
+  spend already incurred and outputs already landed are not. Strike
+  "near-zero" for decision outputs. Reserve `xhigh` for critic/red-team
+  passes and keep sessions bounded.
+- **Free-tier product** is a goal-mandate constraint (#1 of the Startup
+  Run), not a playbook section-1 non-negotiable (N1-N11 contains no such
+  rule). The earlier wording conflated the two.
+- **Repo-settings escalations** (e.g. CodeQL default setup) are tracked
+  as category "credentials (repo setting)". Try the documented API verb
+  first (PATCH for default-setup changes) before escalating a UI step.
