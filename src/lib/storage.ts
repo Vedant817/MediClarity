@@ -68,6 +68,9 @@ function s3Client(): { client: S3Client; bucket: string; region: string } {
     // minimal S3 implementations do not reject unknown default headers.
     forcePathStyle: true,
     requestChecksumCalculation: "WHEN_REQUIRED",
+    // Default ENABLED would put x-amz-checksum-mode on presigned GETs;
+    // minimal S3 implementations (MinIO/SeaweedFS) may reject it.
+    responseChecksumValidation: "WHEN_REQUIRED",
   });
   return { client, bucket, region };
 }

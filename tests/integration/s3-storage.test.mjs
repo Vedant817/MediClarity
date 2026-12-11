@@ -41,6 +41,15 @@ test("the S3 provider round-trips bytes and destroys them", async () => {
   const stored = await storage.upload(dataUri, { folder: "reports" });
   assert.equal(stored.bytes, bytes.length);
   assert.match(stored.public_id, /^reports\//);
+  // The URL must be a signed SigV4 presign. s3rver does not verify
+  // signatures (allowMismatchedSignatures + no SigV4 in its auth
+  // middleware), so byte round-trip here proves data path only - the
+  // signature shape is asserted, signature enforcement is not testable
+  // against s3rver (SysCrit delta finding 3).
+  const url = new URL(stored.secure_url);
+  assert.ok(url.searchParams.has("X-Amz-Signature"), "presigned URL carries a signature");
+  assert.ok(url.searchParams.has("X-Amz-Credential"), "presigned URL carries credentials");
+  assert.equal(url.searchParams.has("x-amz-checksum-mode"), false);
 
   const response = await fetch(stored.secure_url);
   assert.equal(response.ok, true);
@@ -60,6 +69,11 @@ test("no minio dependency or decode-uri-component override remains (F-SU-04 root
   const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
   assert.equal(pkg.dependencies?.minio, undefined);
   assert.equal(pkg.overrides?.["decode-uri-component"], undefined);
+  // Lock-level pin (SysCrit delta finding 4): no transitive copy either.
+  const lock = readFileSync(new URL("../../package-lock.json", import.meta.url), "utf8");
+  assert.equal(lock.includes('"node_modules/minio"'), false);
+  assert.equal(lock.includes("decode-uri-component"), false);
+  assert.equal(lock.includes("stream-json"), false);
 });
 
 test("the provider is Cloudinary unless S3 is selected", async () => {
