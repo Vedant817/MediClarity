@@ -74,6 +74,7 @@ and each row says which it has.
 | 53  | Transcript cleaning is idempotent and bounded, repair JSON round-trips, and the spoken-request score is consistent | voice worker                            | `transcript-filter.ts`, `transcript-repair.ts` | `tests/property-voice-transcript.test.mjs`                                   | property                                       |
 | 54  | The post-login redirect only ever returns a same-origin app path                                                   | `redirect.ts`                           | `tests/property-redirect.test.mjs`             | property                                                                     |
 | 55  | `firstOpenDate` returns the earliest genuinely open day in the window, or null                                     | `clinic-hours.ts`                       | `tests/property-appointment-slot.test.mjs`     | property                                                                     |
+| 56  | A condition question is always refused and a lab-value question never is, whatever the phrasing                    | chat-safety.ts                          | tests/property-chat-safety.test.mjs            | property                                                                     |
 
 ## Every fix commit and its evidence level
 
