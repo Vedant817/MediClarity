@@ -75,6 +75,7 @@ and each row says which it has.
 | 54  | The post-login redirect only ever returns a same-origin app path                                                   | `redirect.ts`                           | `tests/property-redirect.test.mjs`             | property                                                                     |
 | 55  | `firstOpenDate` returns the earliest genuinely open day in the window, or null                                     | `clinic-hours.ts`                       | `tests/property-appointment-slot.test.mjs`     | property                                                                     |
 | 56  | A condition question is always refused and a lab-value question never is, whatever the phrasing                    | chat-safety.ts                          | tests/property-chat-safety.test.mjs            | property                                                                     |
+| 57  | Every non-public address range is refused and public addresses pass, for arbitrary strings                         | safe-url.ts                             | tests/property-safe-url.test.mjs               | property                                                                     |
 
 ## Every fix commit and its evidence level
 
