@@ -130,7 +130,7 @@ Tick only after gates green. Each commit ships its own files.
   - PaywallCard with a valueless preview; paywall_shown/checkout_started events
   - integration: free 402 vs Pro 200 (both APIs), expired sub fallback
   - remaining: packet gate is cosmetic; executable e2e waits on Clerk (HA-006)
-- NEXT :: P6.3 trends and delta view
+- P6 T6.3 CHECK :: trends series, delta view, chronic panels :: 797fa43 (IN-REVIEW in PROGRESS pending T/P/S sign-off)
 - NEXT :: P1 T1.4 grow golden set toward 30 reports + OCR/LLM stages in runner
 - NEXT :: P2 identity sweep + tenant filter audit (repository layer)
 - NEXT :: P3 AI gateway + queue + Groq removal from PHI paths
@@ -138,7 +138,7 @@ Tick only after gates green. Each commit ships its own files.
 - NEXT :: P4 voice critical-value handling in the Cloudflare worker
 - NEXT :: P4 conversion provenance shown in the reports table (m7)
 - NEXT :: P4 share page free-text `relatedTo` sanitisation
-- NEXT :: P5 observability
+- P5 CHECK :: observability suite T5.1-T5.7 :: see P5 CHECK lines above (exit review pending)
 - NEXT :: P6 monetisation
 - NEXT :: P7 B2B + rate limits
 - NEXT :: P8 interop
