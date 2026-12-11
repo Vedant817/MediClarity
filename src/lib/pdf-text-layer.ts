@@ -33,7 +33,9 @@ export async function extractPdfTextLayer(
   if (!(bytes instanceof Uint8Array) || bytes.byteLength === 0) return empty;
 
   const task = getDocument({
-    data: bytes,
+    // pdf.js rejects Buffer instances on some builds; normalize to a plain
+    // Uint8Array copy so every caller (ingest reads Buffer) is safe.
+    data: new Uint8Array(bytes),
     useSystemFonts: true,
     disableFontFace: true,
   });
