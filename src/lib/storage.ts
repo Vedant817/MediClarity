@@ -6,13 +6,22 @@
 // takes ~1067 ms, ~99% of it network. Objects are stored privately and handed
 // out as short-lived signed URLs.
 //
-// Dependency note (F-SU-04): the decode-uri-component security override in
-// package.json is ESM-only and breaks query-string@7's CJS parse. Pinned
-// minio@8.0.7 calls only qs.stringify (dist/main/internal/client.js), and
-// tests/integration/s3-storage.test.mjs pins that contract - re-check on
-// every minio bump.
+// The S3 path uses the AWS SDK v3 (`S3Client` + presigner) with path-style
+// forced for MinIO/SeaweedFS/s3rver compatibility. It replaced the `minio`
+// client in Dec 2026 (F-SU-04 root fix): minio@8's query-string@7 CJS parse
+// broke under the decode-uri-component security override, and stream-json
+// advisories rode along. No dependency override remains on this path.
 
-import { Client } from "minio";
+import {
+  CreateBucketCommand,
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadBucketCommand,
+  PutObjectCommand,
+  S3Client,
+  type BucketLocationConstraint,
+} from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { serverEnv } from "./env.ts";
 import {
   uploader as cloudinaryUploader,
@@ -39,7 +48,7 @@ export type StorageProvider = {
   destroy(publicId: string, options?: Record<string, unknown>): Promise<{ result: string }>;
 };
 
-function s3Client(): { client: Client; bucket: string } {
+function s3Client(): { client: S3Client; bucket: string; region: string } {
   const endpoint = serverEnv.S3_ENDPOINT;
   const bucket = serverEnv.S3_BUCKET;
   const accessKey = serverEnv.S3_ACCESS_KEY_ID;
@@ -49,17 +58,40 @@ function s3Client(): { client: Client; bucket: string } {
       "S3 storage is selected but S3_ENDPOINT/S3_BUCKET/S3_ACCESS_KEY_ID/S3_SECRET_ACCESS_KEY are not configured",
     );
   }
-  const url = new URL(endpoint);
-  const client = new Client({
-    endPoint: url.hostname,
-    port: url.port ? Number(url.port) : url.protocol === "https:" ? 443 : 80,
-    useSSL: url.protocol === "https:",
-    accessKey,
-    secretKey,
-    region: serverEnv.S3_REGION ?? "us-east-1",
-    pathStyle: true,
+  const region = serverEnv.S3_REGION ?? "us-east-1";
+  const client = new S3Client({
+    endpoint,
+    region,
+    credentials: { accessKeyId: accessKey, secretAccessKey: secretKey },
+    // Path-style addressing is what MinIO/SeaweedFS/s3rver speak; virtual-host
+    // style would break self-hosted hosts. Checksums only when required, so
+    // minimal S3 implementations do not reject unknown default headers.
+    forcePathStyle: true,
+    requestChecksumCalculation: "WHEN_REQUIRED",
   });
-  return { client, bucket };
+  return { client, bucket, region };
+}
+
+async function ensureBucket(client: S3Client, bucket: string, region: string): Promise<void> {
+  try {
+    await client.send(new HeadBucketCommand({ Bucket: bucket }));
+    return;
+  } catch {
+    // Missing (or unreachable-looking) bucket: try to create it. If creation
+    // also fails, the caller's put surfaces the real error.
+  }
+  await client.send(
+    new CreateBucketCommand({
+      Bucket: bucket,
+      ...(region === "us-east-1"
+        ? {}
+        : {
+            CreateBucketConfiguration: {
+              LocationConstraint: region as BucketLocationConstraint,
+            },
+          }),
+    }),
+  );
 }
 
 const SIGNED_URL_SECONDS = 60 * 60;
@@ -81,14 +113,24 @@ const s3Provider: StorageProvider = {
     const folder = (options.folder ?? "reports").replace(/[^a-zA-Z0-9_-]/g, "_");
     const publicId = `${folder}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}.${extension}`;
 
-    const { client, bucket } = s3Client();
-    if (!(await client.bucketExists(bucket))) await client.makeBucket(bucket);
-    await client.putObject(bucket, publicId, body, body.length, {
-      "Content-Type": contentType,
-    });
+    const { client, bucket, region } = s3Client();
+    await ensureBucket(client, bucket, region);
+    await client.send(
+      new PutObjectCommand({
+        Bucket: bucket,
+        Key: publicId,
+        Body: body,
+        ContentLength: body.length,
+        ContentType: contentType,
+      }),
+    );
     // Private object: the caller gets a short-lived signed URL, and should
     // re-sign on demand rather than store it.
-    const secureUrl = await client.presignedGetObject(bucket, publicId, SIGNED_URL_SECONDS);
+    const secureUrl = await getSignedUrl(
+      client,
+      new GetObjectCommand({ Bucket: bucket, Key: publicId }),
+      { expiresIn: SIGNED_URL_SECONDS },
+    );
     return {
       public_id: publicId,
       secure_url: secureUrl,
@@ -100,7 +142,7 @@ const s3Provider: StorageProvider = {
   },
   async destroy(publicId) {
     const { client, bucket } = s3Client();
-    await client.removeObject(bucket, publicId);
+    await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: publicId }));
     return { result: "ok" };
   },
 };
