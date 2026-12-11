@@ -1,5 +1,5 @@
 import { logger } from "@/lib/logger";
-import { uploader, type UploadResult } from "../../../lib/cloudinary";
+import { storage as uploader, type UploadResult } from "../../../lib/storage";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { getReportQuota, quotaExceededResponse } from "@/lib/report-quota";

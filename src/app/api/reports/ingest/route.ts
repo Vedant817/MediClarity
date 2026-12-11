@@ -1,7 +1,7 @@
 import { logger } from "@/lib/logger";
 import { auth } from "@clerk/nextjs/server";
 import { z } from "zod";
-import { uploader } from "@/lib/cloudinary";
+import { storage as uploader } from "@/lib/storage";
 import connectDB from "@/lib/db";
 import { extractStructuredLabs } from "@/lib/lab-extraction";
 import { normalizeLabs } from "@/lib/labs";

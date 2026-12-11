@@ -99,6 +99,18 @@ const serverSchema = z
     EMAIL_FROM: optionalString,
     REMINDER_SECRET: optionalString,
 
+    // Storage provider (P6): Cloudinary stays the default; a self-hosted
+    // S3-compatible store is selected explicitly.
+    STORAGE_PROVIDER: z
+      .enum(["cloudinary", "s3"])
+      .optional()
+      .transform((value) => value || "cloudinary"),
+    S3_ENDPOINT: optionalString,
+    S3_BUCKET: optionalString,
+    S3_ACCESS_KEY_ID: optionalString,
+    S3_SECRET_ACCESS_KEY: optionalString,
+    S3_REGION: optionalString,
+
     // Billing providers (P6 T6.6): Razorpay serves INR/UPI. Missing keys make
     // that provider unavailable, never silently fall back to Stripe.
     RAZORPAY_KEY_ID: optionalString,
