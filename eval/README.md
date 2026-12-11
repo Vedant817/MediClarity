@@ -16,7 +16,24 @@ PHI never lands in git: eval/private/** is gitignored.
 | `dataset/ground-truth.json` | Hand-checked expectations for every printed row (schema v4).   |
 | `runner/extract-eval.mjs`   | The runner. `npm run eval`.                                    |
 | `runner/probe.mjs`          | Prints dataset inventory without scoring anything.             |
+| `heldout/`                  | Held-out split (frozen, never tuned against). See its README.  |
 | `private/`                  | Real or graded material. Gitignored, never referenced from CI. |
+
+## Splits: dev (frozen) vs held-out
+
+Audit (Goal 2/7 gap A, 2026-12-11): the headline "F1 1.0" was measured on the
+7-report/55-row dev set the normalization layer was tuned against, scoring
+only the deterministic layer. That proves regression-freedom on a known set,
+not generalization. The dataset is therefore split:
+
+- **`dev` (`eval/dataset/`, frozen — see `FROZEN.json`):** tuning/regression
+  set. CI runs it by default (`npm run eval` = `--split dev`).
+- **`heldout` (`eval/heldout/`):** never tuned against; populated by the
+  200+ report suite (Goal 3/7). `--split heldout` before population exits 1
+  with `NO_HELDOUT`; `--split all` scores both and reports per-split.
+
+Held-out rules (no tuning, frozen once populated, PHI handling) live in
+`eval/heldout/README.md` and are binding.
 
 ## What the runner actually runs
 

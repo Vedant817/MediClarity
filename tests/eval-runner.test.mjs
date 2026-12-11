@@ -46,6 +46,24 @@ test("no lab is coded outside the curated table", () => {
   assert.ok(report.aggregate.total_coded > 0, "curated analytes must get standard codes");
 });
 
+test("held-out split never silently falls back to dev", () => {
+  const held = spawnSync(
+    process.execPath,
+    ["--experimental-strip-types", "eval/runner/extract-eval.mjs", "--split", "heldout"],
+    { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+  );
+  const start = held.stdout.indexOf("{");
+  assert.ok(start >= 0, "heldout run did not print a JSON report");
+  const report = JSON.parse(held.stdout.slice(start));
+  assert.equal(report.split, "heldout");
+  assert.ok(["NO_HELDOUT", "PASS", "FAIL on some gates"].includes(report.verdict));
+  if (report.verdict === "NO_HELDOUT") {
+    assert.equal(held.status, 1, "unpopulated held-out must fail loudly, not pass as dev");
+  } else {
+    assert.equal(held.status, report.verdict === "PASS" ? 0 : 2);
+  }
+});
+
 test("documented recognition gaps stay visible instead of turning green", () => {
   const start = runner.stdout.indexOf("{");
   const report = JSON.parse(runner.stdout.slice(start));

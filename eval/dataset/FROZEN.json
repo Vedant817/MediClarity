@@ -1,0 +1,8 @@
+{
+  "split": "dev",
+  "frozen": true,
+  "frozen_at": "2026-12-11",
+  "reports": 7,
+  "rows": 55,
+  "note": "Dev split frozen at the 7-report/55-row set the normalization layer was tuned against (Goal 2/7 gap A). Its scores measure regression on a known set, not generalization - generalization is measured only on eval/heldout (Goal 3/7). Changes to this set require the gap mechanism in eval/README.md (strict direction only) or a new frozen snapshot."
+}

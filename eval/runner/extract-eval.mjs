@@ -120,8 +120,8 @@ function scoreEntry(entry, actual) {
   return issues;
 }
 
-async function main() {
-  const groundPath = join(process.cwd(), "eval", "dataset", "ground-truth.json");
+function scoreSplit(splitName, dir) {
+  const groundPath = join(process.cwd(), dir, "ground-truth.json");
   const ground = JSON.parse(readFileSync(groundPath, "utf8"));
   const reportIds = Object.keys(ground.reports);
 
@@ -143,7 +143,7 @@ async function main() {
   const missingFiles = [];
 
   for (const id of reportIds) {
-    const filePath = join(process.cwd(), "eval", "dataset", "files", id);
+    const filePath = join(process.cwd(), dir, "files", id);
     if (!existsSync(filePath)) missingFiles.push(id);
     const expectedInput = ground.reports[id];
     const normalized = normalizeLabs(expectedInput, new Date("2026-09-01T00:00:00.000Z"));
@@ -267,7 +267,8 @@ async function main() {
 
   const result = {
     run_id: "local-" + new Date().toISOString(),
-    dataset: "eval/dataset/ground-truth.json",
+    split: splitName,
+    dataset: `${dir}/ground-truth.json`,
     stages: {
       extraction: "not run (needs OCR/LLM credentials) — scored by its own task",
       normalization: "run: normalizeLab against hand-checked ground truth",
@@ -282,13 +283,61 @@ async function main() {
     reports,
   };
 
-  console.log(JSON.stringify(result, null, 2));
-
-  if (verdict === "FAIL on some gates") process.exit(2);
-  process.exit(0);
+  return result;
 }
 
-main().catch((err) => {
+const SPLIT_DIRS = { dev: "eval/dataset", heldout: "eval/heldout" };
+
+function main() {
+  // Splits (Goal 2/7 gap A): `dev` is the frozen, tuned-against set the CI
+  // gate runs by default. `heldout` is never tuned against; requesting it
+  // when unpopulated is a loud NO_HELDOUT (exit 1), never a silent dev
+  // fallback. `all` scores both and reports per-split results.
+  const argv = process.argv.slice(2);
+  const splitArg =
+    argv.find((a) => a.startsWith("--split="))?.split("=")[1] ??
+    (argv.includes("--split") ? argv[argv.indexOf("--split") + 1] : undefined) ??
+    "dev";
+  if (!["dev", "heldout", "all"].includes(splitArg)) {
+    console.error(`eval runner: unknown --split "${splitArg}" (use dev|heldout|all)`);
+    process.exit(1);
+  }
+  if (splitArg === "dev" || splitArg === "heldout") {
+    const dir = SPLIT_DIRS[splitArg];
+    if (!existsSync(join(process.cwd(), dir, "ground-truth.json"))) {
+      console.log(
+        JSON.stringify(
+          {
+            split: splitArg,
+            verdict: "NO_HELDOUT",
+            error: `${dir}/ground-truth.json not found - held-out set not populated yet (see eval/heldout/README.md)`,
+          },
+          null,
+          2,
+        ),
+      );
+      process.exit(1);
+    }
+    const result = scoreSplit(splitArg, dir);
+    console.log(JSON.stringify(result, null, 2));
+    process.exit(result.verdict === "PASS" ? 0 : 2);
+  }
+  const dev = scoreSplit("dev", SPLIT_DIRS.dev);
+  const heldoutDir = SPLIT_DIRS.heldout;
+  const heldout = existsSync(join(process.cwd(), heldoutDir, "ground-truth.json"))
+    ? scoreSplit("heldout", heldoutDir)
+    : { absent: true, verdict: "NO_HELDOUT" };
+  const verdict =
+    dev.verdict === "PASS" && heldout.verdict !== "FAIL on some gates"
+      ? "PASS"
+      : "FAIL on some gates";
+  console.log(JSON.stringify({ split: "all", verdict, splits: { dev, heldout } }, null, 2));
+  process.exit(verdict === "PASS" ? 0 : 2);
+}
+
+try {
+  main();
+} catch (err) {
   console.error("eval runner failed:", err && err.stack ? err.stack : err);
   process.exit(1);
-});
+}
