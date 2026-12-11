@@ -49,6 +49,28 @@ jobs:
       - run: node scripts/agent/check-ledger.mjs
       - run: node scripts/agent/check-routes-coverage.mjs
 
+  medi-in:
+    # MediClarity-IN ratchet (Goal 3/7): regenerates the deterministic
+    # held-out set and gates born-digital text F1 >= 0.99 + zero invented
+    # values/ranges/codes in normalization. OCR/LLM stages need the ML
+    # venv / local Ollama and run locally only (reported not-run in CI).
+    name: medi-in ratchet
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pillow fpdf2
+      - run: python scripts/benchmarks/medi_in_generate.py --count 210
+      - run: npm ci --legacy-peer-deps
+      - run: node --experimental-strip-types tests/benchmarks/medi-clarity-in.mjs --stage text,normalize --ratchet
+
   typecheck:
     name: typecheck
     runs-on: ubuntu-latest
