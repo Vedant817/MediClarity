@@ -21,5 +21,13 @@ export function isVoiceLocale(value: unknown): value is VoiceLocale {
 }
 
 export function voiceLocaleForPreference(value: unknown): VoiceLocale {
-  return VOICE_LANGUAGES.find((language) => language.preference === value)?.locale ?? "en-IN";
+  if (typeof value !== "string") return "en-IN";
+  const normalized = value.trim().toLowerCase();
+  // Clients send either the preference code ("hi") or a locale ("hi-IN"), and
+  // a locale-shaped value must not silently fall back to English. No prefix
+  // matching: "hinglish" is not Hindi.
+  const byPreference = VOICE_LANGUAGES.find((language) => language.preference === normalized);
+  if (byPreference) return byPreference.locale;
+  const byLocale = VOICE_LANGUAGES.find((language) => language.locale.toLowerCase() === normalized);
+  return byLocale?.locale ?? "en-IN";
 }

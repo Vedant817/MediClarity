@@ -46,7 +46,8 @@
     "bench:rate-limit": "node scripts/benchmark-rate-limit.mjs",
     "bench:chat-safety": "node --experimental-strip-types scripts/benchmark-chat-safety.mjs",
     "bench:safe-url": "node --experimental-strip-types scripts/benchmark-safe-url.mjs",
-    "bench:speech-timing": "node --experimental-strip-types scripts/benchmark-speech-timing.mjs"
+    "bench:speech-timing": "node --experimental-strip-types scripts/benchmark-speech-timing.mjs",
+    "bench:voice-languages": "node --experimental-strip-types scripts/benchmark-voice-languages.mjs"
   },
   "dependencies": {
     "@clerk/nextjs": "^6.15.1",

@@ -77,6 +77,7 @@ and each row says which it has.
 | 56  | A condition question is always refused and a lab-value question never is, whatever the phrasing                    | chat-safety.ts                          | tests/property-chat-safety.test.mjs            | property                                                                     |
 | 57  | Every non-public address range is refused and public addresses pass, for arbitrary strings                         | safe-url.ts                             | tests/property-safe-url.test.mjs               | property                                                                     |
 | 58  | The speech watchdog is monotone, bounded, and never shorter than the expected speech plus grace under its cap      | speech-timing.ts                        | tests/property-speech-timing.test.mjs          | property                                                                     |
+| 59  | Voice-language mapping is total and injective, accepts preference or locale exactly, and never prefix-matches      | voice-languages.ts                      | tests/property-voice-languages.test.mjs        | property                                                                     |
 
 ## Every fix commit and its evidence level
 
