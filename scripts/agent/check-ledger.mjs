@@ -130,7 +130,7 @@ if (doneWithoutVerifiers.length > 0) {
 
 if (!argValue("playbook") && !argValue("progress")) {
   const header = progressText.split(/\r?\n/).find((l) => l.includes("Last updated:")) ?? "";
-  const sha = /@\s*`?([0-9a-f]{7,40})\b/.exec(header)?.[1];
+  const sha = /@\s*`?([0-9a-f]{7,40})(?![0-9a-f])/.exec(header)?.[1];
   if (!sha) {
     failed = true;
     console.error("FAIL: PROGRESS.md header must name the synced commit as `@ <sha>`");

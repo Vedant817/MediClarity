@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -142,6 +142,61 @@ test("check-ledger: a DONE row with a Verifiers cell passes", () => {
     );
     const stdout = runChecker(playbook, progress);
     assert.match(stdout, /OK: ledger matches the playbook — 1 task/);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+test("check-ledger: header SHA must be an ancestor of HEAD (temp git repo)", () => {
+  // Rule B is skipped for --playbook/--progress fixtures, so pin it here with
+  // a copied checker inside a scratch git repo (delta re-check NIT-1: the
+  // shallow-checkout failure mode must stay covered in-repo).
+  const scratch = mkdtempSync(join(tmpdir(), "ledger-git-"));
+  try {
+    const git = (...args) => execFileSync("git", args, { cwd: scratch, encoding: "utf8" });
+    git("init", "-q");
+    git("config", "user.email", "t@example.com");
+    git("config", "user.name", "Ledger Test");
+    const scriptDir = join(scratch, "scripts", "agent");
+    mkdirSync(scriptDir, { recursive: true });
+    copyFileSync(checker, join(scriptDir, "check-ledger.mjs"));
+    mkdirSync(join(scratch, "docs", "agent"), { recursive: true });
+    writeFileSync(
+      join(scratch, "MEDICLARITY_BUILD_PLAYBOOK.md"),
+      "## 8. Phases\n\n**T0.1 Only task**\n",
+    );
+    const progressPath = join(scratch, "docs", "agent", "PROGRESS.md");
+    const writeProgress = (sha) =>
+      writeFileSync(
+        progressPath,
+        `_Last updated: 2026-12-11 @ ${sha}_\n| T0.1 | Only task | TODO |\n`,
+      );
+    writeProgress("0000000");
+    git("add", "-A");
+    git("commit", "-qm", "base");
+    const baseSha = git("rev-parse", "HEAD").trim();
+    const baseBranch = git("branch", "--show-current").trim();
+    const runCopied = () =>
+      execFileSync(process.execPath, [join(scriptDir, "check-ledger.mjs")], {
+        cwd: scratch,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+
+    // Ancestor header passes.
+    writeProgress(baseSha);
+    assert.match(runCopied(), /OK: ledger matches the playbook — 1 task/);
+
+    // Orphan (exists, not an ancestor) header fails.
+    git("checkout", "-q", "--orphan", "orphan");
+    git("commit", "-qm", "orphan", "--allow-empty");
+    const orphanSha = git("rev-parse", "HEAD").trim();
+    git("checkout", "-q", baseBranch);
+    writeProgress(orphanSha);
+    assert.throws(
+      () => runCopied(),
+      (err) => err.status === 1 && /not an ancestor of HEAD/.test(err.stderr),
+    );
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
