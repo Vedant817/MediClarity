@@ -5,6 +5,12 @@
 // (docs/research/FEATURES.md): a local S3 API answers in ~9 ms where the vendor
 // takes ~1067 ms, ~99% of it network. Objects are stored privately and handed
 // out as short-lived signed URLs.
+//
+// Dependency note (F-SU-04): the decode-uri-component security override in
+// package.json is ESM-only and breaks query-string@7's CJS parse. Pinned
+// minio@8.0.7 calls only qs.stringify (dist/main/internal/client.js), and
+// tests/integration/s3-storage.test.mjs pins that contract - re-check on
+// every minio bump.
 
 import { Client } from "minio";
 import { serverEnv } from "./env.ts";
