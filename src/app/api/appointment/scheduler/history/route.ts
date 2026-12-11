@@ -5,8 +5,10 @@ import Conversation from "@/models/conversation";
 import Appointment from "@/models/appointment";
 import { auth } from "@clerk/nextjs/server";
 import { retireConsumedProposalMessages } from "@/lib/scheduler-context";
+import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
 export async function GET(req: NextRequest) {
+  if (!isFeatureEnabled("appointments")) return featureDisabledResponse("appointments");
   const { userId } = await auth();
   const { searchParams } = new URL(req.url);
   const conversationId = searchParams.get("conversationId");
@@ -60,6 +62,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  if (!isFeatureEnabled("appointments")) return featureDisabledResponse("appointments");
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const conversationId = new URL(req.url).searchParams.get("conversationId");
@@ -77,6 +80,7 @@ export async function DELETE(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  if (!isFeatureEnabled("appointments")) return featureDisabledResponse("appointments");
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 

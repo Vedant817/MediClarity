@@ -26,6 +26,7 @@ import {
   replaceRelativeSchedulerDates,
   resolveRelativeBookingDate,
 } from "@/lib/scheduler-context";
+import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
 export const runtime = "nodejs";
 const disclaimer = "For information only, not medical advice.";
@@ -46,6 +47,7 @@ const rescheduleProposalSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  if (!isFeatureEnabled("appointments")) return featureDisabledResponse("appointments");
   const { userId } = await auth();
 
   if (!userId) {

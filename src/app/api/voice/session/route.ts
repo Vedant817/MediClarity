@@ -3,10 +3,12 @@ import { NextResponse } from "next/server";
 import { createVoiceCapability, getVoiceWorkerUrl } from "@/lib/voice-auth";
 import { randomUUID } from "node:crypto";
 import { isVoiceLocale } from "@/config/voice-languages";
+import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
+  if (!isFeatureEnabled("voice")) return featureDisabledResponse("voice");
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 

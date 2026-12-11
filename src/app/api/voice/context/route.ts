@@ -7,6 +7,7 @@ import {
   verifyVoiceCapability,
   verifyVoiceServiceRequest,
 } from "@/lib/voice-auth";
+import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
 export const runtime = "nodejs";
 
@@ -18,6 +19,7 @@ const requestSchema = z
   .strict();
 
 export async function POST(request: NextRequest) {
+  if (!isFeatureEnabled("voice")) return featureDisabledResponse("voice");
   const rawBody = await request.text();
   const timestamp = request.headers.get("x-voice-timestamp");
   const nonce = request.headers.get("x-voice-nonce");

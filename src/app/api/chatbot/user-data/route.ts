@@ -3,8 +3,10 @@ import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import Report from "@/models/report";
 import { auth } from "@clerk/nextjs/server";
+import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
 export async function GET() {
+  if (!isFeatureEnabled("recordChat")) return featureDisabledResponse("recordChat");
   const { userId } = await auth();
 
   if (!userId) {

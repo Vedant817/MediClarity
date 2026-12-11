@@ -6,6 +6,7 @@ import connectDB from "@/lib/db";
 import { aiDisclaimer } from "@/lib/disclaimers";
 import { getLLM, llmContentToText } from "@/lib/llm";
 import Conversation, { IMessage } from "@/models/conversation";
+import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
 export const runtime = "nodejs";
 
@@ -30,6 +31,7 @@ function toLangChainHistory(messages: IMessage[]) {
 }
 
 export async function GET(req: NextRequest) {
+  if (!isFeatureEnabled("recordChat")) return featureDisabledResponse("recordChat");
   const { userId } = await auth();
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -51,6 +53,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  if (!isFeatureEnabled("recordChat")) return featureDisabledResponse("recordChat");
   try {
     const { userId } = await auth();
     if (!userId) {

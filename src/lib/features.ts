@@ -1,0 +1,35 @@
+// Secondary-feature flags (Goal 2/7 gap E, ADR-0016).
+//
+// The core wedge (upload -> structured source-linked results -> trends ->
+// share/doctor packet) is never flag-gated. Secondary surfaces (voice,
+// appointments, medications, record chat, Lab API) sit behind these
+// switches so any of them can be disabled in production without a deploy
+// if it ever degrades the wedge. Defaults preserve current behavior.
+
+import { serverEnv } from "./env.ts";
+
+export const FEATURE_NAMES = [
+  "voice",
+  "appointments",
+  "medications",
+  "recordChat",
+  "labApi",
+] as const;
+
+export type FeatureName = (typeof FEATURE_NAMES)[number];
+
+const ENV_KEYS = {
+  voice: "FEATURE_VOICE",
+  appointments: "FEATURE_APPOINTMENTS",
+  medications: "FEATURE_MEDICATIONS",
+  recordChat: "FEATURE_RECORD_CHAT",
+  labApi: "FEATURE_LAB_API",
+} as const;
+
+export function isFeatureEnabled(name: FeatureName): boolean {
+  return serverEnv[ENV_KEYS[name]] !== false;
+}
+
+export function featureDisabledResponse(name: FeatureName): Response {
+  return Response.json({ error: "feature_disabled", feature: name }, { status: 404 });
+}

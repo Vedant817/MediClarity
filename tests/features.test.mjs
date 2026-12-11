@@ -1,0 +1,50 @@
+// Gap E / ADR-0016: secondary-feature flags default on, disable cleanly.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { FEATURE_NAMES, featureDisabledResponse, isFeatureEnabled } from "../src/lib/features.ts";
+
+const KEYS = [
+  "FEATURE_VOICE",
+  "FEATURE_APPOINTMENTS",
+  "FEATURE_MEDICATIONS",
+  "FEATURE_RECORD_CHAT",
+  "FEATURE_LAB_API",
+];
+
+function withEnv(vars, fn) {
+  const saved = {};
+  for (const k of KEYS) saved[k] = process.env[k];
+  for (const k of KEYS) delete process.env[k];
+  Object.assign(process.env, vars);
+  try {
+    return fn();
+  } finally {
+    for (const k of KEYS) delete process.env[k];
+    for (const [k, v] of Object.entries(saved)) if (v !== undefined) process.env[k] = v;
+  }
+}
+
+test("all secondary features default on (current behavior preserved)", () => {
+  withEnv({}, () => {
+    for (const name of FEATURE_NAMES) assert.equal(isFeatureEnabled(name), true, name);
+  });
+});
+
+test("each flag disables only its own feature", () => {
+  withEnv({ FEATURE_VOICE: "false" }, () => {
+    assert.equal(isFeatureEnabled("voice"), false);
+    assert.equal(isFeatureEnabled("appointments"), true);
+    assert.equal(isFeatureEnabled("recordChat"), true);
+  });
+  withEnv({ FEATURE_LAB_API: "false" }, () => {
+    assert.equal(isFeatureEnabled("labApi"), false);
+    assert.equal(isFeatureEnabled("medications"), true);
+  });
+});
+
+test("featureDisabledResponse is a 404 with a machine-readable body", async () => {
+  const res = featureDisabledResponse("voice");
+  assert.equal(res.status, 404);
+  const body = await res.json();
+  assert.deepEqual(body, { error: "feature_disabled", feature: "voice" });
+});

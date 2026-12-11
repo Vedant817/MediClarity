@@ -3,12 +3,14 @@ import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import Conversation from "@/models/conversation";
+import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
 const conversationKind = "records-chat";
 
 export const runtime = "nodejs";
 
 export async function POST(req: Request) {
+  if (!isFeatureEnabled("recordChat")) return featureDisabledResponse("recordChat");
   try {
     const { userId } = await auth();
     if (!userId) {

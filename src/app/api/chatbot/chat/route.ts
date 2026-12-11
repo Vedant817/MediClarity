@@ -26,6 +26,7 @@ import Medication from "@/models/medication";
 import Report from "@/models/report";
 import Conversation from "@/models/conversation";
 import Appointment from "@/models/appointment";
+import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
 export const runtime = "nodejs";
 
@@ -33,6 +34,7 @@ const conversationKind = "records-chat";
 const disclaimer = RECORD_CHAT_DISCLAIMER;
 
 export async function POST(req: Request) {
+  if (!isFeatureEnabled("recordChat")) return featureDisabledResponse("recordChat");
   try {
     const { userId } = await auth();
     if (!userId) {

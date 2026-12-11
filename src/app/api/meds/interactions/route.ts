@@ -3,6 +3,7 @@ import connectDB from "@/lib/db";
 import Medication from "@/models/medication";
 import { getEntitlements } from "@/lib/entitlements";
 import { matchLabelSignals } from "@/lib/medication-interactions";
+import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
 type OpenFdaLabel = {
   drug_interactions?: string[];
@@ -11,6 +12,7 @@ type OpenFdaLabel = {
 };
 
 export async function GET() {
+  if (!isFeatureEnabled("medications")) return featureDisabledResponse("medications");
   const { userId } = await auth();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
   if (!(await getEntitlements(userId)).medications)

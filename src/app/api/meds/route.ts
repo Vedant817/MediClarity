@@ -4,6 +4,7 @@ import connectDB from "@/lib/db";
 import Medication from "@/models/medication";
 import Report from "@/models/report";
 import { getEntitlements } from "@/lib/entitlements";
+import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
 async function requireMedicationPlan(userId: string) {
   return (await getEntitlements(userId)).medications;
@@ -16,6 +17,7 @@ const medicationSchema = z.object({
 });
 
 export async function GET() {
+  if (!isFeatureEnabled("medications")) return featureDisabledResponse("medications");
   const { userId } = await auth();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
   if (!(await requireMedicationPlan(userId)))
@@ -54,6 +56,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (!isFeatureEnabled("medications")) return featureDisabledResponse("medications");
   const { userId } = await auth();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
   if (!(await requireMedicationPlan(userId)))
@@ -74,6 +77,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+  if (!isFeatureEnabled("medications")) return featureDisabledResponse("medications");
   const { userId } = await auth();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
   if (!(await requireMedicationPlan(userId)))

@@ -14,6 +14,7 @@ import connectDB from "@/lib/db";
 import { recordLabUsage } from "@/lib/stripe";
 import Subscription from "@/models/subscription";
 import { createHash } from "node:crypto";
+import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
 const requestSchema = z.object({
   documentUrl: z.string().url().max(2_000),
@@ -32,6 +33,7 @@ const requestSchema = z.object({
 type OcrPage = { markdown?: string; text?: string };
 
 export async function POST(request: Request) {
+  if (!isFeatureEnabled("labApi")) return featureDisabledResponse("labApi");
   const authorization = await authenticateAndMeterApiKey(
     request.headers.get("x-api-key"),
     "/api/v1/structure",

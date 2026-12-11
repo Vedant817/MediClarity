@@ -61,6 +61,29 @@ const serverSchema = z
       .enum(["true", "false"])
       .optional()
       .transform((value) => value === "true"),
+    // Secondary-feature flags (ADR-0016): default on; set "false" to
+    // disable a secondary surface (voice/appointments/meds/chat/Lab API)
+    // without a deploy. The core wedge is never flag-gated.
+    FEATURE_VOICE: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((value) => value !== "false"),
+    FEATURE_APPOINTMENTS: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((value) => value !== "false"),
+    FEATURE_MEDICATIONS: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((value) => value !== "false"),
+    FEATURE_RECORD_CHAT: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((value) => value !== "false"),
+    FEATURE_LAB_API: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((value) => value !== "false"),
 
     // Clerk.
     CLERK_SECRET_KEY: optionalString,
