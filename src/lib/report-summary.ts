@@ -1,6 +1,8 @@
-import { aiDisclaimer, ensureDisclaimer } from "@/lib/disclaimers";
-import { getLLM, invokeWithRetry } from "@/lib/llm";
-import { llmMessageText } from "@/lib/lab-extraction";
+import { aiDisclaimer, ensureDisclaimer } from "./disclaimers.ts";
+import { getLLM, invokeWithRetry } from "./llm.ts";
+import { llmMessageText } from "./lab-extraction.ts";
+import { logger } from "./logger.ts";
+import { templateSummary, type SummaryLab } from "./summary-guard.ts";
 
 const patientFriendlyPrompt = (text: string) => `
 You are a health-information assistant, not a doctor. Explain the supplied medical report in simple language. Do not diagnose, prescribe, or invent facts. Never name a condition, disease, deficiency, or possible cause for any finding. When the report does not contain an answer, say so plainly.
@@ -28,4 +30,40 @@ export async function summarizeReport(text: string): Promise<string> {
   // patient. The prompt asks for it, but a model can drop it, so the
   // application checks on the way out.
   return ensureDisclaimer(summary, "summary");
+}
+
+/** Machine-readable reason a summary degraded (gap F: never silent). */
+export function classifySummaryFailure(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err ?? "");
+  if (/Refusing to send PHI/i.test(msg)) return "provider_refused";
+  if (/404|not found|model_not_found|does not exist/i.test(msg)) return "model_not_found";
+  if (/ECONNREFUSED|ECONNRESET|fetch failed|timeout|timed out|ENOTFOUND|socket/i.test(msg)) {
+    return "provider_unreachable";
+  }
+  return "provider_error";
+}
+
+export type SummaryResult =
+  { summary: string; degraded: false } | { summary: string; degraded: true; reason: string };
+
+/**
+ * Summarize with a loud, visible floor: if the provider fails, log at
+ * error level with a machine-readable reason and return the
+ * deterministic template flagged degraded - callers persist the flag
+ * and the UI shows it. Provider failure must never again look like a
+ * successful model summary (retired-model incident, gap F).
+ */
+export async function summarizeWithFallback(
+  text: string,
+  labs: SummaryLab[],
+  deps: { summarize?: (text: string) => Promise<string> } = {},
+): Promise<SummaryResult> {
+  const summarize = deps.summarize ?? summarizeReport;
+  try {
+    return { summary: await summarize(text), degraded: false };
+  } catch (err) {
+    const reason = classifySummaryFailure(err);
+    logger.error({ err, reason }, "summary_provider_failed_degraded_to_template");
+    return { summary: templateSummary(labs), degraded: true, reason };
+  }
 }

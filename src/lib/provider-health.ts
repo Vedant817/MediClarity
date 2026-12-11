@@ -1,0 +1,88 @@
+// Provider health probe (Goal 2/7 gap F).
+//
+// The retired-model incident: .env pointed at a model the provider had
+// deleted, every summary 404'd, and the fallback was silent for days.
+// This probe makes that class of failure loud and machine-checkable:
+// /api/health reports degraded with a reason (model_not_found,
+// provider_unreachable, model_not_present) that uptime monitors and
+// operators can alert on. It never sends PHI - model-list endpoints only.
+
+import { serverEnv } from "./env.ts";
+import { LLM_TASKS, groqModelForTask } from "./llm.ts";
+
+export type ProviderHealth = {
+  status: "ok" | "degraded";
+  provider: string;
+  degraded: boolean;
+  reasons: string[];
+  checkedAt: string;
+};
+
+const TIMEOUT_MS = 3000;
+
+async function fetchJson(fetchFn: typeof fetch, url: string, init?: RequestInit) {
+  return fetchFn(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+}
+
+export async function checkProviderHealth(fetchFn: typeof fetch = fetch): Promise<ProviderHealth> {
+  const provider = (serverEnv.AI_PROVIDER || "ollama").trim().toLowerCase();
+  const reasons: string[] = [];
+  const checkedAt = new Date().toISOString();
+
+  if (provider === "ollama") {
+    const base = (serverEnv.OLLAMA_BASE_URL?.trim() || "http://127.0.0.1:11434").replace(/\/$/, "");
+    const model = serverEnv.OLLAMA_MODEL?.trim() || "qwen2.5:7b";
+    try {
+      const res = await fetchJson(fetchFn, `${base}/api/tags`);
+      if (!res.ok) {
+        reasons.push(`provider_unreachable:${res.status}`);
+      } else {
+        const body = (await res.json()) as { models?: { name?: string }[] };
+        const names = (body.models ?? []).map((m) => m.name ?? "");
+        if (!names.includes(model)) reasons.push(`model_not_present:${model}`);
+      }
+    } catch {
+      reasons.push("provider_unreachable");
+    }
+  } else if (provider === "groq") {
+    const apiKey = serverEnv.GROQ_API_KEY?.trim();
+    if (!apiKey) {
+      reasons.push("provider_unconfigured:GROQ_API_KEY");
+    } else {
+      let wanted: string[] = [];
+      try {
+        wanted = [...new Set(LLM_TASKS.map((t) => groqModelForTask(t)))];
+      } catch {
+        reasons.push("provider_unconfigured:GROQ_MODEL");
+      }
+      if (wanted.length > 0) {
+        try {
+          const res = await fetchJson(fetchFn, "https://api.groq.com/openai/v1/models", {
+            headers: { Authorization: `Bearer ${apiKey}` },
+          });
+          if (!res.ok) {
+            reasons.push(`provider_unreachable:${res.status}`);
+          } else {
+            const body = (await res.json()) as { data?: { id?: string }[] };
+            const ids = new Set((body.data ?? []).map((m) => m.id ?? ""));
+            for (const id of wanted) {
+              if (!ids.has(id)) reasons.push(`model_not_found:${id}`);
+            }
+          }
+        } catch {
+          reasons.push("provider_unreachable");
+        }
+      }
+    }
+  } else {
+    reasons.push(`unsupported_provider:${provider}`);
+  }
+
+  return {
+    status: reasons.length > 0 ? "degraded" : "ok",
+    provider,
+    degraded: reasons.length > 0,
+    reasons,
+    checkedAt,
+  };
+}

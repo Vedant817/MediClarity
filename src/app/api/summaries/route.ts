@@ -8,6 +8,7 @@ import { getLLM } from "@/lib/llm";
 import { getEntitlements } from "@/lib/entitlements";
 import { extractReportEnrichment } from "@/lib/report-enrichment";
 import { guardSummary } from "@/lib/summary-guard";
+import { summarizeWithFallback } from "@/lib/report-summary";
 
 const isoDateSchema = z
   .string()
@@ -56,24 +57,33 @@ export async function POST(req: NextRequest) {
 
     const { text, metadata } = parsed.data;
     const entitlements = await getEntitlements(userId);
-    const [summaryMessage, labs, enrichment] = await Promise.all([
-      getLLM("summary").invoke(patientFriendlyPrompt(text)),
+    const [labs, enrichment] = await Promise.all([
       extractStructuredLabs(text, metadata),
       entitlements.medications || entitlements.education
         ? extractReportEnrichment(text)
         : Promise.resolve({ medications: [], education: [] }),
     ]);
-    const rawSummary = llmMessageText(summaryMessage).trim();
-    if (!rawSummary) throw new Error("The model returned an empty summary");
+    // Gap F: provider failure degrades to the template with a loud,
+    // machine-readable reason instead of a silent 500/fallback.
+    const summarized = await summarizeWithFallback(text, labs, {
+      summarize: async (t) => {
+        const message = await getLLM("summary").invoke(patientFriendlyPrompt(t));
+        const raw = llmMessageText(message).trim();
+        if (!raw) throw new Error("The model returned an empty summary");
+        return ensureDisclaimer(raw, "summary");
+      },
+    });
     // N4: the prompt asks for the notice; the application enforces it.
     // T4.10: and the text must stay faithful to the structured rows, or the
     // deterministic template replaces it.
-    const guarded = await guardSummary({
-      summary: ensureDisclaimer(rawSummary, "summary"),
-      labs,
-      regenerate: async (previous, issues) => {
-        const message = await getLLM("summary").invoke(
-          `Rewrite the summary below so it states only facts supported by the structured results.
+    const guarded = summarized.degraded
+      ? { summary: summarized.summary, attempts: 0, fellBack: true, issues: [] }
+      : await guardSummary({
+          summary: summarized.summary,
+          labs,
+          regenerate: async (previous, issues) => {
+            const message = await getLLM("summary").invoke(
+              `Rewrite the summary below so it states only facts supported by the structured results.
 Problems found: ${issues.map((issue) => issue.detail).join("; ")}.
 Do not name a condition, do not give a dose, and do not reassure.
 End exactly with: "${aiDisclaimer("summary")}"
@@ -82,10 +92,10 @@ Summary to rewrite:
 """${previous}"""
 
 Structured results (JSON): ${JSON.stringify(labs)}`,
-        );
-        return ensureDisclaimer(llmMessageText(message).trim(), "summary");
-      },
-    });
+            );
+            return ensureDisclaimer(llmMessageText(message).trim(), "summary");
+          },
+        });
     const summary = guarded.summary;
 
     return NextResponse.json({
@@ -93,6 +103,8 @@ Structured results (JSON): ${JSON.stringify(labs)}`,
       labs,
       ...enrichment,
       summaryGuard: { attempts: guarded.attempts, fellBack: guarded.fellBack },
+      degraded: summarized.degraded,
+      degradationReason: summarized.degraded ? summarized.reason : null,
     });
   } catch (err) {
     log.error({ err: err }, "Summary Error:");

@@ -327,6 +327,11 @@ export function assertProductionReady(source?: Record<string, string | undefined
         "[env] AI_PROVIDER=groq with ALLOW_HOSTED_PHI_LLM=true: hosted LLM opt-in active - PHI tasks will leave this machine. Non-PHI/staging/synthetic only.",
       );
     }
+    if (env.AI_PROVIDER === "ollama" && !env.OLLAMA_MODEL?.trim()) {
+      throw new Error(
+        "Incomplete production environment:\n- OLLAMA_MODEL is required when AI_PROVIDER=ollama (self-hosted default must name its model explicitly).",
+      );
+    }
   }
   return env;
 }

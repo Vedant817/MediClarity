@@ -15,6 +15,7 @@ const valid = {
   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_test_Y2ktZHVtbXkuY2xlcmsuYWNjb3VudHMuZGV2JA",
   AUDIT_HASH_SECRET: "c".repeat(48),
   AI_PROVIDER: "ollama",
+  OLLAMA_MODEL: "qwen2.5:7b",
 };
 
 /** A copy of `valid` with one key removed, proving that key is required. */

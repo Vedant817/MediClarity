@@ -13,7 +13,7 @@ import {
   reserveReportQuota,
   type ReportQuotaReservation,
 } from "@/lib/report-quota";
-import { summarizeReport } from "@/lib/report-summary";
+import { summarizeWithFallback } from "@/lib/report-summary";
 import { durationBucket, errorClassOf, track } from "@/lib/analytics";
 import { appendAuditEvent } from "@/lib/audit-log";
 import { withSpan } from "@/lib/telemetry";
@@ -178,34 +178,36 @@ export async function POST(request: Request) {
       reservation.entitlements.medications || reservation.entitlements.education
         ? extractReportEnrichment(analysisText)
         : Promise.resolve({ medications: [], education: [] });
-    const [summary, extractedLabs, enrichment] = await withSpan(
+    const [extractedLabs, enrichment] = await withSpan(
       "ingest.extract",
       { "pipeline.step": "extract" },
-      () =>
-        Promise.all([
-          summarizeReport(analysisText),
-          extractStructuredLabs(analysisText, metadata.data),
-          enrichmentPromise,
-        ]),
+      () => Promise.all([extractStructuredLabs(analysisText, metadata.data), enrichmentPromise]),
     );
 
     await connectDB();
     const reportDate = metadata.data.reportDate
       ? new Date(`${metadata.data.reportDate}T00:00:00.000Z`)
       : undefined;
-    // T4.10: check the summary against the structured rows before it is stored.
-    // There is no second model call here (the summary already cost one), so an
-    // unfaithful text is replaced by the deterministic template.
     const normalizedLabs = await withSpan(
       "ingest.normalize",
       { "pipeline.step": "normalize", "labs.count": extractedLabs.length },
       () => normalizeLabs(extractedLabs, reportDate ?? new Date()),
     );
-    const guarded = await withSpan(
-      "ingest.summary_guard",
-      { "pipeline.step": "summary_guard" },
-      () => guardSummary({ summary, labs: normalizedLabs }),
+    // Gap F: a provider failure degrades to the deterministic template with
+    // a persisted, user-visible flag - it must never silently look like a
+    // successful model summary, and must not block the whole ingest.
+    const summarized = await withSpan("ingest.summarize", { "pipeline.step": "summarize" }, () =>
+      summarizeWithFallback(analysisText, normalizedLabs),
     );
+    // T4.10: check the summary against the structured rows before it is stored.
+    // There is no second model call here (the summary already cost one), so an
+    // unfaithful text is replaced by the deterministic template. A degraded
+    // template is faithful by construction and skips the guard.
+    const guarded = summarized.degraded
+      ? { summary: summarized.summary, attempts: 0, fellBack: true, issues: [] }
+      : await withSpan("ingest.summary_guard", { "pipeline.step": "summary_guard" }, () =>
+          guardSummary({ summary: summarized.summary, labs: normalizedLabs }),
+        );
     if (guarded.fellBack) {
       logger.warn(
         { issueKinds: guarded.issues.map((issue) => issue.kind) },
@@ -221,6 +223,8 @@ export async function POST(request: Request) {
           userId,
           fileUrl: uploadUrl,
           summary: guarded.summary,
+          summaryDegraded: summarized.degraded,
+          summaryDegradationReason: summarized.degraded ? summarized.reason : undefined,
           ocr: fullText.slice(0, 500_000),
           labResults: [],
           sourceLab: metadata.data.sourceLab,

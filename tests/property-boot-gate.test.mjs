@@ -14,17 +14,21 @@ const PROD = {
   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: `pk_test_${"b".repeat(24)}`,
   AUDIT_HASH_SECRET: "c".repeat(48),
   AI_PROVIDER: "ollama",
+  OLLAMA_MODEL: "qwen2.5:7b",
   VOICE_CAPABILITY_SECRET: "d".repeat(40),
   VOICE_SERVICE_SECRET: "e".repeat(40),
 };
 
 // The keys the boot gate actually requires. AI_PROVIDER has a default and the
 // voice secrets are optional at boot: the voice feature fails closed at use.
+// OLLAMA_MODEL is required whenever AI_PROVIDER=ollama (the default), so it
+// is required here.
 const REQUIRED = [
   "MONGO_URI",
   "CLERK_SECRET_KEY",
   "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY",
   "AUDIT_HASH_SECRET",
+  "OLLAMA_MODEL",
 ];
 const OPTIONAL = Object.keys(PROD).filter((key) => key !== "NODE_ENV" && !REQUIRED.includes(key));
 

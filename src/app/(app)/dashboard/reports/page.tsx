@@ -54,6 +54,8 @@ type Report = {
   _id: string;
   fileUrl: string;
   summary: string;
+  summaryDegraded?: boolean;
+  summaryDegradationReason?: string;
   createdAt: string;
   labs?: Lab[];
   education?: EducationCard[];
@@ -302,6 +304,16 @@ export default function ReportsPage() {
                   </TabsTrigger>
                 </TabsList>
                 <TabsContent value="summary" className="min-h-0 flex-1 overflow-y-auto pr-1">
+                  {selectedReport.summaryDegraded && (
+                    <p
+                      role="status"
+                      className="mb-3 border border-brand-line bg-muted px-3 py-2 text-xs text-brand-muted"
+                    >
+                      Simplified summary: wording was generated automatically from your results
+                      because the summary service was unavailable. Please discuss the results with
+                      your doctor.
+                    </p>
+                  )}
                   <div className="text-sm leading-7 text-brand-pine">
                     <Markdown>{selectedReport.summary}</Markdown>
                   </div>

@@ -24,6 +24,7 @@ const PROD = {
   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_test_" + "b".repeat(24),
   AUDIT_HASH_SECRET: "c".repeat(48),
   AI_PROVIDER: "ollama",
+  OLLAMA_MODEL: "qwen2.5:7b",
   VOICE_CAPABILITY_SECRET: "d".repeat(40),
   VOICE_SERVICE_SECRET: "e".repeat(40),
 };

@@ -15,6 +15,8 @@ export interface IReport extends Document {
   userId: string;
   fileUrl: string;
   summary: string;
+  summaryDegraded?: boolean;
+  summaryDegradationReason?: string;
   ocr: string;
   labResults: mongoose.Types.ObjectId[];
   sourceLab?: string;
@@ -30,6 +32,8 @@ const ReportSchema = new Schema<IReport>(
     userId: { type: String, required: true, index: true },
     fileUrl: { type: String, required: true },
     summary: { type: String, required: true },
+    summaryDegraded: { type: Boolean, default: false },
+    summaryDegradationReason: { type: String, trim: true, maxlength: 80 },
     ocr: { type: String, required: true },
     labResults: [{ type: Schema.Types.ObjectId, ref: "LabResult" }],
     sourceLab: { type: String, trim: true, maxlength: 160 },

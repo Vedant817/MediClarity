@@ -26,6 +26,7 @@ test("no route trusts a client-supplied userId (N6 / P2.L)", () => {
     //   share/[token]         signed share capability
     //   reminders/sweep       shared-secret cron, acts across users
     //   reminders/unsubscribe signed unsubscribe token, no session by design
+    //   health                liveness/provider-readiness probe, no user data
     const forceOpen = [
       "webhooks/stripe",
       "webhooks/razorpay",
@@ -34,6 +35,7 @@ test("no route trusts a client-supplied userId (N6 / P2.L)", () => {
       "share/[token]",
       "reminders/sweep",
       "reminders/unsubscribe",
+      "api/health",
     ].some((path) => normalized.includes(path));
     if (forceOpen) continue;
     const src = readFileSync(file, "utf8");

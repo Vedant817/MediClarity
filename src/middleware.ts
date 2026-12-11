@@ -16,6 +16,9 @@ const unprotectedRoute = createRouteMatcher([
   // Exact service-to-service endpoint; it authenticates the Cloudflare Worker
   // with a timestamped, single-use HMAC request inside the route.
   "/api/voice/context",
+  // Liveness/provider-readiness probe for uptime monitors; returns no user
+  // data (provider status + machine-readable degradation reasons only).
+  "/api/health",
 ]);
 
 // These APIs enforce Clerk auth in the route itself so callers receive a
