@@ -7,6 +7,7 @@
 // provider_unreachable, model_not_present) that uptime monitors and
 // operators can alert on. It never sends PHI - model-list endpoints only.
 
+import { timingSafeEqual } from "node:crypto";
 import { serverEnv } from "./env.ts";
 import { LLM_TASKS, groqModelForTask } from "./llm.ts";
 
@@ -21,11 +22,34 @@ export type ProviderHealth = {
 const TIMEOUT_MS = 3000;
 
 async function fetchJson(fetchFn: typeof fetch, url: string, init?: RequestInit) {
-  return fetchFn(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+  return fetchFn(url, {
+    ...init,
+    // Never follow redirects on a readiness probe: a redirecting upstream
+    // must not bounce the probe (and any bearer header) elsewhere.
+    redirect: "manual",
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+}
+
+/**
+ * Readiness authorization for /api/health (SysCrit MAJOR-2): the full
+ * upstream probe runs only for a caller presenting the configured
+ * shared secret. Constant-time comparison; no secret configured means
+ * readiness is disabled (liveness only).
+ */
+export function isReadinessAuthorized(
+  headers: { get(name: string): string | null },
+  secret: string | undefined,
+): boolean {
+  if (!secret) return false;
+  const presented = headers.get("x-health-secret") ?? "";
+  const a = Buffer.from(presented);
+  const b = Buffer.from(secret);
+  return a.length === b.length && timingSafeEqual(a, b);
 }
 
 const CACHE_TTL_MS = 30_000;
-const healthCache = new Map<string, { at: number; value: ProviderHealth }>();
+const healthCache = new Map<string, { at: number; promise: Promise<ProviderHealth> }>();
 
 export async function checkProviderHealth(fetchFn: typeof fetch = fetch): Promise<ProviderHealth> {
   // Cache only the real-fetch path (tests inject their own fetchFn and must
@@ -43,11 +67,11 @@ export async function checkProviderHealth(fetchFn: typeof fetch = fetch): Promis
   ].join("|");
   if (cacheable) {
     const hit = healthCache.get(cacheKey);
-    if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
+    if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.promise;
   }
-  const result = await runProviderHealthCheck(fetchFn);
-  if (cacheable) healthCache.set(cacheKey, { at: Date.now(), value: result });
-  return result;
+  const promise = runProviderHealthCheck(fetchFn);
+  if (cacheable) healthCache.set(cacheKey, { at: Date.now(), promise });
+  return promise;
 }
 
 async function runProviderHealthCheck(fetchFn: typeof fetch): Promise<ProviderHealth> {

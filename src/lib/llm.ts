@@ -1,4 +1,4 @@
-import { serverEnv } from "./env.ts";
+import { assertLoopbackOllamaEndpoint, serverEnv } from "./env.ts";
 import { FixtureChatModel, fixturesEnabled } from "./fixtures.ts";
 import { PROMPT_VERSIONS, withLlmTrace } from "./llm-observability.ts";
 import { ChatGroq } from "@langchain/groq";
@@ -138,6 +138,30 @@ export interface ChatModel {
 }
 
 export function getLLM(task: LLMTask = "chat"): ChatModel {
+  const provider = (serverEnv.AI_PROVIDER || "ollama").trim().toLowerCase();
+
+  // Gap B (Goal 2/7) + SysCrit hardening: every LLM task here processes
+  // user health data. The refusal is evaluated BEFORE the fixtures
+  // short-circuit so configuration honesty never depends on which
+  // substitute is serving. Hosted inference is refused unless explicitly
+  // opted in for non-PHI/staging/synthetic runs - and refused in
+  // production unconditionally (the flag does not waive production).
+  if (provider === "groq") {
+    if (serverEnv.NODE_ENV === "production") {
+      throw new Error(
+        `Refusing hosted provider "groq" in production for task "${task}": PHI stays on the self-hosted provider (AI_PROVIDER=ollama). ` +
+          "ALLOW_HOSTED_PHI_LLM is a non-production synthetic/staging opt-in only.",
+      );
+    }
+    if (!serverEnv.ALLOW_HOSTED_PHI_LLM) {
+      throw new Error(
+        `Refusing to send PHI to hosted provider "groq" for task "${task}". ` +
+          "Self-hosted LLM is the default (AI_PROVIDER=ollama). For non-PHI/staging/synthetic runs only, " +
+          "set ALLOW_HOSTED_PHI_LLM=true.",
+      );
+    }
+  }
+
   // T0.12: development fixtures short-circuit every provider call. They are
   // refused in production by the boot gate, and FixtureChatModel re-checks that
   // refusal itself, so an invented value can never be returned as a real result.
@@ -149,21 +173,9 @@ export function getLLM(task: LLMTask = "chat"): ChatModel {
     });
   }
 
-  const provider = (serverEnv.AI_PROVIDER || "ollama").trim().toLowerCase();
   const options = taskOptions[task];
 
   if (provider === "groq") {
-    // Gap B (Goal 2/7): every LLM task here processes user health data.
-    // Hosted inference is refused unless explicitly opted in for
-    // non-PHI/staging/synthetic runs - open weights hosted by a third
-    // party still send PHI off-box. Self-hosted (ollama) is the default.
-    if (!serverEnv.ALLOW_HOSTED_PHI_LLM) {
-      throw new Error(
-        `Refusing to send PHI to hosted provider "groq" for task "${task}". ` +
-          "Self-hosted LLM is the default (AI_PROVIDER=ollama). For non-PHI/staging/synthetic runs only, " +
-          "set ALLOW_HOSTED_PHI_LLM=true.",
-      );
-    }
     const apiKey = serverEnv.GROQ_API_KEY?.trim();
     if (!apiKey) {
       throw new Error("GROQ_API_KEY is required when AI_PROVIDER=groq");
@@ -183,13 +195,15 @@ export function getLLM(task: LLMTask = "chat"): ChatModel {
 
   if (provider === "ollama") {
     const model = runtimeSetting("OLLAMA_MODEL", serverEnv.OLLAMA_MODEL, "qwen2.5:7b");
+    const baseUrl = runtimeSetting(
+      "OLLAMA_BASE_URL",
+      serverEnv.OLLAMA_BASE_URL,
+      "http://127.0.0.1:11434",
+    );
+    if (serverEnv.NODE_ENV === "production") assertLoopbackOllamaEndpoint(baseUrl);
     return withLlmTrace(
       new ChatOllama({
-        baseUrl: runtimeSetting(
-          "OLLAMA_BASE_URL",
-          serverEnv.OLLAMA_BASE_URL,
-          "http://127.0.0.1:11434",
-        ),
+        baseUrl,
         model,
         temperature: options.temperature,
         numPredict: options.maxTokens,

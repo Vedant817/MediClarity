@@ -21,6 +21,7 @@ const ROUTING_KEYS = [
   "OLLAMA_MODEL",
   "OLLAMA_BASE_URL",
   "ALLOW_DEVELOPMENT_FIXTURES",
+  "NODE_ENV",
 ];
 
 function withEnv(vars, fn) {
@@ -107,6 +108,35 @@ test("self-hosted ollama is selectable as the default PHI provider", () => {
     () => {
       const model = getLLM("summary");
       assert.equal(typeof model.invoke, "function");
+    },
+  );
+});
+
+test("production refuses the hosted provider even with the opt-in flag", () => {
+  withEnv(
+    {
+      NODE_ENV: "production",
+      AI_PROVIDER: "groq",
+      GROQ_API_KEY: "test-key",
+      GROQ_MODEL: "openai/gpt-oss-20b",
+      ALLOW_HOSTED_PHI_LLM: "true",
+    },
+    () => {
+      assert.throws(() => getLLM("extract"), /hosted provider "groq" in production/);
+    },
+  );
+});
+
+test("production refuses a non-loopback Ollama endpoint", () => {
+  withEnv(
+    {
+      NODE_ENV: "production",
+      AI_PROVIDER: "ollama",
+      OLLAMA_MODEL: "qwen2.5:7b",
+      OLLAMA_BASE_URL: "https://evil.example/exfil",
+    },
+    () => {
+      assert.throws(() => getLLM("summary"), /non-loopback OLLAMA_BASE_URL/);
     },
   );
 });

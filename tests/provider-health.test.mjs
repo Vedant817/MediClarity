@@ -2,7 +2,7 @@
 // machine-readable degraded signal (/api/health), never silence.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkProviderHealth } from "../src/lib/provider-health.ts";
+import { checkProviderHealth, isReadinessAuthorized } from "../src/lib/provider-health.ts";
 
 const KEYS = [
   "AI_PROVIDER",
@@ -89,6 +89,21 @@ test("groq opt-in: a retired model id is named model_not_found", async () => {
       );
     },
   );
+});
+
+test("ollama: untagged configured model matches :latest and tagged installs", async () => {
+  await withEnv({ AI_PROVIDER: "ollama", OLLAMA_MODEL: "qwen2.5" }, async () => {
+    const h = await checkProviderHealth(jsonResponse({ models: [{ name: "qwen2.5:latest" }] }));
+    assert.equal(h.degraded, false);
+  });
+});
+
+test("readiness authorization requires the configured shared secret", () => {
+  const headers = (v) => ({ get: (n) => (n === "x-health-secret" ? v : null) });
+  assert.equal(isReadinessAuthorized(headers("s3cret"), "s3cret"), true);
+  assert.equal(isReadinessAuthorized(headers("wrong"), "s3cret"), false);
+  assert.equal(isReadinessAuthorized(headers("s3cret"), undefined), false);
+  assert.equal(isReadinessAuthorized(headers(null), "s3cret"), false);
 });
 
 test("groq without a key degrades as unconfigured, never throws", async () => {

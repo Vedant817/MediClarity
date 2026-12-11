@@ -41,7 +41,7 @@ test("production refuses the hosted provider without the PHI opt-in", () => {
         GROQ_API_KEY: "x".repeat(40),
         OLLAMA_MODEL: undefined,
       }),
-    /AI_PROVIDER=groq sends PHI/,
+    /AI_PROVIDER=groq is refused in production/,
   );
 });
 

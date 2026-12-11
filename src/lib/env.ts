@@ -33,6 +33,31 @@ const mongoUri = optionalTrimmed.refine(
  * this list and the runtime in the same change.
  */
 export const PHI_ALLOWED_PROVIDERS = ["groq", "ollama"] as const;
+
+/**
+ * Production pin for the self-hosted endpoint (SysCrit [2/7] MAJOR-1):
+ * "self-hosted" must be a network property, not a name check. In
+ * production the Ollama endpoint must be loopback; anything else would
+ * POST report text to an operator-supplied URL with no opt-in gate.
+ * Non-production allows any host (staging boxes) - getLLM enforces the
+ * production rule per call as well.
+ */
+export function assertLoopbackOllamaEndpoint(baseUrl: string): void {
+  let url: URL;
+  try {
+    url = new URL(baseUrl);
+  } catch {
+    throw new Error(`OLLAMA_BASE_URL is not a valid URL: ${baseUrl}`);
+  }
+  const host = url.hostname.toLowerCase();
+  const loopback = host === "127.0.0.1" || host === "localhost" || host === "::1";
+  if (!loopback) {
+    throw new Error(
+      `Refusing non-loopback OLLAMA_BASE_URL in production (host: ${host}): PHI must stay on-box. ` +
+        "Point Ollama at loopback (or an explicitly private deployment you control).",
+    );
+  }
+}
 const serverSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -109,6 +134,9 @@ const serverSchema = z
     GROQ_ENRICH_MODEL: optionalString,
     OLLAMA_BASE_URL: optionalString,
     OLLAMA_MODEL: optionalString,
+    // Shared secret for the /api/health readiness probe (full provider check).
+    // Without it, /api/health is liveness-only and never calls upstream.
+    HEALTH_PROBE_SECRET: optionalString,
 
     // Billing.
     STRIPE_SECRET_KEY: optionalString,
@@ -336,24 +364,23 @@ export function assertProductionReady(source?: Record<string, string | undefined
         "Unsafe production configuration: ALLOW_DEVELOPMENT_FIXTURES must not be enabled in production.",
       );
     }
-    if (env.AI_PROVIDER === "groq" && !env.ALLOW_HOSTED_PHI_LLM) {
-      // Fail closed at boot (production): PHI tasks must stay on-box. The
-      // hosted path is an explicit opt-in for non-PHI/staging/synthetic runs
-      // only; getLLM enforces the same rule per call in every environment.
-      throw new Error(
-        "Unsafe production configuration: AI_PROVIDER=groq sends PHI to a hosted processor. " +
-          "Use AI_PROVIDER=ollama (self-hosted default), or set ALLOW_HOSTED_PHI_LLM=true only for non-PHI/staging/synthetic runs.",
-      );
-    }
     if (env.AI_PROVIDER === "groq") {
-      console.warn(
-        "[env] AI_PROVIDER=groq with ALLOW_HOSTED_PHI_LLM=true: hosted LLM opt-in active - PHI tasks will leave this machine. Non-PHI/staging/synthetic only.",
+      // Fail closed at boot (production): hosted inference is refused in
+      // production unconditionally - ALLOW_HOSTED_PHI_LLM exists for
+      // non-production synthetic/staging runs only and does not waive this.
+      // getLLM enforces the same rule per call in every environment.
+      throw new Error(
+        "Unsafe production configuration: AI_PROVIDER=groq is refused in production - PHI must stay on the self-hosted provider. " +
+          "Use AI_PROVIDER=ollama. (ALLOW_HOSTED_PHI_LLM is a non-production synthetic/staging opt-in only.)",
       );
     }
     if (env.AI_PROVIDER === "ollama" && !env.OLLAMA_MODEL?.trim()) {
       throw new Error(
         "Incomplete production environment:\n- OLLAMA_MODEL is required when AI_PROVIDER=ollama (self-hosted default must name its model explicitly).",
       );
+    }
+    if (env.AI_PROVIDER === "ollama") {
+      assertLoopbackOllamaEndpoint(env.OLLAMA_BASE_URL?.trim() || "http://127.0.0.1:11434");
     }
   }
   return env;
