@@ -7,6 +7,7 @@ import { auth } from "@clerk/nextjs/server";
 import LabResult from "@/models/labResult";
 import Medication from "@/models/medication";
 import { getReportQuota } from "@/lib/report-quota";
+import { isFeatureEnabled } from "@/lib/features";
 
 type UserAppointment = {
   _id: string;
@@ -67,7 +68,9 @@ export async function GET() {
         .sort({ date: -1 })
         .limit(3)
         .lean(),
-      Medication.countDocuments({ userId, status: "active" }),
+      isFeatureEnabled("medications")
+        ? Medication.countDocuments({ userId, status: "active" })
+        : Promise.resolve(0),
       getReportQuota(userId),
     ]);
 

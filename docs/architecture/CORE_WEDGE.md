@@ -16,13 +16,13 @@ and flag-gated (`src/lib/features.ts`); the wedge itself is never gated.
 
 ## Secondary (flag-gated, default on)
 
-| Flag                   | Surfaces                                                                                                       | Off-switch effect                                          |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `FEATURE_VOICE`        | `/api/voice/session`, `/api/voice/context` (+ Cloudflare worker)                                               | 404 feature_disabled; worker winds down in-flight sessions |
-| `FEATURE_APPOINTMENTS` | `/api/appointment/scheduler(+history)`                                                                         | 404                                                        |
-| `FEATURE_MEDICATIONS`  | `/api/meds`, `/api/meds/interactions` (+ ingest/summaries enrichment: flag-gated, post-response via `after()`) | 404                                                        |
-| `FEATURE_RECORD_CHAT`  | `/api/chat`, `/api/chatbot/*`                                                                                  | 404                                                        |
-| `FEATURE_LAB_API`      | `/api/v1/structure`                                                                                            | 404                                                        |
+| Flag                   | Surfaces                                                                                                                                 | Off-switch effect                                          |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `FEATURE_VOICE`        | `/api/voice/session`, `/api/voice/context` (+ Cloudflare worker)                                                                         | 404 feature_disabled; worker winds down in-flight sessions |
+| `FEATURE_APPOINTMENTS` | `/api/appointment/scheduler(+history)`                                                                                                   | 404                                                        |
+| `FEATURE_MEDICATIONS`  | `/api/meds`, `/api/meds/interactions`, `/api/education` (+ enrichment: ingest post-response via `after()`, summaries flag-gated on-path) | 404                                                        |
+| `FEATURE_RECORD_CHAT`  | `/api/chat`, `/api/chatbot/*`                                                                                                            | 404                                                        |
+| `FEATURE_LAB_API`      | `/api/v1/structure`                                                                                                                      | 404                                                        |
 
 ## Rules for new features
 
