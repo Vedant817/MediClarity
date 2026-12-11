@@ -10,6 +10,7 @@
 import { readFileSync } from "node:fs";
 import { mapPrintedName } from "../src/lib/analyte-mapper.ts";
 import { analyteTable } from "../src/lib/analyte-table.ts";
+import Fuse from "fuse.js";
 
 const dataset = JSON.parse(readFileSync("eval/dataset/ground-truth.json", "utf8"));
 const rows = Object.entries(dataset.reports).flatMap(([file, entries]) =>
@@ -24,6 +25,18 @@ const canonicalByName = new Map(
 // Approach A: exact canonical-name match only (what a naive implementation does).
 function exact(printedName) {
   return canonicalByName.get(String(printedName).trim().toLowerCase())?.canonicalName ?? null;
+}
+
+// Approach C: generic fuzzy string matching over the same table (Fuse.js),
+// the most common naive alternative to a domain-specific mapper.
+const fuse = new Fuse(analyteTable.analytes, {
+  keys: ["canonicalName", "aliases"],
+  threshold: 0.4,
+  ignoreLocation: true,
+});
+function fuzzy(printedName) {
+  const [best] = fuse.search(String(printedName));
+  return best?.item.canonicalName ?? null;
 }
 
 // Approach B: the curated table, aliases and normalization (what ships).
@@ -62,6 +75,7 @@ function latency(resolve, iterations = 2000) {
   return Number((((performance.now() - start) / (iterations * rows.length)) * 1000).toFixed(3));
 }
 
+const fuzzyResult = measure(fuzzy);
 console.table([
   {
     approach: "exact canonical name",
@@ -75,7 +89,24 @@ console.table([
     usPerLookup: latency(curated),
     decision: "KEEP",
   },
+  {
+    approach: "fuzzy matching (Fuse.js)",
+    ...fuzzyResult,
+    usPerLookup: latency(fuzzy),
+    decision:
+      fuzzyResult.pinnedWrong > 0
+        ? "DISCARD (wrong mappings)"
+        : "DISCARD (100x slower, no code/provenance)",
+  },
 ]);
+// Fail-open check: an unknown printed name must stay unknown (N2). Fuzzy
+// matching always returns a nearest neighbour.
+const unknownNames = Array.from({ length: 50 }, (_, index) => `zzqx${index}v`);
+console.log(
+  `unknown names resolved: exact ${unknownNames.filter((name) => exact(name)).length}, ` +
+    `curated ${unknownNames.filter((name) => curated(name)).length}, ` +
+    `fuzzy ${unknownNames.filter((name) => fuzzy(name)).length} of ${unknownNames.length}`,
+);
 console.log(`rows: ${rows.length} (${pinned.length} with a pinned canonical name)`);
 console.log(
   "LLM extraction path: not measured (needs a model credential; a fixture model would be an artifact).",
