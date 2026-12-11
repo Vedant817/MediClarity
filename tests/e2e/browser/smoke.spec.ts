@@ -12,7 +12,17 @@
 //     queued as a human action, not silently marked green.
 //
 // Every spec needs a Clerk handshake, so all of them skip without credentials.
-import { expect, test } from "@playwright/test";
+import {
+  clerkAvailable as signedInReady,
+  expect,
+  needsClerk as signedInNeedsClerk,
+  test,
+} from "./clerk-auth";
+
+// Clerk ticket sign-in for the pricing describe happens in fixture setup,
+// before any in-test setTimeout could apply, so the file-level timeout
+// covers it (dev-server compile + ClerkJS load under parallel workers).
+test.setTimeout(180_000);
 
 /** True only where real Clerk credentials are configured for this run. */
 const clerkAvailable =
@@ -84,16 +94,19 @@ test.describe("landing page", () => {
 });
 
 test.describe("pricing page", () => {
-  test("renders and keeps the disclaimer", async ({ page }) => {
-    test.skip(!clerkAvailable, needsClerk);
+  // /pricing is an authenticated page: logged-out visitors bounce to /login
+  // (the server component redirects before rendering), so these assertions
+  // run signed-in through the @clerk/testing fixture.
+  test("renders and keeps the disclaimer", async ({ signedInPage: page }) => {
+    test.skip(!signedInReady, signedInNeedsClerk);
     const response = await page.goto("/pricing");
     expect(response?.status()).toBe(200);
     const body = await page.textContent("body");
     expect(body).toMatch(/information only/i);
   });
 
-  test("positions the chronic wedge", async ({ page }) => {
-    test.skip(!clerkAvailable, needsClerk);
+  test("positions the chronic wedge", async ({ signedInPage: page }) => {
+    test.skip(!signedInReady, signedInNeedsClerk);
     await page.goto("/pricing");
     // P6.1 scope freeze: pricing opens with the same wedge as the landing.
     await expect(page.locator("h1")).toContainText(/understand, track, and share/i);
@@ -101,8 +114,8 @@ test.describe("pricing page", () => {
     expect(body).toMatch(/information only/i);
   });
 
-  test("shows prices without inventing a customer count", async ({ page }) => {
-    test.skip(!clerkAvailable, needsClerk);
+  test("shows prices without inventing a customer count", async ({ signedInPage: page }) => {
+    test.skip(!signedInReady, signedInNeedsClerk);
     await page.goto("/pricing");
     const body = (await page.textContent("body")) ?? "";
     expect(body).not.toMatch(/\b\d[\d,]*\+?\s*(patients|users|customers)\b/i);
