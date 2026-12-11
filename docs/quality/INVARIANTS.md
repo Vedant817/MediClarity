@@ -76,6 +76,7 @@ and each row says which it has.
 | 55  | `firstOpenDate` returns the earliest genuinely open day in the window, or null                                     | `clinic-hours.ts`                       | `tests/property-appointment-slot.test.mjs`     | property                                                                     |
 | 56  | A condition question is always refused and a lab-value question never is, whatever the phrasing                    | chat-safety.ts                          | tests/property-chat-safety.test.mjs            | property                                                                     |
 | 57  | Every non-public address range is refused and public addresses pass, for arbitrary strings                         | safe-url.ts                             | tests/property-safe-url.test.mjs               | property                                                                     |
+| 58  | The speech watchdog is monotone, bounded, and never shorter than the expected speech plus grace under its cap      | speech-timing.ts                        | tests/property-speech-timing.test.mjs          | property                                                                     |
 
 ## Every fix commit and its evidence level
 
