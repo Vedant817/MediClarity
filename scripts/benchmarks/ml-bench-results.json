@@ -1,0 +1,43 @@
+{
+  "stt_tts": {
+    "tts": {
+      "en": {
+        "ms": 3227,
+        "chars_per_s": 23
+      },
+      "hi": {
+        "ms": 270,
+        "chars_per_s": 281
+      }
+    },
+    "stt": {
+      "base-en": {
+        "ms": 1026,
+        "wer": 0.071,
+        "transcript": "Your HBA1C is 6.8%, please meet your doctor to discuss this result."
+      },
+      "base-hi": {
+        "ms": 1237,
+        "wer": 1.0,
+        "transcript": "آپ کا ہی مگلوبینی ایک سیٹھے داشملہ آٹ پتیشت ہے قرپے اپنے داکٹرسے سلا حلی"
+      },
+      "small-en": {
+        "ms": 2582,
+        "wer": 0.286,
+        "transcript": "Your HB A1 seed is 6.8%. Please meet your doctor to discuss this result."
+      },
+      "small-hi": {
+        "ms": 4345,
+        "wer": 0.6,
+        "transcript": "आपका ही मोगलोबने एक सी चै दश्मलव आत प्रतिषद है क्रिप्या अपने डोक्तर से सलाहले"
+      }
+    }
+  },
+  "ocr_rapidocr": {
+    "ms": 3935,
+    "names_found": "19/19",
+    "values_found": "19/19",
+    "rows_strict": "19/19",
+    "sample": "MEDILAB DIAGNOSTICS - Laboratory Report\nHb 12.3 g/dL (13 - 17) LOW\nRBC 4.6 mill/cumm (4.5 - 5.5) NORMAL\nWBC 7.8 10^3/uL (4 - 11) NORMAL\nPlatelets 241 10^3/uL (150 - 450) NORMAL\nHct 37 % (38 - 50) LOW\nMCV 79.4 fL (80 - 100) LOW\nMCH 26.2 pg (27 - 32) LOW\nMCHC 33.1 g/dL (32 - 35) NORMAL\nRDW 14.2 % (11."
+  }
+}

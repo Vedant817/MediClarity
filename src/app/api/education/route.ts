@@ -2,8 +2,10 @@ import { auth } from "@clerk/nextjs/server";
 import connectDB from "@/lib/db";
 import { getEntitlements } from "@/lib/entitlements";
 import EducationCard from "@/models/educationCard";
+import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
 export async function GET() {
+  if (!isFeatureEnabled("medications")) return featureDisabledResponse("medications");
   const { userId } = await auth();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
   const entitlements = await getEntitlements(userId);

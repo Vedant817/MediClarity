@@ -154,6 +154,12 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
 
         <section className="border border-brand-line bg-card p-6 shadow-sm">
           <h2 className="text-lg font-semibold">Plain-language summary</h2>
+          {data.report.summaryDegraded && (
+            <p role="status" className="mt-2 text-xs text-brand-muted">
+              Simplified summary: wording was generated automatically from the results because the
+              summary service was unavailable.
+            </p>
+          )}
           <div className="mt-3 text-sm leading-7 text-brand-ink-soft">
             <Markdown>{data.report.summary}</Markdown>
           </div>

@@ -17,6 +17,7 @@
 // suite stays honest instead of green-by-exclusion — but a gap that closes
 // without the expectation being tightened DOES fail, so the dataset can only
 // move in the strict direction.
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { analyteTable } from "../../src/lib/analyte-table.ts";
@@ -122,6 +123,26 @@ function scoreEntry(entry, actual) {
 
 function scoreSplit(splitName, dir) {
   const groundPath = join(process.cwd(), dir, "ground-truth.json");
+  // Frozen-set integrity (SysCrit [2/7] MAJOR-5): when FROZEN.json carries
+  // sha256 hashes, any drift in ground truth or report files fails the run.
+  let frozenIntact = null;
+  const frozenPath = join(process.cwd(), dir, "FROZEN.json");
+  if (existsSync(frozenPath)) {
+    const frozen = JSON.parse(readFileSync(frozenPath, "utf8"));
+    if (frozen.groundTruthSha256) {
+      const hash = (p) => createHash("sha256").update(readFileSync(p)).digest("hex");
+      frozenIntact = hash(groundPath) === frozen.groundTruthSha256;
+      if (frozenIntact && frozen.files) {
+        for (const [id, want] of Object.entries(frozen.files)) {
+          const fp = join(process.cwd(), dir, "files", id);
+          if (!existsSync(fp) || hash(fp) !== want) {
+            frozenIntact = false;
+            break;
+          }
+        }
+      }
+    }
+  }
   const ground = JSON.parse(readFileSync(groundPath, "utf8"));
   const reportIds = Object.keys(ground.reports);
 
@@ -262,6 +283,7 @@ function scoreSplit(splitName, dir) {
     coding_accuracy_100pct: scoring.coding_accuracy === 1,
     // A gap that closed must be removed from the dataset in the same change.
     no_stale_gaps: staleGaps.length === 0,
+    ...(frozenIntact === null ? {} : { frozen_set_intact: frozenIntact }),
   };
   const verdict = Object.values(gates).every(Boolean) ? "PASS" : "FAIL on some gates";
 
@@ -334,8 +356,11 @@ function main() {
   const heldout = existsSync(join(process.cwd(), heldoutDir, "ground-truth.json"))
     ? scoreSplit("heldout", heldoutDir)
     : { absent: true, verdict: "NO_HELDOUT" };
-  const verdict =
-    dev.verdict === "PASS" && heldout.verdict !== "FAIL on some gates"
+  // `all` must not go green with no held-out coverage: absent held-out is
+  // NO_HELDOUT (exit 1), a populated-but-failing held-out is FAIL (exit 2).
+  const verdict = heldout.absent
+    ? "NO_HELDOUT"
+    : dev.verdict === "PASS" && heldout.verdict === "PASS"
       ? "PASS"
       : "FAIL on some gates";
   console.log(
@@ -352,7 +377,7 @@ function main() {
       2,
     ),
   );
-  process.exit(verdict === "PASS" ? 0 : 2);
+  process.exit(verdict === "PASS" ? 0 : verdict === "NO_HELDOUT" ? 1 : 2);
 }
 
 try {

@@ -27,6 +27,9 @@ there was no written inventory of which surfaces are wedge vs secondary.
    `FEATURE_MEDICATIONS`, `FEATURE_RECORD_CHAT`, `FEATURE_LAB_API`. Each
    gated API handler returns `404 {error:"feature_disabled",feature}` when
    its flag is `"false"` — no deploy needed to disable a surface in prod.
+   Flag checks run before auth, so flag state is observable unauthenticated
+   (404 disabled vs 401 enabled); no data is exposed by this and it is
+   accepted explicitly.
 3. **Flags are server-side only today.** UI navigation hiding via public
    env is a follow-up; the API gate is the enforcement point (a hidden link
    is cosmetic, the 404 is the control).

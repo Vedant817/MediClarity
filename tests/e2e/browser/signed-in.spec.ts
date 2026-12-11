@@ -150,6 +150,12 @@ test.describe("signed-in dashboard", () => {
 
     expect(vitals.lcpMs, "LCP entry was recorded on the signed-in dashboard").not.toBeNull();
     expect(vitals.lcpMs).toBeGreaterThan(0);
-    if (vitals.cls !== null) expect(vitals.cls).toBeGreaterThanOrEqual(0);
+    if (vitals.cls !== null) {
+      // Tripwire (QA1 F4): desktop CLS measured 0.17 - assert headroom, not
+      // the 0.1 "good" threshold, until the production-build baseline lands.
+      // Mobile measured 0.48 (pre-existing, FINDINGS F-SU-14).
+      const clsLimit = test.info().project.name === "mobile" ? 0.6 : 0.25;
+      expect(vitals.cls).toBeLessThan(clsLimit);
+    }
   });
 });

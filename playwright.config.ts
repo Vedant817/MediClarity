@@ -64,7 +64,22 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    {
+      // Mobile signed-in journey (390px touch). Scoped to the signed-in
+      // spec: desktop-oriented smoke specs are not mobile-asserted (yet).
+      name: "mobile",
+      testMatch: /signed-in\.spec\.ts$/,
+      use: {
+        viewport: { width: 390, height: 844 },
+        isMobile: true,
+        hasTouch: true,
+        userAgent:
+          "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36",
+      },
+    },
+  ],
   webServer: {
     command: "npm run dev",
     url: baseURL,

@@ -14,6 +14,7 @@ import {
   type ReportQuotaReservation,
 } from "@/lib/report-quota";
 import { summarizeWithFallback } from "@/lib/report-summary";
+import { isFeatureEnabled } from "@/lib/features";
 import { durationBucket, errorClassOf, track } from "@/lib/analytics";
 import { appendAuditEvent } from "@/lib/audit-log";
 import { withSpan } from "@/lib/telemetry";
@@ -174,8 +175,11 @@ export async function POST(request: Request) {
     }
 
     const analysisText = fullText.slice(0, 200_000);
+    // Medications flag gates the enrichment LLM call itself (when both
+    // meds and education are off, no enrichment call runs at all).
     const enrichmentPromise =
-      reservation.entitlements.medications || reservation.entitlements.education
+      (reservation.entitlements.medications && isFeatureEnabled("medications")) ||
+      reservation.entitlements.education
         ? extractReportEnrichment(analysisText)
         : Promise.resolve({ medications: [], education: [] });
     const [extractedLabs, enrichment] = await withSpan(
@@ -248,7 +252,9 @@ export async function POST(request: Request) {
       metadata: { labs: savedLabs.length },
     });
     const [savedMedications, savedEducation] = await Promise.all([
-      reservation.entitlements.medications && enrichment.medications.length
+      reservation.entitlements.medications &&
+      isFeatureEnabled("medications") &&
+      enrichment.medications.length
         ? Medication.insertMany(
             enrichment.medications.map((medication) => ({
               ...medication,
@@ -289,6 +295,8 @@ export async function POST(request: Request) {
           id: String(report._id),
           fileUrl: report.fileUrl,
           summary: report.summary,
+          summaryDegraded: report.summaryDegraded ?? false,
+          summaryDegradationReason: report.summaryDegradationReason ?? null,
           ocr: report.ocr,
         },
         labResultCount: savedLabs.length,

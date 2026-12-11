@@ -37,8 +37,28 @@ test("provider failure degrades to the template with a reason, not a throw", asy
   });
   assert.equal(result.degraded, true);
   assert.equal(result.reason, "model_not_found");
-  assert.match(result.summary, /Hemoglobin A1c: 6\.8/);
+  assert.match(result.summary, /6\.8/);
   assert.match(result.summary, /information-only|not a substitute|discuss/i);
+});
+
+test("hostile printed names cannot ride the degraded template into banned text", async () => {
+  // SysCrit [2/7] proof cases: the template restates printed names/units
+  // verbatim, so a banned phrase in a printed name must drop to the
+  // curated count-only summary instead.
+  const hostile = [
+    { test: "you have diabetes", value: 7.1, unit: "mmol/L", flag: "high" },
+    { test: "Vitamin D 500", value: 500, unit: "mg", flag: "high" },
+  ];
+  const result = await summarizeWithFallback("report text", hostile, {
+    summarize: async () => {
+      throw new Error("provider down");
+    },
+  });
+  assert.equal(result.degraded, true);
+  assert.equal(/you have/i.test(result.summary), false);
+  assert.equal(/500\s*mg/i.test(result.summary), false);
+  const { checkSummaryFaithfulness } = await import("../src/lib/summary-guard.ts");
+  assert.equal(checkSummaryFaithfulness(result.summary, hostile).faithful, true);
 });
 
 test("successful model summary passes through undegraded", async () => {

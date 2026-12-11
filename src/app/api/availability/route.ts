@@ -4,8 +4,10 @@ import { isCanonicalAppointmentDate } from "@/lib/appointment-slot";
 import { getAvailabilityForDate } from "@/lib/availability";
 import { auth } from "@clerk/nextjs/server";
 import Appointment from "@/models/appointment";
+import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
 export async function GET(req: Request) {
+  if (!isFeatureEnabled("appointments")) return featureDisabledResponse("appointments");
   try {
     const { userId } = await auth();
     if (!userId) {

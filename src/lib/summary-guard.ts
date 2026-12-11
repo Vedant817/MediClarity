@@ -207,6 +207,33 @@ export function templateSummary(labs: SummaryLab[]): string {
   return lines.join("\n");
 }
 
+/**
+ * Count-only floor used when even the template fails the faithfulness
+ * check (a printed name can itself contain a banned phrase, e.g.
+ * "you have diabetes" or a dose-like unit). Only curated canonical
+ * names from the analyte table are emitted - never the printed
+ * free-text name, never a raw unit string.
+ */
+export function safeCountSummary(labs: SummaryLab[]): string {
+  const lines = ["## Your results", ""];
+  lines.push(`${labs.length} result${labs.length === 1 ? "" : "s"} were read from this report.`);
+  const mapped: string[] = [];
+  for (const lab of labs) {
+    const mapping = mapPrintedName(lab.test);
+    if (mapping.analyte) mapped.push(`- ${mapping.analyte.canonicalName}: ${lab.value}`);
+  }
+  if (mapped.length > 0) {
+    lines.push("", ...mapped);
+  }
+  lines.push(
+    "",
+    "Discuss these results and the reference ranges printed by your laboratory with a qualified clinician.",
+    "",
+    aiDisclaimer("summary"),
+  );
+  return lines.join("\n");
+}
+
 export type GuardResult = {
   summary: string;
   attempts: number;

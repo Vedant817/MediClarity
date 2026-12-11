@@ -171,10 +171,22 @@ def bench_ocr():
     low = text.lower()
     names_found = sum(1 for row in truth if row["test"].lower() in low)
     values_found = sum(1 for row in truth if str(row["value"]).lower() in low)
+    # Strict row pass (SysCrit [2/7]): name AND value AND unit token must all
+    # appear - a bare value substring ('5' matches anything) does not count.
+    def row_pass(row):
+        if row["test"].lower() not in low:
+            return False
+        if not re.search(rf"(?<![\d.]){re.escape(str(row['value']).lower())}(?![\d.])", low):
+            return False
+        unit = str(row.get("unit") or "").lower()
+        return not unit or unit in low
+
+    strict = sum(1 for row in truth if row_pass(row))
     return {
         "ms": round(ms),
         "names_found": f"{names_found}/{len(truth)}",
         "values_found": f"{values_found}/{len(truth)}",
+        "rows_strict": f"{strict}/{len(truth)}",
         "sample": text[:300],
     }
 

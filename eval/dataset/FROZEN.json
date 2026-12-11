@@ -4,5 +4,15 @@
   "frozen_at": "2026-12-11",
   "reports": 7,
   "rows": 55,
-  "note": "Dev split frozen at the 7-report/55-row set the normalization layer was tuned against (Goal 2/7 gap A). Its scores measure regression on a known set, not generalization - generalization is measured only on eval/heldout (Goal 3/7). Changes to this set require the gap mechanism in eval/README.md (strict direction only) or a new frozen snapshot."
+  "note": "Dev split frozen at the 7-report/55-row set the normalization layer was tuned against (Goal 2/7 gap A). Its scores measure regression on a known set, not generalization - generalization is measured only on eval/heldout (Goal 3/7). Changes to this set require the gap mechanism in eval/README.md (strict direction only) or a new frozen snapshot.",
+  "groundTruthSha256": "97b8e1a98817339316b957d873ba9db7062b1e9780c76391fd1d76376dcb1152",
+  "files": {
+    "gold-cbc-lipid-thyroid-kidney-vitd-01.txt": "5176dc5834039b3f585b676a3dcc1478b068335c781a7d1dd4a4494086d21616",
+    "gold-glucose-thyroid-01.txt": "b9801f6c1e26cd7b25d81cc79901b0c26262eb905b0bb03ed4cf4e226c85e558",
+    "gold-glycemic-platelets-01.txt": "11f2aaa59f5e4d752392b6a6b33d0c7e517a6e19245ee3dbc77775c27f27dd2d",
+    "gold-hindi-en-cbc-01.txt": "fb32a93e1add577cdd553fa229ebb759ea5d8d35855b4c60c30d9e71e2fa412e",
+    "gold-iron-studies-01.txt": "26276ad957c448403376a94d37501b1a00919b3cd4095dc26596c7996bca2b9c",
+    "gold-lipid-hscrp-01.txt": "8643bb848ada550fc5ec4ec994d7784189cb65974668af86b648888fe9bd1f0a",
+    "gold-renal-01.txt": "c3aca8fe9266140e53d7972ee5cf029f50e1cc262bcb44d24e73f96db54d1072"
+  }
 }

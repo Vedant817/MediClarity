@@ -9,6 +9,7 @@ import { getEntitlements } from "@/lib/entitlements";
 import { extractReportEnrichment } from "@/lib/report-enrichment";
 import { guardSummary } from "@/lib/summary-guard";
 import { summarizeWithFallback } from "@/lib/report-summary";
+import { isFeatureEnabled } from "@/lib/features";
 
 const isoDateSchema = z
   .string()
@@ -59,7 +60,7 @@ export async function POST(req: NextRequest) {
     const entitlements = await getEntitlements(userId);
     const [labs, enrichment] = await Promise.all([
       extractStructuredLabs(text, metadata),
-      entitlements.medications || entitlements.education
+      (entitlements.medications && isFeatureEnabled("medications")) || entitlements.education
         ? extractReportEnrichment(text)
         : Promise.resolve({ medications: [], education: [] }),
     ]);

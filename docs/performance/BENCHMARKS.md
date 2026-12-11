@@ -291,32 +291,35 @@ identically to `bench:models`. Machine: this Windows box (24 threads, CPU).
 | ollama/qwen2.5:7b (local CPU)                       | 22/23        | 5/7               | 53/55 | 29,043           | 0        |
 | hosted openai/gpt-oss-120b (recorded, bench:models) | 23/23        | 7/7               | 55/55 | 9,100            | 0        |
 
-Ingest runs summary serially after extraction (the template fallback needs normalized labs first); on the CPU-Ollama default both stages are seconds-scale and extraction dominates - the summary round-trip is not yet measured separately (active measure task, gap F follow-up). Local inference is the PHI default despite CPU latency; the hosted path is
+Ingest runs summary serially after extraction (the template fallback needs normalized labs first); on the CPU-Ollama default both stages are seconds-scale and extraction dominates - the summary round-trip is not yet measured separately (active measure task, gap F follow-up). Single-run values; LLM extraction is nondeterministic - an independent re-run measured 23/23 pinned, 6/7 exact-count, 54/55 rows at 27.7 s/report (±1 row / ±10% latency between runs). Local inference is the PHI default despite CPU latency; the hosted path is
 opt-in for non-PHI/staging/synthetic runs only (gap B gate in getLLM/boot).
 
 ## Open ML speech + OCR (2026-12-11, gap C)
 
 `scripts/benchmarks/ml_bench.py` (isolated venv; faster-whisper int8 CPU,
 Piper TTS, RapidOCR PP-OCR ONNX). STT/TTS sentences are Piper-synthesized
-(n=1 per language - directional only, not a clinical claim).
+(n=1 per language - directional only, not a clinical claim). Screening-grade only:
+stack adoption requires photographed-page token-F1 and real-speech scoring with
+repeats (Goal 3/7); raw artifact committed at scripts/benchmarks/ml-bench-results.json.
 
-| Component                                | Result                                           |
-| ---------------------------------------- | ------------------------------------------------ |
-| STT faster-whisper base, en              | WER 0.214, 1.0 s                                 |
-| STT faster-whisper small, en             | WER 0.357, 2.7 s                                 |
-| STT faster-whisper small, hi             | WER 0.64, 4.1 s                                  |
-| STT faster-whisper base, hi              | WER 1.0, 1.1 s (weak; confounded by synth voice) |
-| TTS Piper (en_US-lessac / hi_IN-pratham) | ~270 chars/s warm, both languages                |
-| OCR RapidOCR on rendered dev report      | 19/19 names, 19/19 values, 4.0 s first pass      |
+| Component                                | Result                                                 |
+| ---------------------------------------- | ------------------------------------------------------ |
+| STT faster-whisper base, en              | WER 0.071-0.214 across runs, ~1.0 s                    |
+| STT faster-whisper small, en             | WER 0.286-0.357 across runs, ~2.6 s                    |
+| STT faster-whisper small, hi             | WER 0.60-0.64 across runs, ~4.3 s                      |
+| STT faster-whisper base, hi              | WER 1.0, 1.1 s (weak; confounded by synth voice)       |
+| TTS Piper (en_US-lessac / hi_IN-pratham) | ~270 chars/s warm, both languages                      |
+| OCR RapidOCR on rendered dev report      | 19/19 strict rows (name+value+unit), ~4.0 s first pass |
 
 ## Signed-in Web Vitals (2026-12-11, gap D)
 
 `tests/e2e/browser/signed-in.spec.ts` against the Clerk dev instance via
 @clerk/testing, dev server (Turbopack), headless Chromium:
 
-| Metric                     | Value                                        | Caveat                                                                                               |
-| -------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| LCP (signed-in /dashboard) | 3.4-13.3 s across runs                       | dev compile + Clerk handshake dominated; production-build re-measure required for a citable baseline |
-| CLS                        | 0.17 (stable, all runs)                      | above the 0.1 'good' threshold - layout shift to investigate on production build                     |
-| INP                        | unavailable (0 event-phase entries headless) | needs headed/real-user measurement                                                                   |
-| Long tasks                 | 0                                            | -                                                                                                    |
+| Metric                                            | Value                                            | Caveat                                                                                                           |
+| ------------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| LCP (signed-in /dashboard)                        | 3.4-13.3 s across runs                           | dev compile + Clerk handshake dominated; production-build re-measure required for a citable baseline             |
+| CLS                                               | 0.17 (stable, all runs)                          | above the 0.1 'good' threshold - layout shift to investigate on production build                                 |
+| INP                                               | unavailable (0 event-phase entries headless)     | needs headed/real-user measurement                                                                               |
+| Mobile 390px, Slow-4G + 4x CPU (scratch run, QA1) | LCP 9.2 s, CLS 0.48, 12 long tasks (2.5 s total) | dev server + localhost caveats; mobile CLS is a tracked product defect (F-SU-14), production-build hunt required |
+| Long tasks                                        | 0                                                | -                                                                                                                |

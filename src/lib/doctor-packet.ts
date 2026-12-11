@@ -186,6 +186,7 @@ export type PacketLabRow = {
 export type PacketReport = {
   createdAt: string | number | Date;
   summary: string;
+  summaryDegraded?: boolean;
   labs?: PacketLabRow[] | null;
   /** Earlier results for the same analytes (from the lab history API). */
   history?: PacketLabRow[] | null;
@@ -554,6 +555,12 @@ export function buildDoctorPacket(pdf: PacketDoc, report: PacketReport): void {
   }
 
   sectionHeading("Plain-language summary");
+  if (report.summaryDegraded) {
+    paragraph(
+      "Note: this summary was generated automatically from the results because the summary service was unavailable.",
+      MARGIN,
+    );
+  }
   const hasStructuredLabs = labs.length > 0;
   for (const block of splitSummaryBlocks(report.summary)) {
     if (block.kind === "heading") {

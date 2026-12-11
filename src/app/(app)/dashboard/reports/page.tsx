@@ -141,6 +141,7 @@ export default function ReportsPage() {
       createdAt: selectedReport.createdAt,
       patientName: user?.fullName ?? null,
       summary: selectedReport.summary,
+      summaryDegraded: selectedReport.summaryDegraded ?? false,
       labs: (selectedReport.labs ?? []).map((lab) => ({
         canonicalName: lab.canonicalName ?? null,
         test: lab.test,

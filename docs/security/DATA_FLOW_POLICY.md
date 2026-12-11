@@ -35,23 +35,24 @@ Scope: states which processor may receive which data class _now_, versus the tar
 Every patient-data feature and its default processor. "Egress" means PHI
 (D2–D4) leaves the machine running MediClarity.
 
-| Feature                                                                          | Default processor                                                                            | PHI egress by default         |
-| -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------- |
-| PDF text layer                                                                   | in-house pdf.js extraction, on-box                                                           | none                          |
-| OCR (scanned/photo)                                                              | Mistral OCR (vendor, transitional)                                                           | D3 to vendor — gap C          |
-| LLM extraction                                                                   | Ollama self-hosted (gpt-oss/qwen-class local)                                                | none                          |
-| Summary / chat / triage / scheduler / translate / enrich / visualize / follow-up | Ollama self-hosted                                                                           | none                          |
-| Voice STT/TTS                                                                    | Workers AI (transitional)                                                                    | D4 transient — gap C          |
-| Report storage                                                                   | Cloudinary (transitional default) or self-hosted S3 (`STORAGE_PROVIDER=s3`, HA-012 for prod) | D3 to vendor by default today |
-| Auth                                                                             | Clerk (session verified locally per request)                                                 | D1 only                       |
-| Billing                                                                          | Stripe / Razorpay                                                                            | D1 only                       |
-| Telemetry                                                                        | none external by default (see below)                                                         | none                          |
+| Feature                                                                          | Default processor                                                                                   | PHI egress by default         |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------- |
+| PDF text layer                                                                   | in-house pdf.js extraction, on-box                                                                  | none                          |
+| OCR (scanned/photo)                                                              | Mistral OCR (vendor, transitional)                                                                  | D3 to vendor — gap C          |
+| LLM extraction                                                                   | Ollama self-hosted (gpt-oss/qwen-class local)                                                       | none                          |
+| Summary / chat / triage / scheduler / translate / enrich / visualize / follow-up | Ollama self-hosted                                                                                  | none                          |
+| Voice STT/TTS + LLM                                                              | Workers AI (transitional)                                                                           | D4 transient — gap C          |
+| Report storage                                                                   | Cloudinary (transitional default) or S3-compatible storage (`STORAGE_PROVIDER=s3`; HA-012 for prod) | D3 to vendor by default today |
+| Auth                                                                             | Clerk (session verified locally per request)                                                        | D1 only                       |
+| Billing                                                                          | Stripe / Razorpay                                                                                   | D1 only                       |
+| Telemetry                                                                        | none external by default (see below)                                                                | none                          |
 
 The hosted-LLM opt-in (`ALLOW_HOSTED_PHI_LLM=true` + `AI_PROVIDER=groq`)
 exists for non-PHI, staging, and synthetic runs and benchmark comparisons.
-It is never the production PHI path: production boot fails without the
-self-hosted default, and `getLLM` refuses PHI tasks in every environment
-when the flag is absent (tests/llm-routing.test.mjs).
+Production boot refuses Groq unless explicitly opted in with
+`ALLOW_HOSTED_PHI_LLM=true` (then it warns loudly), and `getLLM` refuses
+PHI tasks in every environment when the flag is absent
+(tests/llm-routing.test.mjs).
 
 ## Telemetry processors (P5)
 

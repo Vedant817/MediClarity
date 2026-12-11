@@ -189,7 +189,8 @@ const SideBar = ({ labs = false }: { labs?: boolean }) => {
         </nav>
       </aside>
       <nav
-        className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 border-t bg-card md:hidden"
+        className="fixed inset-x-0 bottom-0 z-50 grid border-t bg-card md:hidden"
+        style={{ gridTemplateColumns: `repeat(${mobileLinks.length}, minmax(0, 1fr))` }}
         aria-label="Dashboard navigation"
       >
         {mobileLinks.map((link) => (
