@@ -218,8 +218,14 @@ export function normalizeLab(lab: ExtractedLab, fallbackDate = new Date()): Norm
   const sourceMin = parsedMin ?? lab.refMin;
   const sourceMax = parsedMax ?? lab.refMax;
 
-  const refMin = sourceMin == null ? undefined : rounded(sourceMin * factor);
-  const refMax = sourceMax == null ? undefined : rounded(sourceMax * factor);
+  const convertedMin = sourceMin == null ? undefined : rounded(sourceMin * factor);
+  const convertedMax = sourceMax == null ? undefined : rounded(sourceMax * factor);
+  // A reversed printed interval is still an interval: order it rather than
+  // emitting low > high (invalid FHIR) or inverting the flag. The verbatim
+  // values stay in `original` as provenance.
+  const reversed = convertedMin != null && convertedMax != null && convertedMin > convertedMax;
+  const refMin = reversed ? convertedMax : convertedMin;
+  const refMax = reversed ? convertedMin : convertedMax;
   const value = rounded(lab.value * factor);
   const unit = shouldConvert ? canonicalUnit : originalUnit;
   const ucumUnit = toUcumUnit(unit) ?? undefined;
