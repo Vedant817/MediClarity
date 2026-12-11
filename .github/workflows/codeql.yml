@@ -14,6 +14,9 @@ concurrency:
 
 jobs:
   analyze:
+    # Job name must stay exactly `analyze (javascript-typescript)`: HA-001
+    # lists it as a required status check. No matrix - a matrix appends the
+    # language again ("analyze (javascript-typescript) (javascript-typescript)").
     name: analyze (javascript-typescript)
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -21,14 +24,13 @@ jobs:
       security-events: write
       actions: read
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        language: [javascript-typescript]
     steps:
       - uses: actions/checkout@v4
-      - uses: github/codeql-action/init@v3
+      # Languages mirror what GitHub default setup scanned (default setup was
+      # disabled 2026-12-11 via API PATCH; this advanced workflow is the sole
+      # CodeQL configuration now).
+      - uses: github/codeql-action/init@v4
         with:
-          languages: ${{ matrix.language }}
-      - uses: github/codeql-action/autobuild@v3
-      - uses: github/codeql-action/analyze@v3
+          languages: javascript-typescript, actions, python
+      - uses: github/codeql-action/autobuild@v4
+      - uses: github/codeql-action/analyze@v4
