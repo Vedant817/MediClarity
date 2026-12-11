@@ -76,6 +76,9 @@ export async function runOcrFromBytes(
   const client = mistralClient();
   const uploaded = await client.files.upload({
     file: { fileName, content: bytes },
+    // The SDK default is fine-tune, which the API now rejects; OCR files
+    // must be uploaded with the OCR purpose.
+    purpose: "ocr",
   });
   const signed = await client.files.getSignedUrl({ fileId: uploaded.id });
   return kind === "pdf" ? runOcrFromPdfUrl(signed.url) : runOcrFromImageUrl(signed.url);
