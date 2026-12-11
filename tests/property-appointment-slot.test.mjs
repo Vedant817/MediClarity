@@ -85,3 +85,54 @@ test("time normalization is idempotent and canonical only for real times", () =>
     { numRuns: 300 },
   );
 });
+
+test("firstOpenDate returns the earliest open day or null, and never a closed day", async () => {
+  const { firstOpenDate, configuredSlotsOnDate, normalizeClinicSchedule } =
+    await import("../src/lib/clinic-hours.ts");
+  const { normalizeAppointmentTime } = await import("../src/lib/appointment-slot.ts");
+
+  const schedule = fc
+    .array(
+      fc.record({
+        weekday: fc.integer({ min: 0, max: 6 }),
+        slots: fc.uniqueArray(fc.constantFrom("09:00", "10:00", "11:00"), { maxLength: 3 }),
+      }),
+      { maxLength: 4 },
+    )
+    .map(normalizeClinicSchedule);
+  const start = validDay;
+  const booked = fc.dictionary(
+    fc.constant("2026-01-05"),
+    fc.array(fc.constantFrom("09:00", "10:00"), { maxLength: 2 }),
+  );
+  const now = fc.date({
+    noInvalidDate: true,
+    min: new Date("2026-01-01"),
+    max: new Date("2026-02-01"),
+  });
+  const days = fc.integer({ min: 1, max: 20 });
+
+  fc.assert(
+    fc.property(schedule, start, booked, now, days, (clinic, from, bookedMap, at, span) => {
+      const result = firstOpenDate(clinic, from, new Map(Object.entries(bookedMap)), span, at);
+      const openOn = (date) => {
+        const taken = new Set((bookedMap[date] ?? []).map(normalizeAppointmentTime));
+        return configuredSlotsOnDate(clinic, date).some(
+          (time) => !taken.has(time) && !isAppointmentSlotPast(date, time, at),
+        );
+      };
+      if (result === null) {
+        for (let offset = 0; offset < span; offset += 1) {
+          assert.equal(openOn(addIsoDays(from, offset)), false, `missed open day at +${offset}`);
+        }
+        return;
+      }
+      assert.equal(openOn(result), true, "a returned day is genuinely open");
+      // Minimality: nothing earlier in the window was open.
+      for (let offset = 0; addIsoDays(from, offset) < result; offset += 1) {
+        assert.equal(openOn(addIsoDays(from, offset)), false, `returned late: +${offset} was open`);
+      }
+    }),
+    { numRuns: 100 },
+  );
+});

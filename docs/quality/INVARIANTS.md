@@ -72,6 +72,8 @@ and each row says which it has.
 | 51  | Every exported FHIR Observation validates (R4 subset), and a reversed printed range is ordered, not inverted       | found by the validator property         | `fhir-validation.ts`, `labs.ts`                | `tests/fhir-validation.test.mjs`                                             | property                                       |
 | 52  | Patient-facing summary and disclaimer copy stays under a plain-language grade ceiling                              | research: clinical summarization review | `readability.ts`                               | `tests/readability.test.mjs`                                                 | property                                       |
 | 53  | Transcript cleaning is idempotent and bounded, repair JSON round-trips, and the spoken-request score is consistent | voice worker                            | `transcript-filter.ts`, `transcript-repair.ts` | `tests/property-voice-transcript.test.mjs`                                   | property                                       |
+| 54  | The post-login redirect only ever returns a same-origin app path                                                   | `redirect.ts`                           | `tests/property-redirect.test.mjs`             | property                                                                     |
+| 55  | `firstOpenDate` returns the earliest genuinely open day in the window, or null                                     | `clinic-hours.ts`                       | `tests/property-appointment-slot.test.mjs`     | property                                                                     |
 
 ## Every fix commit and its evidence level
 
