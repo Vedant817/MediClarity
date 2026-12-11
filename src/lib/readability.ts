@@ -29,7 +29,14 @@ export function syllablesIn(word: string): number {
 }
 
 export function readability(text: string): Readability | null {
-  const clean = String(text ?? "").trim();
+  const raw = String(text ?? "").trim();
+  if (!raw) return null;
+  // URLs and email addresses are not prose; scoring them measures the link,
+  // not the sentence.
+  const clean = raw
+    .replace(/https?:\/\/\S+/g, " ")
+    .replace(/\S+@\S+/g, " ")
+    .trim();
   if (!clean) return null;
   const words = clean.match(/[A-Za-z0-9][A-Za-z0-9'-]*/g) ?? [];
   if (words.length === 0) return null;

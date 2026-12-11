@@ -7,6 +7,11 @@ import fc from "fast-check";
 import { readability, syllablesIn } from "../src/lib/readability.ts";
 import { aiDisclaimer, DISCLAIMER_VARIANTS } from "../src/lib/disclaimers.ts";
 import { templateSummary } from "../src/lib/summary-guard.ts";
+import { DIAGNOSIS_REFUSAL, EMERGENCY_REPLY, OUT_OF_SCOPE_REPLY } from "../src/lib/record-chat.ts";
+import { buildSeries, deltaFor } from "../src/lib/trend-series.ts";
+import { retestEmail } from "../src/lib/retest-email.ts";
+import { ONBOARDING_GOALS, PHOTO_TIPS, SAMPLE_REPORT } from "../src/lib/onboarding.ts";
+import { guardUnverifiedBookingClaim } from "../src/lib/scheduler-context.ts";
 
 test("syllables are a floor of one per word and ignore punctuation", () => {
   fc.assert(
@@ -61,5 +66,57 @@ test("every disclaimer variant stays readable", () => {
     const score = readability(aiDisclaimer(variant));
     assert.ok(score, variant);
     assert.ok(score.gradeLevel <= 14, `${variant}: grade ${score.gradeLevel}`);
+  }
+});
+
+test("every generated patient-facing surface stays at or below grade 12", () => {
+  // Scores recorded 2026-12-11 in docs/research/FEATURES.md.
+  const series = buildSeries([
+    {
+      id: "a",
+      canonicalName: "HbA1c",
+      test: "HbA1c",
+      value: 7.9,
+      unit: "%",
+      ucumUnit: "%",
+      refMin: 4,
+      refMax: 5.6,
+      flag: "high",
+      date: "2026-01-05T00:00:00.000Z",
+    },
+    {
+      id: "b",
+      canonicalName: "HbA1c",
+      test: "HbA1c",
+      value: 7.1,
+      unit: "%",
+      ucumUnit: "%",
+      refMin: 4,
+      refMax: 5.6,
+      flag: "high",
+      date: "2026-04-05T00:00:00.000Z",
+    },
+  ]);
+  const delta = deltaFor(series[0]);
+  const email = retestEmail({
+    appUrl: "https://app.example",
+    unsubscribeUrl: "https://app.example/unsubscribe",
+  });
+  const surfaces = {
+    emergency_reply: EMERGENCY_REPLY,
+    diagnosis_refusal: DIAGNOSIS_REFUSAL,
+    out_of_scope_reply: OUT_OF_SCOPE_REPLY,
+    delta_headline: delta.headline,
+    delta_range: delta.rangeCopy,
+    retest_email: email.text,
+    onboarding: ONBOARDING_GOALS.map((goal) => goal.nextBody).join(" "),
+    photo_tips: PHOTO_TIPS.join(" "),
+    sample_report: SAMPLE_REPORT.summary,
+    booking_refusal: guardUnverifiedBookingClaim("Your appointment is booked for tomorrow."),
+  };
+  for (const [surface, text] of Object.entries(surfaces)) {
+    const score = readability(text);
+    assert.ok(score, surface);
+    assert.ok(score.gradeLevel <= 12, `${surface} at grade ${score.gradeLevel}`);
   }
 });
