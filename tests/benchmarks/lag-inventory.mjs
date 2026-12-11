@@ -16,6 +16,8 @@ import { extractStructuredLabs } from "../../src/lib/lab-extraction.ts";
 import { normalizeLabs } from "../../src/lib/labs.ts";
 import { templateSummary } from "../../src/lib/summary-guard.ts";
 import { matchLabelSignals } from "../../src/lib/medication-interactions.ts";
+import { uploader } from "../../src/lib/cloudinary.ts";
+import { fixtureUpload } from "../../src/lib/fixtures.ts";
 
 const reportPath = "eval/dataset/files/gold-renal-01.txt";
 const reportText = readFileSync(reportPath, "utf8").slice(0, 12_000);
@@ -29,7 +31,9 @@ async function time(label, fn) {
     detail = typeof value === "string" ? value.slice(0, 60) : "";
   } catch (error) {
     outcome = "failed";
-    detail = String(error?.message ?? error).slice(0, 120);
+    detail = `${String(error?.message ?? error)} ${String(error?.cause?.message ?? "")}`
+      .trim()
+      .slice(0, 160);
   }
   return { label, outcome, ms: Math.round(performance.now() - start), detail };
 }
@@ -112,6 +116,59 @@ rows.push({
         ).length
       } signals`,
   )),
+});
+
+// Storage: the vendor upload vs the local disk stand-in, with a byte check.
+const { jsPDF } = await import("jspdf");
+const pdfDoc = new jsPDF({ unit: "pt", format: "a4" });
+pdfDoc.text("Lag inventory upload", 40, 60);
+const pdfBytes = Buffer.from(pdfDoc.output("arraybuffer"));
+const dataUri = `data:application/pdf;base64,${pdfBytes.toString("base64")}`;
+rows.push({
+  feature: "storage",
+  path: "Cloudinary upload",
+  ...(await time("cloudinary", async () => {
+    const uploaded = await uploader.upload(dataUri, { folder: "lag-inventory" });
+    const fetched = await fetch(uploaded.secure_url);
+    const bytes = Buffer.from(await fetched.arrayBuffer());
+    if (!bytes.equals(pdfBytes)) throw new Error("bytes differ after round trip");
+    return `${uploaded.bytes} bytes verified`;
+  })),
+});
+// The disk stand-in is a dev fixture; enable it only for this row.
+process.env.ALLOW_DEVELOPMENT_FIXTURES = "true";
+rows.push({
+  feature: "storage",
+  path: "local disk (in-house stand-in)",
+  ...(await time("disk", async () => {
+    const uploaded = await fixtureUpload(dataUri, { folder: "lag-inventory" });
+    return `${uploaded.bytes} bytes`;
+  })),
+});
+delete process.env.ALLOW_DEVELOPMENT_FIXTURES;
+
+// Auth: the Clerk API round trip. There is no in-house alternative to compare.
+rows.push({
+  feature: "auth",
+  path: "Clerk API (user list)",
+  ...(await time("clerk", async () => {
+    const response = await fetch("https://api.clerk.com/v1/users?limit=1", {
+      headers: { authorization: `Bearer ${process.env.CLERK_SECRET_KEY}` },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const users = await response.json();
+    return `${users.length} user(s)`;
+  })),
+});
+
+// Voice STT/TTS: model weights and compute are not available here.
+rows.push({
+  feature: "voice STT/TTS",
+  path: "blocked",
+  outcome: "blocked",
+  ms: "-",
+  detail: "needs model weights and compute (whisper.cpp, Piper, sherpa-onnx)",
 });
 
 console.table(rows.map(({ label, ...rest }) => rest));
