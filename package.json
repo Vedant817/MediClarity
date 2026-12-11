@@ -140,8 +140,8 @@
     "unified": "11.0.5"
   },
   "overrides": {
-    "postcss": "$postcss",
-    "sharp": "^0.35.5"
+    "decode-uri-component": "^0.5.1",
+    "postcss": "$postcss"
   },
   "knip": {
     "entry": [
