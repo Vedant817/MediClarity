@@ -50,7 +50,8 @@
     "bench:voice-languages": "node --experimental-strip-types scripts/benchmark-voice-languages.mjs",
     "bench:record-catalog": "node --experimental-strip-types scripts/benchmark-record-catalog.mjs",
     "bench:llm-extraction": "node --experimental-strip-types tests/benchmarks/llm-extraction.mjs",
-    "bench:vendor-ocr": "node --experimental-strip-types tests/benchmarks/vendor-ocr.mjs"
+    "bench:vendor-ocr": "node --experimental-strip-types tests/benchmarks/vendor-ocr.mjs",
+    "bench:lag-inventory": "node --experimental-strip-types tests/benchmarks/lag-inventory.mjs"
   },
   "dependencies": {
     "@clerk/nextjs": "^6.15.1",
