@@ -25,7 +25,9 @@ const mongoUri = optionalTrimmed.refine(
 );
 
 /**
- * Model providers allowed to receive PHI. Groq is transitional until P3.
+ * Model providers allowed to receive PHI. Groq is hosted opt-in only
+ * (refused for PHI tasks without ALLOW_HOSTED_PHI_LLM, refused in
+ * production unconditionally - see gap B).
  *
  * Only providers the runtime can actually serve are listed: `getLLM()` in
  * src/lib/llm.ts throws for anything else, so allowing `gateway` here would

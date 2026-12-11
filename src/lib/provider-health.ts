@@ -81,23 +81,27 @@ async function runProviderHealthCheck(fetchFn: typeof fetch): Promise<ProviderHe
 
   if (provider === "ollama") {
     const base = (serverEnv.OLLAMA_BASE_URL?.trim() || "http://127.0.0.1:11434").replace(/\/$/, "");
-    const model = serverEnv.OLLAMA_MODEL?.trim() || "qwen2.5:7b";
-    try {
-      const res = await fetchJson(fetchFn, `${base}/api/tags`);
-      if (!res.ok) {
-        reasons.push(`provider_unreachable:${res.status}`);
-      } else {
-        const body = (await res.json()) as { models?: { name?: string }[] };
-        const names = (body.models ?? []).map((m) => m.name ?? "");
-        const present =
-          names.includes(model) ||
-          names.includes(`${model}:latest`) ||
-          (!model.includes(":") && names.some((n) => n.startsWith(`${model}:`)));
-        if (!present) reasons.push(`model_not_present:${model}`);
+    const configuredModel = serverEnv.OLLAMA_MODEL?.trim();
+    const model = configuredModel || (serverEnv.NODE_ENV === "production" ? "" : "qwen2.5:7b");
+    if (!model) {
+      reasons.push("provider_unconfigured:OLLAMA_MODEL");
+    } else
+      try {
+        const res = await fetchJson(fetchFn, `${base}/api/tags`);
+        if (!res.ok) {
+          reasons.push(`provider_unreachable:${res.status}`);
+        } else {
+          const body = (await res.json()) as { models?: { name?: string }[] };
+          const names = (body.models ?? []).map((m) => m.name ?? "");
+          const present =
+            names.includes(model) ||
+            names.includes(`${model}:latest`) ||
+            (!model.includes(":") && names.some((n) => n.startsWith(`${model}:`)));
+          if (!present) reasons.push(`model_not_present:${model}`);
+        }
+      } catch {
+        reasons.push("provider_unreachable");
       }
-    } catch {
-      reasons.push("provider_unreachable");
-    }
   } else if (provider === "groq") {
     const apiKey = serverEnv.GROQ_API_KEY?.trim();
     if (!apiKey) {

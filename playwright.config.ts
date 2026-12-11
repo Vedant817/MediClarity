@@ -48,6 +48,7 @@ const clerkSecretKey = looksUsableClerkKey(secretCandidate, "sk_test_")
 
 export default defineConfig({
   globalSetup: "./tests/e2e/browser/global-setup.ts",
+  globalTeardown: "./tests/e2e/browser/global-teardown.ts",
   testDir: "./tests/e2e/browser",
   testMatch: "**/*.spec.ts",
   fullyParallel: true,

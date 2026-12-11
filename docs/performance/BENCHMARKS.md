@@ -306,7 +306,7 @@ repeats (Goal 3/7); raw artifact committed at scripts/benchmarks/ml-bench-result
 | ---------------------------------------- | ------------------------------------------------------ |
 | STT faster-whisper base, en              | WER 0.071-0.214 across runs, ~1.0 s                    |
 | STT faster-whisper small, en             | WER 0.286-0.357 across runs, ~2.6 s                    |
-| STT faster-whisper small, hi             | WER 0.60-0.64 across runs, ~4.3 s                      |
+| STT faster-whisper small, hi             | WER 0.56-0.64 across runs, ~4.3 s                      |
 | STT faster-whisper base, hi              | WER 1.0, 1.1 s (weak; confounded by synth voice)       |
 | TTS Piper (en_US-lessac / hi_IN-pratham) | ~270 chars/s warm, both languages                      |
 | OCR RapidOCR on rendered dev report      | 19/19 strict rows (name+value+unit), ~4.0 s first pass |

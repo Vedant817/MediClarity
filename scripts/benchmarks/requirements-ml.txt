@@ -1,0 +1,11 @@
+av==19.0.2
+ctranslate2==4.9.2
+faster-whisper==1.2.1
+flatbuffers==25.12.19
+numpy==2.5.5
+onnxruntime==1.32.0
+pillow==13.0.0
+protobuf==7.37.0
+rapidocr-onnxruntime==1.2.3
+tokenizers==0.23.3
+piper-tts==1.9.1

@@ -141,6 +141,14 @@ test("production refuses a non-loopback Ollama endpoint", () => {
   );
 });
 
+test("unset AI_PROVIDER resolves to the self-hosted ollama branch", () => {
+  // With AI_PROVIDER deleted, production must demand OLLAMA_MODEL - proof
+  // the default branch is ollama, not groq (QA2 F5 regression pin).
+  withEnv({ NODE_ENV: "production" }, () => {
+    assert.throws(() => getLLM("summary"), /OLLAMA_MODEL must be configured in production/);
+  });
+});
+
 test("detects rate-limit failures across error shapes", () => {
   assert.equal(isRateLimitError({ status: 429 }), true);
   assert.equal(isRateLimitError({ code: "rate_limit_exceeded" }), true);

@@ -13,7 +13,7 @@ import {
   reserveReportQuota,
   type ReportQuotaReservation,
 } from "@/lib/report-quota";
-import { summarizeWithFallback } from "@/lib/report-summary";
+import { settleSummary, summarizeReport } from "@/lib/report-summary";
 import { isFeatureEnabled } from "@/lib/features";
 import { durationBucket, errorClassOf, track } from "@/lib/analytics";
 import { appendAuditEvent } from "@/lib/audit-log";
@@ -175,6 +175,11 @@ export async function POST(request: Request) {
     }
 
     const analysisText = fullText.slice(0, 200_000);
+    // Start the summary round-trip BEFORE extraction so it overlaps
+    // instead of serializing after it on the CPU-Ollama default path
+    // (QA2 F2). The no-op catch marks it handled until settled below.
+    const summaryPromise = summarizeReport(analysisText);
+    summaryPromise.catch(() => {});
     // Medications flag gates the enrichment LLM call itself (when both
     // meds and education are off, no enrichment call runs at all).
     const enrichmentPromise =
@@ -201,7 +206,7 @@ export async function POST(request: Request) {
     // a persisted, user-visible flag - it must never silently look like a
     // successful model summary, and must not block the whole ingest.
     const summarized = await withSpan("ingest.summarize", { "pipeline.step": "summarize" }, () =>
-      summarizeWithFallback(analysisText, normalizedLabs),
+      settleSummary(summaryPromise, normalizedLabs),
     );
     // T4.10: check the summary against the structured rows before it is stored.
     // There is no second model call here (the summary already cost one), so an

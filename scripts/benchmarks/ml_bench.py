@@ -1,10 +1,18 @@
 """Open CPU STT/TTS/OCR benchmark (Goal 2/7 gap C).
 
-Run with the isolated ML venv (keeps the app's node_modules clean):
+Run with the isolated ML venv (keeps the app's node_modules clean).
+Pinned deps: scripts/benchmarks/requirements-ml.txt. On this machine the
+venv lives at %TEMP%\\opencode\\ml-venv (PowerShell: $env:TEMP\\opencode\\ml-venv):
 
-  python -m venv %TEMP%\\ml-venv
-  %TEMP%\\ml-venv\\Scripts\\pip install faster-whisper rapidocr-onnxruntime piper-tts pillow
-  %TEMP%\\ml-venv\\Scripts\\python scripts/benchmarks/ml_bench.py
+  python -m venv %TEMP%\\opencode\\ml-venv
+  %TEMP%\\opencode\\ml-venv\\Scripts\\pip install -r scripts/benchmarks/requirements-ml.txt
+  %TEMP%\\opencode\\ml-venv\\Scripts\\python scripts/benchmarks/ml_bench.py
+
+First run downloads models (Piper voices + Whisper weights) into
+~/.cache/mediclarity-ml-bench and the Hugging Face cache; results
+(including a machine block: platform, CPUs, library versions, OCR font)
+are written to that cache dir as ml-bench-results.json. The committed
+copy at scripts/benchmarks/ml-bench-results.json is the recorded run.
 
 Measures, on this machine (CPU only, no paid APIs):
 - STT: faster-whisper base vs small (int8) transcribing Piper-synthesized
@@ -142,9 +150,11 @@ def render_report_image():
     try:
         font = ImageFont.truetype("arial.ttf", 30)
         title_font = ImageFont.truetype("arialbd.ttf", 34)
+        font_name = "arial.ttf/arialbd.ttf"
     except OSError:
         font = ImageFont.load_default()
         title_font = font
+        font_name = "PIL default bitmap"
     draw.text((40, 30), "MEDILAB DIAGNOSTICS - Laboratory Report", fill="black", font=title_font)
     y = 95
     for row in first:
@@ -156,13 +166,13 @@ def render_report_image():
         y += 44
     out = CACHE / "report.png"
     img.save(out)
-    return out, first
+    return out, first, font_name
 
 
 def bench_ocr():
     from rapidocr_onnxruntime import RapidOCR
 
-    image, truth = render_report_image()
+    image, truth, font_name = render_report_image()
     engine = RapidOCR()
     started = time.perf_counter()
     result, _elapse = engine(str(image))
@@ -187,12 +197,36 @@ def bench_ocr():
         "names_found": f"{names_found}/{len(truth)}",
         "values_found": f"{values_found}/{len(truth)}",
         "rows_strict": f"{strict}/{len(truth)}",
+        "font": font_name,
         "sample": text[:300],
     }
 
 
+def machine_block():
+    import importlib.metadata
+    import os
+    import platform
+    import sys
+
+    def ver(name):
+        try:
+            return importlib.metadata.version(name)
+        except importlib.metadata.PackageNotFoundError:
+            return "unknown"
+
+    return {
+        "platform": platform.platform(),
+        "python": sys.version.split()[0],
+        "cpu_count": os.cpu_count(),
+        "packages": {
+            name: ver(name)
+            for name in ("faster-whisper", "ctranslate2", "rapidocr-onnxruntime", "onnxruntime", "piper-tts", "pillow", "numpy")
+        },
+    }
+
+
 def main():
-    out = {"stt_tts": bench_stt_tts(), "ocr_rapidocr": bench_ocr()}
+    out = {"machine": machine_block(), "stt_tts": bench_stt_tts(), "ocr_rapidocr": bench_ocr()}
     dest = CACHE / "ml-bench-results.json"
     dest.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
     print("results written to", dest)

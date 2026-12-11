@@ -39,9 +39,19 @@ export async function summarizeReport(text: string): Promise<string> {
 
 /** Machine-readable reason a summary degraded (gap F: never silent). */
 export function classifySummaryFailure(err: unknown): string {
-  const msg = err instanceof Error ? err.message : String(err ?? "");
-  if (/Refusing to send PHI/i.test(msg)) return "provider_refused";
-  if (/404|not found|model_not_found|does not exist/i.test(msg)) return "model_not_found";
+  // Structured fields first (status/code) - substring matching on messages
+  // misclassifies (a token count of "4040" is not a missing model).
+  const rec = (err ?? {}) as { status?: unknown; code?: unknown; message?: unknown };
+  const status = typeof rec.status === "number" ? rec.status : undefined;
+  const code = typeof rec.code === "string" ? rec.code : undefined;
+  if (status === 404 || code === "model_not_found") return "model_not_found";
+  if (code && /ECONNREFUSED|ENOTFOUND|ETIMEDOUT|ECONNRESET/.test(code)) {
+    return "provider_unreachable";
+  }
+  if (status !== undefined && status >= 500) return "provider_unreachable";
+  const msg = err instanceof Error ? err.message : String(rec.message ?? err ?? "");
+  if (/Refusing to send PHI|refused in production/i.test(msg)) return "provider_refused";
+  if (/\b404\b|model_not_found|does not exist/i.test(msg)) return "model_not_found";
   if (/ECONNREFUSED|ECONNRESET|fetch failed|timeout|timed out|ENOTFOUND|socket/i.test(msg)) {
     return "provider_unreachable";
   }
@@ -64,8 +74,23 @@ export async function summarizeWithFallback(
   deps: { summarize?: (text: string) => Promise<string> } = {},
 ): Promise<SummaryResult> {
   const summarize = deps.summarize ?? summarizeReport;
+  return settleSummary(summarize(text), labs);
+}
+
+/**
+ * Settle an already-started summary promise against normalized labs.
+ * Callers that needlabs for the fallback should START the summary
+ * promise before extraction (so the round-trip overlaps extraction
+ * instead of serializing after it - QA2 F2) and settle it here.
+ * Attach a no-op catch immediately after starting the promise to avoid
+ * unhandled-rejection noise while extraction runs.
+ */
+export async function settleSummary(
+  summaryPromise: Promise<string>,
+  labs: SummaryLab[],
+): Promise<SummaryResult> {
   try {
-    return { summary: await summarize(text), degraded: false };
+    return { summary: await summaryPromise, degraded: false };
   } catch (err) {
     const reason = classifySummaryFailure(err);
     logger.error({ err, reason }, "summary_provider_failed_degraded_to_template");

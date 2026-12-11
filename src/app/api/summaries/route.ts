@@ -8,7 +8,7 @@ import { getLLM } from "@/lib/llm";
 import { getEntitlements } from "@/lib/entitlements";
 import { extractReportEnrichment } from "@/lib/report-enrichment";
 import { guardSummary } from "@/lib/summary-guard";
-import { summarizeWithFallback } from "@/lib/report-summary";
+import { settleSummary } from "@/lib/report-summary";
 import { isFeatureEnabled } from "@/lib/features";
 
 const isoDateSchema = z
@@ -58,6 +58,13 @@ export async function POST(req: NextRequest) {
 
     const { text, metadata } = parsed.data;
     const entitlements = await getEntitlements(userId);
+    const summaryPromise = (async () => {
+      const message = await getLLM("summary").invoke(patientFriendlyPrompt(text));
+      const raw = llmMessageText(message).trim();
+      if (!raw) throw new Error("The model returned an empty summary");
+      return ensureDisclaimer(raw, "summary");
+    })();
+    summaryPromise.catch(() => {});
     const [labs, enrichment] = await Promise.all([
       extractStructuredLabs(text, metadata),
       (entitlements.medications && isFeatureEnabled("medications")) || entitlements.education
@@ -65,15 +72,10 @@ export async function POST(req: NextRequest) {
         : Promise.resolve({ medications: [], education: [] }),
     ]);
     // Gap F: provider failure degrades to the template with a loud,
-    // machine-readable reason instead of a silent 500/fallback.
-    const summarized = await summarizeWithFallback(text, labs, {
-      summarize: async (t) => {
-        const message = await getLLM("summary").invoke(patientFriendlyPrompt(t));
-        const raw = llmMessageText(message).trim();
-        if (!raw) throw new Error("The model returned an empty summary");
-        return ensureDisclaimer(raw, "summary");
-      },
-    });
+    // machine-readable reason instead of a silent 500/fallback. The
+    // summary promise was started before extraction (above) and is
+    // settled here against the normalized labs.
+    const summarized = await settleSummary(summaryPromise, labs);
     // N4: the prompt asks for the notice; the application enforces it.
     // T4.10: and the text must stay faithful to the structured rows, or the
     // deterministic template replaces it.
