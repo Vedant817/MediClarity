@@ -311,6 +311,21 @@ repeats (Goal 3/7); raw artifact committed at scripts/benchmarks/ml-bench-result
 | TTS Piper (en_US-lessac / hi_IN-pratham) | ~270 chars/s warm, both languages                      |
 | OCR RapidOCR on rendered dev report      | 19/19 strict rows (name+value+unit), ~4.0 s first pass |
 
+## Public OCR benchmark - FUNSD (2026-12-12, suite 2)
+
+First 15 FUNSD test images (nielsr/funsd parquet), CER vs token-stream
+ground truth (scripts/benchmarks/funsd_bench.py):
+
+| Engine              | CER    | Total time (15 imgs) |
+| ------------------- | ------ | -------------------- |
+| RapidOCR            | 0.4205 | 67 s                 |
+| Ollama qwen2.5vl:7b | 0.3211 | 445 s                |
+
+VLM wins accuracy on the public set too, at ~7x the time - consistent
+with the MediClarity-IN subset result behind ADR-0018 (docTR default,
+VLM escalation). SROIE/CORD/OmniDocBench not run this round (recorded
+in FEATURES.md as Goal 4 candidates).
+
 ## Signed-in Web Vitals (2026-12-11, gap D)
 
 `tests/e2e/browser/signed-in.spec.ts` against the Clerk dev instance via

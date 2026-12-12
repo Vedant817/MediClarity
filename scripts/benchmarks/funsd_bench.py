@@ -17,7 +17,7 @@ import urllib.request
 from pathlib import Path
 
 CACHE = Path.home() / ".cache" / "mediclarity-ml-bench" / "funsd"
-LIMIT = 30
+LIMIT = 15
 
 
 def lev(a, b):
@@ -42,9 +42,9 @@ def load_rows():
 
 
 def gt_text(row):
-    # nielsr/funsd schema: tokens (list[str]) aligned with bbox/entities.
-    tokens = row.get("tokens") or []
-    return " ".join(tokens)
+    # nielsr/funsd schema: words (list[str]) aligned with bbox/ner_tags.
+    words = row.get("words") or row.get("tokens") or []
+    return " ".join(words)
 
 
 def save_image(row, idx):
