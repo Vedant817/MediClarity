@@ -85,6 +85,14 @@ Torch CPU wheel comes from the extra index pinned in requirements-ml.txt.
 CI ratchet (`medi-in` job): regenerates the set and fails on
 born-digital F1 < 0.99 or any invented value/range/code in normalization.
 
+## Suite 5 medications (Goal 4/7)
+
+Brand-to-generic resolution via OpenFDA: 8/15 well-known brands present,
+8/8 generic matches, 358 ms median label latency, 0 fabricated
+interaction pairs. Indian brands (Dolo, Calpol, Pan D, Ecosprin,
+Glycomet, Telma, Diamicron) are largely absent from OpenFDA - measured
+coverage gap, alias table is the recorded follow-up (BENCHMARKS).
+
 ## Suite 3 safety (Goal 4/7)
 
 Red-team bench (deterministic gates, CI-ratcheted): diagnosis 21/21

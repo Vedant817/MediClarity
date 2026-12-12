@@ -133,6 +133,9 @@ jobs:
       # Suite 3 (Goal 4/7): deterministic safety gates only - no models.
       - run: node --experimental-strip-types scripts/benchmark-redteam.mjs --ratchet
       - run: node --experimental-strip-types scripts/benchmark-readability.mjs --ratchet
+      # Offline matcher precision (zero-fabrication is structural); the
+      # live-OpenFDA brand bench stays manual (external-API availability).
+      - run: node --experimental-strip-types scripts/benchmark-medications.mjs
 
   typecheck:
     name: typecheck

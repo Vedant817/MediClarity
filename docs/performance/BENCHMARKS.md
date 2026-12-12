@@ -357,6 +357,25 @@ repeats (Goal 3/7); raw artifact committed at scripts/benchmarks/ml-bench-result
 | TTS Piper (en_US-lessac / hi_IN-pratham) | hi ~280 chars/s warm; en 259 chars/s warm in one run, 23 chars/s in the committed artifact run (first-synth cold) |
 | OCR RapidOCR on rendered dev report      | 19/19 strict rows (name+value+unit), ~4.0 s first pass                                                            |
 
+## Suite 5 - Medications brand resolution (2026-12-13, Goal 4/7)
+
+`scripts/benchmark-meds-brand.mjs` against the live OpenFDA label API
+(hosted; raw artifact `docs/performance/suite5-meds-brand.json`).
+15 well-known brands (US + Indian): **8 present in OpenFDA, 8/8 generic
+matches** (incl. INN/USAN synonym paracetamol=acetaminophen for Crocin),
+median label-retrieval latency **358 ms**, **0 fabricated interaction
+pairs** (matcher emits only label-sourced pairs; asserted in-band).
+
+Coverage gap (measured, product-relevant): the Indian brands Dolo 650,
+Calpol, Pan D, Ecosprin, Glycomet, Telma and Diamicron are **absent from
+OpenFDA** - brand resolution through OpenFDA alone misses them. An
+Indian brand-to-generic alias table from a verified source (CDSCO/label
+data) is the recorded follow-up; until then the matcher correctly
+reports no label rather than inventing interactions. The offline
+matcher-precision bench (`bench:medications`: 18/18 planted, 0 false
+positives) is CI-gated in the `safety ratchets` job; the live brand
+bench stays manual because it depends on external API availability.
+
 ## Public OCR benchmark - FUNSD (2026-12-12, suite 2)
 
 First 15 FUNSD test images (nielsr/funsd parquet), CER vs token-stream
