@@ -339,7 +339,7 @@ Raw artifact: `docs/performance/screening-2026-12-12.json`.
 | Engine (cloud CPU)                           | Strict rows       | Total time (20 files) |
 | -------------------------------------------- | ----------------- | --------------------- |
 | PaddleOCR 2.10.0 + paddlepaddle 2.6.2        | **79/90 (87.8%)** | 67 s                  |
-| Docling (default pipeline)                   | 76/90 (84.4%)     | 267 s                 |
+| Docling (default pipeline)                   | 76/90 (84.4%)     | 249-281 s (3 runs)    |
 | RapidOCR (earlier, 81-row subset)            | 59/81 (72.8%)     | ~5.4 s/img            |
 | docTR (earlier, 81-row subset)               | 65/81 (80.2%)     | ~9.6 s/img            |
 | Ollama qwen2.5vl:7b (earlier, 81-row subset) | 75/81 (92.6%)     | ~55 s/img             |
