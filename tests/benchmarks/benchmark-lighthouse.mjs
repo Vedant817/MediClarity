@@ -57,26 +57,27 @@ function chromePath() {
 
 function runLighthouse(url, extraArgs, tag) {
   const outFile = join(process.env.TEMP ?? ".", `lighthouse-${tag}.json`);
-  // Spawn via node + the package CLI entry (Windows .cmd shims cannot be
-  // spawned directly without a shell; LH13's programmatic API no longer
-  // auto-launches Chrome). knip cannot see CLI-by-path invocation, hence
-  // the justified ignoreDependencies entry in package.json.
-  const lighthouseBin = join("node_modules", "lighthouse", "cli", "index.js");
+  // Lighthouse is invoked ad-hoc via npx (pinned), NOT a repo dependency:
+  // its transitive @modelcontextprotocol/* tree dedupes into the prod
+  // `agents` lockfile entries and trips the production audit gate.
+  // LH13's programmatic API also no longer auto-launches Chrome.
   const chrome = chromePath();
-  execFileSync(
-    process.execPath,
-    [
-      lighthouseBin,
-      url,
-      "--only-categories=performance",
-      "--output=json",
-      `--output-path=${outFile}`,
-      "--quiet",
-      ...(chrome ? [`--chrome-path=${chrome}`] : []),
-      ...extraArgs,
-    ],
-    { stdio: "inherit", timeout: 600_000 },
-  );
+  const lhArgs = [
+    "-y",
+    "lighthouse@13.8.0",
+    url,
+    "--only-categories=performance",
+    "--output=json",
+    `--output-path=${outFile}`,
+    "--quiet",
+    ...(chrome ? [`--chrome-path=${chrome}`] : []),
+    ...extraArgs,
+  ];
+  if (process.platform === "win32") {
+    execFileSync("cmd.exe", ["/c", "npx", ...lhArgs], { stdio: "inherit", timeout: 900_000 });
+  } else {
+    execFileSync("npx", lhArgs, { stdio: "inherit", timeout: 900_000 });
+  }
   return JSON.parse(readFileSync(outFile, "utf8"));
 }
 

@@ -134,7 +134,6 @@
     "fuse.js": "^7.5.0",
     "husky": "9.1.7",
     "knip": "6.41.0",
-    "lighthouse": "^13.8.0",
     "lint-staged": "16.4.0",
     "mongodb-memory-server": "10.2.0",
     "prettier": "^3.6.2",
@@ -184,8 +183,7 @@
       "@radix-ui/react-progress",
       "react-calendar",
       "tw-animate-css",
-      "vitest",
-      "lighthouse"
+      "vitest"
     ],
     "ignoreBinaries": [
       "depcheck"
