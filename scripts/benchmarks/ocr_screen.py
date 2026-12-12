@@ -59,8 +59,9 @@ def strict_rows(text, rows):
 
 def run_paddle(files):
     # paddlepaddle 3.3.1 PIR executor raises NotImplementedError in the
-    # oneDNN instruction path on GH runners (ConvertPirAttribute2RuntimeAttribute);
-    # disabling oneDNN avoids it (measured on workflow run 48946075386).
+    # oneDNN instruction path on GH runners (ConvertPirAttribute2RuntimeAttribute,
+    # runs 48946075386/49024322042 - FLAGS_use_onednn=0 did NOT avoid it;
+    # the measured pairing is the pinned 2.10.0/2.6.2 in the workflow).
     import os
 
     os.environ.setdefault("FLAGS_use_onednn", "0")

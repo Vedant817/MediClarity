@@ -45,7 +45,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pillow==13.0.0 fpdf2==2.9.0 docling
+      - run: pip install pillow==13.0.0 fpdf2==2.9.0 docling==2.158.0
       - run: python scripts/benchmarks/medi_in_generate.py --count 222 --force
       - run: python scripts/benchmarks/ocr_screen.py docling ${{ inputs.limit }} > screening-docling.json
       - if: always()
@@ -105,7 +105,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pillow==13.0.0 fpdf2==2.9.0 surya-ocr
+      - run: pip install pillow==13.0.0 fpdf2==2.9.0 surya-ocr==0.24.1
       - run: python scripts/benchmarks/medi_in_generate.py --count 222 --force
       - run: python scripts/benchmarks/ocr_compare.py surya 2 > screening-surya.json 2>&1 || true
       - if: always()

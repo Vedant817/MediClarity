@@ -54,5 +54,5 @@
       "error": "HF tree API 401 Unauthorized from GitHub runner IP (run 49024322042) and from dev PC - needs HA-014 token; subset runner committed (scripts/benchmarks/sroie_bench.py)"
     }
   },
-  "notes": "Docling 76/90 reproduced identically in three separate runs (49024322042, 49025351401, 49026373916) - deterministic. PaddleOCR 3.8.0/paddlepaddle 3.3.1 crashed in PIR/oneDNN on runners (ConvertPirAttribute2RuntimeAttribute); 2.10.0/2.6.2 measured. photo_crop is 0/5 for every engine (edges truncated by construction)."
+  "notes": "Docling 76/90 reproduced identically in three separate runs (49024322042, 49025351401, 49026373916) - deterministic. PaddleOCR 3.8.0/paddlepaddle 3.3.1 crashed in PIR/oneDNN on runners (ConvertPirAttribute2RuntimeAttribute); 2.10.0/2.6.2 measured. photo_crop is 0/5 for every engine (edges truncated by construction). Paddle artifact as uploaded contains ppocr banner/DEBUG stdout lines before the JSON (extracted tail); Docling total_ms is the latest run (249-281 s across the three runs, rows identical)."
 }
