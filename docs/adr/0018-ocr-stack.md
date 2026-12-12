@@ -77,3 +77,12 @@ config change, no route changes.
 - Wire docTR sidecar + VLM escalation into the async ingest job (P3).
 - Revisit PaddleOCR on a Python 3.12 venv; evaluate Surya/Docling.
 - FUNSD public CER scores recorded in BENCHMARKS.md (suite 2).
+
+Amendment (2026-12-12, [3/7] continuation): Surya 0.24.1 was attempted
+and blocked on this Windows CPU stack (vLLM-server spawn deadlock +
+stale lock; llama.cpp fallback needs an external `llama-server`
+binary; mlx is Apple-Silicon only — logs in ADR-0020). Docling/Marker/
+olmOCR likewise not run to a number here (model-download/server/GPU
+blockers, dry-run logs in ADR-0020). OmniDocBench text-block CER
+(docTR 0.1576 < RapidOCR 0.2106, 15 imgs) corroborates the docTR
+default off-suite. The decision above is unchanged.

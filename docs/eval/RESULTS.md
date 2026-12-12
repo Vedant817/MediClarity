@@ -2,19 +2,22 @@
 
 Public-facing summary of the MediClarity-IN lab extraction & OCR benchmark
 (Goal 3/7). Full machine-readable artifacts: `eval/heldout/manifest.json`,
+`docs/performance/medi-in/` (per-stage raw JSON), `docs/performance/omnidocbench-results.json`,
 `scripts/benchmarks/ml-bench-results.json`, `docs/performance/BENCHMARKS.md`.
 Every number below names its stage, input types, and sample size — where a
 stage was not run, it says so instead of implying a score.
 
 ## Suite design
 
-- **210 reports, 776 printed rows**, 10 Indian lab layout families
+- **222 reports, 859 printed rows**, 10 Indian lab layout families
   (Thyrocare/Dr Lal/Metropolis/Agilus/Apollo/Redcliffe/Tata 1mg/Healthians/
   hospital LIS/small local lab styles), deterministic generator
   (`scripts/benchmarks/medi_in_generate.py`, seed 20261211).
 - **Input types:** born-digital PDF (40), scanned PDF (40), phone photos
   (skew/blur/glare/shadow/low-light/crumpled/WhatsApp-compressed/crop,
-  12 each), multi-page (12), Hindi-mixed (12), handwritten annotations (10).
+  12 each), multi-page (12), Hindi-mixed (12), handwritten annotations (10),
+  multi-patient pages (12; two patients' rows on one page, tagged by owner
+  in ground truth - the contamination-risk input).
 - **Held-out discipline:** frozen by sha256 (`eval/heldout/FROZEN.json`),
   never tuned against; dev set (7 reports) is frozen separately.
 - **Stages:** pdf.js text layer → OCR (RapidOCR/docTR/VLM) → LLM extraction
@@ -23,14 +26,17 @@ stage was not run, it says so instead of implying a score.
 
 ## Headline results (this machine, CPU)
 
-| Stage                                     | Input                  | Result                                                                                                                        |
-| ----------------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| pdf.js text layer                         | born-digital (40)      | strict-row F1 **1.0**                                                                                                         |
-| normalization (deterministic)             | all 210                | F1 **1.0**, flag accuracy 1.0, invented 0                                                                                     |
-| LLM extraction, local qwen2.5:7b          | born-digital text (40) | P 0.958 / R 0.450 / F1 0.613, value-exact 0.985, invented 3 rows + 3 ranges, p95 44.9 s                                       |
-| LLM extraction, local qwen2.5:7b          | dev golden (7)         | pinned 22–23/23, rows 53–54/55, ~29 s/report                                                                                  |
-| LLM extraction, local qwen2.5:14b         | dev golden (1 report)  | 4/4 rows, **454 s** — accurate but hardware-infeasible here                                                                   |
-| OCR RapidOCR (full set, corrected scorer) | scanned/photos         | strict-row recall 0–0.87 by input type (scanned 0.725; crop 0 - edges truncated); precision unmeasurable in this stage (null) |
+| Stage                                     | Input                  | Result                                                                                                                                                                         |
+| ----------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| pdf.js text layer                         | born-digital (40)      | strict-row F1 **1.0**                                                                                                                                                          |
+| normalization (deterministic)             | all 222                | F1 **1.0**, flag accuracy 1.0, invented 0                                                                                                                                      |
+| LLM extraction, local qwen2.5:7b          | born-digital text (40) | P 0.952 / R 0.391 / F1 0.554 (earlier run 0.958/0.450/0.613 - LLM variance), value-exact 1.0, invented 3 rows + 3 ranges, p95 46.1 s; pipeline reportDate field accuracy 0.475 |
+| LLM extraction, local qwen2.5:7b          | dev golden (7)         | pinned 22–23/23, rows 53–54/55, ~29 s/report                                                                                                                                   |
+| LLM extraction, local qwen2.5:14b         | dev golden (1 report)  | 4/4 rows, **454 s** — accurate but hardware-infeasible here                                                                                                                    |
+| OCR RapidOCR (full set, corrected scorer) | scanned/photos         | strict-row recall 0–0.87 by input type (scanned 0.725; crop 0 - edges truncated); precision unmeasurable in this stage (null)                                                  |
+| patient/date presence in OCR text         | scanned/photos         | patient-name recall 0.17-1.0 by type (scanned 0.875), date recall 1.0 all types; multi-patient pages: strict recall 0.8434 and second-patient name recall 1.0 (12/12)          |
+| OCR measured floors (CI ratchet)          | all OCR types          | per-type recall floors = measured minus ~0.10 (e.g. scanned >= 0.65, multipatient >= 0.74) - merges cannot silently regress measured OCR                                       |
+| OmniDocBench public CER (15 imgs)         | public                 | docTR **0.158** vs RapidOCR 0.211 (text-block CER) - ADR-0018 default corroborated off-suite                                                                                   |
 
 Targets vs measured: born-digital ≥ 0.99 ✓ (1.0); scanned ≥ 0.96 and
 photos ≥ 0.93 ✗ — no single CPU OCR engine measured reaches them yet
@@ -60,7 +66,7 @@ python -m venv %TEMP%\opencode\ml-venv
 set MEDI_IN_PYTHON=%TEMP%\opencode\ml-venv\Scripts\python.exe   # OCR sidecar python
 # LLM stage additionally needs a running local Ollama with qwen2.5:7b
 # (ollama serve; ollama pull qwen2.5:7b) - PHI never leaves loopback.
-%TEMP%\opencode\ml-venv\Scripts\python scripts/benchmarks/medi_in_generate.py --count 210
+%TEMP%\opencode\ml-venv\Scripts\python scripts/benchmarks/medi_in_generate.py --count 222
 npm run bench:medi-in -- --stage text,normalize,ocr,llm
 npm run eval            # dev golden set (CI gate)
 ```

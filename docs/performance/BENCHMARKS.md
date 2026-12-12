@@ -325,8 +325,26 @@ ground truth (scripts/benchmarks/funsd_bench.py):
 
 VLM wins accuracy on the public set too, at ~7x the time - consistent
 with the MediClarity-IN subset result behind ADR-0018 (docTR default,
-VLM escalation). SROIE/CORD/OmniDocBench not run this round (recorded
-in FEATURES.md as Goal 4 candidates).
+VLM escalation).
+
+## Public OCR benchmark - OmniDocBench (2026-12-12, suite 2)
+
+First 15 English OmniDocBench pages with >500 chars of text-block ground
+truth (equation subsets excluded; text-block CER only, whitespace-
+normalized; `scripts/benchmarks/public_ocr_bench.py`, raw artifact
+`docs/performance/omnidocbench-results.json`). Timings under parallel
+load (upper bounds):
+
+| Engine   | CER    | Total time (15 imgs) |
+| -------- | ------ | -------------------- |
+| RapidOCR | 0.2106 | 148.8 s              |
+| docTR    | 0.1576 | 157.1 s              |
+
+docTR wins CER on the public set as well as on MediClarity-IN - the
+ADR-0018 default is corroborated off-suite. SROIE: full-snapshot
+download exceeded 1.5 h at the observed unauthenticated rate and the
+HF tree API then returned 401 (rate limit); recorded as a hard blocker
+with logs in ADR-0020. CORD not attempted this round (same deferral).
 
 ## Signed-in Web Vitals (2026-12-11, gap D)
 
@@ -352,15 +370,57 @@ treat p95s as upper bounds (photo_skew max is a contention outlier).
 
 | Input type     | Strict-row recall | Precision | p95 ms/report |
 | -------------- | ----------------- | --------- | ------------- |
-| handwritten    | 0.6087            | None      | 3335          |
-| hindi_mixed    | 0.8684            | None      | 3164          |
-| multipage      | 0.7813            | None      | 5762          |
-| photo_blur     | 0.4286            | None      | 4812          |
-| photo_crop     | 0                 | None      | 3241          |
-| photo_crumpled | 0.6471            | None      | 5485          |
-| photo_glare    | 0.8095            | None      | 3904          |
-| photo_lowlight | 0.5745            | None      | 3555          |
-| photo_shadow   | 0.6538            | None      | 4719          |
-| photo_skew     | 0.3778            | None      | 8088012       |
-| photo_whatsapp | 0.26              | None      | 8362          |
-| scanned        | 0.725             | None      | 22762         |
+| handwritten    | 0.6087            | None      | 3350          |
+| hindi_mixed    | 0.8684            | None      | 4605          |
+| multipage      | 0.7813            | None      | 6290          |
+| multipatient   | 0.8434            | None      | 5256          |
+| photo_blur     | 0.4286            | None      | 3700          |
+| photo_crop     | 0                 | None      | 3183          |
+| photo_crumpled | 0.6471            | None      | 3615          |
+| photo_glare    | 0.8095            | None      | 3076          |
+| photo_lowlight | 0.5745            | None      | 3515          |
+| photo_shadow   | 0.6538            | None      | 3480          |
+| photo_skew     | 0.3778            | None      | 3727          |
+| photo_whatsapp | 0.26              | None      | 3887          |
+| scanned        | 0.725             | None      | 3716          |
+
+(222-report set: 12 appended multipatient pages carry two patients'
+rows tagged by owner in ground truth - 83 rows, 24 patient tags.
+Recalls identical to the pre-append run on shared types; p95s are the
+2026-12-12 re-run. Patient/date presence recalls and second-patient
+recall are in the committed raw artifact
+`docs/performance/medi-in/ocr.json`.)
+
+Patient/date presence recalls (OCR stage, committed artifact): first-patient
+name 0.17 (photo_whatsapp/photo_blur) to 1.0 by type (scanned 0.875); printed
+date 1.0 on every type; **second-patient name recall 1.0 on multipatient**
+(both identities visible in OCR text on all 12 two-patient pages - no silent
+merge at the text layer; row extraction attribution is positional and is not
+claimed by this metric).
+
+## MediClarity-IN LLM stage - local qwen2.5:7b, born-digital (2026-12-12)
+
+`extractStructuredLabs` over pdf.js text (40 born-digital reports; raw
+artifact `docs/performance/medi-in/llm.json`). P 0.9516 / R 0.3907 / F1 0.554,
+value-exact 1.0, unit accuracy 1.0, range fidelity 1.0, flag accuracy 0.9492,
+invented 3 rows + 3 ranges, p95 46.1 s. An earlier run measured 0.958/0.450/
+0.613 - run-to-run recall variance is the nondeterministic LLM; the
+deterministic normalizer behind it stays at invented 0. **Pipeline date
+field: `dateFieldAccuracy` 0.475** - the extracted per-lab `reportDate`
+matched the printed manifest date in 19/40 reports (the prompt forbids
+reproducing patient identifiers, so there is deliberately no patient-name
+pipeline field to score; name presence in text is the metric above).
+
+## MediClarity-IN CI ratchet floors (2026-12-12)
+
+Measurable reality is now ratcheted explicitly: the `medi-in` CI job runs
+text+normalize+OCR and fails below born-digital F1 0.99, any invented
+value/range/code, or per-type OCR recall floors set at measured-minus-~0.10
+in `OCR_FLOORS` (`tests/benchmarks/medi-clarity-in.mjs`): scanned >= 0.65,
+multipatient >= 0.74, hindi_mixed >= 0.78, multipage >= 0.68, handwritten
+
+> = 0.51, photo_glare >= 0.71, photo_shadow/photo_crumpled >= 0.55,
+> photo_lowlight >= 0.47, photo_blur >= 0.33, photo_skew >= 0.28,
+> photo_whatsapp >= 0.16, photo_crop >= 0. The aspirational targets
+> (scanned >= 0.96, photos >= 0.93, p95 <= 10 s on CPU) remain unmet and are
+> not converted into passing gates by these floors.
