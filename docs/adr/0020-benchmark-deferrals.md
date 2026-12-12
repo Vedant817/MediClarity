@@ -42,12 +42,13 @@ items 1–2 and attempted items 3–4; outcomes below supersede the originals.
    corroborating ADR-0018 off-suite. SROIE: full-snapshot download
    reached only 747/1662 files in ~9 min then slowed to 6–10 s/file
    (ETA >1.5 h unauthenticated), after which the HF tree API returned
-   401 rate-limit errors on both snapshot resume and file listing; a
+   401 rate-limit errors on both snapshot resume and file listing, and
+   again from a GitHub runner IP (2026-12-12 screening run 49024322042) - a
    15-pair subset runner is committed (`scripts/benchmarks/sroie_bench.py`)
    for when a token or a faster mirror is available. CORD was not
    attempted (same download class). Trigger: HF_TOKEN-backed download
-   (human credential, HA queue) or an official mirror.
-4. **Surya/Marker, Docling, olmOCR — ATTEMPTED, BLOCKED on this stack.**
+   (HA-014) or an official mirror.
+4. **Surya/Marker, Docling, olmOCR — ATTEMPTED; Docling/PaddleOCR measured on cloud runners, Surya/Marker/olmOCR blocked.**
    - Surya 0.24.1 (installed): its default inference backend spawns a
      vLLM server (`~/.cache/datalab/surya/vllm_server.lock`); the
      parent+server pair deadlocked on this Windows CPU box (both
@@ -58,17 +59,16 @@ items 1–2 and attempted items 3–4; outcomes below supersede the originals.
      GitHub API rate limits); the mlx backend is Apple-Silicon only.
      RapidOCR on the same first-6 subset files: 24/28 strict rows in
      24.9 s — the comparison baseline Surya could not start against.
-   - Docling 2.158.0 / Marker-pdf 2.2.1 / olmOCR 0.4.27: pip dry-runs
-     resolve on this stack, but Docling needs multi-GB model downloads
-     for its layout pipeline (its OCR backends are themselves
-     RapidOCR/Tesseract/EasyOCR, so marginal lab-row OCR value over the
-     measured RapidOCR is unproven), Marker shares Surya's datalab
-     server runtime blocked above, and olmOCR serving needs vLLM/GPU
-     or ~15 GB of 7B VLM weights on CPU. None was run to a number here;
-     none is claimed discarded globally — they are discarded **here,
-     on this hardware**, with the logs above.
-     Trigger: a GPU runner or a prebuilt llama.cpp sidecar becomes
-     available; re-screen on the ocr_compare subset before any adoption.
+   - Docling MEASURED on GitHub-hosted runners (2026-12-12, runs
+     49024322042/49025351401/49026373916): 76/90 strict rows on the
+     90-row subset, reproduced identically three times; PaddleOCR 2.10
+     measured 79/90 in the same screening (3.8.0/3.3.1 crashes in
+     PIR/oneDNN). Raw artifact: docs/performance/screening-2026-12-12.json.
+     Marker-pdf 2.2.1 / olmOCR 0.4.27 were not run to a number: Marker
+     shares Surya's blocked datalab server runtime, olmOCR serving
+     needs vLLM/GPU or ~15 GB of 7B VLM weights on CPU.
+     Trigger: full-set cloud runs of Docling/PaddleOCR before any
+     default change (ADR-0018); a GPU runner for Surya/Marker/olmOCR.
 
 ## Targets honesty
 

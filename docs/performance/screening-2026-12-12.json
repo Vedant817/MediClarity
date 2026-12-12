@@ -1,0 +1,58 @@
+{
+  "screening": "cloud OCR screening (GitHub Actions ubuntu-24.04, workflow ocr-screening.yml)",
+  "runs": [48946075386, 49024322042, 49025351401, 49026373916],
+  "subset": "first 20 files of the standard comparison subset on the 222-report GT (90 strict rows; every-10th image-bearing report + multipage twins). Earlier RapidOCR/docTR/VLM subset numbers (59/65/75 of 81) were on the pre-append 210-report GT - denominators differ, compare per-type with care.",
+  "engines": {
+    "paddleocr-2.10.0": {
+      "engine": "paddle",
+      "subset_files": 20,
+      "runner": "github-actions",
+      "total_ms": 67009,
+      "strict_rows": "79/90",
+      "by_type": {
+        "handwritten": "2/2",
+        "hindi_mixed": "5/5",
+        "multipage": "5/5",
+        "multipatient": "9/9",
+        "photo_blur": "1/2",
+        "photo_crop": "0/5",
+        "photo_crumpled": "6/8",
+        "photo_glare": "2/2",
+        "photo_lowlight": "6/6",
+        "photo_shadow": "9/9",
+        "photo_skew": "15/15",
+        "photo_whatsapp": "6/9",
+        "scanned": "13/13"
+      }
+    },
+    "docling": {
+      "engine": "docling",
+      "subset_files": 20,
+      "runner": "github-actions",
+      "total_ms": 266752,
+      "strict_rows": "76/90",
+      "by_type": {
+        "handwritten": "2/2",
+        "hindi_mixed": "5/5",
+        "multipage": "5/5",
+        "multipatient": "9/9",
+        "photo_blur": "2/2",
+        "photo_crop": "0/5",
+        "photo_crumpled": "6/8",
+        "photo_glare": "2/2",
+        "photo_lowlight": "6/6",
+        "photo_shadow": "7/9",
+        "photo_skew": "13/15",
+        "photo_whatsapp": "6/9",
+        "scanned": "13/13"
+      }
+    },
+    "surya-0.24.1": {
+      "error": "SpawnError: llama-server binary not found. Install with:\n  macOS:  brew install llama.cpp\n  Linux:  brew install llama.cpp  OR download from\n          https://github.com/ggml-org/llama.cpp/releases\nOr"
+    },
+    "sroie": {
+      "error": "HF tree API 401 Unauthorized from GitHub runner IP (run 49024322042) and from dev PC - needs HA-014 token; subset runner committed (scripts/benchmarks/sroie_bench.py)"
+    }
+  },
+  "notes": "Docling 76/90 reproduced identically in three separate runs (49024322042, 49025351401, 49026373916) - deterministic. PaddleOCR 3.8.0/paddlepaddle 3.3.1 crashed in PIR/oneDNN on runners (ConvertPirAttribute2RuntimeAttribute); 2.10.0/2.6.2 measured. photo_crop is 0/5 for every engine (edges truncated by construction)."
+}

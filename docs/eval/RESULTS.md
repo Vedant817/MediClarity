@@ -46,17 +46,22 @@ the guard + ratchet exist to catch.
 
 ## OCR engine comparison (subset: every 10th image report, 81 rows)
 
-| Engine                           | Strict rows       | Latency/image |
-| -------------------------------- | ----------------- | ------------- |
-| RapidOCR (PP-OCR ONNX)           | 59/81 (72.8%)     | ~5.4 s        |
-| docTR (torch CPU)                | 65/81 (80.2%)     | ~9.6 s        |
-| Ollama qwen2.5vl:7b (transcribe) | **75/81 (92.6%)** | ~55 s         |
+| Engine                                          | Strict rows                     | Latency/image |
+| ----------------------------------------------- | ------------------------------- | ------------- |
+| RapidOCR (PP-OCR ONNX)                          | 59/81 (72.8%)                   | ~5.4 s        |
+| docTR (torch CPU)                               | 65/81 (80.2%)                   | ~9.6 s        |
+| Ollama qwen2.5vl:7b (transcribe)                | **75/81 (92.6%)**               | ~55 s         |
+| PaddleOCR 2.10 (cloud screening, 90-row subset) | **79/90 (87.8%)**               | ~3.4 s        |
+| Docling (cloud screening, 90-row subset)        | 76/90 (84.4%), deterministic x3 | ~13 s         |
 
 Adopted stack (ADR-0018): pdf.js for born-digital; docTR as the
 scanned/photo default in the async job; VLM as accuracy escalation for
 low-confidence pages; RapidOCR as fast fallback. Tesseract discarded
-(digit corruption). PaddleOCR does not build on Python 3.14 here
-(recorded). FUNSD public-benchmark CER: see BENCHMARKS.md.
+(digit corruption). Cloud screening (2026-12-12, GitHub runners) measured
+PaddleOCR 2.10 at 79/90 and Docling at 76/90 strict rows on the 90-row
+subset - both ahead of docTR's earlier 65/81 on the old subset; P3 wiring
+should re-screen on the full set before changing the default (ADR-0018
+amendment). FUNSD/OmniDocBench public CERs: see BENCHMARKS.md.
 
 ## Reproduce
 

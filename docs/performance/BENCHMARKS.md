@@ -327,6 +327,35 @@ VLM wins accuracy on the public set too, at ~7x the time - consistent
 with the MediClarity-IN subset result behind ADR-0018 (docTR default,
 VLM escalation).
 
+## Cloud OCR screening - PaddleOCR / Docling / Surya / SROIE (2026-12-12)
+
+Hosted GitHub Actions runners (workflow `ocr-screening.yml`, manual
+dispatch; ADR-0021 bars local execution on the dev PC). Subset: first
+20 files of the standard comparison subset on the 222-report GT
+(90 strict rows). Earlier RapidOCR/docTR/VLM subset numbers below were
+on the pre-append 210-report GT (81 rows) - denominators differ.
+Raw artifact: `docs/performance/screening-2026-12-12.json`.
+
+| Engine (cloud CPU)                           | Strict rows       | Total time (20 files) |
+| -------------------------------------------- | ----------------- | --------------------- |
+| PaddleOCR 2.10.0 + paddlepaddle 2.6.2        | **79/90 (87.8%)** | 67 s                  |
+| Docling (default pipeline)                   | 76/90 (84.4%)     | 267 s                 |
+| RapidOCR (earlier, 81-row subset)            | 59/81 (72.8%)     | ~5.4 s/img            |
+| docTR (earlier, 81-row subset)               | 65/81 (80.2%)     | ~9.6 s/img            |
+| Ollama qwen2.5vl:7b (earlier, 81-row subset) | 75/81 (92.6%)     | ~55 s/img             |
+
+Docling reproduced 76/90 identically in three separate runs
+(deterministic). Per-type: PaddleOCR skew 15/15 and shadow 9/9 where
+RapidOCR full-set recalls are 0.42/0.65; photo_crop is 0/5 for every
+engine (edges truncated by construction). PaddleOCR 3.8.0 +
+paddlepaddle 3.3.1 crashes on runners in the PIR/oneDNN executor
+(`ConvertPirAttribute2RuntimeAttribute`); the 2.10/2.6.2 pairing is
+the measured one. Surya on the cloud runner: same blocker as the dev
+PC (`SpawnError: llama-server binary not found` - auto backend needs
+the external binary; vLLM backend needs a GPU). SROIE download: HF
+tree API 401 from the runner IP as well as the dev PC - two
+environments, needs the HA-014 token.
+
 ## Public OCR benchmark - OmniDocBench (2026-12-12, suite 2)
 
 First 15 English OmniDocBench pages with >500 chars of text-block ground

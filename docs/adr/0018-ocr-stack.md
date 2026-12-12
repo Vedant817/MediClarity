@@ -85,4 +85,9 @@ binary; mlx is Apple-Silicon only — logs in ADR-0020). Docling/Marker/
 olmOCR likewise not run to a number here (model-download/server/GPU
 blockers, dry-run logs in ADR-0020). OmniDocBench text-block CER
 (docTR 0.1576 < RapidOCR 0.2106, 15 imgs) corroborates the docTR
-default off-suite. The decision above is unchanged.
+default off-suite. The decision above is unchanged. Cloud screening (2026-12-12,
+GitHub runners, 90-row subset): PaddleOCR 2.10 = 79/90, Docling =
+76/90 (deterministic x3) - both ahead of docTR's measured 65/81 on
+the older 81-row subset (denominators differ; see BENCHMARKS).
+P3 wiring must re-screen Docling/PaddleOCR on the full set in cloud
+CI before changing the default from docTR.
