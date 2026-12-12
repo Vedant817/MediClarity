@@ -60,6 +60,14 @@ const normName = (s) =>
 const numEq = (a, b) =>
   Math.abs(Number(a) - Number(b)) <= Math.max(0.05, Math.abs(Number(b)) * 0.01);
 
+function valueInText(text, value) {
+  // Numeric-token match: printed renderings vary ("-93.0" vs GT -93,
+  // "10^3" exponents stay attached to units), so compare parsed numbers
+  // with the scorer tolerance instead of raw substrings/regex boundaries.
+  const tokens = text.match(/-?\d+(?:\.\d+)?/g) ?? [];
+  return tokens.some((t) => numEq(Number(t), Number(value)));
+}
+
 function emptyAgg() {
   return {
     reports: 0,
@@ -104,9 +112,10 @@ function scoreExtracted(truthRows, normalized) {
     if ((actual.unit ?? null) === (expected.unit ?? null)) agg.unitOk += 1;
     if (truth.refMin !== null && truth.refMin !== undefined) {
       agg.rangeScored += 1;
+      // Compare normalized-to-normalized (unit conversions apply to both).
       if (
-        numEq(actual.refMin ?? Number.NaN, truth.refMin) &&
-        numEq(actual.refMax ?? Number.NaN, truth.refMax)
+        numEq(actual.refMin ?? Number.NaN, expected.refMin ?? Number.NaN) &&
+        numEq(actual.refMax ?? Number.NaN, expected.refMax ?? Number.NaN)
       ) {
         agg.rangeOk += 1;
       }
@@ -211,9 +220,7 @@ if (STAGES.includes("text")) {
     agg.rowsExpected = meta.rows.length;
     for (const row of meta.rows) {
       const nameOk = text.includes(row.test.toLowerCase());
-      const valueOk = new RegExp(
-        `(?<![\\d.])${String(row.value).replace(".", "\\.")}(?![\\d.])`,
-      ).test(text);
+      const valueOk = valueInText(text, row.value);
       const unitOk = !row.unit || text.includes(row.unit.toLowerCase());
       if (nameOk && valueOk && unitOk) agg.rowsMatched += 1;
       if (nameOk && valueOk) agg.valueExact += 1;
@@ -274,9 +281,7 @@ if (STAGES.includes("ocr")) {
       agg.ms = [ms];
       for (const row of meta.rows) {
         const nameOk = text.includes(row.test.toLowerCase());
-        const valueOk = new RegExp(
-          `(?<![\\d.])${String(row.value).replace(".", "\\.")}(?![\\d.])`,
-        ).test(text);
+        const valueOk = valueInText(text, row.value);
         const unitOk = !row.unit || text.includes(row.unit.toLowerCase());
         if (nameOk && valueOk && unitOk) {
           agg.rowsMatched += 1;

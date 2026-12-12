@@ -66,7 +66,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pillow fpdf2
+      - run: pip install "pillow>=10" fpdf2==2.9.0
       - run: python scripts/benchmarks/medi_in_generate.py --count 210
       - run: npm ci --legacy-peer-deps
       - run: node --experimental-strip-types tests/benchmarks/medi-clarity-in.mjs --stage text,normalize --ratchet

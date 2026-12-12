@@ -326,7 +326,7 @@ def born_digital_pdf(path, layout, patient, rows, hindi=False):
     for w, h in zip(widths, layout["cols"][:5]):
         pdf.cell(w, 8, h, border=1)
     pdf.ln(8)
-    pdf.set_font("helvetica", "", 10)
+    pdf.set_font("helvetica", "", 9)
     for row in rows:
         flag_txt = {"low": "L", "high": "H", "normal": "-", "unknown": ""}[row["flag"]]
         rng_txt = "" if row["refMin"] is None else f"{fmt(row['refMin'])} - {fmt(row['refMax'])}"
