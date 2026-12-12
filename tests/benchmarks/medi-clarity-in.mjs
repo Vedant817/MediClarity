@@ -311,7 +311,10 @@ if (STAGES.includes("text")) {
 
 // ---- ocr stage (RapidOCR sidecar on image twins) ----
 if (STAGES.includes("ocr")) {
-  if (!existsSync(PYTHON)) {
+  // Bare command names (e.g. MEDI_IN_PYTHON=python3 in CI) resolve via
+  // PATH at exec time; only path-like values get the existence check.
+  const pythonIsPath = PYTHON.includes("/") || PYTHON.includes("\\");
+  if (pythonIsPath && !existsSync(PYTHON)) {
     results.stages.ocr = "not run (ml venv python not found at " + PYTHON + ")";
   } else {
     const imageFiles = [];
