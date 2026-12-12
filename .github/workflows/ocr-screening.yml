@@ -7,6 +7,11 @@ name: OCR screening (cloud)
 
 on:
   workflow_dispatch:
+    inputs:
+      limit:
+        description: "Subset files to screen (6 = quick, 99 = full comparison subset)"
+        default: "6"
+        type: string
 
 jobs:
   paddle-screen:
@@ -20,7 +25,7 @@ jobs:
           python-version: "3.12"
       - run: pip install pillow==13.0.0 fpdf2==2.9.0 paddleocr==3.8.0 paddlepaddle==3.3.1
       - run: python scripts/benchmarks/medi_in_generate.py --count 222 --force
-      - run: python scripts/benchmarks/ocr_screen.py paddle 6 > screening-paddle.json
+      - run: python scripts/benchmarks/ocr_screen.py paddle ${{ inputs.limit }} > screening-paddle.json
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -39,7 +44,7 @@ jobs:
           python-version: "3.12"
       - run: pip install pillow==13.0.0 fpdf2==2.9.0 docling
       - run: python scripts/benchmarks/medi_in_generate.py --count 222 --force
-      - run: python scripts/benchmarks/ocr_screen.py docling 6 > screening-docling.json
+      - run: python scripts/benchmarks/ocr_screen.py docling ${{ inputs.limit }} > screening-docling.json
       - if: always()
         uses: actions/upload-artifact@v4
         with:
