@@ -126,6 +126,28 @@ function summarize(lhr) {
   };
 }
 
+// Skip cleanly when only dummy Clerk keys are configured (CI without
+// HA-006 secrets): the middleware handshake redirects browser
+// navigations to a non-existent dummy instance, so Lighthouse cannot
+// load the page. Locally with real dev keys this pre-check passes and
+// the bench measures for real. Mirrors the e2e specs' skip discipline.
+const precheck = await fetch(`${BASE}/`, {
+  headers: { Accept: "text/html", "Sec-Fetch-Mode": "navigate" },
+  redirect: "manual",
+});
+if (precheck.status >= 300 && precheck.status < 400) {
+  const skipped = {
+    ranAt: new Date().toISOString(),
+    base: BASE,
+    skipped: true,
+    reason: `GET / (browser-like) returned ${precheck.status} - dummy Clerk keys in this environment (HA-006); Lighthouse measurement requires real dev keys.`,
+    runs: {},
+  };
+  console.log(`LIGHTHOUSE SKIP: ${skipped.reason}`);
+  if (OUT) writeFileSync(OUT, JSON.stringify(skipped, null, 2));
+  process.exit(0);
+}
+
 const runs = {};
 runs.mobile = summarize(runLighthouse(`${BASE}/`, ["--form-factor=mobile"], "mobile"));
 runs.desktop = summarize(
