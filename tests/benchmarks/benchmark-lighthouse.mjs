@@ -70,6 +70,7 @@ function runLighthouse(url, extraArgs, tag) {
     "--output=json",
     `--output-path=${outFile}`,
     "--quiet",
+    "--chrome-flags=--no-sandbox --disable-gpu --disable-dev-shm-usage",
     ...(chrome ? [`--chrome-path=${chrome}`] : []),
     ...extraArgs,
   ];
