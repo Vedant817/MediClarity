@@ -346,8 +346,8 @@ Raw artifact: `docs/performance/screening-2026-12-12.json`.
 
 Docling reproduced 76/90 identically in three separate runs
 (deterministic). Per-type: PaddleOCR skew 15/15 and shadow 9/9 where
-RapidOCR full-set recalls are 0.42/0.65; photo_crop is 0/5 for every
-engine (edges truncated by construction). PaddleOCR 3.8.0 +
+RapidOCR full-set recalls are 0.42/0.65; photo_crop is 0/5 for PaddleOCR, Docling, and RapidOCR full-set
+(docTR has no per-type crop data; edges truncated by construction). PaddleOCR 3.8.0 +
 paddlepaddle 3.3.1 crashes on runners in the PIR/oneDNN executor
 (`ConvertPirAttribute2RuntimeAttribute`); the 2.10/2.6.2 pairing is
 the measured one. Surya on the cloud runner: same blocker as the dev

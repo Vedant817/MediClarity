@@ -44,7 +44,7 @@ photos ≥ 0.93 ✗ — no single CPU OCR engine measured reaches them yet
 by the local LLM stage (3 rows on born-digital), which is exactly what
 the guard + ratchet exist to catch.
 
-## OCR engine comparison (subset: every 10th image report, 81 rows)
+## OCR engine comparison (subset: every 10th image report; 81-row and 90-row subsets as labeled)
 
 | Engine                                          | Strict rows                     | Latency/image |
 | ----------------------------------------------- | ------------------------------- | ------------- |

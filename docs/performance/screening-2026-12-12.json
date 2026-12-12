@@ -54,5 +54,11 @@
       "error": "HF tree API 401 Unauthorized from GitHub runner IP (run 49024322042) and from dev PC - needs HA-014 token; subset runner committed (scripts/benchmarks/sroie_bench.py)"
     }
   },
-  "notes": "Docling 76/90 reproduced identically in three separate runs (49024322042, 49025351401, 49026373916) - deterministic. PaddleOCR 3.8.0/paddlepaddle 3.3.1 crashed in PIR/oneDNN on runners (ConvertPirAttribute2RuntimeAttribute); 2.10.0/2.6.2 measured. photo_crop is 0/5 for every engine (edges truncated by construction). Paddle artifact as uploaded contains ppocr banner/DEBUG stdout lines before the JSON (extracted tail); Docling total_ms is the latest run (249-281 s across the three runs, rows identical)."
+  "notes": "Docling 76/90 reproduced identically in three separate runs (49024322042, 49025351401, 49026373916) - deterministic. PaddleOCR 3.8.0/paddlepaddle 3.3.1 crashed in PIR/oneDNN on runners (ConvertPirAttribute2RuntimeAttribute); 2.10.0/2.6.2 measured. photo_crop is 0/5 for every engine (edges truncated by construction). Paddle artifact as uploaded contains ppocr banner/DEBUG stdout lines before the JSON (extracted tail); Docling total_ms is the latest run (249-281 s across the three runs, rows identical).",
+  "run_provenance": {
+    "48946075386": "first-6 subset: Docling 26/28, PaddleOCR 3.8.0 PIR crash, Surya SpawnError, SROIE 401",
+    "49024322042": "full subset (limit=99): Docling 76/90, PaddleOCR 3.8.0 PIR crash again",
+    "49025351401": "full subset: Docling 76/90, PaddleOCR 2.10 setuptools import error",
+    "49026373916": "full subset: Docling 76/90 (266752 ms), PaddleOCR 2.10 79/90 (67009 ms) - committed artifact values from this run"
+  }
 }

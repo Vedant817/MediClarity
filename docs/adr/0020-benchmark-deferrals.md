@@ -42,7 +42,7 @@ items 1–2 and attempted items 3–4; outcomes below supersede the originals.
    corroborating ADR-0018 off-suite. SROIE: full-snapshot download
    reached only 747/1662 files in ~9 min then slowed to 6–10 s/file
    (ETA >1.5 h unauthenticated), after which the HF tree API returned
-   401 rate-limit errors on both snapshot resume and file listing, and
+   401 Unauthorized errors on both snapshot resume and file listing, and
    again from a GitHub runner IP (2026-12-12 screening run 49024322042) - a
    15-pair subset runner is committed (`scripts/benchmarks/sroie_bench.py`)
    for when a token or a faster mirror is available. CORD was not
@@ -73,9 +73,13 @@ items 1–2 and attempted items 3–4; outcomes below supersede the originals.
 ## Targets honesty
 
 Suite targets (scanned F1 ≥ 0.96, photos ≥ 0.93, p95 ≤ 10 s CPU) are
-**not met** by any single engine measured (best subset: VLM 92.6%
-strict rows at ~55 s/image; docTR default 80% at ~10 s/image; full-set
-RapidOCR scanned recall 0.7125). They are not passing gates. What CI
+**not met** by the engines measured on the full set (best subset: VLM
+92.6% strict rows at ~55 s/image; docTR default 80% at ~10 s/image;
+full-set RapidOCR scanned recall 0.7125). Cloud subset screening
+(2026-12-12) measured PaddleOCR at 79/90 strict rows (~3.4 s/image mean)
+and Docling at 76/90 - subset strict-row rates, not full-set F1 or p95,
+so for those two engines the scanned/photo/p95 targets are unmeasured
+rather than established either way. They are not passing gates. What CI
 ratchets instead, explicitly, are the measured floors (measured minus
 ~0.15 noise margin per type, `OCR_FLOORS` in the scorer; 0.15 not 0.10
 because CI photo_lowlight measured 0.489 vs local 0.596 on identical
