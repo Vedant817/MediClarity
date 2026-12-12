@@ -58,7 +58,9 @@ function chromePath() {
 function runLighthouse(url, extraArgs, tag) {
   const outFile = join(process.env.TEMP ?? ".", `lighthouse-${tag}.json`);
   // Spawn via node + the package CLI entry (Windows .cmd shims cannot be
-  // spawned directly without a shell).
+  // spawned directly without a shell; LH13's programmatic API no longer
+  // auto-launches Chrome). knip cannot see CLI-by-path invocation, hence
+  // the justified ignoreDependencies entry in package.json.
   const lighthouseBin = join("node_modules", "lighthouse", "cli", "index.js");
   const chrome = chromePath();
   execFileSync(

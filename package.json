@@ -184,7 +184,8 @@
       "@radix-ui/react-progress",
       "react-calendar",
       "tw-animate-css",
-      "vitest"
+      "vitest",
+      "lighthouse"
     ],
     "ignoreBinaries": [
       "depcheck"

@@ -1,5 +1,5 @@
 {
-  "ranAt": "2026-12-12T22:13:22.822Z",
+  "ranAt": "2026-12-12T22:30:42.863Z",
   "base": "http://127.0.0.1:3101",
   "targets": {
     "performanceScore": 95,
@@ -11,22 +11,22 @@
   "runs": {
     "mobile": {
       "performanceScore": 93,
-      "lcpMs": 2479,
+      "lcpMs": 2558,
       "cls": 0,
       "inpMs": null,
-      "tbtMs": 143,
-      "ttfbMs": 7,
-      "totalBytes": 270999,
+      "tbtMs": 87,
+      "ttfbMs": 22,
+      "totalBytes": 271006,
       "scriptBytes": 143234
     },
     "desktop": {
-      "performanceScore": 69,
-      "lcpMs": 2493,
+      "performanceScore": 66,
+      "lcpMs": 2571,
       "cls": 0.01110617828447942,
       "inpMs": null,
-      "tbtMs": 150,
-      "ttfbMs": 7,
-      "totalBytes": 271012,
+      "tbtMs": 189,
+      "ttfbMs": 14,
+      "totalBytes": 271010,
       "scriptBytes": 143234
     }
   }

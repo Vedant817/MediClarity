@@ -238,10 +238,19 @@ jobs:
           CLERK_SECRET_KEY: sk_test_cidummy_cidummy_cidummy_cidummy
           NEXT_PUBLIC_APP_URL: http://localhost:3000
       - name: Start production server
+        env:
+          # Boot gate needs the same dummy-format env as the build job.
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_Y2ktZHVtbXkuY2xlcmsuYWNjb3VudHMuZGV2JA
+          CLERK_SECRET_KEY: sk_test_cidummy_cidummy_cidummy_cidummy
+          MONGO_URI: mongodb://127.0.0.1:27017/mediclarity_ci_dummy
+          AUDIT_HASH_SECRET: ci-dummy-audit-hash-secret-32chars
+          NEXT_PUBLIC_APP_URL: http://localhost:3000
         run: |
           npm run start -- -p 3101 > /tmp/next-start.log 2>&1 &
           for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:3101/ && break; sleep 2; done
-          curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:3101/
+          code=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3101/ || echo 000)
+          echo "server http_code: $code"
+          if [ "$code" != "200" ]; then cat /tmp/next-start.log; exit 1; fi
       - run: node tests/benchmarks/benchmark-lighthouse.mjs --ratchet
 
   coverage:
