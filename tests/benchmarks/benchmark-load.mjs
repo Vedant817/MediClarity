@@ -23,6 +23,7 @@ const opt = (name, dflt) => {
 };
 // Set fault-injection env BEFORE any src/lib import (serverEnv parses
 // once at module load). The HTTP load section above does not import src.
+process.env.MONGO_URI = "mongodb://127.0.0.1:9/mediclarity_faultbench";
 process.env.STORAGE_PROVIDER = "s3";
 process.env.S3_ENDPOINT = "http://127.0.0.1:9";
 process.env.S3_BUCKET = "fault-bench";
@@ -116,6 +117,16 @@ if (SOAK_SECONDS > 0) {
     }
     await new Promise((r) => setTimeout(r, 200));
   }
+  if (bucketLat.length > 0) {
+    const sorted = [...bucketLat].sort((a, b) => a - b);
+    buckets.push({
+      minute: buckets.length,
+      requests: bucketLat.length,
+      errors: bucketErr,
+      p95Ms: percentile(sorted, 0.95),
+      partial: true,
+    });
+  }
   soak = { seconds: SOAK_SECONDS, buckets };
   console.log(`soak ${SOAK_SECONDS}s buckets:`, JSON.stringify(buckets));
 }
@@ -134,19 +145,19 @@ const faults = {};
     degraded: health.degraded,
     reasons: health.reasons,
     latencyMs: Math.round(performance.now() - t0),
-    pass: health.degraded === true && health.reasons.length > 0,
+    pass: health.degraded === true && health.reasons.includes("provider_unreachable"),
   };
 }
 {
-  // Mongo unreachable: point the driver at a refused port and require a
-  // loud failure inside the bound (no silent success, no hang).
-  process.env.MONGO_URI =
-    "mongodb://127.0.0.1:9/mediclarity_faultbench?serverSelectionTimeoutMS=3000";
+  // Mongo unreachable via the SHIPPED connectDB wrapper (env pointed at
+  // a refused port before any src import): must fail loud, never hang
+  // or silently succeed. Bound = shipped driver default (~30 s cap by
+  // bench timeout in outcome reporting; measured actual below).
   const t0 = performance.now();
   let outcome = "timeout";
   try {
-    const mongoose = (await import("mongoose")).default;
-    await mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 3000 });
+    const { default: connectDB } = await import("../../src/lib/db.ts");
+    await connectDB();
     outcome = "connected";
     await mongoose.disconnect();
   } catch (err) {

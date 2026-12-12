@@ -95,7 +95,7 @@ for (const { brand, expected } of BRANDS) {
     status: genericHit ? "generic_match" : "generic_mismatch",
     ms: result.ms,
     openfdaGeneric: result.generic.slice(0, 80),
-    interactionSignalsFromLabel: signals.size,
+    interactionSignalsFromLabel: signals.length,
   });
 }
 

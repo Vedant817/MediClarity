@@ -308,10 +308,9 @@ dimensions preserved; fails closed on decode error).
 Tenant isolation (`tests/integration/tenant-isolation.test.mjs`, in
 CI integration job): cross-user report/FHIR/reminder-by-id all 404
 with no data leak and no mutation; list routes scoped per user;
-unauthenticated sweep over all 45 API routes - none returns 200
-(capability routes reject on bad token/signature/secret; 4 routes
-skip on harness import limits, still covered by the static
-identity-safety test). Integration suite: 107 pass / 0 fail / 4 skipped.
+unauthenticated sweep over all 45 route files (44 matrix entries +
+health; 41 executed dynamically, 4 harness-import skips documented,
+static identity-safety test covers the rest) - none returns 200. Integration suite: 107 pass / 0 fail / 4 skipped.
 
 `docs/security/ASVS-L2.md` carries the chapter checklist with
 evidence and owned gaps (PHI encryption at rest until HA-012,
@@ -452,7 +451,7 @@ repeats (Goal 3/7); raw artifact committed at scripts/benchmarks/ml-bench-result
 (hosted; raw artifact `docs/performance/suite5-meds-brand.json`).
 15 well-known brands (US + Indian): **8 present in OpenFDA, 8/8 generic
 matches** (incl. INN/USAN synonym paracetamol=acetaminophen for Crocin),
-median label-retrieval latency **358 ms** (found brands only, n=8), **0 fabricated interaction
+median label-retrieval latency **356 ms** (found brands only, n=8), **0 fabricated interaction
 pairs** (matcher emits only label-sourced pairs; asserted in-band).
 
 Coverage gap (measured, product-relevant): the Indian brands Dolo 650,

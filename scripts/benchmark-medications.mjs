@@ -56,6 +56,7 @@ const scenarios = fc
 
 let naivePlanted = 0;
 let normalizedPlanted = 0;
+let plantedTotal = 0;
 let naiveFalsePositives = 0;
 let normalizedFalsePositives = 0;
 
@@ -73,6 +74,7 @@ for (const { medications, labels } of scenarios) {
     ),
   );
   if (planted && !isDistractor) {
+    plantedTotal += 1;
     if (naive.has(planted)) naivePlanted += 1;
     if (normalized.has(planted)) normalizedPlanted += 1;
   }
@@ -110,3 +112,15 @@ console.table([
   },
 ]);
 console.log(`scenarios: ${scenarios.length}`);
+
+if (process.argv.includes("--ratchet")) {
+  if (normalizedPlanted < plantedTotal || normalizedFalsePositives > 0) {
+    console.error(
+      `MEDS MATCHER RATCHET FAIL: planted ${normalizedPlanted}/${plantedTotal}, false positives ${normalizedFalsePositives}`,
+    );
+    process.exit(1);
+  }
+  console.log(
+    `MEDS MATCHER RATCHET PASS (${normalizedPlanted}/${plantedTotal} planted, 0 false positives)`,
+  );
+}

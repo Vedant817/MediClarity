@@ -76,12 +76,13 @@ async function seedAlice() {
       loincMapping: "none",
     },
   });
-  const med = await Medication.create({ userId: ALICE, name: ALICE_MARKER }).catch(() => null);
+  const med = await Medication.create({ userId: ALICE, name: ALICE_MARKER, source: "manual" });
   const reminder = await RetestReminder.create({
     userId: ALICE,
-    dueDate: new Date(Date.now() + 86400000),
-    status: "scheduled",
-  }).catch(() => null);
+    bundleId: "diabetes",
+    analytes: ["HbA1c"],
+    intervalMonths: 3,
+  });
   return { report, lab, med, reminder };
 }
 
@@ -123,7 +124,7 @@ describe("cross-user isolation (Bob cannot reach Alice's resources)", () => {
 
   test("DELETE /api/reminders/[id] is 404 for another user and does not mutate", async () => {
     const { reminder } = await seedAlice();
-    if (!reminder) return; // model shape guarded at seed; route still covered unauth sweep
+    assert.ok(reminder?._id, "reminder seed must succeed (no vacuous pass)");
     setSession(BOB);
     const route = await import("../../src/app/api/reminders/[id]/route.ts");
     const handler = route.DELETE ?? route.PATCH ?? route.GET;
@@ -216,6 +217,7 @@ const UNAUTH_MATRIX = [
   ["v1/structure", "src/app/api/v1/structure/route.ts", "POST", {}],
   ["voice/context", "src/app/api/voice/context/route.ts", "POST", {}],
   ["voice/session", "src/app/api/voice/session/route.ts", "POST", {}],
+  ["visualize", "src/app/api/visualize/route.ts", "POST", {}],
   ["webhooks/razorpay", "src/app/api/webhooks/razorpay/route.ts", "POST", {}],
   ["webhooks/stripe", "src/app/api/webhooks/stripe/route.ts", "POST", {}],
 ];

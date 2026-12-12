@@ -115,7 +115,7 @@ BENCHMARKS.md.
 ## Suite 5 medications (Goal 4/7)
 
 Brand-to-generic resolution via OpenFDA: 8/15 well-known brands present,
-8/8 generic matches, 358 ms median label latency, 0 fabricated
+8/8 generic matches, 356 ms median label latency, 0 fabricated
 interaction pairs. Indian brands (Dolo, Calpol, Pan D, Ecosprin,
 Glycomet, Telma, Diamicron) are largely absent from OpenFDA - measured
 coverage gap, alias table is the recorded follow-up (BENCHMARKS).

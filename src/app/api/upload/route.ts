@@ -6,6 +6,7 @@ import { getReportQuota, quotaExceededResponse } from "@/lib/report-quota";
 import {
   MAX_UPLOAD_BODY_BYTES,
   safeUploadFileName,
+  stripImageMetadata,
   validateReportFile,
 } from "@/lib/upload-security";
 
@@ -69,6 +70,18 @@ export async function POST(req: NextRequest) {
       );
     }
     const mimeType = file.type;
+    // Strip EXIF/GPS before storage (Suite 8 F4): this legacy route
+    // previously stored raw bytes, bypassing the ingest strip.
+    if (mimeType.startsWith("image/")) {
+      try {
+        fileBytes = await stripImageMetadata(fileBytes, mimeType);
+      } catch (error) {
+        return NextResponse.json(
+          { message: error instanceof Error ? error.message : "Invalid report file" },
+          { status: 400 },
+        );
+      }
+    }
     const encoding = "base64";
     const base64Data = Buffer.from(fileBytes).toString("base64");
 

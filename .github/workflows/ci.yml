@@ -135,7 +135,7 @@ jobs:
       - run: node --experimental-strip-types scripts/benchmark-readability.mjs --ratchet
       # Offline matcher precision (zero-fabrication is structural); the
       # live-OpenFDA brand bench stays manual (external-API availability).
-      - run: node --experimental-strip-types scripts/benchmark-medications.mjs
+      - run: node --experimental-strip-types scripts/benchmark-medications.mjs --ratchet
 
   typecheck:
     name: typecheck
