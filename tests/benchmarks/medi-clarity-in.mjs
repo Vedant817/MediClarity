@@ -110,6 +110,7 @@ function emptyAgg() {
     unitScored: 0,
     patientFound: 0,
     dateFound: 0,
+    patientMeasurable: false,
   };
 }
 
@@ -194,6 +195,7 @@ function mergeAgg(into, from) {
   }
   into.ms.push(...from.ms);
   into.inventedMeasurable = into.inventedMeasurable || from.inventedMeasurable;
+  into.patientMeasurable = into.patientMeasurable || from.patientMeasurable;
   return into;
 }
 
@@ -228,8 +230,10 @@ function summarize(agg) {
     unitAccuracy: agg.unitScored ? +(agg.unitOk / agg.unitScored).toFixed(4) : null,
     rangeFidelity: agg.rangeScored ? +(agg.rangeOk / agg.rangeScored).toFixed(4) : null,
     flagAccuracy: agg.flagScored ? +(agg.flagOk / agg.flagScored).toFixed(4) : null,
-    patientRecall: agg.reports ? +(agg.patientFound / agg.reports).toFixed(4) : null,
-    dateRecall: agg.reports ? +(agg.dateFound / agg.reports).toFixed(4) : null,
+    patientRecall:
+      agg.patientMeasurable && agg.reports ? +(agg.patientFound / agg.reports).toFixed(4) : null,
+    dateRecall:
+      agg.patientMeasurable && agg.reports ? +(agg.dateFound / agg.reports).toFixed(4) : null,
     invented: agg.invented,
     inventedRanges: agg.inventedRanges,
     badCodes: agg.badCodes,
@@ -278,6 +282,7 @@ if (STAGES.includes("text")) {
         if (strict) agg.unitOk += 1;
       }
     }
+    agg.patientMeasurable = true;
     agg.patientFound = text.includes(meta.patient.name.toLowerCase()) ? 1 : 0;
     agg.dateFound = text.includes(meta.patient.date.toLowerCase()) ? 1 : 0;
     agg.ms = [performance.now() - started];
@@ -332,6 +337,7 @@ if (STAGES.includes("ocr")) {
       const agg = emptyAgg();
       agg.reports = 1;
       agg.rowsExpected = meta.rows.length;
+      agg.patientMeasurable = true;
       agg.patientFound = text.includes(meta.patient.name.toLowerCase()) ? 1 : 0;
       agg.dateFound = text.includes(meta.patient.date.toLowerCase()) ? 1 : 0;
       agg.ms = [ms];
