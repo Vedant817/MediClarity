@@ -313,8 +313,11 @@ render, so real-network LCP will differ); CLS met; lab INP unmeasured
 (no interaction in lab runs - field/Playwright INP lives in the
 signed-in spec: desktop 248 ms under contention, F-SU-18). CI ratchet
 (`web-perf` job) gates the landing JS budget (220 KB vs measured
-143 KB); score targets are reported, not gated, because runner CPU
-variance makes them unstable tripwires. Signed-in Lighthouse is not
+143 KB) when real Clerk dev keys are present; with dummy CI keys
+(HA-006) the bench pre-check detects the middleware handshake
+redirect and skips loudly (exit 0, artifact reason recorded) -
+score targets are reported, not gated, because runner CPU variance
+makes them unstable tripwires. Signed-in Lighthouse is not
 run (Clerk session injection into Lighthouse needs a storage-state
 harness - recorded gap; signed-in vitals come from the Playwright
 spec). Offline/flaky-network behavior: not yet measured (gap).
