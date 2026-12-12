@@ -230,6 +230,15 @@ jobs:
           cache: npm
       - run: npm ci --legacy-peer-deps
       - run: npm run e2e:install
+      # chrome-launcher cannot start Playwright's chromium build on the
+      # runner (measured twice); Puppeteer's headless-shell build is the
+      # known-good CI pairing. System libs come from e2e:install above.
+      - run: npx -y @puppeteer/browsers install chrome-headless-shell@stable --path .cache/puppeteer
+      - name: Resolve Chrome for Lighthouse
+        run: |
+          CHROME=$(find .cache/puppeteer -name 'chrome-headless-shell' -type f | head -1)
+          echo "CHROME_PATH=$CHROME" >> $GITHUB_ENV
+          echo "chrome: $CHROME"; "$CHROME" --version || true
       - run: npm run build
         env:
           # Format-valid dummies (same as the build job): prerender only,

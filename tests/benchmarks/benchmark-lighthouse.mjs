@@ -81,10 +81,27 @@ function runLighthouse(url, extraArgs, tag) {
     ...(chrome ? [`--chrome-path=${chrome}`] : []),
     ...extraArgs,
   ];
-  if (process.platform === "win32") {
-    execFileSync("cmd.exe", ["/c", "npx", ...lhArgs], { stdio: "inherit", timeout: 900_000 });
-  } else {
-    execFileSync("npx", lhArgs, { stdio: "inherit", timeout: 900_000 });
+  try {
+    if (process.platform === "win32") {
+      execFileSync("cmd.exe", ["/c", "npx", ...lhArgs], { stdio: "inherit", timeout: 900_000 });
+    } else {
+      execFileSync("npx", lhArgs, { stdio: "inherit", timeout: 900_000 });
+    }
+  } catch (err) {
+    // Surface chrome-launcher's own log - the difference between
+    // "chrome won't start here" causes lives in chrome-err.log.
+    for (const candidate of [
+      "chrome-err.log",
+      join(process.env.TEMP ?? "/tmp", "chrome-err.log"),
+      "/tmp/chrome-err.log",
+    ]) {
+      try {
+        console.error(
+          `--- ${candidate} (tail) ---\n` + readFileSync(candidate, "utf8").slice(-2000),
+        );
+      } catch {}
+    }
+    throw err;
   }
   return JSON.parse(readFileSync(outFile, "utf8"));
 }
