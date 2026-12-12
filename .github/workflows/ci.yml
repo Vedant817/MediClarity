@@ -85,7 +85,7 @@ jobs:
               sys.exit(1)
           print("held-out GT hash OK")
           PY
-      - run: python scripts/benchmarks/medi_in_generate.py --count 210
+      - run: python scripts/benchmarks/medi_in_generate.py --count 210 --force
       - run: npm ci --legacy-peer-deps
       - run: node --experimental-strip-types tests/benchmarks/medi-clarity-in.mjs --stage text,normalize --ratchet
 

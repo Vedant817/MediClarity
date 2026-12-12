@@ -293,7 +293,7 @@ function scoreSplit(splitName, dir) {
         : 0,
     canonical_coverage: totalMatched > 0 ? totalCanonicalMapped / totalMatched : 0,
     flag_accuracy: totalMatched > 0 ? totalFlagCorrect / totalMatched : 0,
-    coding_accuracy: totalCodingScored > 0 ? totalCodingCorrect / totalCodingScored : 0,
+    coding_accuracy: totalCodingScored > 0 ? totalCodingCorrect / totalCodingScored : null,
     coding_scored: totalCodingScored,
     known_gaps: knownGaps.length,
     stale_gaps: staleGaps.length,

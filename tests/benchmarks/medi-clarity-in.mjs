@@ -68,6 +68,28 @@ function valueInText(text, value) {
   return tokens.some((t) => numEq(Number(t), Number(value)));
 }
 
+/**
+ * Strict-row match within a small line window: name, value and unit must
+ * co-occur within 3 consecutive extracted lines. Document-wide substring
+ * matching credits values/units borrowed from sibling rows (LDL inside
+ * VLDL, shared units) - that inflated earlier screening numbers.
+ */
+function rowInWindow(text, row) {
+  const lines = text.toLowerCase().split("\n");
+  const valueOkIn = (chunk) => valueInText(chunk, row.value);
+  for (let i = 0; i < lines.length; i++) {
+    const window = lines.slice(i, i + 3).join(" ");
+    if (
+      window.includes(row.test.toLowerCase()) &&
+      valueOkIn(window) &&
+      (!row.unit || window.includes(row.unit.toLowerCase()))
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function emptyAgg() {
   return {
     reports: 0,
@@ -85,6 +107,7 @@ function emptyAgg() {
     digitErrors: 0,
     ms: [],
     inventedMeasurable: false,
+    unitScored: 0,
   };
 }
 
@@ -111,7 +134,10 @@ function scoreExtracted(truthRows, normalized) {
     );
     if (numEq(actual.value, expected.value)) agg.valueExact += 1;
     else agg.digitErrors += 1;
-    if ((actual.unit ?? null) === (expected.unit ?? null)) agg.unitOk += 1;
+    if (expected.unit) {
+      agg.unitScored += 1;
+      if ((actual.unit ?? null) === (expected.unit ?? null)) agg.unitOk += 1;
+    }
     if (truth.refMin !== null && truth.refMin !== undefined) {
       agg.rangeScored += 1;
       // Compare normalized-to-normalized (unit conversions apply to both).
@@ -158,6 +184,7 @@ function mergeAgg(into, from) {
     "inventedRanges",
     "badCodes",
     "digitErrors",
+    "unitScored",
   ]) {
     into[k] += from[k];
   }
@@ -193,7 +220,7 @@ function summarize(agg) {
     f1: +f1.toFixed(4),
     valueExactRate: agg.rowsMatched ? +(agg.valueExact / agg.rowsMatched).toFixed(4) : null,
     digitErrorRate: agg.rowsMatched ? +(agg.digitErrors / agg.rowsMatched).toFixed(4) : null,
-    unitAccuracy: agg.rowsMatched ? +(agg.unitOk / agg.rowsMatched).toFixed(4) : null,
+    unitAccuracy: agg.unitScored ? +(agg.unitOk / agg.unitScored).toFixed(4) : null,
     rangeFidelity: agg.rangeScored ? +(agg.rangeOk / agg.rangeScored).toFixed(4) : null,
     flagAccuracy: agg.flagScored ? +(agg.flagOk / agg.flagScored).toFixed(4) : null,
     invented: agg.invented,
@@ -236,12 +263,10 @@ if (STAGES.includes("text")) {
     agg.reports = 1;
     agg.rowsExpected = meta.rows.length;
     for (const row of meta.rows) {
-      const nameOk = text.includes(row.test.toLowerCase());
-      const valueOk = valueInText(text, row.value);
-      const unitOk = !row.unit || text.includes(row.unit.toLowerCase());
-      if (nameOk && valueOk && unitOk) agg.rowsMatched += 1;
-      if (nameOk && valueOk) agg.valueExact += 1;
-      if (unitOk) agg.unitOk += 1;
+      const strict = rowInWindow(text, row);
+      if (strict) agg.rowsMatched += 1;
+      if (strict) agg.valueExact += 1;
+      if (!row.unit || text.includes(row.unit.toLowerCase())) agg.unitOk += 1;
     }
     agg.ms = [performance.now() - started];
     byType[meta.inputType] = mergeAgg(byType[meta.inputType] ?? emptyAgg(), agg);
@@ -297,13 +322,12 @@ if (STAGES.includes("ocr")) {
       agg.rowsExpected = meta.rows.length;
       agg.ms = [ms];
       for (const row of meta.rows) {
-        const nameOk = text.includes(row.test.toLowerCase());
-        const valueOk = valueInText(text, row.value);
-        const unitOk = !row.unit || text.includes(row.unit.toLowerCase());
-        if (nameOk && valueOk && unitOk) {
+        if (rowInWindow(text, row)) {
           agg.rowsMatched += 1;
           agg.valueExact += 1;
+          if (row.unit) agg.unitOk += 1;
         }
+        if (row.unit) agg.unitScored += 1;
       }
       byType[meta.inputType] = mergeAgg(byType[meta.inputType] ?? emptyAgg(), agg);
     }

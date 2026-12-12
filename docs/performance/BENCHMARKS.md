@@ -286,10 +286,11 @@ npm run bench:api                  # API handlers against in-memory MongoDB
 `npm run bench:ollama` - real extraction path, frozen dev golden set, scored
 identically to `bench:models`. Machine: this Windows box (24 threads, CPU).
 
-| Model                                               | Pinned names | Exact-count files | Rows  | Steady ms/report | Failures |
-| --------------------------------------------------- | ------------ | ----------------- | ----- | ---------------- | -------- |
-| ollama/qwen2.5:7b (local CPU)                       | 22/23        | 5/7               | 53/55 | 29,043           | 0        |
-| hosted openai/gpt-oss-120b (recorded, bench:models) | 23/23        | 7/7               | 55/55 | 9,100            | 0        |
+| Model                                               | Pinned names | Exact-count files | Rows  | Steady ms/report              | Failures |
+| --------------------------------------------------- | ------------ | ----------------- | ----- | ----------------------------- | -------- |
+| ollama/qwen2.5:7b (local CPU)                       | 22/23        | 5/7               | 53/55 | 29,043                        | 0        |
+| ollama/qwen2.5:14b (local CPU, 1 report)            | 1/1          | 1/1               | 4/4   | 454,163 (single small report) | 0        |
+| hosted openai/gpt-oss-120b (recorded, bench:models) | 23/23        | 7/7               | 55/55 | 9,100                         | 0        |
 
 Ingest starts the summary round-trip before extraction and settles it against normalized labs afterwards (template fallback needs the rows), so on the CPU-Ollama default the two LLM calls overlap rather than serialize; extraction still dominates wall time. Single-run values; LLM extraction is nondeterministic - an independent re-run measured 23/23 pinned, 6/7 exact-count, 54/55 rows at 27.7 s/report (±1 row / ±10% latency between runs). Local inference is the PHI default despite CPU latency; the hosted path is
 opt-in for non-PHI/staging/synthetic runs only (gap B gate in getLLM/boot).
@@ -297,19 +298,20 @@ opt-in for non-PHI/staging/synthetic runs only (gap B gate in getLLM/boot).
 ## Open ML speech + OCR (2026-12-11, gap C)
 
 `scripts/benchmarks/ml_bench.py` (isolated venv; faster-whisper int8 CPU,
-Piper TTS, RapidOCR PP-OCR ONNX). STT/TTS sentences are Piper-synthesized
+Piper TTS, RapidOCR PP-OCR ONNX). Ranges span multiple observed runs this session; only the latest run is in the committed artifact (ml-bench-results.json).
+STT/TTS sentences are Piper-synthesized
 (n=1 per language - directional only, not a clinical claim). Screening-grade only:
 stack adoption requires photographed-page token-F1 and real-speech scoring with
 repeats (Goal 3/7); raw artifact committed at scripts/benchmarks/ml-bench-results.json.
 
-| Component                                | Result                                                 |
-| ---------------------------------------- | ------------------------------------------------------ |
-| STT faster-whisper base, en              | WER 0.071-0.214 across runs, ~1.0 s                    |
-| STT faster-whisper small, en             | WER 0.286-0.357 across runs, ~2.6 s                    |
-| STT faster-whisper small, hi             | WER 0.56-0.64 across runs, ~4.3 s                      |
-| STT faster-whisper base, hi              | WER 1.0, 1.1 s (weak; confounded by synth voice)       |
-| TTS Piper (en_US-lessac / hi_IN-pratham) | ~270 chars/s warm, both languages                      |
-| OCR RapidOCR on rendered dev report      | 19/19 strict rows (name+value+unit), ~4.0 s first pass |
+| Component                                | Result                                                                                                            |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| STT faster-whisper base, en              | WER 0.071-0.214 across runs, ~1.0 s                                                                               |
+| STT faster-whisper small, en             | WER 0.286-0.357 across runs, ~2.6 s                                                                               |
+| STT faster-whisper small, hi             | WER 0.56-0.64 across runs, ~4.3 s                                                                                 |
+| STT faster-whisper base, hi              | WER 1.0, 1.1 s (weak; confounded by synth voice)                                                                  |
+| TTS Piper (en_US-lessac / hi_IN-pratham) | hi ~280 chars/s warm; en 259 chars/s warm in one run, 23 chars/s in the committed artifact run (first-synth cold) |
+| OCR RapidOCR on rendered dev report      | 19/19 strict rows (name+value+unit), ~4.0 s first pass                                                            |
 
 ## Public OCR benchmark - FUNSD (2026-12-12, suite 2)
 
@@ -339,3 +341,26 @@ in FEATURES.md as Goal 4 candidates).
 | Mobile 390px, Slow-4G + 4x CPU (scratch run, QA1) | LCP 9.2 s, CLS 0.48, 12 long tasks (2.5 s total)                       | dev server + localhost caveats; mobile CLS is a tracked product defect (F-SU-14), production-build hunt required                                                                                       |
 | Mobile 390px production build (headed, clean CPU) | LCP 3084 ms, CLS 0.47, INP null (emulation generates no event entries) | CLS tripwire <0.6 passes; CLS source hunt tracked as F-SU-14                                                                                                                                           |
 | Long tasks                                        | 0                                                                      | -                                                                                                                                                                                                      |
+
+## MediClarity-IN OCR stage - RapidOCR full set (2026-12-12, corrected scorer)
+
+Line-window strict-row recall (name+value+unit within 3 consecutive OCR
+lines); precision unmeasurable in this stage (null). Earlier doc-wide
+substring numbers were depressed by a value-boundary regex bug (fixed)
+and are superseded by this table. Timings ran under parallel load;
+treat p95s as upper bounds (photo_skew max is a contention outlier).
+
+| Input type     | Strict-row recall | Precision | p95 ms/report |
+| -------------- | ----------------- | --------- | ------------- |
+| handwritten    | 0.6087            | None      | 3335          |
+| hindi_mixed    | 0.8684            | None      | 3164          |
+| multipage      | 0.7813            | None      | 5762          |
+| photo_blur     | 0.4286            | None      | 4812          |
+| photo_crop     | 0                 | None      | 3241          |
+| photo_crumpled | 0.6471            | None      | 5485          |
+| photo_glare    | 0.8095            | None      | 3904          |
+| photo_lowlight | 0.5745            | None      | 3555          |
+| photo_shadow   | 0.6538            | None      | 4719          |
+| photo_skew     | 0.3778            | None      | 8088012       |
+| photo_whatsapp | 0.26              | None      | 8362          |
+| scanned        | 0.725             | None      | 22762         |

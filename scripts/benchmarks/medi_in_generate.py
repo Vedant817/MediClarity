@@ -15,6 +15,7 @@ report (the system under test may never invent its own).
 """
 
 import argparse
+import os
 import hashlib
 import json
 import random
@@ -141,6 +142,8 @@ def make_rows(rng, panel):
         else:
             value = hi + span * rng.uniform(0.08, 0.45)
         value = round(value, dec)
+        if lo >= 0:
+            value = max(0, value)  # concentrations are never negative
         if no_range:
             flag = "unknown"
             ref_min = ref_max = None
@@ -348,6 +351,7 @@ def main():
     ap.add_argument("--out", default="eval/heldout/generated")
     ap.add_argument("--gt", default="eval/heldout/ground-truth.json")
     ap.add_argument("--manifest", default="eval/heldout/manifest.json")
+    ap.add_argument("--force", action="store_true", help="allow overwriting an existing populated ground-truth file")
     args = ap.parse_args()
 
     types = INPUT_TYPES[: args.count] if not args.only else INPUT_TYPES
@@ -414,10 +418,10 @@ def main():
         # Ground truth in the SAME shape as the dev golden set (rows array
         # per file) so eval/runner --split heldout can score it directly;
         # layout/inputType/patient metadata lives in the manifest.
-        reports[path.relative_to(ROOT).as_posix()] = rows
+        reports[os.path.relpath(path, ROOT).replace(os.sep, '/')] = rows
         manifest_files.append(
             {
-                "file": path.relative_to(ROOT).as_posix(),
+                "file": os.path.relpath(path, ROOT).replace(os.sep, '/'),
                 "layout": layout["name"],
                 "inputType": itype,
                 "panel": panel,
@@ -426,15 +430,22 @@ def main():
             }
         )
     gt_path = ROOT / args.gt
+    if gt_path.exists() and not args.force:
+        existing = json.loads(gt_path.read_text(encoding="utf-8"))
+        if existing.get("reports"):
+            raise SystemExit(
+                f"{gt_path} already populated - refusing to overwrite the frozen "
+                "held-out ground truth. Pass --force only for a deliberate re-freeze."
+            )
     gt_path.parent.mkdir(parents=True, exist_ok=True)
-    gt_path.write_text(json.dumps({"reports": reports}, indent=1), encoding="utf-8")
+    gt_path.write_bytes((json.dumps({"reports": reports}, indent=2) + "\n").encode("utf-8"))
     manifest = {
         "seed": args.seed,
         "count": len(manifest_files),
         "groundTruthSha256": hashlib.sha256(gt_path.read_bytes()).hexdigest(),
         "files": manifest_files,
     }
-    (ROOT / args.manifest).write_text(json.dumps(manifest, indent=1), encoding="utf-8")
+    (ROOT / args.manifest).write_bytes((json.dumps(manifest, indent=2) + "\n").encode("utf-8"))
     print(f"generated {len(manifest_files)} reports -> {out_dir}")
     print(f"ground truth: {gt_path}")
 
