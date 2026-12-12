@@ -85,6 +85,15 @@ Torch CPU wheel comes from the extra index pinned in requirements-ml.txt.
 CI ratchet (`medi-in` job): regenerates the set and fails on
 born-digital F1 < 0.99 or any invented value/range/code in normalization.
 
+## Suite 7 load & fault injection (Goal 4/7)
+
+Production-server load (localhost): 0 errors in 2160 requests across
+6 routes at concurrency 1/5/20 (worst p95 198 ms); fault injection
+fails loud everywhere (AI down -> degraded in 19 ms, Mongo refused ->
+throws in 3.4 s, storage refused -> throws in 0.55 s). Measured
+evidence + honest capacity limits in BENCHMARKS.md and
+`docs/ops/SLO.md` section 7.
+
 ## Suites 6+9 web performance + accessibility (Goal 4/7)
 
 Lighthouse (production build, localhost): mobile perf 92-93, LCP

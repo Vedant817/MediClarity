@@ -295,6 +295,30 @@ identically to `bench:models`. Machine: this Windows box (24 threads, CPU).
 Ingest starts the summary round-trip before extraction and settles it against normalized labs afterwards (template fallback needs the rows), so on the CPU-Ollama default the two LLM calls overlap rather than serialize; extraction still dominates wall time. Single-run values; LLM extraction is nondeterministic - an independent re-run measured 23/23 pinned, 6/7 exact-count, 54/55 rows at 27.7 s/report (±1 row / ±10% latency between runs). Local inference is the PHI default despite CPU latency; the hosted path is
 opt-in for non-PHI/staging/synthetic runs only (gap B gate in getLLM/boot).
 
+## Suite 7 - Load, soak & fault injection (2026-12-13, Goal 4/7)
+
+Bench: `tests/benchmarks/benchmark-load.mjs` (artifact
+`docs/performance/suite7-load.json`). HTTP load vs the production
+server (localhost): 6 signed-out routes x concurrency 1/5/20 x 120
+requests - **0 errors in all 2160 requests**; worst p95 = `/login`
+198 ms at c=20, landing p95 120 ms at c=20, health p95 103 ms at c=20.
+In-process signed-in handler medians (`bench:api`): 1.06-2.69 ms/op
+for settings/reminders/user-data/meds/getReports/entitlements,
+13.8 ms/op for labs at 500 rows, 57.6 ms/op reminder sweep (200 due).
+
+Fault injection (deterministic, all fail loud within bound):
+AI provider unreachable -> health degraded + `provider_unreachable`
+in 19 ms; MongoDB refused -> connect throws in 3.4 s; S3 storage
+refused -> upload throws in 0.55 s. No silent success paths.
+
+SLOs: `docs/ops/SLO.md` section 7 now carries this measured evidence
+alongside the pre-existing targets. Capacity honesty: localhost
+numbers exclude network/shared-tenancy; concurrency >20 and signed-in
+HTTP load on a deployed instance are unmeasured; free-tier production
+capacity remains unproven until deployment. Soak: shortened 5-minute
+run recorded in the artifact; a full 1-hour soak is a manual
+`--soak-seconds 3600` dispatch run.
+
 ## Suite 6+9 - Web performance + accessibility (2026-12-13, Goal 4/7)
 
 Lighthouse vs the production build on localhost (mobile = Moto G Power /
@@ -404,7 +428,7 @@ repeats (Goal 3/7); raw artifact committed at scripts/benchmarks/ml-bench-result
 (hosted; raw artifact `docs/performance/suite5-meds-brand.json`).
 15 well-known brands (US + Indian): **8 present in OpenFDA, 8/8 generic
 matches** (incl. INN/USAN synonym paracetamol=acetaminophen for Crocin),
-median label-retrieval latency **358 ms**, **0 fabricated interaction
+median label-retrieval latency **358 ms** (found brands only, n=8), **0 fabricated interaction
 pairs** (matcher emits only label-sourced pairs; asserted in-band).
 
 Coverage gap (measured, product-relevant): the Indian brands Dolo 650,

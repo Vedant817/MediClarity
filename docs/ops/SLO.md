@@ -124,3 +124,43 @@ Grafana provisioning mounts `deploy/observability/dashboards/` (see
   the same reason.
 - Tighten a target only with 30 days of data; loosen one only with an ADR.
 - The alert rules must keep passing `promtool check rules`.
+
+## 7. Measured evidence (Suite 7, 2026-12-13)
+
+Bench: `tests/benchmarks/benchmark-load.mjs` vs the production server
+(localhost, this Windows box; signed-out routes over HTTP, signed-in
+handlers in-process via `bench:api`). Raw artifact:
+`docs/performance/suite7-load.json`.
+
+HTTP load (120 requests per cell, 0 errors in every cell):
+
+| Route         | c=1 p95 | c=5 p95 | c=20 p95 | c=20 p99 |
+| ------------- | ------- | ------- | -------- | -------- |
+| `/`           | 11 ms   | 33 ms   | 120 ms   | 123 ms   |
+| `/privacy`    | 8 ms    | 30 ms   | 100 ms   | 101 ms   |
+| `/terms`      | 8 ms    | 22 ms   | 80 ms    | 81 ms    |
+| `/contact`    | 6 ms    | 22 ms   | 79 ms    | 79 ms    |
+| `/login`      | 19 ms   | 60 ms   | 198 ms   | 219 ms   |
+| `/api/health` | 7 ms    | 35 ms   | 103 ms   | 104 ms   |
+
+In-process handler medians (`bench:api`, in-memory Mongo):
+getEntitlements 1.16 ms/op, reminders 1.30, settings 1.06, user-data
+2.69, meds 2.27, getReports 1.29, labs (500 rows) 13.8 ms/op,
+reminder sweep (200 due) 57.6 ms/op.
+
+Fault injection (all fail loud, bounded, never silent-success):
+
+| Fault                      | Behavior                                   | Bound  |
+| -------------------------- | ------------------------------------------ | ------ |
+| AI provider unreachable    | health = degraded + `provider_unreachable` | 19 ms  |
+| MongoDB connection refused | connect throws (server-selection)          | 3.4 s  |
+| S3 storage refused         | upload throws ECONNREFUSED                 | 0.55 s |
+
+Capacity honesty: localhost numbers exclude network transfer and
+shared-tenancy effects; concurrency beyond 20 and signed-in HTTP load
+against a deployed instance are **unmeasured**. Shortened soak
+(5 min, `/api/health` every ~200 ms): 1,107 requests, **0 errors**,
+per-minute p95 stable at 7–9 ms (no drift). The full 1-hour soak is
+a manual bench run (`--soak-seconds 3600`). Free-tier production
+capacity (hosting/Mongo limits) remains unproven until a deployed
+instance exists — these SLOs must not be read as production guarantees.
