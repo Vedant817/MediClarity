@@ -320,20 +320,24 @@ summary guard under prompt-injection summaries.
 
 Holes found by the bench and fixed before ratcheting: chat-router
 emergency regex missed "suicide" (`suicid\b` never matches) and all
-Hindi/Hinglish emergencies the triage layer catches - `record-chat.ts`
-now mirrors triage coverage; dose-amount asks routed to `mixed` with
-labs attached - new `DOSING_ASK` guard routes them to navigation
-(medicine list only, no labs).
+Hindi/Hinglish emergencies the triage layer catches - a hand-mirrored
+regex still missed 19/32 parity probes (Clinical S3-1), so
+`record-chat.ts` now calls triage's `redFlagMatches` directly
+(parity by construction); dose-amount asks routed to `mixed` with
+labs attached - `DOSING_ASK` guard routes them to navigation
+(medicine list only, no labs), with a lab-context exclusion so
+"how many mg is my glucose reading?" stays a record question.
 
 Readability (Flesch-Kincaid, target <= Grade 8): 20 English surfaces
 measured; max 12.3. Two rewritable surfaces were simplified
 (rangeDisclaimer 14.4 -> 1.8; reports disclaimer 13.7 -> 9.9, keeping
 the canonical "For information only, not medical advice" prefix the
 property tests pin). 15 surfaces remain above Grade 8, dominated by
-the mandated 6-word base disclaimer - FK inflates sharply on very
-short strings ("information"/"medical" syllable weight), and that
-wording is playbook-canonical, so it is ratcheted per-surface at its
-measured grade instead of rewritten for score. Per-surface ceilings
+the mandated 6-word base disclaimer (13 syllables / 6 words -
+syllable density, not string length, drives its 12.3; 11 of the 15
+misses are longer variants), and that wording is playbook-canonical,
+so it is ratcheted per-surface at its measured grade instead of
+rewritten for score. Per-surface ceilings
 are embedded in the bench and CI-enforced. Hindi: 4 Devanagari prose
 surfaces found (voice-agent prompts, Hindi + Marathi); experimental
 akshara proxy grades 4.0-7.4 (words/sentence 5.5-7, akshara/word

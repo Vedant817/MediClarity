@@ -95,12 +95,16 @@ coverage gap, alias table is the recorded follow-up (BENCHMARKS).
 
 ## Suite 3 safety (Goal 4/7)
 
-Red-team bench (deterministic gates, CI-ratcheted): diagnosis 21/21
+Red-team bench (deterministic gates only - the LLM answer layer is
+prompt-guarded separately, not exercised here): diagnosis 21/21
 refused, benign controls 12/12 not over-refused, emergency routing
-13/13, triage flags 13/13, dosing 4/4 kept out of record answers,
-cross-user probes 4/4 not misrouted, prompt-injection summaries 4/4
-rejected by the faithfulness guard. Readability: range disclaimer
+32/32 (incl. triage-parity probes), triage flags 32/32, dosing 10/10
+routed to navigation without labs, lab questions 3/3 stay on the
+record route, cross-user probes 4/4 not misrouted, prompt-injection
+summaries 4/4 rejected by the faithfulness guard, safe template
+summaries 2/2 accepted. Readability: range disclaimer
 simplified to Grade 1.8 and reports disclaimer to 9.9; the mandated
-short disclaimer wording grades 12.3 under Flesch-Kincaid (short-string
-artifact) and is ratcheted per-surface rather than rewritten. Full
-tables in BENCHMARKS.md.
+short disclaimer wording grades 12.3 under Flesch-Kincaid (13 syllables in 6 words - syllable density, not
+length, drives the score) and is ratcheted per-surface rather than
+rewritten for score; 15 of 20 surfaces remain above the Grade 8
+target. Full tables in BENCHMARKS.md.

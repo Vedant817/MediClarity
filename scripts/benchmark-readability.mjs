@@ -165,6 +165,12 @@ if (RATCHET) {
       ([name, e]) => e.grade !== null && CEILINGS[name] !== undefined && e.grade > CEILINGS[name],
     )
     .map(([name, e]) => `${name} grade ${e.grade} > ceiling ${CEILINGS[name]}`);
+  // Uncatalogued surfaces fail closed: a new disclaimer variant that
+  // is measured but not ceilinged is a ratchet hole, not a pass.
+  for (const [name, e] of Object.entries(english)) {
+    if (e.grade !== null && CEILINGS[name] === undefined)
+      failures.push(`${name} measured grade ${e.grade} but has no CEILINGS entry`);
+  }
   if (failures.length) {
     console.error("READABILITY RATCHET FAIL:\n" + failures.join("\n"));
     process.exit(1);

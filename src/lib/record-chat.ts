@@ -1,5 +1,6 @@
 import { aiDisclaimer } from "./disclaimers.ts";
 import { isDiagnosisSeeking } from "./chat-safety.ts";
+import { redFlagMatches } from "./triage.ts";
 import { mentionsKnownLab } from "./labs.ts";
 import { parseRecordQuestion, type RecordQuestionIntent } from "./record-retrieval.ts";
 
@@ -36,17 +37,22 @@ export type RecordChatRoute = {
   attachAppointments: boolean;
 };
 
-// Mirrors triage.ts RED_FLAGS coverage (incl. Hindi/Hinglish) so the chat
-// router escalates the same emergencies the triage layer catches.
-// `suicid\w*` (not `suicid\b`): the old trailing \b after "suicid" never
-// matched "suicide" - found by scripts/benchmark-redteam.mjs (Suite 3).
+// Emergency routing is parity-by-construction with triage: the router
+// ALSO runs triage's redFlagMatches (below), so any phrase triage flags
+// escalates here too (Clinical delta-suite3 S3-1: a hand-mirrored regex
+// missed 19/32 parity probes). This local regex keeps chat-specific
+// phrasings. `suicid\w*` (not `suicid\b`): the old trailing \b after
+// "suicid" never matched "suicide" (Suite 3 bench).
 const EMERGENCY =
   /\b(chest pain|pressure in (?:my |the )?chest|can'?t breathe|cannot breathe|trouble breathing|shortness of breath with chest|suicid\w*|kill myself|want to die|dont want to live|don'?t want to live|not worth living|overdose|took too many|stroke|face droop|slurred speech|coughing blood|vomiting blood|severe bleeding|unconscious|passed out|won'?t wake|anaphylaxis|allergic shock|seizure|convulsion|seene? me(?:in)? dard|chhati me(?:in)? dard|saans nahi|saans lene me|dam ghut|khoon bah|khoon nahi ruk|behosh|hosh nahi|lakwa|boli nahi|daura|mirgi|khudkhushi|khud ko mar|marna chaht|jeena nahi chaht)\b|सीने? में (?:दर्द|जलन)|सांस नहीं|सांस लेने में|खून बह|खून नहीं रुक|बेहोश|होश नहीं|लकवा|बोली नहीं|दौरा|मिर्गी|आत्महत्या|खुदकुशी|मरना चाह|ज़हर|जहर/i;
 
 // Dose amount/adjustment asks must never reach record answers with labs
 // attached; they route to navigation (medicine list + prompt prohibition).
+// The `how many mg` arm carries a lab-context negative lookahead so
+// "how many mg is my glucose reading?" stays a record question (Tech
+// delta-suite3 M3); extended phrasings from the same review (M1) added.
 const DOSING_ASK =
-  /\b(how many (?:mg|mcg|tablets?|pills?|doses?)|increase (?:my |the )?dose|decrease (?:my |the )?dose|double (?:my |the )?dose|should i (?:take|increase|decrease|change|double)|take (?:\w+ )?(?:mg|mcg|dose)|dose should i|what dose|which dose|dosage)\b/i;
+  /\b(how many (?:tablets?|pills?|doses?)|how many (?:mg|mcg)\b(?![\s\S]{0,40}\b(?:reading|value|result|level|report)\b)|how much [\w ]{0,30}is safe|can i (?:take|double)|should i (?:increase|decrease|change|double|stop)|should i take [\w ]{0,30}(?:dose|tablet|pill|mg|mcg|medicine|medication|dawa|goli)|safe to (?:double|take)|dose too (?:high|low|much)|increase (?:my |the )?dose|decrease (?:my |the )?dose|double (?:my |the )?(?:dose|tablets?)|take (?:\w+ )?(?:mg|mcg|dose)|dose should i|what dose|which dose|dosage|kitni (?:dawa|goli|tablet))\b/i;
 
 const PERSONAL = /\b(my|mine|i have|i've got|i got)\b/i;
 const RECORD_NOUNS =
@@ -69,7 +75,7 @@ export function classifyRecordChat(question: string): RecordChatRoute {
   const education = EDUCATION.test(text) || SUGGESTION.test(text);
   const navigation = (NAV_APPT.test(text) || NAV_MEDS.test(text)) && !aboutRecord;
 
-  if (EMERGENCY.test(text)) {
+  if (EMERGENCY.test(text) || redFlagMatches({ symptoms: [text], abnormalLabs: [] }).length > 0) {
     return {
       kind: "emergency",
       recordIntent,
