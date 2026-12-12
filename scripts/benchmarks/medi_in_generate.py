@@ -25,6 +25,12 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
+# Bundled OFL fonts (scripts/benchmarks/fonts/, licenses included):
+# renders must be byte-identical on every machine - the previous
+# C:/Windows/Fonts lookup silently fell back to PIL's bitmap font on
+# Linux CI, collapsing OCR recalls there. Arimo is metric-compatible
+# with Arial (the previous Windows font), so layouts are unchanged.
+BUNDLED_FONTS = Path(__file__).resolve().parent / "fonts"
 FONT_DIR = Path("C:/Windows/Fonts")
 
 ANALYTES = [
@@ -113,6 +119,10 @@ assert len(INPUT_TYPES) == 222
 
 
 def font(size, bold=False):
+    bundled = "Arimo-Bold.ttf" if bold else "Arimo-Regular.ttf"
+    p = BUNDLED_FONTS / bundled
+    if p.exists():
+        return ImageFont.truetype(str(p), size), bundled
     names = ["arialbd.ttf"] if bold else ["arial.ttf"]
     for n in names:
         p = FONT_DIR / n
@@ -122,6 +132,9 @@ def font(size, bold=False):
 
 
 def hindi_font(size):
+    p = BUNDLED_FONTS / "NotoSansDevanagari-Regular.ttf"
+    if p.exists():
+        return ImageFont.truetype(str(p), size, index=0), p.name
     for n in ("Nirmala.ttc", "mangal.ttf"):
         p = FONT_DIR / n
         if p.exists():
@@ -279,7 +292,9 @@ def _crumple_warp(img, rng):
 
 def add_handwriting(img, rng):
     d = ImageDraw.Draw(img)
-    p = FONT_DIR / "Inkfree.ttf"
+    p = BUNDLED_FONTS / "Caveat-Regular.ttf"
+    if not p.exists():
+        p = FONT_DIR / "Inkfree.ttf"
     f = ImageFont.truetype(str(p), 44) if p.exists() else ImageFont.load_default()
     notes = ["reviewed", "repeat fasting?", "ok - discuss", "see doctor"]
     note = rng.choice(notes)

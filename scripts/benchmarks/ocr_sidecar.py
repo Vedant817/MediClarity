@@ -23,7 +23,9 @@ def main():
         result, _elapse = engine(str(path))
         ms = round((time.perf_counter() - started) * 1000)
         text = "\n".join(item[1] for item in (result or []))
-        print(json.dumps({"file": str(path), "text": text, "ms": ms}, ensure_ascii=False), flush=True)
+        # ensure_ascii: OCR text can contain glyphs (e.g. >=) that crash
+        # cp1252 stdout on Windows; JSON \uXXXX escapes parse identically.
+        print(json.dumps({"file": str(path), "text": text, "ms": ms}, ensure_ascii=True), flush=True)
 
 
 if __name__ == "__main__":

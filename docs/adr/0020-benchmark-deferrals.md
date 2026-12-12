@@ -20,7 +20,7 @@ items 1–2 and attempted items 3–4; outcomes below supersede the originals.
    appended to the frozen set, 222 reports / 859 rows total; first-210
    ground-truth rows verified byte-identical, freeze re-hashed, regen
    byte-identical). RapidOCR full-set strict-row recall on multipatient
-   pages is 0.8434, and the **second-patient name presence recall is
+   pages is 0.8313 (bundled-font renders), and the **second-patient name presence recall is
    1.0 (12/12)** — both identities are visible in OCR text; no silent
    merge at the text layer. Row-level patient attribution in the
    pipeline is positional (ingest metadata), not claimed here.

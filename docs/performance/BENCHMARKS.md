@@ -370,21 +370,21 @@ treat p95s as upper bounds (photo_skew max is a contention outlier).
 
 | Input type     | Strict-row recall | Precision | p95 ms/report |
 | -------------- | ----------------- | --------- | ------------- |
-| handwritten    | 0.6087            | None      | 3350          |
-| hindi_mixed    | 0.8684            | None      | 4605          |
-| multipage      | 0.7813            | None      | 6290          |
-| multipatient   | 0.8434            | None      | 5256          |
-| photo_blur     | 0.4286            | None      | 3700          |
-| photo_crop     | 0                 | None      | 3183          |
-| photo_crumpled | 0.6471            | None      | 3615          |
-| photo_glare    | 0.8095            | None      | 3076          |
-| photo_lowlight | 0.5745            | None      | 3515          |
-| photo_shadow   | 0.6538            | None      | 3480          |
-| photo_skew     | 0.3778            | None      | 3727          |
-| photo_whatsapp | 0.26              | None      | 3887          |
-| scanned        | 0.725             | None      | 3716          |
+| handwritten    | 0.6304            | None      | 3089          |
+| hindi_mixed    | 0.8684            | None      | 3099          |
+| multipage      | 0.6875            | None      | 5597          |
+| multipatient   | 0.8313            | None      | 4664          |
+| photo_blur     | 0.3469            | None      | 3718          |
+| photo_crop     | 0                 | None      | 2939          |
+| photo_crumpled | 0.6765            | None      | 2984          |
+| photo_glare    | 0.8095            | None      | 2889          |
+| photo_lowlight | 0.5957            | None      | 3518          |
+| photo_shadow   | 0.6538            | None      | 3531          |
+| photo_skew     | 0.4222            | None      | 3341          |
+| photo_whatsapp | 0.14              | None      | 2882          |
+| scanned        | 0.7125            | None      | 3980          |
 
-(222-report set: 12 appended multipatient pages carry two patients'
+(Bundled-font renders (scripts/benchmarks/fonts/): identical bytes on every OS - the previous Windows-font renders scored differently on Linux CI. 222-report set: 12 appended multipatient pages carry two patients'
 rows tagged by owner in ground truth - 83 rows, 24 patient tags.
 Recalls identical to the pre-append run on shared types; p95s are the
 2026-12-12 re-run. Patient/date presence recalls and second-patient
@@ -416,11 +416,11 @@ pipeline field to score; name presence in text is the metric above).
 Measurable reality is now ratcheted explicitly: the `medi-in` CI job runs
 text+normalize+OCR and fails below born-digital F1 0.99, any invented
 value/range/code, or per-type OCR recall floors set at measured-minus-~0.10
-in `OCR_FLOORS` (`tests/benchmarks/medi-clarity-in.mjs`): scanned >= 0.65,
-multipatient >= 0.74, hindi_mixed >= 0.78, multipage >= 0.68, handwritten
+in `OCR_FLOORS` (`tests/benchmarks/medi-clarity-in.mjs`, bundled-font
+renders): scanned >= 0.61, multipatient >= 0.73, hindi_mixed >= 0.77,
+multipage >= 0.59, handwritten >= 0.53, photo_glare >= 0.71, photo_shadow
 
-> = 0.51, photo_glare >= 0.71, photo_shadow/photo_crumpled >= 0.55,
-> photo_lowlight >= 0.47, photo_blur >= 0.33, photo_skew >= 0.28,
-> photo_whatsapp >= 0.16, photo_crop >= 0. The aspirational targets
-> (scanned >= 0.96, photos >= 0.93, p95 <= 10 s on CPU) remain unmet and are
-> not converted into passing gates by these floors.
+> = 0.55, photo_crumpled >= 0.58, photo_lowlight >= 0.5, photo_blur >= 0.25,
+> photo_skew >= 0.32, photo_whatsapp >= 0.04, photo_crop >= 0. The aspirational
+> targets (scanned >= 0.96, photos >= 0.93, p95 <= 10 s on CPU) remain unmet
+> and are not converted into passing gates by these floors.

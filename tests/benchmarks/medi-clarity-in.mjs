@@ -421,24 +421,24 @@ console.log(JSON.stringify(results, null, 2));
 if (OUT) writeFileSync(OUT, JSON.stringify(results, null, 2));
 
 // Measured RapidOCR strict-row recall floors (full set 2026-12-12,
-// medi-in-ocr5) minus a ~0.10 noise margin. The aspirational suite
+// bundled-font renders, medi-in-ocr7) minus a ~0.10 noise margin. The aspirational suite
 // targets (scanned >= 0.96, photos >= 0.93) are NOT met by any measured
 // engine; these floors ratchet the measured reality so merges cannot
 // silently regress it. photo_crop floor is 0 by construction (edges
 // truncated; header/rows partially out of frame).
 const OCR_FLOORS = {
-  scanned: 0.65,
-  hindi_mixed: 0.78,
-  multipage: 0.68,
-  multipatient: 0.74,
-  handwritten: 0.51,
+  scanned: 0.61,
+  hindi_mixed: 0.77,
+  multipage: 0.59,
+  multipatient: 0.73,
+  handwritten: 0.53,
   photo_glare: 0.71,
   photo_shadow: 0.55,
-  photo_crumpled: 0.55,
-  photo_lowlight: 0.47,
-  photo_blur: 0.33,
-  photo_skew: 0.28,
-  photo_whatsapp: 0.16,
+  photo_crumpled: 0.58,
+  photo_lowlight: 0.5,
+  photo_blur: 0.25,
+  photo_skew: 0.32,
+  photo_whatsapp: 0.04,
   photo_crop: 0,
 };
 

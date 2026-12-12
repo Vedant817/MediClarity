@@ -4,11 +4,11 @@
       "scanned": {
         "reports": 40,
         "precision": null,
-        "recall": 0.725,
-        "f1": 0.725,
+        "recall": 0.7125,
+        "f1": 0.7125,
         "valueExactRate": 1,
         "digitErrorRate": 0,
-        "unitAccuracy": 0.7014,
+        "unitAccuracy": 0.6806,
         "rangeFidelity": null,
         "flagAccuracy": null,
         "patientRecall": 0.875,
@@ -18,45 +18,45 @@
         "invented": 0,
         "inventedRanges": 0,
         "badCodes": 0,
-        "p95Ms": 8898
+        "p95Ms": 3980
       },
       "photo_skew": {
         "reports": 12,
         "precision": null,
-        "recall": 0.3778,
-        "f1": 0.3778,
+        "recall": 0.4222,
+        "f1": 0.4222,
         "valueExactRate": 1,
         "digitErrorRate": 0,
-        "unitAccuracy": 0.3171,
+        "unitAccuracy": 0.3659,
         "rangeFidelity": null,
         "flagAccuracy": null,
-        "patientRecall": 0.9167,
+        "patientRecall": 0.8333,
         "dateRecall": 1,
         "secondPatientRecall": null,
         "dateFieldAccuracy": null,
         "invented": 0,
         "inventedRanges": 0,
         "badCodes": 0,
-        "p95Ms": 4942
+        "p95Ms": 3341
       },
       "photo_blur": {
         "reports": 12,
         "precision": null,
-        "recall": 0.4286,
-        "f1": 0.4286,
+        "recall": 0.3469,
+        "f1": 0.3469,
         "valueExactRate": 1,
         "digitErrorRate": 0,
-        "unitAccuracy": 0.4255,
+        "unitAccuracy": 0.3404,
         "rangeFidelity": null,
         "flagAccuracy": null,
-        "patientRecall": 0.1667,
+        "patientRecall": 0,
         "dateRecall": 1,
         "secondPatientRecall": null,
         "dateFieldAccuracy": null,
         "invented": 0,
         "inventedRanges": 0,
         "badCodes": 0,
-        "p95Ms": 5999
+        "p95Ms": 3718
       },
       "photo_glare": {
         "reports": 12,
@@ -68,14 +68,14 @@
         "unitAccuracy": 0.8095,
         "rangeFidelity": null,
         "flagAccuracy": null,
-        "patientRecall": 1,
+        "patientRecall": 0.9167,
         "dateRecall": 1,
         "secondPatientRecall": null,
         "dateFieldAccuracy": null,
         "invented": 0,
         "inventedRanges": 0,
         "badCodes": 0,
-        "p95Ms": 4807
+        "p95Ms": 2889
       },
       "photo_shadow": {
         "reports": 12,
@@ -94,64 +94,64 @@
         "invented": 0,
         "inventedRanges": 0,
         "badCodes": 0,
-        "p95Ms": 5191
+        "p95Ms": 3531
       },
       "photo_lowlight": {
         "reports": 12,
         "precision": null,
-        "recall": 0.5745,
-        "f1": 0.5745,
+        "recall": 0.5957,
+        "f1": 0.5957,
         "valueExactRate": 1,
         "digitErrorRate": 0,
-        "unitAccuracy": 0.5556,
+        "unitAccuracy": 0.6,
         "rangeFidelity": null,
         "flagAccuracy": null,
-        "patientRecall": 0.5,
+        "patientRecall": 0.3333,
         "dateRecall": 1,
         "secondPatientRecall": null,
         "dateFieldAccuracy": null,
         "invented": 0,
         "inventedRanges": 0,
         "badCodes": 0,
-        "p95Ms": 4720
+        "p95Ms": 3518
       },
       "photo_crumpled": {
         "reports": 12,
         "precision": null,
-        "recall": 0.6471,
-        "f1": 0.6471,
+        "recall": 0.6765,
+        "f1": 0.6765,
         "valueExactRate": 1,
         "digitErrorRate": 0,
-        "unitAccuracy": 0.625,
+        "unitAccuracy": 0.6563,
         "rangeFidelity": null,
         "flagAccuracy": null,
-        "patientRecall": 0.5833,
+        "patientRecall": 0.6667,
         "dateRecall": 1,
         "secondPatientRecall": null,
         "dateFieldAccuracy": null,
         "invented": 0,
         "inventedRanges": 0,
         "badCodes": 0,
-        "p95Ms": 4194
+        "p95Ms": 2984
       },
       "photo_whatsapp": {
         "reports": 12,
         "precision": null,
-        "recall": 0.26,
-        "f1": 0.26,
+        "recall": 0.14,
+        "f1": 0.14,
         "valueExactRate": 1,
         "digitErrorRate": 0,
-        "unitAccuracy": 0.26,
+        "unitAccuracy": 0.14,
         "rangeFidelity": null,
         "flagAccuracy": null,
-        "patientRecall": 0.1667,
+        "patientRecall": 0,
         "dateRecall": 1,
         "secondPatientRecall": null,
         "dateFieldAccuracy": null,
         "invented": 0,
         "inventedRanges": 0,
         "badCodes": 0,
-        "p95Ms": 4013
+        "p95Ms": 2882
       },
       "photo_crop": {
         "reports": 12,
@@ -170,16 +170,16 @@
         "invented": 0,
         "inventedRanges": 0,
         "badCodes": 0,
-        "p95Ms": 3374
+        "p95Ms": 2939
       },
       "multipage": {
         "reports": 12,
         "precision": null,
-        "recall": 0.7813,
-        "f1": 0.7813,
+        "recall": 0.6875,
+        "f1": 0.6875,
         "valueExactRate": 1,
         "digitErrorRate": 0,
-        "unitAccuracy": 0.75,
+        "unitAccuracy": 0.6429,
         "rangeFidelity": null,
         "flagAccuracy": null,
         "patientRecall": 0.9167,
@@ -189,7 +189,7 @@
         "invented": 0,
         "inventedRanges": 0,
         "badCodes": 0,
-        "p95Ms": 7075
+        "p95Ms": 5597
       },
       "hindi_mixed": {
         "reports": 12,
@@ -208,16 +208,16 @@
         "invented": 0,
         "inventedRanges": 0,
         "badCodes": 0,
-        "p95Ms": 4083
+        "p95Ms": 3099
       },
       "handwritten": {
         "reports": 10,
         "precision": null,
-        "recall": 0.6087,
-        "f1": 0.6087,
+        "recall": 0.6304,
+        "f1": 0.6304,
         "valueExactRate": 1,
         "digitErrorRate": 0,
-        "unitAccuracy": 0.5909,
+        "unitAccuracy": 0.6136,
         "rangeFidelity": null,
         "flagAccuracy": null,
         "patientRecall": 1,
@@ -227,16 +227,16 @@
         "invented": 0,
         "inventedRanges": 0,
         "badCodes": 0,
-        "p95Ms": 4392
+        "p95Ms": 3089
       },
       "multipatient": {
         "reports": 12,
         "precision": null,
-        "recall": 0.8434,
-        "f1": 0.8434,
+        "recall": 0.8313,
+        "f1": 0.8313,
         "valueExactRate": 1,
         "digitErrorRate": 0,
-        "unitAccuracy": 0.806,
+        "unitAccuracy": 0.791,
         "rangeFidelity": null,
         "flagAccuracy": null,
         "patientRecall": 1,
@@ -246,10 +246,10 @@
         "invented": 0,
         "inventedRanges": 0,
         "badCodes": 0,
-        "p95Ms": 5902
+        "p95Ms": 4664
       }
     }
   },
-  "ranAt": "2026-12-12T04:55:46.756Z",
+  "ranAt": "2026-12-12T06:16:03.132Z",
   "reports": 222
 }
