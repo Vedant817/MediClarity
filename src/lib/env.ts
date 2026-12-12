@@ -384,6 +384,11 @@ export function assertProductionReady(source?: Record<string, string | undefined
     if (env.AI_PROVIDER === "ollama") {
       assertLoopbackOllamaEndpoint(env.OLLAMA_BASE_URL?.trim() || "http://127.0.0.1:11434");
     }
+    if (env.HEALTH_PROBE_SECRET && env.HEALTH_PROBE_SECRET.length < 16) {
+      throw new Error(
+        "Unsafe production configuration: HEALTH_PROBE_SECRET must be at least 16 characters when set.",
+      );
+    }
   }
   return env;
 }

@@ -10,6 +10,11 @@
 import { loadDotEnvIntoProcess } from "../../src/lib/dotenv.ts";
 loadDotEnvIntoProcess(".env");
 delete process.env.ALLOW_DEVELOPMENT_FIXTURES;
+// Synthetic dev-set benchmark only (no PHI): hosted Groq is the subject
+// under measurement, so opt in explicitly - production PHI paths refuse
+// hosted providers without this (gap B gate in llm.ts).
+process.env.AI_PROVIDER = "groq";
+process.env.ALLOW_HOSTED_PHI_LLM = "true";
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
