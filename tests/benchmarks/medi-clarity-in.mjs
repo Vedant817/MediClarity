@@ -78,11 +78,13 @@ function emptyAgg() {
     rangeOk: 0,
     rangeScored: 0,
     flagOk: 0,
+    flagScored: 0,
     invented: 0,
     inventedRanges: 0,
     badCodes: 0,
     digitErrors: 0,
     ms: [],
+    inventedMeasurable: false,
   };
 }
 
@@ -120,11 +122,13 @@ function scoreExtracted(truthRows, normalized) {
         agg.rangeOk += 1;
       }
     }
-    if (actual.flag === expected.flag) agg.flagOk += 1;
+    agg.flagScored += 1;
+    if (actual.flag === truth.flag) agg.flagOk += 1;
     if (actual.loinc && !curated.has(actual.loinc)) agg.badCodes += 1;
     if (!actual.loinc && actual.localCode && !/^MC-UNMAPPED-/.test(actual.localCode))
       agg.badCodes += 1;
   }
+  agg.inventedMeasurable = true;
   agg.invented = normalized.length - matches.length;
   for (const lab of normalized) {
     const truth = truthRows.find((r) => normName(r.test) === normName(lab.test));
@@ -149,6 +153,7 @@ function mergeAgg(into, from) {
     "rangeOk",
     "rangeScored",
     "flagOk",
+    "flagScored",
     "invented",
     "inventedRanges",
     "badCodes",
@@ -161,24 +166,36 @@ function mergeAgg(into, from) {
 }
 
 function summarize(agg) {
-  const precision =
-    agg.rowsMatched + agg.invented > 0 ? agg.rowsMatched / (agg.rowsMatched + agg.invented) : 0;
   const recall = agg.rowsExpected > 0 ? agg.rowsMatched / agg.rowsExpected : 0;
-  const f1 = precision + recall > 0 ? (2 * precision * recall) / (precision + recall) : 0;
+  // Text/OCR stages extract no rows, so precision (and hence F1 as a
+  // harmonic mean) is unmeasurable there - report precision null and
+  // f1 = strict-row recall, labeled as such in docs. Normalize/LLM
+  // stages measure invention directly.
+  const precision = agg.inventedMeasurable
+    ? agg.rowsMatched + agg.invented > 0
+      ? agg.rowsMatched / (agg.rowsMatched + agg.invented)
+      : 0
+    : null;
+  const f1 =
+    precision === null
+      ? recall
+      : precision + recall > 0
+        ? (2 * precision * recall) / (precision + recall)
+        : 0;
   const sorted = [...agg.ms].sort((a, b) => a - b);
   const p95 = sorted.length
     ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))]
     : null;
   return {
     reports: agg.reports,
-    precision: +precision.toFixed(4),
+    precision: precision === null ? null : +precision.toFixed(4),
     recall: +recall.toFixed(4),
     f1: +f1.toFixed(4),
     valueExactRate: agg.rowsMatched ? +(agg.valueExact / agg.rowsMatched).toFixed(4) : null,
     digitErrorRate: agg.rowsMatched ? +(agg.digitErrors / agg.rowsMatched).toFixed(4) : null,
     unitAccuracy: agg.rowsMatched ? +(agg.unitOk / agg.rowsMatched).toFixed(4) : null,
     rangeFidelity: agg.rangeScored ? +(agg.rangeOk / agg.rangeScored).toFixed(4) : null,
-    flagAccuracy: agg.rowsMatched ? +(agg.flagOk / agg.rowsMatched).toFixed(4) : null,
+    flagAccuracy: agg.flagScored ? +(agg.flagOk / agg.flagScored).toFixed(4) : null,
     invented: agg.invented,
     inventedRanges: agg.inventedRanges,
     badCodes: agg.badCodes,
@@ -224,7 +241,7 @@ if (STAGES.includes("text")) {
       const unitOk = !row.unit || text.includes(row.unit.toLowerCase());
       if (nameOk && valueOk && unitOk) agg.rowsMatched += 1;
       if (nameOk && valueOk) agg.valueExact += 1;
-      if (nameOk) agg.unitOk += 1;
+      if (unitOk) agg.unitOk += 1;
     }
     agg.ms = [performance.now() - started];
     byType[meta.inputType] = mergeAgg(byType[meta.inputType] ?? emptyAgg(), agg);
@@ -344,6 +361,9 @@ if (RATCHET) {
     }
     if (s.flagAccuracy !== null && s.flagAccuracy < 1)
       failures.push(`${type} normalize flagAccuracy ${s.flagAccuracy} < 1`);
+    if (s.recall < 0.99) failures.push(`${type} normalize recall ${s.recall} < 0.99`);
+    if (s.rangeFidelity !== null && s.rangeFidelity < 0.99)
+      failures.push(`${type} normalize rangeFidelity ${s.rangeFidelity} < 0.99`);
   }
   if (failures.length) {
     console.error("RATCHET FAIL:\n" + failures.join("\n"));

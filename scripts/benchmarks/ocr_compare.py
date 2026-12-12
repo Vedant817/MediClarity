@@ -32,6 +32,7 @@ def subset_files():
             continue
         if meta["inputType"] == "multipage":
             out.append((rel.replace(".pdf", "-p1.png"), meta, rows))
+            out.append((rel.replace(".pdf", "-p2.png"), meta, rows))
         elif meta["inputType"] == "scanned":
             out.append((rel.replace(".pdf", ".png"), meta, rows))
         else:
@@ -116,6 +117,7 @@ def main():
     rapid_ms = doctr_ms = vlm_ms = None
     doctr_err = None
     vlm_err = None
+    doctr_texts = {}
     if only is None or "rapidocr" in only:
         started = time.perf_counter()
         engines["rapidocr"] = run_rapidocr(files)
@@ -139,8 +141,16 @@ def main():
     for name, texts in engines.items():
         by_type = {}
         tot_pass = tot_rows = 0
+        seen_reports = set()
         for rel, meta, rows in files:
-            passed = strict_rows(texts.get(rel, ""), rows)
+            report_key = rel.rsplit("-p", 1)[0] if meta["inputType"] == "multipage" else rel
+            if report_key in seen_reports:
+                continue
+            seen_reports.add(report_key)
+            combined = texts.get(rel, "")
+            if meta["inputType"] == "multipage":
+                combined += "\n" + texts.get(rel.replace("-p1.png", "-p2.png"), "")
+            passed = strict_rows(combined, rows)
             tot_pass += passed
             tot_rows += len(rows)
             slot = by_type.setdefault(meta["inputType"], {"passed": 0, "rows": 0})

@@ -119,8 +119,11 @@ def main():
         total_chars = total_dist = 0
         for p, gt in zip(paths, gts):
             hyp = texts.get(str(p), "")
-            total_dist += lev(gt.lower(), hyp.lower())
-            total_chars += max(len(gt), 1)
+            # Collapse whitespace on BOTH sides: line-break placement is an
+            # engine rendering choice, not a character error.
+            norm = lambda t: " ".join(t.lower().split())
+            total_dist += lev(norm(gt), norm(hyp))
+            total_chars += max(len(norm(gt)), 1)
         summary["engines"][name] = {"total_ms": ms, "cer": round(total_dist / total_chars, 4) if total_chars else None}
     print(json.dumps(summary, indent=2))
 

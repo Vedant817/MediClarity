@@ -1,2947 +1,2947 @@
 {
-  "seed": 20261211,
-  "count": 210,
-  "groundTruthSha256": "8a2d1c3d2147657be44654372682bcf2e28287f791389a91346b53fc77e09eab",
-  "files": [
-    {
-      "file": "eval/heldout/generated/born_digital/000-thyroc-vitamin.pdf",
-      "layout": "Thyrocare-style",
-      "inputType": "born_digital",
-      "panel": "Vitamin",
-      "patient": {
-        "name": "Vikram Khan",
-        "age": 40,
-        "sex": "F",
-        "date": "24-07-2026",
-        "labNo": "61648497"
-      },
-      "sha256": "e0805b6d2505df8308200b1dccb3d5ffe1ce832a4a403d8eaf1ba65ef0bc5d98"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/001-dr-lft.pdf",
-      "layout": "Dr Lal PathLabs-style",
-      "inputType": "born_digital",
-      "panel": "LFT",
-      "patient": {
-        "name": "Vivek Das",
-        "age": 40,
-        "sex": "M",
-        "date": "12-05-2026",
-        "labNo": "72172629"
-      },
-      "sha256": "fabec3123e6af9474443e3899c78850d64959e8d03a7e428712f14ac8215a09e"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/002-metrop-electrolytes.pdf",
-      "layout": "Metropolis-style",
-      "inputType": "born_digital",
-      "panel": "Electrolytes",
-      "patient": {
-        "name": "Kavya Nair",
-        "age": 60,
-        "sex": "M",
-        "date": "14-10-2026",
-        "labNo": "96670247"
-      },
-      "sha256": "c4b4be0892a5038d27e0cacd8964cfd0e4f355086ce41baadd63050393a8c15d"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/003-agilus-iron.pdf",
-      "layout": "Agilus/SRL-style",
-      "inputType": "born_digital",
-      "panel": "Iron",
-      "patient": {
-        "name": "Aarav Singh",
-        "age": 69,
-        "sex": "F",
-        "date": "23-07-2026",
-        "labNo": "61609225"
-      },
-      "sha256": "d08d5c1150d22e1e975330b331e830d5b9bcca98b1d7a3bddeeed5639a1b4a90"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/004-apollo-lft.pdf",
-      "layout": "Apollo-style",
-      "inputType": "born_digital",
-      "panel": "LFT",
-      "patient": {
-        "name": "Rahul Patel",
-        "age": 76,
-        "sex": "F",
-        "date": "21-11-2026",
-        "labNo": "33936731"
-      },
-      "sha256": "905582b082aa3c81ca13c0184a6c49f209867f388abd8ee4a3c1a62089deeae3"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/005-redcli-vitamin.pdf",
-      "layout": "Redcliffe-style",
-      "inputType": "born_digital",
-      "panel": "Vitamin",
-      "patient": {
-        "name": "Vivek Mehta",
-        "age": 3,
-        "sex": "M",
-        "date": "08-10-2026",
-        "labNo": "26992268"
-      },
-      "sha256": "f3cedad15231d5446f170c01516e10bfb1ce875c22a843b0cfcd3bfa0720b037"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/006-tata-thyroid.pdf",
-      "layout": "Tata 1mg-style",
-      "inputType": "born_digital",
-      "panel": "Thyroid",
-      "patient": {
-        "name": "Nikhil Rao",
-        "age": 78,
-        "sex": "M",
-        "date": "24-03-2026",
-        "labNo": "03959108"
-      },
-      "sha256": "9380253630ce3ea2a2dca556e6615996f034263e5aea546bcc5dd3b658da11a2"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/007-health-thyroid.pdf",
-      "layout": "Healthians-style",
-      "inputType": "born_digital",
-      "panel": "Thyroid",
-      "patient": {
-        "name": "Nikhil Kulkarni",
-        "age": 47,
-        "sex": "F",
-        "date": "02-01-2026",
-        "labNo": "85612350"
-      },
-      "sha256": "704abe521d021814a5112ed1c2b012b294f61bc3ddd0b6fd7e83c6c679dcfe04"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/008-hospit-vitamin.pdf",
-      "layout": "Hospital LIS printout",
-      "inputType": "born_digital",
-      "panel": "Vitamin",
-      "patient": {
-        "name": "Arjun Hegde",
-        "age": 54,
-        "sex": "M",
-        "date": "15-11-2026",
-        "labNo": "82171981"
-      },
-      "sha256": "2dfd080026eed1c3e4169bc247ec6ed468311219a6352c9c88596d5ba4f3b1f0"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/009-small-glucose.pdf",
-      "layout": "Small local lab",
-      "inputType": "born_digital",
-      "panel": "Glucose",
-      "patient": {
-        "name": "Kiran Joshi",
-        "age": 40,
-        "sex": "M",
-        "date": "19-12-2026",
-        "labNo": "21795880"
-      },
-      "sha256": "2d64f91f2cc141e30774d5549c468c1dd7e474a3ba7c1352b258d46e4097ec63"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/010-thyroc-electrolytes.pdf",
-      "layout": "Thyrocare-style",
-      "inputType": "born_digital",
-      "panel": "Electrolytes",
-      "patient": {
-        "name": "Pooja Kulkarni",
-        "age": 49,
-        "sex": "F",
-        "date": "06-12-2026",
-        "labNo": "32764211"
-      },
-      "sha256": "fb9e4f703e577db88bb56589286c68f7a98590f02c275f21c1e71be00f875645"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/011-dr-vitamin.pdf",
-      "layout": "Dr Lal PathLabs-style",
-      "inputType": "born_digital",
-      "panel": "Vitamin",
-      "patient": {
-        "name": "Priya Gupta",
-        "age": 10,
-        "sex": "M",
-        "date": "27-01-2026",
-        "labNo": "55458330"
-      },
-      "sha256": "89f7e0783e905f3a454ec77341a1ebaedabd588c4a7f2f262abb92511fbaae48"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/012-metrop-lft.pdf",
-      "layout": "Metropolis-style",
-      "inputType": "born_digital",
-      "panel": "LFT",
-      "patient": {
-        "name": "Vikram Sharma",
-        "age": 19,
-        "sex": "F",
-        "date": "28-11-2026",
-        "labNo": "71948825"
-      },
-      "sha256": "dba0e734e596f01c81d53df89e9aef542aff44db7efa813ffde3c46f7b5ed68a"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/013-agilus-lft.pdf",
-      "layout": "Agilus/SRL-style",
-      "inputType": "born_digital",
-      "panel": "LFT",
-      "patient": {
-        "name": "Kiran Reddy",
-        "age": 66,
-        "sex": "M",
-        "date": "25-02-2026",
-        "labNo": "16101673"
-      },
-      "sha256": "7f4c6a7026e61dbfdd6aea2a9a9d208a34804f0537d73bc3b88b8a12bf538c6c"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/014-apollo-urine.pdf",
-      "layout": "Apollo-style",
-      "inputType": "born_digital",
-      "panel": "Urine",
-      "patient": {
-        "name": "Ananya Hegde",
-        "age": 68,
-        "sex": "M",
-        "date": "21-12-2026",
-        "labNo": "77735566"
-      },
-      "sha256": "1e47b16a406c5065a80726fe8e6b4ca5f62225fae7360b6283dd16fc495adfd5"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/015-redcli-cbc.pdf",
-      "layout": "Redcliffe-style",
-      "inputType": "born_digital",
-      "panel": "CBC",
-      "patient": {
-        "name": "Arjun Joshi",
-        "age": 61,
-        "sex": "F",
-        "date": "04-06-2026",
-        "labNo": "46467618"
-      },
-      "sha256": "284501260d8e37629351e9abd90116657c116293986f7038e804ebef7c6e7b60"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/016-tata-cbc.pdf",
-      "layout": "Tata 1mg-style",
-      "inputType": "born_digital",
-      "panel": "CBC",
-      "patient": {
-        "name": "Pooja Agarwal",
-        "age": 25,
-        "sex": "M",
-        "date": "07-04-2026",
-        "labNo": "57983478"
-      },
-      "sha256": "c8b50b84f5646da9b28b8ee49fe3b7944b4e44a3b5dcadbad08307af97b853a8"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/017-health-lft.pdf",
-      "layout": "Healthians-style",
-      "inputType": "born_digital",
-      "panel": "LFT",
-      "patient": {
-        "name": "Aarav Pillai",
-        "age": 77,
-        "sex": "M",
-        "date": "01-04-2026",
-        "labNo": "43479799"
-      },
-      "sha256": "8fdbe59aa274279fb24d7b83d05b60bc1b2bce3c2865f8b66ed6f6c111da67fb"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/018-hospit-iron.pdf",
-      "layout": "Hospital LIS printout",
-      "inputType": "born_digital",
-      "panel": "Iron",
-      "patient": {
-        "name": "Divya Menon",
-        "age": 63,
-        "sex": "F",
-        "date": "02-06-2026",
-        "labNo": "62194058"
-      },
-      "sha256": "7a38b976353248874755861fe8317478d61f09d2d24b56240ba732dcb5366e12"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/019-small-lipid.pdf",
-      "layout": "Small local lab",
-      "inputType": "born_digital",
-      "panel": "Lipid",
-      "patient": {
-        "name": "Vikram Gupta",
-        "age": 46,
-        "sex": "F",
-        "date": "14-08-2026",
-        "labNo": "18392394"
-      },
-      "sha256": "dcfcecfaf9609595bc37a7f8e2ff9b63c618fb22748b3fcfabdc512246fb07c0"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/020-thyroc-lft.pdf",
-      "layout": "Thyrocare-style",
-      "inputType": "born_digital",
-      "panel": "LFT",
-      "patient": {
-        "name": "Ananya Nair",
-        "age": 36,
-        "sex": "M",
-        "date": "18-04-2026",
-        "labNo": "91404094"
-      },
-      "sha256": "d285630c14ccd99873957550b41249c2596d4503f0afc5e46612d4108380913a"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/021-dr-glucose.pdf",
-      "layout": "Dr Lal PathLabs-style",
-      "inputType": "born_digital",
-      "panel": "Glucose",
-      "patient": {
-        "name": "Vivek Kulkarni",
-        "age": 61,
-        "sex": "F",
-        "date": "26-09-2026",
-        "labNo": "95538336"
-      },
-      "sha256": "9669b3669835a028d75707a56b5617fcbe2dd14c3692f519ba58bc2b45197c1c"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/022-metrop-thyroid.pdf",
-      "layout": "Metropolis-style",
-      "inputType": "born_digital",
-      "panel": "Thyroid",
-      "patient": {
-        "name": "Varun Reddy",
-        "age": 29,
-        "sex": "F",
-        "date": "13-05-2026",
-        "labNo": "91341793"
-      },
-      "sha256": "f91d4c2616615f2160b9386c8a1b242edc32be7dca99234a4978c2515549163c"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/023-agilus-iron.pdf",
-      "layout": "Agilus/SRL-style",
-      "inputType": "born_digital",
-      "panel": "Iron",
-      "patient": {
-        "name": "Manoj Singh",
-        "age": 17,
-        "sex": "M",
-        "date": "04-02-2026",
-        "labNo": "16879433"
-      },
-      "sha256": "26216d8f73b7f95f439fdb0fe68e3d8bc2b6a95edd2d12bf6ba09369f19dc20b"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/024-apollo-lft.pdf",
-      "layout": "Apollo-style",
-      "inputType": "born_digital",
-      "panel": "LFT",
-      "patient": {
-        "name": "Vikram Kulkarni",
-        "age": 24,
-        "sex": "M",
-        "date": "03-12-2026",
-        "labNo": "77385795"
-      },
-      "sha256": "3fe02751e1d36ab001e679f0c267ce589b5407045a8816dbcd8d06d51ed7eb57"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/025-redcli-lft.pdf",
-      "layout": "Redcliffe-style",
-      "inputType": "born_digital",
-      "panel": "LFT",
-      "patient": {
-        "name": "Rajesh Pillai",
-        "age": 24,
-        "sex": "M",
-        "date": "26-12-2026",
-        "labNo": "97167439"
-      },
-      "sha256": "8783de41a7c8f629fcd0ba0b01d244983c2ef15c421d130d7c4793a67d517d27"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/026-tata-kft.pdf",
-      "layout": "Tata 1mg-style",
-      "inputType": "born_digital",
-      "panel": "KFT",
-      "patient": {
-        "name": "Kavita Joshi",
-        "age": 19,
-        "sex": "F",
-        "date": "17-08-2026",
-        "labNo": "55926073"
-      },
-      "sha256": "1725ce7d670fa76073295c3f0500adea311529fc83355f82307857e38c12b847"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/027-health-lipid.pdf",
-      "layout": "Healthians-style",
-      "inputType": "born_digital",
-      "panel": "Lipid",
-      "patient": {
-        "name": "Ananya Iyer",
-        "age": 70,
-        "sex": "M",
-        "date": "09-11-2026",
-        "labNo": "79115452"
-      },
-      "sha256": "3d38991776dbe035ac3eb35e2e695baa4c04dbede09b916792fa2596129f2544"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/028-hospit-electrolytes.pdf",
-      "layout": "Hospital LIS printout",
-      "inputType": "born_digital",
-      "panel": "Electrolytes",
-      "patient": {
-        "name": "Kavya Hegde",
-        "age": 31,
-        "sex": "M",
-        "date": "08-01-2026",
-        "labNo": "35086391"
-      },
-      "sha256": "8fd7ecb2e944124776e5121f5046d8cbc8d178fbfe5ab972b3e727ef5cf0eae5"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/029-small-cbc.pdf",
-      "layout": "Small local lab",
-      "inputType": "born_digital",
-      "panel": "CBC",
-      "patient": {
-        "name": "Sanjay Iyer",
-        "age": 81,
-        "sex": "F",
-        "date": "26-04-2026",
-        "labNo": "57446191"
-      },
-      "sha256": "c075b73f94305d6e2e7cec11e543234baaf0d5bf4e6124eef5ad4076e1ecb4a8"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/030-thyroc-vitamin.pdf",
-      "layout": "Thyrocare-style",
-      "inputType": "born_digital",
-      "panel": "Vitamin",
-      "patient": {
-        "name": "Arjun Khan",
-        "age": 51,
-        "sex": "M",
-        "date": "02-09-2026",
-        "labNo": "53725549"
-      },
-      "sha256": "adf2effed7c36d52e2c322c40314d70dfa092b1ebb01ce5a14afde5ff9f31b25"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/031-dr-kft.pdf",
-      "layout": "Dr Lal PathLabs-style",
-      "inputType": "born_digital",
-      "panel": "KFT",
-      "patient": {
-        "name": "Divya Iyer",
-        "age": 77,
-        "sex": "M",
-        "date": "28-11-2026",
-        "labNo": "60049916"
-      },
-      "sha256": "46fa1d04247510e7c92f80d47dbeed957b7b7b96be02b51728340a672906297c"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/032-metrop-lipid.pdf",
-      "layout": "Metropolis-style",
-      "inputType": "born_digital",
-      "panel": "Lipid",
-      "patient": {
-        "name": "Rajesh Gupta",
-        "age": 40,
-        "sex": "M",
-        "date": "12-02-2026",
-        "labNo": "45626816"
-      },
-      "sha256": "75a65f795e4cc9fe999458b7cdf62998c672fe2662ddf5213ee20545680ecbe9"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/033-agilus-electrolytes.pdf",
-      "layout": "Agilus/SRL-style",
-      "inputType": "born_digital",
-      "panel": "Electrolytes",
-      "patient": {
-        "name": "Vivek Khan",
-        "age": 12,
-        "sex": "M",
-        "date": "06-09-2026",
-        "labNo": "53422912"
-      },
-      "sha256": "fcb7e262a486e41f82147e58e0b30da2944114e60c42e9472f644e2a9c8fbce4"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/034-apollo-thyroid.pdf",
-      "layout": "Apollo-style",
-      "inputType": "born_digital",
-      "panel": "Thyroid",
-      "patient": {
-        "name": "Rahul Patel",
-        "age": 66,
-        "sex": "M",
-        "date": "28-11-2026",
-        "labNo": "89291629"
-      },
-      "sha256": "ba2e74bbae9fe3a75e5d2f3686c09d95afb64ba02f4e09709b067112a3a4d205"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/035-redcli-iron.pdf",
-      "layout": "Redcliffe-style",
-      "inputType": "born_digital",
-      "panel": "Iron",
-      "patient": {
-        "name": "Rekha Gupta",
-        "age": 36,
-        "sex": "F",
-        "date": "09-02-2026",
-        "labNo": "44374736"
-      },
-      "sha256": "b9d731888bb2dcd2ec4acd5bb241afe825b714302441035eb30d337157d2ad99"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/036-tata-vitamin.pdf",
-      "layout": "Tata 1mg-style",
-      "inputType": "born_digital",
-      "panel": "Vitamin",
-      "patient": {
-        "name": "Sneha Rao",
-        "age": 55,
-        "sex": "F",
-        "date": "10-02-2026",
-        "labNo": "06569960"
-      },
-      "sha256": "8737aff31ce83b71670d45d9957711346c3e6efbcab43404f09cd971ede12426"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/037-health-vitamin.pdf",
-      "layout": "Healthians-style",
-      "inputType": "born_digital",
-      "panel": "Vitamin",
-      "patient": {
-        "name": "Kavita Menon",
-        "age": 13,
-        "sex": "M",
-        "date": "23-08-2026",
-        "labNo": "61340659"
-      },
-      "sha256": "c9c324d4019f7c129ee35b96874244e66c76b0ff6c5237aec3cee7ed74140d98"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/038-hospit-lipid.pdf",
-      "layout": "Hospital LIS printout",
-      "inputType": "born_digital",
-      "panel": "Lipid",
-      "patient": {
-        "name": "Asha Rao",
-        "age": 36,
-        "sex": "F",
-        "date": "17-10-2026",
-        "labNo": "66355362"
-      },
-      "sha256": "5fc56bf9fa9f90a3f65ca3830fee7ff684d0139b23521aa7a1d66ad77e4be9ad"
-    },
-    {
-      "file": "eval/heldout/generated/born_digital/039-small-vitamin.pdf",
-      "layout": "Small local lab",
-      "inputType": "born_digital",
-      "panel": "Vitamin",
-      "patient": {
-        "name": "Rajesh Kumar",
-        "age": 58,
-        "sex": "F",
-        "date": "08-03-2026",
-        "labNo": "30588439"
-      },
-      "sha256": "8932d9208dcebf9618332f0e4501483b84203daa0111f577e6985cc073409fab"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/040-thyroc-lft.pdf",
-      "layout": "Thyrocare-style",
-      "inputType": "scanned",
-      "panel": "LFT",
-      "patient": {
-        "name": "Rajesh Iyer",
-        "age": 25,
-        "sex": "F",
-        "date": "05-11-2026",
-        "labNo": "91005015"
-      },
-      "sha256": "d81da0bee64516ca54e6535252dfb2ca14c67e6f9eb4f3be7aab3f47ee5f065d"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/041-dr-thyroid.pdf",
-      "layout": "Dr Lal PathLabs-style",
-      "inputType": "scanned",
-      "panel": "Thyroid",
-      "patient": {
-        "name": "Pooja Iyer",
-        "age": 38,
-        "sex": "F",
-        "date": "16-11-2026",
-        "labNo": "36593318"
-      },
-      "sha256": "58a1d4a5806591f31b804a899b3b473fb14b1e7d3cf6a67c16b086473acefb6d"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/042-metrop-lft.pdf",
-      "layout": "Metropolis-style",
-      "inputType": "scanned",
-      "panel": "LFT",
-      "patient": {
-        "name": "Ananya Das",
-        "age": 10,
-        "sex": "F",
-        "date": "26-03-2026",
-        "labNo": "83243848"
-      },
-      "sha256": "bba05ee13577f99364677da3d7e4a98ea0b55f7f33eae6758ff7cf29131b73a5"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/043-agilus-vitamin.pdf",
-      "layout": "Agilus/SRL-style",
-      "inputType": "scanned",
-      "panel": "Vitamin",
-      "patient": {
-        "name": "Kavya Singh",
-        "age": 30,
-        "sex": "M",
-        "date": "22-09-2026",
-        "labNo": "97058089"
-      },
-      "sha256": "2161d8b843341e8a83f20a271a83f97fe34ebd94bfaf423755b93b7bf617f64b"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/044-apollo-kft.pdf",
-      "layout": "Apollo-style",
-      "inputType": "scanned",
-      "panel": "KFT",
-      "patient": {
-        "name": "Priya Patel",
-        "age": 17,
-        "sex": "M",
-        "date": "09-06-2026",
-        "labNo": "47255218"
-      },
-      "sha256": "16922b12d39e4ec45fc3e2e28548fcc57b463cb68f7204833f73d0ebaa7bd1c0"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/045-redcli-thyroid.pdf",
-      "layout": "Redcliffe-style",
-      "inputType": "scanned",
-      "panel": "Thyroid",
-      "patient": {
-        "name": "Divya Bose",
-        "age": 77,
-        "sex": "M",
-        "date": "15-10-2026",
-        "labNo": "85640271"
-      },
-      "sha256": "ee7df5e3663993bdcf50d17f8031a0c6d4e4af6ecfb75ad02103a3a448da0cfe"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/046-tata-iron.pdf",
-      "layout": "Tata 1mg-style",
-      "inputType": "scanned",
-      "panel": "Iron",
-      "patient": {
-        "name": "Nikhil Iyer",
-        "age": 78,
-        "sex": "F",
-        "date": "01-03-2026",
-        "labNo": "25270414"
-      },
-      "sha256": "fa0e3ec4bcf956a6e504120e33264caeae2ec2816c6dd8c9b3b273dbbe650149"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/047-health-lipid.pdf",
-      "layout": "Healthians-style",
-      "inputType": "scanned",
-      "panel": "Lipid",
-      "patient": {
-        "name": "Rahul Joshi",
-        "age": 24,
-        "sex": "F",
-        "date": "09-10-2026",
-        "labNo": "98851747"
-      },
-      "sha256": "f4f229d444e36d236e96e56767141fc7a8fae71dbe4a66605685989da50720bb"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/048-hospit-kft.pdf",
-      "layout": "Hospital LIS printout",
-      "inputType": "scanned",
-      "panel": "KFT",
-      "patient": {
-        "name": "Meera Mehta",
-        "age": 48,
-        "sex": "M",
-        "date": "05-08-2026",
-        "labNo": "42788167"
-      },
-      "sha256": "724b671293000a365c25be55053d5d89144cff2e330c187fac72689ab6ef7a9f"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/049-small-vitamin.pdf",
-      "layout": "Small local lab",
-      "inputType": "scanned",
-      "panel": "Vitamin",
-      "patient": {
-        "name": "Kavita Reddy",
-        "age": 69,
-        "sex": "F",
-        "date": "01-12-2026",
-        "labNo": "98938198"
-      },
-      "sha256": "16bdd8f5207779b868d509bb722f67743971164cfef854f125e9d549436ce19e"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/050-thyroc-urine.pdf",
-      "layout": "Thyrocare-style",
-      "inputType": "scanned",
-      "panel": "Urine",
-      "patient": {
-        "name": "Aditya Khan",
-        "age": 57,
-        "sex": "M",
-        "date": "10-09-2026",
-        "labNo": "87259018"
-      },
-      "sha256": "e652fe401a433de2abb98c966b73c7feeac306d90f90d2aea89257719b2df196"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/051-dr-lipid.pdf",
-      "layout": "Dr Lal PathLabs-style",
-      "inputType": "scanned",
-      "panel": "Lipid",
-      "patient": {
-        "name": "Rohan Menon",
-        "age": 19,
-        "sex": "F",
-        "date": "09-11-2026",
-        "labNo": "91510907"
-      },
-      "sha256": "c7f6dcdcf1b8e78ac25c758b55bf3f669e4e111984529d007df3a0332717c2c3"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/052-metrop-urine.pdf",
-      "layout": "Metropolis-style",
-      "inputType": "scanned",
-      "panel": "Urine",
-      "patient": {
-        "name": "Vikram Chatterjee",
-        "age": 82,
-        "sex": "F",
-        "date": "11-05-2026",
-        "labNo": "38371394"
-      },
-      "sha256": "ad2e0bc3582b446296f4bb8fb22ded6f5c659113b769a2377eb8a62e98dcd865"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/053-agilus-electrolytes.pdf",
-      "layout": "Agilus/SRL-style",
-      "inputType": "scanned",
-      "panel": "Electrolytes",
-      "patient": {
-        "name": "Ananya Rao",
-        "age": 14,
-        "sex": "M",
-        "date": "11-12-2026",
-        "labNo": "54462544"
-      },
-      "sha256": "7689e56b2de84f684f1350ba6ab986e1a42f42296c793278e52cd14298900037"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/054-apollo-urine.pdf",
-      "layout": "Apollo-style",
-      "inputType": "scanned",
-      "panel": "Urine",
-      "patient": {
-        "name": "Sanjay Gupta",
-        "age": 44,
-        "sex": "F",
-        "date": "10-02-2026",
-        "labNo": "79201209"
-      },
-      "sha256": "4321f45de5ddc6cbf8585350c937c1ebfcb49ad4b7a9c39cbe8a09dd2b1ccc60"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/055-redcli-thyroid.pdf",
-      "layout": "Redcliffe-style",
-      "inputType": "scanned",
-      "panel": "Thyroid",
-      "patient": {
-        "name": "Rajesh Kulkarni",
-        "age": 18,
-        "sex": "M",
-        "date": "19-09-2026",
-        "labNo": "99276846"
-      },
-      "sha256": "d8a65c95b4db60f3703c8fd04f7859660f08a80dd563d8c9b80f8165334a6020"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/056-tata-kft.pdf",
-      "layout": "Tata 1mg-style",
-      "inputType": "scanned",
-      "panel": "KFT",
-      "patient": {
-        "name": "Aditya Nair",
-        "age": 69,
-        "sex": "F",
-        "date": "18-03-2026",
-        "labNo": "42051099"
-      },
-      "sha256": "12b7f3dfb75e3258252eae9018441f09bfcc9223fab275c5cbdaad9d88c4266d"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/057-health-cbc.pdf",
-      "layout": "Healthians-style",
-      "inputType": "scanned",
-      "panel": "CBC",
-      "patient": {
-        "name": "Asha Das",
-        "age": 52,
-        "sex": "F",
-        "date": "15-11-2026",
-        "labNo": "76507014"
-      },
-      "sha256": "54c31163c57adb96a4e484e43b9c2d79d46aa612a324369c5bb9a9c0128c73f6"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/058-hospit-cbc.pdf",
-      "layout": "Hospital LIS printout",
-      "inputType": "scanned",
-      "panel": "CBC",
-      "patient": {
-        "name": "Ravi Chatterjee",
-        "age": 55,
-        "sex": "F",
-        "date": "20-10-2026",
-        "labNo": "66235561"
-      },
-      "sha256": "d0e22ee3421a443b4fb460fecb99cd194f83b26322133e12d7de0455fb19d425"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/059-small-lft.pdf",
-      "layout": "Small local lab",
-      "inputType": "scanned",
-      "panel": "LFT",
-      "patient": {
-        "name": "Rekha Mehta",
-        "age": 16,
-        "sex": "M",
-        "date": "14-01-2026",
-        "labNo": "21298113"
-      },
-      "sha256": "b637e6085347c3409cb3ed2a47bbe03b79a19b0a2444438c725cf1c44c7190b7"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/060-thyroc-urine.pdf",
-      "layout": "Thyrocare-style",
-      "inputType": "scanned",
-      "panel": "Urine",
-      "patient": {
-        "name": "Rohan Agarwal",
-        "age": 73,
-        "sex": "M",
-        "date": "23-10-2026",
-        "labNo": "44880741"
-      },
-      "sha256": "39c87d483897f8e4dacfcd7913c46d2da8e67f840fbeb5ff26cda204b17e2218"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/061-dr-glucose.pdf",
-      "layout": "Dr Lal PathLabs-style",
-      "inputType": "scanned",
-      "panel": "Glucose",
-      "patient": {
-        "name": "Ananya Sharma",
-        "age": 63,
-        "sex": "M",
-        "date": "22-05-2026",
-        "labNo": "73066340"
-      },
-      "sha256": "35d48aae80a02c4e0a399583a72da40c68970a55039b1c557928a986ac8ccfdb"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/062-metrop-thyroid.pdf",
-      "layout": "Metropolis-style",
-      "inputType": "scanned",
-      "panel": "Thyroid",
-      "patient": {
-        "name": "Kavita Joshi",
-        "age": 26,
-        "sex": "M",
-        "date": "07-08-2026",
-        "labNo": "33445027"
-      },
-      "sha256": "9553e9789cc937debd2344a04a30cca04df06267c0a7dbe0f4822a81158053cd"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/063-agilus-urine.pdf",
-      "layout": "Agilus/SRL-style",
-      "inputType": "scanned",
-      "panel": "Urine",
-      "patient": {
-        "name": "Ravi Mehta",
-        "age": 66,
-        "sex": "F",
-        "date": "10-07-2026",
-        "labNo": "37252231"
-      },
-      "sha256": "f11a9e6753c2c28d57142e57b501de0eb4449c4b3abb363642ab7f7553942a09"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/064-apollo-urine.pdf",
-      "layout": "Apollo-style",
-      "inputType": "scanned",
-      "panel": "Urine",
-      "patient": {
-        "name": "Pooja Sharma",
-        "age": 22,
-        "sex": "F",
-        "date": "11-09-2026",
-        "labNo": "63843980"
-      },
-      "sha256": "0f294a0aca5f7eee3d6dfe896b3a0c967c54f1f83bb1e3738e6ae48336438e28"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/065-redcli-lft.pdf",
-      "layout": "Redcliffe-style",
-      "inputType": "scanned",
-      "panel": "LFT",
-      "patient": {
-        "name": "Sunita Kulkarni",
-        "age": 79,
-        "sex": "F",
-        "date": "14-07-2026",
-        "labNo": "93426181"
-      },
-      "sha256": "ea3f7564141e013586af4e7d7e75ffd875c6488da726c2bd1c1a07af5a441280"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/066-tata-cbc.pdf",
-      "layout": "Tata 1mg-style",
-      "inputType": "scanned",
-      "panel": "CBC",
-      "patient": {
-        "name": "Divya Chatterjee",
-        "age": 47,
-        "sex": "M",
-        "date": "11-10-2026",
-        "labNo": "42297573"
-      },
-      "sha256": "841db631e54dd0e4110c9f907988e1ffbf6ee9fa21df11673f3660e0d93ef9c3"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/067-health-vitamin.pdf",
-      "layout": "Healthians-style",
-      "inputType": "scanned",
-      "panel": "Vitamin",
-      "patient": {
-        "name": "Varun Menon",
-        "age": 64,
-        "sex": "F",
-        "date": "16-10-2026",
-        "labNo": "40953203"
-      },
-      "sha256": "5a0759924fa4ee1d89629556b614e8cf9241820d3b659a6cc42777aa32ec13db"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/068-hospit-cbc.pdf",
-      "layout": "Hospital LIS printout",
-      "inputType": "scanned",
-      "panel": "CBC",
-      "patient": {
-        "name": "Meera Iyer",
-        "age": 81,
-        "sex": "M",
-        "date": "06-08-2026",
-        "labNo": "20297952"
-      },
-      "sha256": "915088586e86f2f095e3275afbaec686f39456df66c088a1e0d2a976b001bb1e"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/069-small-electrolytes.pdf",
-      "layout": "Small local lab",
-      "inputType": "scanned",
-      "panel": "Electrolytes",
-      "patient": {
-        "name": "Rahul Agarwal",
-        "age": 32,
-        "sex": "F",
-        "date": "03-09-2026",
-        "labNo": "62626983"
-      },
-      "sha256": "ebc367ffeb441b3ef9cda7ac47290f5f7747fa5f3866bc3ea9c1c8be6acc88cc"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/070-thyroc-thyroid.pdf",
-      "layout": "Thyrocare-style",
-      "inputType": "scanned",
-      "panel": "Thyroid",
-      "patient": {
-        "name": "Aarav Joshi",
-        "age": 54,
-        "sex": "F",
-        "date": "25-11-2026",
-        "labNo": "70227166"
-      },
-      "sha256": "bedb4d23da46429f6026e1a15639cc6d9f68bf832b886784c6f8cbdd6c0b9997"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/071-dr-lft.pdf",
-      "layout": "Dr Lal PathLabs-style",
-      "inputType": "scanned",
-      "panel": "LFT",
-      "patient": {
-        "name": "Rahul Patel",
-        "age": 79,
-        "sex": "M",
-        "date": "25-01-2026",
-        "labNo": "42080357"
-      },
-      "sha256": "15531d929d5773ebb6a133f3bdd376d7226b99cc43374666ce214dd9ab796d3c"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/072-metrop-lipid.pdf",
-      "layout": "Metropolis-style",
-      "inputType": "scanned",
-      "panel": "Lipid",
-      "patient": {
-        "name": "Priya Khan",
-        "age": 25,
-        "sex": "F",
-        "date": "24-12-2026",
-        "labNo": "47282313"
-      },
-      "sha256": "6af8dde0d4dedbed1c17ef814646b453aa91550684af9127b0f51675e5124b0f"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/073-agilus-lipid.pdf",
-      "layout": "Agilus/SRL-style",
-      "inputType": "scanned",
-      "panel": "Lipid",
-      "patient": {
-        "name": "Aarav Menon",
-        "age": 68,
-        "sex": "M",
-        "date": "14-07-2026",
-        "labNo": "68941829"
-      },
-      "sha256": "915742207e0b29aab353106604bb088f55afb1f82c3d4e7857be266eb3f8cae0"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/074-apollo-lft.pdf",
-      "layout": "Apollo-style",
-      "inputType": "scanned",
-      "panel": "LFT",
-      "patient": {
-        "name": "Divya Iyer",
-        "age": 27,
-        "sex": "M",
-        "date": "16-05-2026",
-        "labNo": "76711368"
-      },
-      "sha256": "db69b686ef43eaa8d3b8a33fdac14e45c87fee3184931d0461bc79233a5d1a78"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/075-redcli-lft.pdf",
-      "layout": "Redcliffe-style",
-      "inputType": "scanned",
-      "panel": "LFT",
-      "patient": {
-        "name": "Asha Nair",
-        "age": 6,
-        "sex": "M",
-        "date": "16-08-2026",
-        "labNo": "17375701"
-      },
-      "sha256": "9526816d73cc23c450512fb39a764c88c344daf539a26813f8f49dc9bdfe73da"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/076-tata-lft.pdf",
-      "layout": "Tata 1mg-style",
-      "inputType": "scanned",
-      "panel": "LFT",
-      "patient": {
-        "name": "Varun Menon",
-        "age": 73,
-        "sex": "M",
-        "date": "07-01-2026",
-        "labNo": "83003584"
-      },
-      "sha256": "52c661b91655d0908395be64e0da252cee8e7ae39f82d93defe86960f67ce098"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/077-health-urine.pdf",
-      "layout": "Healthians-style",
-      "inputType": "scanned",
-      "panel": "Urine",
-      "patient": {
-        "name": "Meera Chatterjee",
-        "age": 32,
-        "sex": "F",
-        "date": "27-09-2026",
-        "labNo": "16198631"
-      },
-      "sha256": "5675ce960222e270c39bd608c50e1bd0c43cefcfd67fa19f43a46e6b40b517ff"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/078-hospit-urine.pdf",
-      "layout": "Hospital LIS printout",
-      "inputType": "scanned",
-      "panel": "Urine",
-      "patient": {
-        "name": "Rajesh Reddy",
-        "age": 50,
-        "sex": "M",
-        "date": "21-05-2026",
-        "labNo": "14238357"
-      },
-      "sha256": "01078f76559721a15a063dadaf4c01e2713aaf92288e8b071a720194a06f3c08"
-    },
-    {
-      "file": "eval/heldout/generated/scanned/079-small-iron.pdf",
-      "layout": "Small local lab",
-      "inputType": "scanned",
-      "panel": "Iron",
-      "patient": {
-        "name": "Kavita Kulkarni",
-        "age": 67,
-        "sex": "F",
-        "date": "24-04-2026",
-        "labNo": "83926356"
-      },
-      "sha256": "289802fc216f7c056fc2a43466bcb0e17d232e391d23e5f8cc703a9b1bee20af"
-    },
-    {
-      "file": "eval/heldout/generated/photo_skew/080-thyroc-lft.jpg",
-      "layout": "Thyrocare-style",
-      "inputType": "photo_skew",
-      "panel": "LFT",
-      "patient": {
-        "name": "Arjun Hegde",
-        "age": 46,
-        "sex": "F",
-        "date": "23-06-2026",
-        "labNo": "55093973"
-      },
-      "sha256": "968b5a7e599abab953b03c437f67d0bcb94183a67a082bfff4d68a2f5589c583"
-    },
-    {
-      "file": "eval/heldout/generated/photo_skew/081-dr-lipid.jpg",
-      "layout": "Dr Lal PathLabs-style",
-      "inputType": "photo_skew",
-      "panel": "Lipid",
-      "patient": {
-        "name": "Sanjay Patel",
-        "age": 47,
-        "sex": "M",
-        "date": "11-07-2026",
-        "labNo": "87970717"
-      },
-      "sha256": "d8e9e38880bdf89b08d1faf746fd5be708257b57aa2c6fdca40c23b375ed7a29"
-    },
-    {
-      "file": "eval/heldout/generated/photo_skew/082-metrop-electrolytes.jpg",
-      "layout": "Metropolis-style",
-      "inputType": "photo_skew",
-      "panel": "Electrolytes",
-      "patient": {
-        "name": "Rekha Bose",
-        "age": 56,
-        "sex": "F",
-        "date": "24-03-2026",
-        "labNo": "86259789"
-      },
-      "sha256": "c0f72d9463e6cb0d96ee7cf1717f5c75ffe07d267ddd3e9da362e7b611c1ab85"
-    },
-    {
-      "file": "eval/heldout/generated/photo_skew/083-agilus-urine.jpg",
-      "layout": "Agilus/SRL-style",
-      "inputType": "photo_skew",
-      "panel": "Urine",
-      "patient": {
-        "name": "Nisha Das",
-        "age": 39,
-        "sex": "F",
-        "date": "05-10-2026",
-        "labNo": "02966877"
-      },
-      "sha256": "e5d1a5b2abfe20bc3a511eb7e01f765d0b8b5035b8b4812857209e71b635b0e5"
-    },
-    {
-      "file": "eval/heldout/generated/photo_skew/084-apollo-urine.jpg",
-      "layout": "Apollo-style",
-      "inputType": "photo_skew",
-      "panel": "Urine",
-      "patient": {
-        "name": "Asha Reddy",
-        "age": 16,
-        "sex": "M",
-        "date": "02-04-2026",
-        "labNo": "06132825"
-      },
-      "sha256": "34636a17c94cdd498e603fa978809b359570ad38e2313c12f57bc1737779bfc5"
-    },
-    {
-      "file": "eval/heldout/generated/photo_skew/085-redcli-iron.jpg",
-      "layout": "Redcliffe-style",
-      "inputType": "photo_skew",
-      "panel": "Iron",
-      "patient": {
-        "name": "Aditya Singh",
-        "age": 77,
-        "sex": "F",
-        "date": "23-06-2026",
-        "labNo": "46908339"
-      },
-      "sha256": "657f08c822e15435379aa699bd123ca7ffdfad1182329201d4442088f81ae0ec"
-    },
-    {
-      "file": "eval/heldout/generated/photo_skew/086-tata-electrolytes.jpg",
-      "layout": "Tata 1mg-style",
-      "inputType": "photo_skew",
-      "panel": "Electrolytes",
-      "patient": {
-        "name": "Rahul Patel",
-        "age": 74,
-        "sex": "F",
-        "date": "01-07-2026",
-        "labNo": "96749759"
-      },
-      "sha256": "38a7669233b1e97b290364958adf44d0d684afe3c60cfc334350ecd197b53d39"
-    },
-    {
-      "file": "eval/heldout/generated/photo_skew/087-health-iron.jpg",
-      "layout": "Healthians-style",
-      "inputType": "photo_skew",
-      "panel": "Iron",
-      "patient": {
-        "name": "Rohan Kumar",
-        "age": 13,
-        "sex": "F",
-        "date": "12-10-2026",
-        "labNo": "10269013"
-      },
-      "sha256": "a068a55beed2759844198997e2131cf494dc828fd27bd31735e15080e977777e"
-    },
-    {
-      "file": "eval/heldout/generated/photo_skew/088-hospit-vitamin.jpg",
-      "layout": "Hospital LIS printout",
-      "inputType": "photo_skew",
-      "panel": "Vitamin",
-      "patient": {
-        "name": "Sunita Sharma",
-        "age": 67,
-        "sex": "M",
-        "date": "10-04-2026",
-        "labNo": "35105710"
-      },
-      "sha256": "2183d81af705da32d7b6d5ea8cf2b2e86aa14c1cb9a29a0a8ab36196988d6539"
-    },
-    {
-      "file": "eval/heldout/generated/photo_skew/089-small-glucose.jpg",
-      "layout": "Small local lab",
-      "inputType": "photo_skew",
-      "panel": "Glucose",
-      "patient": {
-        "name": "Rahul Hegde",
-        "age": 20,
-        "sex": "M",
-        "date": "17-09-2026",
-        "labNo": "84916635"
-      },
-      "sha256": "b041867f64324c7d62f3a2c771691714c65f39f45737bb3343ec13a88ae00249"
-    },
-    {
-      "file": "eval/heldout/generated/photo_skew/090-thyroc-cbc.jpg",
-      "layout": "Thyrocare-style",
-      "inputType": "photo_skew",
-      "panel": "CBC",
-      "patient": {
-        "name": "Vikram Agarwal",
-        "age": 55,
-        "sex": "F",
-        "date": "14-11-2026",
-        "labNo": "31703147"
-      },
-      "sha256": "92478c601b05bc9dd90c767d7214f9a7ee51dbd7d991464a847dfd3f7288e58b"
-    },
-    {
-      "file": "eval/heldout/generated/photo_skew/091-dr-cbc.jpg",
-      "layout": "Dr Lal PathLabs-style",
-      "inputType": "photo_skew",
-      "panel": "CBC",
-      "patient": {
-        "name": "Nikhil Pillai",
-        "age": 9,
-        "sex": "F",
-        "date": "03-03-2026",
-        "labNo": "00131075"
-      },
-      "sha256": "f4dff8348d52c73db954b12f0e1367def32df0ad6e1009d1246d487e90b33773"
-    },
-    {
-      "file": "eval/heldout/generated/photo_blur/092-metrop-glucose.jpg",
-      "layout": "Metropolis-style",
-      "inputType": "photo_blur",
-      "panel": "Glucose",
-      "patient": {
-        "name": "Divya Singh",
-        "age": 26,
-        "sex": "F",
-        "date": "28-11-2026",
-        "labNo": "71766978"
-      },
-      "sha256": "72a03286b6d9b39efb341ed0ad1b394756d5d507ad795036fb3dd0d24f6c5ad1"
-    },
-    {
-      "file": "eval/heldout/generated/photo_blur/093-agilus-cbc.jpg",
-      "layout": "Agilus/SRL-style",
-      "inputType": "photo_blur",
-      "panel": "CBC",
-      "patient": {
-        "name": "Vikram Joshi",
-        "age": 22,
-        "sex": "F",
-        "date": "16-11-2026",
-        "labNo": "31229631"
-      },
-      "sha256": "1fee6be3dfef9d817cc1492c133f47276e95b7c77dd11b1d24c3e2799aad0fd6"
-    },
-    {
-      "file": "eval/heldout/generated/photo_blur/094-apollo-glucose.jpg",
-      "layout": "Apollo-style",
-      "inputType": "photo_blur",
-      "panel": "Glucose",
-      "patient": {
-        "name": "Shreya Gupta",
-        "age": 34,
-        "sex": "M",
-        "date": "21-10-2026",
-        "labNo": "33620202"
-      },
-      "sha256": "a8767df8a0e54cdfbf05aba21a7d415dc48049db3974cf2ae1dc16d38706f89f"
-    },
-    {
-      "file": "eval/heldout/generated/photo_blur/095-redcli-lft.jpg",
-      "layout": "Redcliffe-style",
-      "inputType": "photo_blur",
-      "panel": "LFT",
-      "patient": {
-        "name": "Nisha Kulkarni",
-        "age": 18,
-        "sex": "M",
-        "date": "10-03-2026",
-        "labNo": "64111554"
-      },
-      "sha256": "e82fd81ed97e580256cc0ee31a9809ca19e5db18ba1d8b399b0e5f413844a1ae"
-    },
-    {
-      "file": "eval/heldout/generated/photo_blur/096-tata-urine.jpg",
-      "layout": "Tata 1mg-style",
-      "inputType": "photo_blur",
-      "panel": "Urine",
-      "patient": {
-        "name": "Meera Bose",
-        "age": 11,
-        "sex": "M",
-        "date": "20-12-2026",
-        "labNo": "49478008"
-      },
-      "sha256": "67f5574c507f2e82ff2273f2f495a01164d87f86d1d796d0d8dc6b29d9c0cc48"
-    },
-    {
-      "file": "eval/heldout/generated/photo_blur/097-health-thyroid.jpg",
-      "layout": "Healthians-style",
-      "inputType": "photo_blur",
-      "panel": "Thyroid",
-      "patient": {
-        "name": "Aditya Kumar",
-        "age": 54,
-        "sex": "M",
-        "date": "15-03-2026",
-        "labNo": "72544100"
-      },
-      "sha256": "df1b605f7dea5d9f036bd46ee8d08de5bbaa2fd0254fbcb950a4e713ec81538d"
-    },
-    {
-      "file": "eval/heldout/generated/photo_blur/098-hospit-thyroid.jpg",
-      "layout": "Hospital LIS printout",
-      "inputType": "photo_blur",
-      "panel": "Thyroid",
-      "patient": {
-        "name": "Aarav Iyer",
-        "age": 49,
-        "sex": "M",
-        "date": "24-02-2026",
-        "labNo": "57476761"
-      },
-      "sha256": "b916ce43277ee49d721a53df5359a86bbf3c30f3ffb4401fdbc39fee37b01421"
-    },
-    {
-      "file": "eval/heldout/generated/photo_blur/099-small-electrolytes.jpg",
-      "layout": "Small local lab",
-      "inputType": "photo_blur",
-      "panel": "Electrolytes",
-      "patient": {
-        "name": "Rajesh Kumar",
-        "age": 25,
-        "sex": "F",
-        "date": "06-08-2026",
-        "labNo": "99576213"
-      },
-      "sha256": "d4229a3d821d5a2d2a37f9a5d56eb68f7b874a48ebdc25d843a05e36c95d52e9"
-    },
-    {
-      "file": "eval/heldout/generated/photo_blur/100-thyroc-iron.jpg",
-      "layout": "Thyrocare-style",
-      "inputType": "photo_blur",
-      "panel": "Iron",
-      "patient": {
-        "name": "Kavita Menon",
-        "age": 74,
-        "sex": "F",
-        "date": "10-06-2026",
-        "labNo": "90137584"
-      },
-      "sha256": "bfc6b632c6ae2272bf2cb19e526c38920282d44408e6db34a54675703677182d"
-    },
-    {
-      "file": "eval/heldout/generated/photo_blur/101-dr-lft.jpg",
-      "layout": "Dr Lal PathLabs-style",
-      "inputType": "photo_blur",
-      "panel": "LFT",
-      "patient": {
-        "name": "Sneha Joshi",
-        "age": 18,
-        "sex": "M",
-        "date": "03-11-2026",
-        "labNo": "94903290"
-      },
-      "sha256": "5605bd6b7190621596ef987b710f5cb32a94b496e21566a612d9239fcb81421a"
-    },
-    {
-      "file": "eval/heldout/generated/photo_blur/102-metrop-thyroid.jpg",
-      "layout": "Metropolis-style",
-      "inputType": "photo_blur",
-      "panel": "Thyroid",
-      "patient": {
-        "name": "Ravi Hegde",
-        "age": 67,
-        "sex": "F",
-        "date": "09-12-2026",
-        "labNo": "85753438"
-      },
-      "sha256": "06f0af3fe4cb16c9c51871f7aac12e2883984186f5f148d5ded5689c290cd776"
-    },
-    {
-      "file": "eval/heldout/generated/photo_blur/103-agilus-cbc.jpg",
-      "layout": "Agilus/SRL-style",
-      "inputType": "photo_blur",
-      "panel": "CBC",
-      "patient": {
-        "name": "Rajesh Patel",
-        "age": 81,
-        "sex": "M",
-        "date": "24-02-2026",
-        "labNo": "55978008"
-      },
-      "sha256": "ac742be5209349bf8143d3cd38fdf074bce0ae83b76b5e8973ce036213c33afb"
-    },
-    {
-      "file": "eval/heldout/generated/photo_glare/104-apollo-electrolytes.jpg",
-      "layout": "Apollo-style",
-      "inputType": "photo_glare",
-      "panel": "Electrolytes",
-      "patient": {
-        "name": "Ananya Chatterjee",
-        "age": 9,
-        "sex": "F",
-        "date": "09-03-2026",
-        "labNo": "99705023"
-      },
-      "sha256": "633be06f0ba45a67253d8a0015c9242b00e12f65f514f3dbe6d6589c0313c343"
-    },
-    {
-      "file": "eval/heldout/generated/photo_glare/105-redcli-electrolytes.jpg",
-      "layout": "Redcliffe-style",
-      "inputType": "photo_glare",
-      "panel": "Electrolytes",
-      "patient": {
-        "name": "Aditya Sharma",
-        "age": 11,
-        "sex": "M",
-        "date": "09-09-2026",
-        "labNo": "76506992"
-      },
-      "sha256": "42597628521db37b3c89e660e74450309816637c597bee3f48adc996cccec7f6"
-    },
-    {
-      "file": "eval/heldout/generated/photo_glare/106-tata-lft.jpg",
-      "layout": "Tata 1mg-style",
-      "inputType": "photo_glare",
-      "panel": "LFT",
-      "patient": {
-        "name": "Asha Patel",
-        "age": 59,
-        "sex": "M",
-        "date": "09-10-2026",
-        "labNo": "28058118"
-      },
-      "sha256": "26936a14a7955e1aaa8165a2990618be2d6b116767a094743e79f9003397ce5d"
-    },
-    {
-      "file": "eval/heldout/generated/photo_glare/107-health-iron.jpg",
-      "layout": "Healthians-style",
-      "inputType": "photo_glare",
-      "panel": "Iron",
-      "patient": {
-        "name": "Priya Patel",
-        "age": 34,
-        "sex": "F",
-        "date": "07-11-2026",
-        "labNo": "98662381"
-      },
-      "sha256": "529013480c8d550d656dda952b4eae0b35c3f3568797887fcbf974128a647290"
-    },
-    {
-      "file": "eval/heldout/generated/photo_glare/108-hospit-kft.jpg",
-      "layout": "Hospital LIS printout",
-      "inputType": "photo_glare",
-      "panel": "KFT",
-      "patient": {
-        "name": "Divya Joshi",
-        "age": 75,
-        "sex": "F",
-        "date": "18-09-2026",
-        "labNo": "69163884"
-      },
-      "sha256": "a5d44fb93115c418443502db584c8c65575a554191a7466449e38e6488a9ebf1"
-    },
-    {
-      "file": "eval/heldout/generated/photo_glare/109-small-lipid.jpg",
-      "layout": "Small local lab",
-      "inputType": "photo_glare",
-      "panel": "Lipid",
-      "patient": {
-        "name": "Pooja Rao",
-        "age": 54,
-        "sex": "M",
-        "date": "24-07-2026",
-        "labNo": "31279333"
-      },
-      "sha256": "38861f948d9d2ed811df0722fae3c6e3a664646d1f43d158db1ee3004173bc2a"
-    },
-    {
-      "file": "eval/heldout/generated/photo_glare/110-thyroc-electrolytes.jpg",
-      "layout": "Thyrocare-style",
-      "inputType": "photo_glare",
-      "panel": "Electrolytes",
-      "patient": {
-        "name": "Manoj Nair",
-        "age": 67,
-        "sex": "M",
-        "date": "13-04-2026",
-        "labNo": "72878797"
-      },
-      "sha256": "80ca492c98086f4469633da3a48fbced78867e38f64d4f68dd0244202c316fbb"
-    },
-    {
-      "file": "eval/heldout/generated/photo_glare/111-dr-vitamin.jpg",
-      "layout": "Dr Lal PathLabs-style",
-      "inputType": "photo_glare",
-      "panel": "Vitamin",
-      "patient": {
-        "name": "Sanjay Singh",
-        "age": 54,
-        "sex": "M",
-        "date": "02-01-2026",
-        "labNo": "77119021"
-      },
-      "sha256": "8bd74b71a61e5cb65caf95c6e859eee31200ed226b8b92a91962f0aef9d5b173"
-    },
-    {
-      "file": "eval/heldout/generated/photo_glare/112-metrop-lipid.jpg",
-      "layout": "Metropolis-style",
-      "inputType": "photo_glare",
-      "panel": "Lipid",
-      "patient": {
-        "name": "Rekha Patel",
-        "age": 42,
-        "sex": "M",
-        "date": "02-08-2026",
-        "labNo": "25610568"
-      },
-      "sha256": "d8fccb77b7f2a581c42f51fe273d09006360a7892adcba3977679798e2a33d57"
-    },
-    {
-      "file": "eval/heldout/generated/photo_glare/113-agilus-lft.jpg",
-      "layout": "Agilus/SRL-style",
-      "inputType": "photo_glare",
-      "panel": "LFT",
-      "patient": {
-        "name": "Rahul Sharma",
-        "age": 76,
-        "sex": "M",
-        "date": "10-06-2026",
-        "labNo": "62353847"
-      },
-      "sha256": "3fe9ae6da08e237b714dc51a94ae74b7a29c1450eca752465b26d9b376465fbf"
-    },
-    {
-      "file": "eval/heldout/generated/photo_glare/114-apollo-lipid.jpg",
-      "layout": "Apollo-style",
-      "inputType": "photo_glare",
-      "panel": "Lipid",
-      "patient": {
-        "name": "Rohan Rao",
-        "age": 29,
-        "sex": "F",
-        "date": "12-01-2026",
-        "labNo": "39160959"
-      },
-      "sha256": "1172bef0722c215404ad30d5c815071af850335422044e59b00536e0eb455b77"
-    },
-    {
-      "file": "eval/heldout/generated/photo_glare/115-redcli-glucose.jpg",
-      "layout": "Redcliffe-style",
-      "inputType": "photo_glare",
-      "panel": "Glucose",
-      "patient": {
-        "name": "Kavya Menon",
-        "age": 82,
-        "sex": "F",
-        "date": "09-08-2026",
-        "labNo": "97809806"
-      },
-      "sha256": "3bacaaa57b363864059c845e3df2202f622861fbd25d19a25a51e7ae87d8f99d"
-    },
-    {
-      "file": "eval/heldout/generated/photo_shadow/116-tata-thyroid.jpg",
-      "layout": "Tata 1mg-style",
-      "inputType": "photo_shadow",
-      "panel": "Thyroid",
-      "patient": {
-        "name": "Nikhil Patel",
-        "age": 52,
-        "sex": "F",
-        "date": "19-05-2026",
-        "labNo": "18149012"
-      },
-      "sha256": "506e3dda595021f68315c9c8546e018b126a12e2c705adaf3f21240642448115"
-    },
-    {
-      "file": "eval/heldout/generated/photo_shadow/117-health-glucose.jpg",
-      "layout": "Healthians-style",
-      "inputType": "photo_shadow",
-      "panel": "Glucose",
-      "patient": {
-        "name": "Rohan Hegde",
-        "age": 70,
-        "sex": "F",
-        "date": "05-10-2026",
-        "labNo": "67604751"
-      },
-      "sha256": "d0b3dd1867ac090a982ac0e8173a8c264411273d7a3c2bf2b0e3cd16173c7a63"
-    },
-    {
-      "file": "eval/heldout/generated/photo_shadow/118-hospit-thyroid.jpg",
-      "layout": "Hospital LIS printout",
-      "inputType": "photo_shadow",
-      "panel": "Thyroid",
-      "patient": {
-        "name": "Sneha Kumar",
-        "age": 62,
-        "sex": "M",
-        "date": "07-05-2026",
-        "labNo": "22394691"
-      },
-      "sha256": "9fafb4024fce7135dff75d26a208249d764f3745daefcd6c9fbafc4533075be5"
-    },
-    {
-      "file": "eval/heldout/generated/photo_shadow/119-small-lipid.jpg",
-      "layout": "Small local lab",
-      "inputType": "photo_shadow",
-      "panel": "Lipid",
-      "patient": {
-        "name": "Priya Reddy",
-        "age": 63,
-        "sex": "F",
-        "date": "13-09-2026",
-        "labNo": "53276872"
-      },
-      "sha256": "533575a6e28a4d704db71984d8a02fc7dc86e15f85132c6146396de7e3ecc5fc"
-    },
-    {
-      "file": "eval/heldout/generated/photo_shadow/120-thyroc-cbc.jpg",
-      "layout": "Thyrocare-style",
-      "inputType": "photo_shadow",
-      "panel": "CBC",
-      "patient": {
-        "name": "Divya Iyer",
-        "age": 20,
-        "sex": "M",
-        "date": "13-11-2026",
-        "labNo": "46010444"
-      },
-      "sha256": "08c48052806eb58964fad72ddb9adca0d8155c9796f6a0c118aea1c5cfe3d8f5"
-    },
-    {
-      "file": "eval/heldout/generated/photo_shadow/121-dr-cbc.jpg",
-      "layout": "Dr Lal PathLabs-style",
-      "inputType": "photo_shadow",
-      "panel": "CBC",
-      "patient": {
-        "name": "Rajesh Patel",
-        "age": 27,
-        "sex": "M",
-        "date": "14-08-2026",
-        "labNo": "89497408"
-      },
-      "sha256": "50aa6348a26b448ad4fc6c9d8fa6b99f5f7fdae66db630dea18acb37ef1c39c2"
-    },
-    {
-      "file": "eval/heldout/generated/photo_shadow/122-metrop-kft.jpg",
-      "layout": "Metropolis-style",
-      "inputType": "photo_shadow",
-      "panel": "KFT",
-      "patient": {
-        "name": "Meera Bose",
-        "age": 73,
-        "sex": "F",
-        "date": "13-10-2026",
-        "labNo": "31197871"
-      },
-      "sha256": "fdd80bd840954f7bfe1d03405b1dd15d92f35e58e57fd37d66b969f08f6dadbe"
-    },
-    {
-      "file": "eval/heldout/generated/photo_shadow/123-agilus-kft.jpg",
-      "layout": "Agilus/SRL-style",
-      "inputType": "photo_shadow",
-      "panel": "KFT",
-      "patient": {
-        "name": "Aarav Iyer",
-        "age": 17,
-        "sex": "M",
-        "date": "18-09-2026",
-        "labNo": "17850548"
-      },
-      "sha256": "2a3bb65e035f00d46faebf45d4f137806f1188901462216950616dd7365d902b"
-    },
-    {
-      "file": "eval/heldout/generated/photo_shadow/124-apollo-lipid.jpg",
-      "layout": "Apollo-style",
-      "inputType": "photo_shadow",
-      "panel": "Lipid",
-      "patient": {
-        "name": "Manoj Hegde",
-        "age": 28,
-        "sex": "M",
-        "date": "25-09-2026",
-        "labNo": "23435390"
-      },
-      "sha256": "88c6567345b7f008b42aa7c4c7bf287bc70d91230282d2212df56b034e8a6762"
-    },
-    {
-      "file": "eval/heldout/generated/photo_shadow/125-redcli-lft.jpg",
-      "layout": "Redcliffe-style",
-      "inputType": "photo_shadow",
-      "panel": "LFT",
-      "patient": {
-        "name": "Vikram Reddy",
-        "age": 67,
-        "sex": "M",
-        "date": "07-05-2026",
-        "labNo": "75401362"
-      },
-      "sha256": "f195627bdc1eceaff5683ec69d681c85a1ac4a88f3dce13adcccb773e823a06e"
-    },
-    {
-      "file": "eval/heldout/generated/photo_shadow/126-tata-urine.jpg",
-      "layout": "Tata 1mg-style",
-      "inputType": "photo_shadow",
-      "panel": "Urine",
-      "patient": {
-        "name": "Pooja Gupta",
-        "age": 14,
-        "sex": "M",
-        "date": "16-04-2026",
-        "labNo": "66424010"
-      },
-      "sha256": "df786c289a4633552e38b03d86099c7f04ece6649c695243768b2169b7c6a97d"
-    },
-    {
-      "file": "eval/heldout/generated/photo_shadow/127-health-glucose.jpg",
-      "layout": "Healthians-style",
-      "inputType": "photo_shadow",
-      "panel": "Glucose",
-      "patient": {
-        "name": "Ananya Gupta",
-        "age": 31,
-        "sex": "F",
-        "date": "09-09-2026",
-        "labNo": "73134617"
-      },
-      "sha256": "0769122c7b3d1db71b61465d6133ce9ef8fe49f17d8a5d400b9094ef4495d324"
-    },
-    {
-      "file": "eval/heldout/generated/photo_lowlight/128-hospit-kft.jpg",
-      "layout": "Hospital LIS printout",
-      "inputType": "photo_lowlight",
-      "panel": "KFT",
-      "patient": {
-        "name": "Asha Nair",
-        "age": 68,
-        "sex": "M",
-        "date": "11-07-2026",
-        "labNo": "56491403"
-      },
-      "sha256": "ae05a7fe531393944ee49d069a137840ea06c09ca1ef8c6eb461824a52343056"
-    },
-    {
-      "file": "eval/heldout/generated/photo_lowlight/129-small-electrolytes.jpg",
-      "layout": "Small local lab",
-      "inputType": "photo_lowlight",
-      "panel": "Electrolytes",
-      "patient": {
-        "name": "Rajesh Mehta",
-        "age": 37,
-        "sex": "F",
-        "date": "05-03-2026",
-        "labNo": "36487865"
-      },
-      "sha256": "98b9aecf43706eeba2024e021e740b6f38ea4794238999b5230b49c1c961c13d"
-    },
-    {
-      "file": "eval/heldout/generated/photo_lowlight/130-thyroc-lft.jpg",
-      "layout": "Thyrocare-style",
-      "inputType": "photo_lowlight",
-      "panel": "LFT",
-      "patient": {
-        "name": "Anil Bose",
-        "age": 15,
-        "sex": "F",
-        "date": "28-09-2026",
-        "labNo": "76850526"
-      },
-      "sha256": "23b8a5f51bc099677c7eca4a01e4e92b0c1163337875dce10c7388e2c9de02c6"
-    },
-    {
-      "file": "eval/heldout/generated/photo_lowlight/131-dr-urine.jpg",
-      "layout": "Dr Lal PathLabs-style",
-      "inputType": "photo_lowlight",
-      "panel": "Urine",
-      "patient": {
-        "name": "Priya Gupta",
-        "age": 30,
-        "sex": "M",
-        "date": "24-08-2026",
-        "labNo": "05613711"
-      },
-      "sha256": "dbc6ab8998711a0f277910a336f03874b3fbd625ba05c11cb7f1a30c49213eb7"
-    },
-    {
-      "file": "eval/heldout/generated/photo_lowlight/132-metrop-cbc.jpg",
-      "layout": "Metropolis-style",
-      "inputType": "photo_lowlight",
-      "panel": "CBC",
-      "patient": {
-        "name": "Rekha Chatterjee",
-        "age": 57,
-        "sex": "M",
-        "date": "26-12-2026",
-        "labNo": "00412256"
-      },
-      "sha256": "b27f65bc98e75d61f5b960d78be3663fc36a9dce344f711c781e14565b4a1291"
-    },
-    {
-      "file": "eval/heldout/generated/photo_lowlight/133-agilus-iron.jpg",
-      "layout": "Agilus/SRL-style",
-      "inputType": "photo_lowlight",
-      "panel": "Iron",
-      "patient": {
-        "name": "Shreya Joshi",
-        "age": 56,
-        "sex": "M",
-        "date": "08-01-2026",
-        "labNo": "81854495"
-      },
-      "sha256": "50fbbfd5af4dca16a1a837d0c2e4d866258c57164778e0c1b7396e518ca7e596"
-    },
-    {
-      "file": "eval/heldout/generated/photo_lowlight/134-apollo-glucose.jpg",
-      "layout": "Apollo-style",
-      "inputType": "photo_lowlight",
-      "panel": "Glucose",
-      "patient": {
-        "name": "Pooja Khan",
-        "age": 31,
-        "sex": "M",
-        "date": "09-03-2026",
-        "labNo": "07745577"
-      },
-      "sha256": "fd20153ff500853819982802fab24d06cfcdbef3e2f6f0e95641f06b1ff0dff5"
-    },
-    {
-      "file": "eval/heldout/generated/photo_lowlight/135-redcli-lipid.jpg",
-      "layout": "Redcliffe-style",
-      "inputType": "photo_lowlight",
-      "panel": "Lipid",
-      "patient": {
-        "name": "Asha Iyer",
-        "age": 26,
-        "sex": "M",
-        "date": "26-12-2026",
-        "labNo": "95750060"
-      },
-      "sha256": "e55a9b93d6bfefdc8bd3a094da159c5bdf3297b25cc7efa3045c2851b0803ea3"
-    },
-    {
-      "file": "eval/heldout/generated/photo_lowlight/136-tata-lft.jpg",
-      "layout": "Tata 1mg-style",
-      "inputType": "photo_lowlight",
-      "panel": "LFT",
-      "patient": {
-        "name": "Rekha Kumar",
-        "age": 79,
-        "sex": "F",
-        "date": "18-10-2026",
-        "labNo": "94718271"
-      },
-      "sha256": "b84f904512c487100ac0d21612569fd23fcb3b28d0d280a13e54e0d71075a322"
-    },
-    {
-      "file": "eval/heldout/generated/photo_lowlight/137-health-lipid.jpg",
-      "layout": "Healthians-style",
-      "inputType": "photo_lowlight",
-      "panel": "Lipid",
-      "patient": {
-        "name": "Kavya Joshi",
-        "age": 56,
-        "sex": "M",
-        "date": "22-03-2026",
-        "labNo": "37550843"
-      },
-      "sha256": "cd9ead9934202e958fda450c2c941b7d30a6ff5493a907564fcacb9179642e7e"
-    },
-    {
-      "file": "eval/heldout/generated/photo_lowlight/138-hospit-electrolytes.jpg",
-      "layout": "Hospital LIS printout",
-      "inputType": "photo_lowlight",
-      "panel": "Electrolytes",
-      "patient": {
-        "name": "Sanjay Iyer",
-        "age": 41,
-        "sex": "F",
-        "date": "22-09-2026",
-        "labNo": "28018780"
-      },
-      "sha256": "94ec76b48f62798c8c2a1c58f4ac32d5f49da0f9bf2fccc9f109e227a8c548df"
-    },
-    {
-      "file": "eval/heldout/generated/photo_lowlight/139-small-thyroid.jpg",
-      "layout": "Small local lab",
-      "inputType": "photo_lowlight",
-      "panel": "Thyroid",
-      "patient": {
-        "name": "Ananya Reddy",
-        "age": 8,
-        "sex": "F",
-        "date": "07-11-2026",
-        "labNo": "06148806"
-      },
-      "sha256": "56f5ee64db737cbc91c8712aa047be2de88d019f880d8ca212b165903c52effe"
-    },
-    {
-      "file": "eval/heldout/generated/photo_crumpled/140-thyroc-vitamin.jpg",
-      "layout": "Thyrocare-style",
-      "inputType": "photo_crumpled",
-      "panel": "Vitamin",
-      "patient": {
-        "name": "Neha Chatterjee",
-        "age": 34,
-        "sex": "F",
-        "date": "21-10-2026",
-        "labNo": "13041288"
-      },
-      "sha256": "a632eadda1d9527d725e0a8b544daf2b382626b441f5a74d1cf32b771142fcdd"
-    },
-    {
-      "file": "eval/heldout/generated/photo_crumpled/141-dr-electrolytes.jpg",
-      "layout": "Dr Lal PathLabs-style",
-      "inputType": "photo_crumpled",
-      "panel": "Electrolytes",
-      "patient": {
-        "name": "Kavita Kulkarni",
-        "age": 5,
-        "sex": "F",
-        "date": "16-08-2026",
-        "labNo": "91118760"
-      },
-      "sha256": "2d2be57455fe88e6101760dd215fafb87f02915dc582812972992f193200da73"
-    },
-    {
-      "file": "eval/heldout/generated/photo_crumpled/142-metrop-lft.jpg",
-      "layout": "Metropolis-style",
-      "inputType": "photo_crumpled",
-      "panel": "LFT",
-      "patient": {
-        "name": "Vikram Singh",
-        "age": 55,
-        "sex": "F",
-        "date": "24-04-2026",
-        "labNo": "75911488"
-      },
-      "sha256": "82b2f1a5e850337f3ee7613427902ea7557dbba6c06f58ed03a21fc1f7949517"
-    },
-    {
-      "file": "eval/heldout/generated/photo_crumpled/143-agilus-iron.jpg",
-      "layout": "Agilus/SRL-style",
-      "inputType": "photo_crumpled",
-      "panel": "Iron",
-      "patient": {
-        "name": "Vikram Agarwal",
-        "age": 29,
-        "sex": "F",
-        "date": "02-05-2026",
-        "labNo": "62081338"
-      },
-      "sha256": "327989079a75438ae81b84e4bdbc60c9672b76bdb5b19eb5fb1c97562d42b09a"
-    },
-    {
-      "file": "eval/heldout/generated/photo_crumpled/144-apollo-thyroid.jpg",
-      "layout": "Apollo-style",
-      "inputType": "photo_crumpled",
-      "panel": "Thyroid",
-      "patient": {
-        "name": "Rajesh Agarwal",
-        "age": 43,
-        "sex": "M",
-        "date": "01-11-2026",
-        "labNo": "10660525"
-      },
-      "sha256": "978273744944809f2fa2856f72d9c0352b323d5219b6cff959fdea0c00af308d"
-    },
-    {
-      "file": "eval/heldout/generated/photo_crumpled/145-redcli-vitamin.jpg",
-      "layout": "Redcliffe-style",
-      "inputType": "photo_crumpled",
-      "panel": "Vitamin",
-      "patient": {
-        "name": "Aarav Nair",
-        "age": 51,
-        "sex": "M",
-        "date": "05-09-2026",
-        "labNo": "33237916"
-      },
-      "sha256": "f227845351bf18303e4736b6489047efbc87565840d99328a8fde7bf41cae5b5"
-    },
-    {
-      "file": "eval/heldout/generated/photo_crumpled/146-tata-kft.jpg",
-      "layout": "Tata 1mg-style",
-      "inputType": "photo_crumpled",
-      "panel": "KFT",
-      "patient": {
-        "name": "Kavya Bose",
-        "age": 25,
-        "sex": "F",
-        "date": "02-06-2026",
-        "labNo": "99179957"
-      },
-      "sha256": "286343eab4410f6fe55e85ddbffb877aa9e2dd8cda5fea2c98ba08094515dc47"
-    },
-    {
-      "file": "eval/heldout/generated/photo_crumpled/147-health-vitamin.jpg",
-      "layout": "Healthians-style",
-      "inputType": "photo_crumpled",
-      "panel": "Vitamin",
-      "patient": {
-        "name": "Kiran Das",
-        "age": 71,
-        "sex": "M",
-        "date": "11-06-2026",
-        "labNo": "90201271"
-      },
-      "sha256": "23f808209a377700baadf267ef80032725e51da1e7e07293b7b8cb22b208e040"
-    },
-    {
-      "file": "eval/heldout/generated/photo_crumpled/148-hospit-glucose.jpg",
-      "layout": "Hospital LIS printout",
-      "inputType": "photo_crumpled",
-      "panel": "Glucose",
-      "patient": {
-        "name": "Neha Kulkarni",
-        "age": 33,
-        "sex": "F",
-        "date": "04-06-2026",
-        "labNo": "79735694"
-      },
-      "sha256": "7853d2b1ed5ce721dbca2ec99f873c2d86c10480b47a13bafb386f1c938170d8"
-    },
-    {
-      "file": "eval/heldout/generated/photo_crumpled/149-small-urine.jpg",
-      "layout": "Small local lab",
-      "inputType": "photo_crumpled",
-      "panel": "Urine",
-      "patient": {
-        "name": "Neha Chatterjee",
-        "age": 54,
-        "sex": "M",
-        "date": "28-08-2026",
-        "labNo": "43146679"
-      },
-      "sha256": "d934ac6ea7adc1725c270040d212365453a96a574d5f8ca6607714400ef04dcb"
-    },
-    {
-      "file": "eval/heldout/generated/photo_crumpled/150-thyroc-lft.jpg",
-      "layout": "Thyrocare-style",
-      "inputType": "photo_crumpled",
-      "panel": "LFT",
-      "patient": {
-        "name": "Ananya Nair",
-        "age": 50,
-        "sex": "M",
-        "date": "20-11-2026",
-        "labNo": "19581078"
-      },
-      "sha256": "69670f4ee88b815ee1f639fc9b7cb1f1a0176c4d3528cd4a839e68b36904d385"
-    },
-    {
-      "file": "eval/heldout/generated/photo_crumpled/151-dr-iron.jpg",
-      "layout": "Dr Lal PathLabs-style",
-      "inputType": "photo_crumpled",
-      "panel": "Iron",
-      "patient": {
-        "name": "Nisha Gupta",
-        "age": 76,
-        "sex": "F",
-        "date": "11-09-2026",
-        "labNo": "64718309"
-      },
-      "sha256": "cd1f9e3bee12eb6105a069a2b3f8cb756c49e58c80f584c08eae49dc24574b24"
-    },
-    {
-      "file": "eval/heldout/generated/photo_whatsapp/152-metrop-iron.jpg",
-      "layout": "Metropolis-style",
-      "inputType": "photo_whatsapp",
-      "panel": "Iron",
-      "patient": {
-        "name": "Ishita Rao",
-        "age": 52,
-        "sex": "F",
-        "date": "23-06-2026",
-        "labNo": "06164573"
-      },
-      "sha256": "8c04e22b4c42d0b378f13a3298a16281eb854f5e8813add4e89aa4bcda2c07f3"
-    },
-    {
-      "file": "eval/heldout/generated/photo_whatsapp/153-agilus-glucose.jpg",
-      "layout": "Agilus/SRL-style",
-      "inputType": "photo_whatsapp",
-      "panel": "Glucose",
-      "patient": {
-        "name": "Sunita Iyer",
-        "age": 71,
-        "sex": "F",
-        "date": "20-06-2026",
-        "labNo": "38303373"
-      },
-      "sha256": "998e8a7e1c582745001101251f87aaa8eab59e971607d4fde4bd7f78a7410d23"
-    },
-    {
-      "file": "eval/heldout/generated/photo_whatsapp/154-apollo-iron.jpg",
-      "layout": "Apollo-style",
-      "inputType": "photo_whatsapp",
-      "panel": "Iron",
-      "patient": {
-        "name": "Ravi Sharma",
-        "age": 59,
-        "sex": "M",
-        "date": "06-02-2026",
-        "labNo": "12541824"
-      },
-      "sha256": "dd69de21c96b7783a0bdf1711e2d331edc80003359042a2892e2bc6d04e5db6e"
-    },
-    {
-      "file": "eval/heldout/generated/photo_whatsapp/155-redcli-cbc.jpg",
-      "layout": "Redcliffe-style",
-      "inputType": "photo_whatsapp",
-      "panel": "CBC",
-      "patient": {
-        "name": "Pooja Mehta",
-        "age": 48,
-        "sex": "M",
-        "date": "13-02-2026",
-        "labNo": "26513448"
-      },
-      "sha256": "0ea11501a1570e8e76e9c4d70042e9a7ffbd92fd4dfaca4c04e979e551690b30"
-    },
-    {
-      "file": "eval/heldout/generated/photo_whatsapp/156-tata-cbc.jpg",
-      "layout": "Tata 1mg-style",
-      "inputType": "photo_whatsapp",
-      "panel": "CBC",
-      "patient": {
-        "name": "Varun Joshi",
-        "age": 69,
-        "sex": "M",
-        "date": "26-04-2026",
-        "labNo": "97336878"
-      },
-      "sha256": "409db3dce1131e4208dba65302b790c9eeaf310378d590caef5ad21e01663c85"
-    },
-    {
-      "file": "eval/heldout/generated/photo_whatsapp/157-health-kft.jpg",
-      "layout": "Healthians-style",
-      "inputType": "photo_whatsapp",
-      "panel": "KFT",
-      "patient": {
-        "name": "Rajesh Patel",
-        "age": 10,
-        "sex": "M",
-        "date": "02-10-2026",
-        "labNo": "38996647"
-      },
-      "sha256": "db95820eb7e49dc8abea53dde07a6d88df38213e5f4e93687afbb48bf6bd1adc"
-    },
-    {
-      "file": "eval/heldout/generated/photo_whatsapp/158-hospit-vitamin.jpg",
-      "layout": "Hospital LIS printout",
-      "inputType": "photo_whatsapp",
-      "panel": "Vitamin",
-      "patient": {
-        "name": "Varun Hegde",
-        "age": 47,
-        "sex": "M",
-        "date": "23-09-2026",
-        "labNo": "30058281"
-      },
-      "sha256": "23f0dbaeffe0d9f5a55a872658e56ea63155382fa098b81df66bf6a667f615d3"
-    },
-    {
-      "file": "eval/heldout/generated/photo_whatsapp/159-small-thyroid.jpg",
-      "layout": "Small local lab",
-      "inputType": "photo_whatsapp",
-      "panel": "Thyroid",
-      "patient": {
-        "name": "Arjun Agarwal",
-        "age": 64,
-        "sex": "M",
-        "date": "11-06-2026",
-        "labNo": "13526658"
-      },
-      "sha256": "b92bdb16fc5f21eae06047ea3b1a5ddf5132f73c8a3c39bbe6b8812b85acab3b"
-    },
-    {
-      "file": "eval/heldout/generated/photo_whatsapp/160-thyroc-cbc.jpg",
-      "layout": "Thyrocare-style",
-      "inputType": "photo_whatsapp",
-      "panel": "CBC",
-      "patient": {
-        "name": "Anil Hegde",
-        "age": 79,
-        "sex": "M",
-        "date": "07-04-2026",
-        "labNo": "07499392"
-      },
-      "sha256": "5b5457e54cd749ceece6d96d5f192f2b9a19a344cf6b435c60656169a3b4eadd"
-    },
-    {
-      "file": "eval/heldout/generated/photo_whatsapp/161-dr-kft.jpg",
-      "layout": "Dr Lal PathLabs-style",
-      "inputType": "photo_whatsapp",
-      "panel": "KFT",
-      "patient": {
-        "name": "Aarav Joshi",
-        "age": 52,
-        "sex": "M",
-        "date": "10-06-2026",
-        "labNo": "91539864"
-      },
-      "sha256": "b75d1775db8ca2de7dfff565bdebed0a270a4e38db591a9cd13d0a88f2f26413"
-    },
-    {
-      "file": "eval/heldout/generated/photo_whatsapp/162-metrop-kft.jpg",
-      "layout": "Metropolis-style",
-      "inputType": "photo_whatsapp",
-      "panel": "KFT",
-      "patient": {
-        "name": "Rajesh Nair",
-        "age": 13,
-        "sex": "M",
-        "date": "13-04-2026",
-        "labNo": "59353250"
-      },
-      "sha256": "48fed3608e4f88a6402bb84af48b9f1ca4a5b93c2cfc3fd16acfe70d2edf7082"
-    },
-    {
-      "file": "eval/heldout/generated/photo_whatsapp/163-agilus-kft.jpg",
-      "layout": "Agilus/SRL-style",
-      "inputType": "photo_whatsapp",
-      "panel": "KFT",
-      "patient": {
-        "name": "Sneha Khan",
-        "age": 72,
-        "sex": "M",
-        "date": "18-02-2026",
-        "labNo": "63457697"
-      },
-      "sha256": "dfe89fd32797e595efd5614e42201afea23c2ded5445498cbecac036a0a2c990"
-    },
-    {
-      "file": "eval/heldout/generated/photo_crop/164-apollo-thyroid.jpg",
-      "layout": "Apollo-style",
-      "inputType": "photo_crop",
-      "panel": "Thyroid",
-      "patient": {
-        "name": "Divya Sharma",
-        "age": 49,
-        "sex": "M",
-        "date": "20-01-2026",
-        "labNo": "22479692"
-      },
-      "sha256": "80113d9b516735dd92213f3a57e397898b269f5356aa4a9f2fb148b659e06830"
-    },
-    {
-      "file": "eval/heldout/generated/photo_crop/165-redcli-electrolytes.jpg",
-      "layout": "Redcliffe-style",
-      "inputType": "photo_crop",
-      "panel": "Electrolytes",
-      "patient": {
-        "name": "Neha Kumar",
-        "age": 81,
-        "sex": "M",
-        "date": "05-03-2026",
-        "labNo": "43745407"
-      },
-      "sha256": "1b778e60bbee3185e46a99e412dec15ee2c7aa666d3e77c7b0cfe6e2b1b7163a"
-    },
-    {
-      "file": "eval/heldout/generated/photo_crop/166-tata-urine.jpg",
-      "layout": "Tata 1mg-style",
-      "inputType": "photo_crop",
-      "panel": "Urine",
-      "patient": {
-        "name": "Nisha Joshi",
-        "age": 54,
-        "sex": "M",
-        "date": "14-09-2026",
-        "labNo": "60035031"
-      },
-      "sha256": "4350baefabf2bba3758fb7009b02df4d7ad63d08a006bd2be4f99f33bb134fba"
-    },
-    {
-      "file": "eval/heldout/generated/photo_crop/167-health-electrolytes.jpg",
-      "layout": "Healthians-style",
-      "inputType": "photo_crop",
-      "panel": "Electrolytes",
-      "patient": {
-        "name": "Divya Kumar",
-        "age": 48,
-        "sex": "F",
-        "date": "23-12-2026",
-        "labNo": "19930610"
-      },
-      "sha256": "1cff7612a69d84c924a1a67419d5df9860163d33d0996fc795ef7be255a21c3a"
-    },
-    {
-      "file": "eval/heldout/generated/photo_crop/168-hospit-vitamin.jpg",
-      "layout": "Hospital LIS printout",
-      "inputType": "photo_crop",
-      "panel": "Vitamin",
-      "patient": {
-        "name": "Aarav Mehta",
-        "age": 17,
-        "sex": "F",
-        "date": "19-08-2026",
-        "labNo": "11237904"
-      },
-      "sha256": "9f7379920e50a836ae9ca9cdac49ce2d5f4e76b1763f4586191372e5eb74bc90"
-    },
-    {
-      "file": "eval/heldout/generated/photo_crop/169-small-urine.jpg",
-      "layout": "Small local lab",
-      "inputType": "photo_crop",
-      "panel": "Urine",
-      "patient": {
-        "name": "Arjun Khan",
-        "age": 37,
-        "sex": "M",
-        "date": "09-06-2026",
-        "labNo": "06637860"
-      },
-      "sha256": "8526be7ffe8179b22e9b1aff91e4172c2b36791012e85f16145c5c3de5049664"
-    },
-    {
-      "file": "eval/heldout/generated/photo_crop/170-thyroc-lipid.jpg",
-      "layout": "Thyrocare-style",
-      "inputType": "photo_crop",
-      "panel": "Lipid",
-      "patient": {
-        "name": "Arjun Menon",
-        "age": 20,
-        "sex": "F",
-        "date": "20-09-2026",
-        "labNo": "10959274"
-      },
-      "sha256": "9da985dbd82264b59fe3956bbfdf90f16a3bded3eaf63c4c71f1de518e60cd91"
-    },
-    {
-      "file": "eval/heldout/generated/photo_crop/171-dr-thyroid.jpg",
-      "layout": "Dr Lal PathLabs-style",
-      "inputType": "photo_crop",
-      "panel": "Thyroid",
-      "patient": {
-        "name": "Sneha Bose",
-        "age": 11,
-        "sex": "F",
-        "date": "06-04-2026",
-        "labNo": "44796436"
-      },
-      "sha256": "5526967949918e9211f3dd0b25070b74fc0a6cf454afbf3cca3e2fac39e48b0a"
-    },
-    {
-      "file": "eval/heldout/generated/photo_crop/172-metrop-iron.jpg",
-      "layout": "Metropolis-style",
-      "inputType": "photo_crop",
-      "panel": "Iron",
-      "patient": {
-        "name": "Ananya Joshi",
-        "age": 82,
-        "sex": "M",
-        "date": "12-10-2026",
-        "labNo": "13096844"
-      },
-      "sha256": "717e45e9d8c43a133b888cb5982644ee862a5c7a514c3ce6c8e2e061aedf9eda"
-    },
-    {
-      "file": "eval/heldout/generated/photo_crop/173-agilus-urine.jpg",
-      "layout": "Agilus/SRL-style",
-      "inputType": "photo_crop",
-      "panel": "Urine",
-      "patient": {
-        "name": "Aarav Agarwal",
-        "age": 44,
-        "sex": "F",
-        "date": "21-07-2026",
-        "labNo": "29996742"
-      },
-      "sha256": "9681d4a484080880b997e05039400a1538bb8dadd86d4d1edc301c45422c0553"
-    },
-    {
-      "file": "eval/heldout/generated/photo_crop/174-apollo-vitamin.jpg",
-      "layout": "Apollo-style",
-      "inputType": "photo_crop",
-      "panel": "Vitamin",
-      "patient": {
-        "name": "Kavya Reddy",
-        "age": 25,
-        "sex": "F",
-        "date": "10-10-2026",
-        "labNo": "23214129"
-      },
-      "sha256": "bd2850e1176f1ea1a47279676f9c5ad8bf3be8053fdf70aa8f36b3eadf2b0318"
-    },
-    {
-      "file": "eval/heldout/generated/photo_crop/175-redcli-kft.jpg",
-      "layout": "Redcliffe-style",
-      "inputType": "photo_crop",
-      "panel": "KFT",
-      "patient": {
-        "name": "Kiran Kulkarni",
-        "age": 43,
-        "sex": "M",
-        "date": "15-04-2026",
-        "labNo": "93860782"
-      },
-      "sha256": "eb62c4e3c92b79576d6d7e544cba1b659fa23da32a03f12c4b672764e1ccf0e1"
-    },
-    {
-      "file": "eval/heldout/generated/multipage/176-tata-urine.pdf",
-      "layout": "Tata 1mg-style",
-      "inputType": "multipage",
-      "panel": "Urine",
-      "patient": {
-        "name": "Rajesh Mehta",
-        "age": 68,
-        "sex": "F",
-        "date": "27-08-2026",
-        "labNo": "97499589"
-      },
-      "sha256": "bc68f7df9e05d617745a95932d75a1131a3aefea086656c1c833a43a902db348"
-    },
-    {
-      "file": "eval/heldout/generated/multipage/177-health-lft.pdf",
-      "layout": "Healthians-style",
-      "inputType": "multipage",
-      "panel": "LFT",
-      "patient": {
-        "name": "Nisha Khan",
-        "age": 9,
-        "sex": "F",
-        "date": "20-12-2026",
-        "labNo": "11387767"
-      },
-      "sha256": "b1da54e8e71c2afdfa39afb969030fc22b1115c6eff85f4281cf3c224e098582"
-    },
-    {
-      "file": "eval/heldout/generated/multipage/178-hospit-iron.pdf",
-      "layout": "Hospital LIS printout",
-      "inputType": "multipage",
-      "panel": "Iron",
-      "patient": {
-        "name": "Kavya Reddy",
-        "age": 56,
-        "sex": "F",
-        "date": "21-08-2026",
-        "labNo": "03419421"
-      },
-      "sha256": "1ed82799bf6ed3a9b67a010ba988f75782684b470bd4f7950bf5f6c305093970"
-    },
-    {
-      "file": "eval/heldout/generated/multipage/179-small-iron.pdf",
-      "layout": "Small local lab",
-      "inputType": "multipage",
-      "panel": "Iron",
-      "patient": {
-        "name": "Aditya Bose",
-        "age": 67,
-        "sex": "F",
-        "date": "01-05-2026",
-        "labNo": "92882086"
-      },
-      "sha256": "28fac87088f1ce59980a1c40beae339470412daba7255bccc786040680dbe691"
-    },
-    {
-      "file": "eval/heldout/generated/multipage/180-thyroc-lipid.pdf",
-      "layout": "Thyrocare-style",
-      "inputType": "multipage",
-      "panel": "Lipid",
-      "patient": {
-        "name": "Varun Pillai",
-        "age": 45,
-        "sex": "M",
-        "date": "19-02-2026",
-        "labNo": "49743696"
-      },
-      "sha256": "a3e657871038e75592ab74fb48110895dbedf4e16167751e4f921153e1d708ee"
-    },
-    {
-      "file": "eval/heldout/generated/multipage/181-dr-thyroid.pdf",
-      "layout": "Dr Lal PathLabs-style",
-      "inputType": "multipage",
-      "panel": "Thyroid",
-      "patient": {
-        "name": "Varun Das",
-        "age": 30,
-        "sex": "M",
-        "date": "04-02-2026",
-        "labNo": "26699771"
-      },
-      "sha256": "e02e20c4bd576907ce6f9e5e316ee9bdfda675f96c88d280d26aea20bd37132a"
-    },
-    {
-      "file": "eval/heldout/generated/multipage/182-metrop-electrolytes.pdf",
-      "layout": "Metropolis-style",
-      "inputType": "multipage",
-      "panel": "Electrolytes",
-      "patient": {
-        "name": "Rajesh Singh",
-        "age": 28,
-        "sex": "M",
-        "date": "07-12-2026",
-        "labNo": "79655380"
-      },
-      "sha256": "029a4d1be058b8f888dba5836eb498533d141e34c17479ce4dda16bc37aecb27"
-    },
-    {
-      "file": "eval/heldout/generated/multipage/183-agilus-glucose.pdf",
-      "layout": "Agilus/SRL-style",
-      "inputType": "multipage",
-      "panel": "Glucose",
-      "patient": {
-        "name": "Kavya Iyer",
-        "age": 69,
-        "sex": "M",
-        "date": "08-04-2026",
-        "labNo": "71424389"
-      },
-      "sha256": "6a55df51167cd6dac47f0c49e31ec83e6a655de61d74f9883b742c1c61494227"
-    },
-    {
-      "file": "eval/heldout/generated/multipage/184-apollo-vitamin.pdf",
-      "layout": "Apollo-style",
-      "inputType": "multipage",
-      "panel": "Vitamin",
-      "patient": {
-        "name": "Kiran Menon",
-        "age": 34,
-        "sex": "M",
-        "date": "17-03-2026",
-        "labNo": "63266574"
-      },
-      "sha256": "99a20d38933c6a75cbb00b7ac42c044ffd7af49cd2a21e4478048551138559cc"
-    },
-    {
-      "file": "eval/heldout/generated/multipage/185-redcli-urine.pdf",
-      "layout": "Redcliffe-style",
-      "inputType": "multipage",
-      "panel": "Urine",
-      "patient": {
-        "name": "Ishita Das",
-        "age": 27,
-        "sex": "F",
-        "date": "24-09-2026",
-        "labNo": "36291260"
-      },
-      "sha256": "53220a8a31697538c147ee082ea208a5afebd607a6e2aea7c42c8c99ce06a30c"
-    },
-    {
-      "file": "eval/heldout/generated/multipage/186-tata-iron.pdf",
-      "layout": "Tata 1mg-style",
-      "inputType": "multipage",
-      "panel": "Iron",
-      "patient": {
-        "name": "Priya Reddy",
-        "age": 82,
-        "sex": "M",
-        "date": "27-12-2026",
-        "labNo": "28774903"
-      },
-      "sha256": "6a8289d561416db38d53c1725c4a021c5da68b55bb97668c476f41d84cf984fe"
-    },
-    {
-      "file": "eval/heldout/generated/multipage/187-health-iron.pdf",
-      "layout": "Healthians-style",
-      "inputType": "multipage",
-      "panel": "Iron",
-      "patient": {
-        "name": "Pooja Bose",
-        "age": 32,
-        "sex": "M",
-        "date": "04-12-2026",
-        "labNo": "71643556"
-      },
-      "sha256": "b9f2ad53a27b971efc130fd367e1a9a42d62e7b249004d56af7458600992673c"
-    },
-    {
-      "file": "eval/heldout/generated/hindi_mixed/188-hospit-lipid.jpg",
-      "layout": "Hospital LIS printout",
-      "inputType": "hindi_mixed",
-      "panel": "Lipid",
-      "patient": {
-        "name": "Aarav Kulkarni",
-        "age": 43,
-        "sex": "F",
-        "date": "01-01-2026",
-        "labNo": "20459528"
-      },
-      "sha256": "1c697d9d1f750ef23840747687d8e1794c4d061b433eb808f484ab0e6396d693"
-    },
-    {
-      "file": "eval/heldout/generated/hindi_mixed/189-small-electrolytes.jpg",
-      "layout": "Small local lab",
-      "inputType": "hindi_mixed",
-      "panel": "Electrolytes",
-      "patient": {
-        "name": "Rajesh Iyer",
-        "age": 74,
-        "sex": "F",
-        "date": "27-08-2026",
-        "labNo": "37211807"
-      },
-      "sha256": "e7972243d3b70b57b599b2c05e91141e9918107a0260f8ede3d96238a36831a2"
-    },
-    {
-      "file": "eval/heldout/generated/hindi_mixed/190-thyroc-lipid.jpg",
-      "layout": "Thyrocare-style",
-      "inputType": "hindi_mixed",
-      "panel": "Lipid",
-      "patient": {
-        "name": "Priya Khan",
-        "age": 46,
-        "sex": "M",
-        "date": "25-09-2026",
-        "labNo": "85340071"
-      },
-      "sha256": "156153c2ca969c736e4f3a1d94d84f1dd8d7a9502e121819e13f712798832289"
-    },
-    {
-      "file": "eval/heldout/generated/hindi_mixed/191-dr-iron.jpg",
-      "layout": "Dr Lal PathLabs-style",
-      "inputType": "hindi_mixed",
-      "panel": "Iron",
-      "patient": {
-        "name": "Nikhil Joshi",
-        "age": 13,
-        "sex": "F",
-        "date": "13-10-2026",
-        "labNo": "59450288"
-      },
-      "sha256": "3c818d13386efbe3b3a1101f57a02ada117d5457d9a35ca8b35025d4d24cf821"
-    },
-    {
-      "file": "eval/heldout/generated/hindi_mixed/192-metrop-kft.jpg",
-      "layout": "Metropolis-style",
-      "inputType": "hindi_mixed",
-      "panel": "KFT",
-      "patient": {
-        "name": "Vikram Kulkarni",
-        "age": 41,
-        "sex": "M",
-        "date": "19-07-2026",
-        "labNo": "75741002"
-      },
-      "sha256": "d320948fa00b8234e3d322d1a0eb06dd2c3bd0011afdb6af642fa041b0b630f8"
-    },
-    {
-      "file": "eval/heldout/generated/hindi_mixed/193-agilus-kft.jpg",
-      "layout": "Agilus/SRL-style",
-      "inputType": "hindi_mixed",
-      "panel": "KFT",
-      "patient": {
-        "name": "Vivek Reddy",
-        "age": 67,
-        "sex": "F",
-        "date": "21-07-2026",
-        "labNo": "25421870"
-      },
-      "sha256": "d620080a2f67a006de537e7e47feafe6f9b3663cd810a781610484a0ae63638d"
-    },
-    {
-      "file": "eval/heldout/generated/hindi_mixed/194-apollo-kft.jpg",
-      "layout": "Apollo-style",
-      "inputType": "hindi_mixed",
-      "panel": "KFT",
-      "patient": {
-        "name": "Kavya Pillai",
-        "age": 32,
-        "sex": "F",
-        "date": "12-07-2026",
-        "labNo": "10053247"
-      },
-      "sha256": "878643bf6ed633ed66579dca323bceacf6a32994dfac339b9f9347625bd8cb3f"
-    },
-    {
-      "file": "eval/heldout/generated/hindi_mixed/195-redcli-lipid.jpg",
-      "layout": "Redcliffe-style",
-      "inputType": "hindi_mixed",
-      "panel": "Lipid",
-      "patient": {
-        "name": "Nikhil Rao",
-        "age": 3,
-        "sex": "F",
-        "date": "21-10-2026",
-        "labNo": "70371053"
-      },
-      "sha256": "75520079b8bef2d957d311f4432e0c65355813e4cee8e94a09e78de038f51268"
-    },
-    {
-      "file": "eval/heldout/generated/hindi_mixed/196-tata-glucose.jpg",
-      "layout": "Tata 1mg-style",
-      "inputType": "hindi_mixed",
-      "panel": "Glucose",
-      "patient": {
-        "name": "Pooja Rao",
-        "age": 47,
-        "sex": "M",
-        "date": "15-05-2026",
-        "labNo": "89432491"
-      },
-      "sha256": "723fef2f02963ab56fb67f265130cf9f027e945fc79e831f1ef2168b690b6b12"
-    },
-    {
-      "file": "eval/heldout/generated/hindi_mixed/197-health-kft.jpg",
-      "layout": "Healthians-style",
-      "inputType": "hindi_mixed",
-      "panel": "KFT",
-      "patient": {
-        "name": "Shreya Rao",
-        "age": 13,
-        "sex": "M",
-        "date": "21-04-2026",
-        "labNo": "01373663"
-      },
-      "sha256": "70611f9a876546e9697cfde80959ff4b6747a486dd311a8a8bed65234f0c0051"
-    },
-    {
-      "file": "eval/heldout/generated/hindi_mixed/198-hospit-glucose.jpg",
-      "layout": "Hospital LIS printout",
-      "inputType": "hindi_mixed",
-      "panel": "Glucose",
-      "patient": {
-        "name": "Manoj Gupta",
-        "age": 62,
-        "sex": "M",
-        "date": "01-03-2026",
-        "labNo": "46710006"
-      },
-      "sha256": "0291edda10979d0727bfb3c0028db9554fa55b6d8bcbc9415a5d13bd304c2f54"
-    },
-    {
-      "file": "eval/heldout/generated/hindi_mixed/199-small-kft.jpg",
-      "layout": "Small local lab",
-      "inputType": "hindi_mixed",
-      "panel": "KFT",
-      "patient": {
-        "name": "Nikhil Menon",
-        "age": 67,
-        "sex": "F",
-        "date": "12-11-2026",
-        "labNo": "46830027"
-      },
-      "sha256": "f57b1c46b22a726be1f03c3b06eeeff94918b8588ae3e99cc428e922cb44ed0d"
-    },
-    {
-      "file": "eval/heldout/generated/handwritten/200-thyroc-electrolytes.jpg",
-      "layout": "Thyrocare-style",
-      "inputType": "handwritten",
-      "panel": "Electrolytes",
-      "patient": {
-        "name": "Sunita Chatterjee",
-        "age": 35,
-        "sex": "M",
-        "date": "24-08-2026",
-        "labNo": "85501013"
-      },
-      "sha256": "2e62b5fb29dd90f4e330f2b943ec94709be33c48a41a2401e0ddee7d07ae2097"
-    },
-    {
-      "file": "eval/heldout/generated/handwritten/201-dr-lipid.jpg",
-      "layout": "Dr Lal PathLabs-style",
-      "inputType": "handwritten",
-      "panel": "Lipid",
-      "patient": {
-        "name": "Kavita Chatterjee",
-        "age": 42,
-        "sex": "M",
-        "date": "21-01-2026",
-        "labNo": "84702547"
-      },
-      "sha256": "1b4c30767d9eae2757af09db4c01a76c7c710deaf7eb5d3a0a8d64437732c6c5"
-    },
-    {
-      "file": "eval/heldout/generated/handwritten/202-metrop-cbc.jpg",
-      "layout": "Metropolis-style",
-      "inputType": "handwritten",
-      "panel": "CBC",
-      "patient": {
-        "name": "Shreya Kumar",
-        "age": 17,
-        "sex": "M",
-        "date": "13-09-2026",
-        "labNo": "60043693"
-      },
-      "sha256": "b8920b3342353377e84fbfc3db078291a2b6ae613797ce9437512cb0286cade9"
-    },
-    {
-      "file": "eval/heldout/generated/handwritten/203-agilus-cbc.jpg",
-      "layout": "Agilus/SRL-style",
-      "inputType": "handwritten",
-      "panel": "CBC",
-      "patient": {
-        "name": "Vikram Chatterjee",
-        "age": 34,
-        "sex": "F",
-        "date": "02-07-2026",
-        "labNo": "07522302"
-      },
-      "sha256": "9f1d9c1d52d52b45b157ebf8a17cd8488f6f766bc6ed99ed85b497cd980fb65d"
-    },
-    {
-      "file": "eval/heldout/generated/handwritten/204-apollo-thyroid.jpg",
-      "layout": "Apollo-style",
-      "inputType": "handwritten",
-      "panel": "Thyroid",
-      "patient": {
-        "name": "Vikram Pillai",
-        "age": 55,
-        "sex": "M",
-        "date": "07-06-2026",
-        "labNo": "51347473"
-      },
-      "sha256": "d5a1ab677b9c52fb6f2fbd2d2b080d406006913f14f6bc059ba068b9bbded6a4"
-    },
-    {
-      "file": "eval/heldout/generated/handwritten/205-redcli-lipid.jpg",
-      "layout": "Redcliffe-style",
-      "inputType": "handwritten",
-      "panel": "Lipid",
-      "patient": {
-        "name": "Kavita Menon",
-        "age": 26,
-        "sex": "F",
-        "date": "20-05-2026",
-        "labNo": "76301870"
-      },
-      "sha256": "cd6e803dd8bf04f2825bbf3e9765b5fb2cd0cb8c5494aedf92402d9267679f55"
-    },
-    {
-      "file": "eval/heldout/generated/handwritten/206-tata-thyroid.jpg",
-      "layout": "Tata 1mg-style",
-      "inputType": "handwritten",
-      "panel": "Thyroid",
-      "patient": {
-        "name": "Ravi Patel",
-        "age": 67,
-        "sex": "F",
-        "date": "12-04-2026",
-        "labNo": "84556084"
-      },
-      "sha256": "acb522ae91ce196116a3ce4c013d1b8b4888e6cc04aef3d73e10d83b3bd8f5da"
-    },
-    {
-      "file": "eval/heldout/generated/handwritten/207-health-lipid.jpg",
-      "layout": "Healthians-style",
-      "inputType": "handwritten",
-      "panel": "Lipid",
-      "patient": {
-        "name": "Meera Sharma",
-        "age": 57,
-        "sex": "F",
-        "date": "17-05-2026",
-        "labNo": "17267145"
-      },
-      "sha256": "4e3da291023b18e18775c4ce9049f4efdaacf9fbb5f79bbeb12d87c5cfa40a6a"
-    },
-    {
-      "file": "eval/heldout/generated/handwritten/208-hospit-urine.jpg",
-      "layout": "Hospital LIS printout",
-      "inputType": "handwritten",
-      "panel": "Urine",
-      "patient": {
-        "name": "Divya Singh",
-        "age": 9,
-        "sex": "M",
-        "date": "24-12-2026",
-        "labNo": "39743303"
-      },
-      "sha256": "24f783e412108a5c99335098780baa5c8bd6d048bdd1f6fad3797dd89505397d"
-    },
-    {
-      "file": "eval/heldout/generated/handwritten/209-small-thyroid.jpg",
-      "layout": "Small local lab",
-      "inputType": "handwritten",
-      "panel": "Thyroid",
-      "patient": {
-        "name": "Nisha Patel",
-        "age": 64,
-        "sex": "M",
-        "date": "22-12-2026",
-        "labNo": "79893947"
-      },
-      "sha256": "fbf0583b1c8ed0cfe96abe9e441882797a30c619a4a3cf16633f202bcd0889f7"
-    }
-  ]
+ "seed": 20261211,
+ "count": 210,
+ "groundTruthSha256": "8a2d1c3d2147657be44654372682bcf2e28287f791389a91346b53fc77e09eab",
+ "files": [
+  {
+   "file": "eval/heldout/generated/born_digital/000-thyroc-vitamin.pdf",
+   "layout": "Thyrocare-style",
+   "inputType": "born_digital",
+   "panel": "Vitamin",
+   "patient": {
+    "name": "Vikram Khan",
+    "age": 40,
+    "sex": "F",
+    "date": "24-07-2026",
+    "labNo": "61648497"
+   },
+   "sha256": "4627bc49c0d9747a37163dbcdc03cb0d68b25466d25d9116ac1716e8042ba388"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/001-dr-lft.pdf",
+   "layout": "Dr Lal PathLabs-style",
+   "inputType": "born_digital",
+   "panel": "LFT",
+   "patient": {
+    "name": "Vivek Das",
+    "age": 40,
+    "sex": "M",
+    "date": "12-05-2026",
+    "labNo": "72172629"
+   },
+   "sha256": "3a58303fc799010844b1dc0a46ea707d662934ed95072cfd63d739600ecf3901"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/002-metrop-electrolytes.pdf",
+   "layout": "Metropolis-style",
+   "inputType": "born_digital",
+   "panel": "Electrolytes",
+   "patient": {
+    "name": "Kavya Nair",
+    "age": 60,
+    "sex": "M",
+    "date": "14-10-2026",
+    "labNo": "96670247"
+   },
+   "sha256": "a2d959a98d7b4c1eba27d000953ffdfaa016552b31ac8412698853ca2ae18ca7"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/003-agilus-iron.pdf",
+   "layout": "Agilus/SRL-style",
+   "inputType": "born_digital",
+   "panel": "Iron",
+   "patient": {
+    "name": "Aarav Singh",
+    "age": 69,
+    "sex": "F",
+    "date": "23-07-2026",
+    "labNo": "61609225"
+   },
+   "sha256": "58fef117f1d908cc0dd5145cdc489a14c83d8a5c65a0195dab1365c32a43d7fa"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/004-apollo-lft.pdf",
+   "layout": "Apollo-style",
+   "inputType": "born_digital",
+   "panel": "LFT",
+   "patient": {
+    "name": "Rahul Patel",
+    "age": 76,
+    "sex": "F",
+    "date": "21-11-2026",
+    "labNo": "33936731"
+   },
+   "sha256": "460f5f802bc46629064bf6ec736a8a6e6dbfd391c1cd2b63bb0b8da40da7b9c4"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/005-redcli-vitamin.pdf",
+   "layout": "Redcliffe-style",
+   "inputType": "born_digital",
+   "panel": "Vitamin",
+   "patient": {
+    "name": "Vivek Mehta",
+    "age": 3,
+    "sex": "M",
+    "date": "08-10-2026",
+    "labNo": "26992268"
+   },
+   "sha256": "87cccc073c3726245004bce49c23c79398a5afa484809d6409a003580d59b18c"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/006-tata-thyroid.pdf",
+   "layout": "Tata 1mg-style",
+   "inputType": "born_digital",
+   "panel": "Thyroid",
+   "patient": {
+    "name": "Nikhil Rao",
+    "age": 78,
+    "sex": "M",
+    "date": "24-03-2026",
+    "labNo": "03959108"
+   },
+   "sha256": "34ea1e80fbaff1031d24ebfc9abb04b2d527692988f413a39d917d6c40fc79c1"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/007-health-thyroid.pdf",
+   "layout": "Healthians-style",
+   "inputType": "born_digital",
+   "panel": "Thyroid",
+   "patient": {
+    "name": "Nikhil Kulkarni",
+    "age": 47,
+    "sex": "F",
+    "date": "02-01-2026",
+    "labNo": "85612350"
+   },
+   "sha256": "d2648d4222ef1afa94a3bff7be4b9946992464abecfcfeb7aaeb52d9be2c6046"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/008-hospit-vitamin.pdf",
+   "layout": "Hospital LIS printout",
+   "inputType": "born_digital",
+   "panel": "Vitamin",
+   "patient": {
+    "name": "Arjun Hegde",
+    "age": 54,
+    "sex": "M",
+    "date": "15-11-2026",
+    "labNo": "82171981"
+   },
+   "sha256": "35476899480c2ebfb3807bfe3a3869c53aa555ea63dac5e96808355d5ee96e53"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/009-small-glucose.pdf",
+   "layout": "Small local lab",
+   "inputType": "born_digital",
+   "panel": "Glucose",
+   "patient": {
+    "name": "Kiran Joshi",
+    "age": 40,
+    "sex": "M",
+    "date": "19-12-2026",
+    "labNo": "21795880"
+   },
+   "sha256": "d2bcc07d767220ccae6be6814989bfdf2baf2106ad55548b757fdf8570233b4a"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/010-thyroc-electrolytes.pdf",
+   "layout": "Thyrocare-style",
+   "inputType": "born_digital",
+   "panel": "Electrolytes",
+   "patient": {
+    "name": "Pooja Kulkarni",
+    "age": 49,
+    "sex": "F",
+    "date": "06-12-2026",
+    "labNo": "32764211"
+   },
+   "sha256": "f06396129d104125f6da506febd2cb6b2463c239a8680e4da674676f83233601"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/011-dr-vitamin.pdf",
+   "layout": "Dr Lal PathLabs-style",
+   "inputType": "born_digital",
+   "panel": "Vitamin",
+   "patient": {
+    "name": "Priya Gupta",
+    "age": 10,
+    "sex": "M",
+    "date": "27-01-2026",
+    "labNo": "55458330"
+   },
+   "sha256": "6a3584d78640df1d6cfca2ff11f3840c4a8db15c88354c50e9fcfa52c826a285"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/012-metrop-lft.pdf",
+   "layout": "Metropolis-style",
+   "inputType": "born_digital",
+   "panel": "LFT",
+   "patient": {
+    "name": "Vikram Sharma",
+    "age": 19,
+    "sex": "F",
+    "date": "28-11-2026",
+    "labNo": "71948825"
+   },
+   "sha256": "f18412e89def7dca9c2d0f7587a7611545e04933632d207f86c8d32185b5c469"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/013-agilus-lft.pdf",
+   "layout": "Agilus/SRL-style",
+   "inputType": "born_digital",
+   "panel": "LFT",
+   "patient": {
+    "name": "Kiran Reddy",
+    "age": 66,
+    "sex": "M",
+    "date": "25-02-2026",
+    "labNo": "16101673"
+   },
+   "sha256": "5b022975fcf7d78449269b39c061d049ffd710e812228f28513159b398cd05c7"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/014-apollo-urine.pdf",
+   "layout": "Apollo-style",
+   "inputType": "born_digital",
+   "panel": "Urine",
+   "patient": {
+    "name": "Ananya Hegde",
+    "age": 68,
+    "sex": "M",
+    "date": "21-12-2026",
+    "labNo": "77735566"
+   },
+   "sha256": "3fa657353fe8c9842be223db2ea0efbc6cd7ca4b604f76b2d06cccc53754a411"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/015-redcli-cbc.pdf",
+   "layout": "Redcliffe-style",
+   "inputType": "born_digital",
+   "panel": "CBC",
+   "patient": {
+    "name": "Arjun Joshi",
+    "age": 61,
+    "sex": "F",
+    "date": "04-06-2026",
+    "labNo": "46467618"
+   },
+   "sha256": "715f26ef9a6c0fd6e2b9a224777d5edd7efc365fcabe19ef571cd460bebe5558"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/016-tata-cbc.pdf",
+   "layout": "Tata 1mg-style",
+   "inputType": "born_digital",
+   "panel": "CBC",
+   "patient": {
+    "name": "Pooja Agarwal",
+    "age": 25,
+    "sex": "M",
+    "date": "07-04-2026",
+    "labNo": "57983478"
+   },
+   "sha256": "940b199e686667833cca7ee7560f6d0ab93883a3c05c860ffaf7a4384149092b"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/017-health-lft.pdf",
+   "layout": "Healthians-style",
+   "inputType": "born_digital",
+   "panel": "LFT",
+   "patient": {
+    "name": "Aarav Pillai",
+    "age": 77,
+    "sex": "M",
+    "date": "01-04-2026",
+    "labNo": "43479799"
+   },
+   "sha256": "4745aee3fd0cd2a56f345973fa73898fdaf7784e4ab81cc0ce2b115bfaf7cecc"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/018-hospit-iron.pdf",
+   "layout": "Hospital LIS printout",
+   "inputType": "born_digital",
+   "panel": "Iron",
+   "patient": {
+    "name": "Divya Menon",
+    "age": 63,
+    "sex": "F",
+    "date": "02-06-2026",
+    "labNo": "62194058"
+   },
+   "sha256": "c9c88ad825ac3e8c1fce20c7c23a6aba0e334b5c236158b0c2672ad16230976f"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/019-small-lipid.pdf",
+   "layout": "Small local lab",
+   "inputType": "born_digital",
+   "panel": "Lipid",
+   "patient": {
+    "name": "Vikram Gupta",
+    "age": 46,
+    "sex": "F",
+    "date": "14-08-2026",
+    "labNo": "18392394"
+   },
+   "sha256": "c3ef4c87716846357f4c811bf0ca26f4df13930db2217ee709dd5f039ca8b5c6"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/020-thyroc-lft.pdf",
+   "layout": "Thyrocare-style",
+   "inputType": "born_digital",
+   "panel": "LFT",
+   "patient": {
+    "name": "Ananya Nair",
+    "age": 36,
+    "sex": "M",
+    "date": "18-04-2026",
+    "labNo": "91404094"
+   },
+   "sha256": "af784aa6e1a9a33e5b4d43c7102bfd95da12877cf30feab908039371553dc92a"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/021-dr-glucose.pdf",
+   "layout": "Dr Lal PathLabs-style",
+   "inputType": "born_digital",
+   "panel": "Glucose",
+   "patient": {
+    "name": "Vivek Kulkarni",
+    "age": 61,
+    "sex": "F",
+    "date": "26-09-2026",
+    "labNo": "95538336"
+   },
+   "sha256": "346b916c4cd3534f01dbe919a253971907fa8790c332708c8f97bf29aa834e21"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/022-metrop-thyroid.pdf",
+   "layout": "Metropolis-style",
+   "inputType": "born_digital",
+   "panel": "Thyroid",
+   "patient": {
+    "name": "Varun Reddy",
+    "age": 29,
+    "sex": "F",
+    "date": "13-05-2026",
+    "labNo": "91341793"
+   },
+   "sha256": "a78b0a48a74c457b7e0f7977e78b8f2ed066a9223f3e860fb15bd6e1abe14cc7"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/023-agilus-iron.pdf",
+   "layout": "Agilus/SRL-style",
+   "inputType": "born_digital",
+   "panel": "Iron",
+   "patient": {
+    "name": "Manoj Singh",
+    "age": 17,
+    "sex": "M",
+    "date": "04-02-2026",
+    "labNo": "16879433"
+   },
+   "sha256": "4dc085338a132e6046e29f620054fd1af2cbe3aab824ad1a23d1dafc575e6c88"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/024-apollo-lft.pdf",
+   "layout": "Apollo-style",
+   "inputType": "born_digital",
+   "panel": "LFT",
+   "patient": {
+    "name": "Vikram Kulkarni",
+    "age": 24,
+    "sex": "M",
+    "date": "03-12-2026",
+    "labNo": "77385795"
+   },
+   "sha256": "b778e0083906bc490cb7d3e25f77f3370d63f5fa5e091c3c5b6cd265ef4ec4b7"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/025-redcli-lft.pdf",
+   "layout": "Redcliffe-style",
+   "inputType": "born_digital",
+   "panel": "LFT",
+   "patient": {
+    "name": "Rajesh Pillai",
+    "age": 24,
+    "sex": "M",
+    "date": "26-12-2026",
+    "labNo": "97167439"
+   },
+   "sha256": "6d482693167dcff532c86077a98029aca34e9e353d3ece084d0c0db4e514f567"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/026-tata-kft.pdf",
+   "layout": "Tata 1mg-style",
+   "inputType": "born_digital",
+   "panel": "KFT",
+   "patient": {
+    "name": "Kavita Joshi",
+    "age": 19,
+    "sex": "F",
+    "date": "17-08-2026",
+    "labNo": "55926073"
+   },
+   "sha256": "7e82ab32b9555bc0933a29bfd0d900ddc7897b3ae3771f5efe975a7baac601fc"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/027-health-lipid.pdf",
+   "layout": "Healthians-style",
+   "inputType": "born_digital",
+   "panel": "Lipid",
+   "patient": {
+    "name": "Ananya Iyer",
+    "age": 70,
+    "sex": "M",
+    "date": "09-11-2026",
+    "labNo": "79115452"
+   },
+   "sha256": "80f565405287969364b94c35e972c4887a21f4678a79fafac4728cf489af8bbf"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/028-hospit-electrolytes.pdf",
+   "layout": "Hospital LIS printout",
+   "inputType": "born_digital",
+   "panel": "Electrolytes",
+   "patient": {
+    "name": "Kavya Hegde",
+    "age": 31,
+    "sex": "M",
+    "date": "08-01-2026",
+    "labNo": "35086391"
+   },
+   "sha256": "b14d1c93a8befce46382594a37c50b02fc36a2d74cae72b8506744557588b6b6"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/029-small-cbc.pdf",
+   "layout": "Small local lab",
+   "inputType": "born_digital",
+   "panel": "CBC",
+   "patient": {
+    "name": "Sanjay Iyer",
+    "age": 81,
+    "sex": "F",
+    "date": "26-04-2026",
+    "labNo": "57446191"
+   },
+   "sha256": "1ae265ae02d0f93951b16be96a62c9c78f03a4f04208d4d14a0017ff02c4482d"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/030-thyroc-vitamin.pdf",
+   "layout": "Thyrocare-style",
+   "inputType": "born_digital",
+   "panel": "Vitamin",
+   "patient": {
+    "name": "Arjun Khan",
+    "age": 51,
+    "sex": "M",
+    "date": "02-09-2026",
+    "labNo": "53725549"
+   },
+   "sha256": "2e1547e6e4f923c6a5d8be2126319c0c5c6f91965aeb3d4ada3f63f11ee06962"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/031-dr-kft.pdf",
+   "layout": "Dr Lal PathLabs-style",
+   "inputType": "born_digital",
+   "panel": "KFT",
+   "patient": {
+    "name": "Divya Iyer",
+    "age": 77,
+    "sex": "M",
+    "date": "28-11-2026",
+    "labNo": "60049916"
+   },
+   "sha256": "bb76487b499bffb52fc713e66a0f86abb7d3a9b121706db430caf7a111d6d02a"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/032-metrop-lipid.pdf",
+   "layout": "Metropolis-style",
+   "inputType": "born_digital",
+   "panel": "Lipid",
+   "patient": {
+    "name": "Rajesh Gupta",
+    "age": 40,
+    "sex": "M",
+    "date": "12-02-2026",
+    "labNo": "45626816"
+   },
+   "sha256": "bce25872e10b300485ffa86ef6a753745a13b8d891e65c56072b0a09c2c1047c"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/033-agilus-electrolytes.pdf",
+   "layout": "Agilus/SRL-style",
+   "inputType": "born_digital",
+   "panel": "Electrolytes",
+   "patient": {
+    "name": "Vivek Khan",
+    "age": 12,
+    "sex": "M",
+    "date": "06-09-2026",
+    "labNo": "53422912"
+   },
+   "sha256": "aeff1e3f0f5821f514962e9b07836918f20d290c76a0980664478f827952b978"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/034-apollo-thyroid.pdf",
+   "layout": "Apollo-style",
+   "inputType": "born_digital",
+   "panel": "Thyroid",
+   "patient": {
+    "name": "Rahul Patel",
+    "age": 66,
+    "sex": "M",
+    "date": "28-11-2026",
+    "labNo": "89291629"
+   },
+   "sha256": "c98b958e0b771fac778091a9fae14be6ef502aa73c2474995058887d6df6c0c1"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/035-redcli-iron.pdf",
+   "layout": "Redcliffe-style",
+   "inputType": "born_digital",
+   "panel": "Iron",
+   "patient": {
+    "name": "Rekha Gupta",
+    "age": 36,
+    "sex": "F",
+    "date": "09-02-2026",
+    "labNo": "44374736"
+   },
+   "sha256": "e94039886eb3ba77f66f4e3bd447b865da1d954f6b93077676eb63b341c5df20"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/036-tata-vitamin.pdf",
+   "layout": "Tata 1mg-style",
+   "inputType": "born_digital",
+   "panel": "Vitamin",
+   "patient": {
+    "name": "Sneha Rao",
+    "age": 55,
+    "sex": "F",
+    "date": "10-02-2026",
+    "labNo": "06569960"
+   },
+   "sha256": "1764915d695e291dbb6536385c4b4c40059e3d4b464f15bf2f0a5e9fbe403bf7"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/037-health-vitamin.pdf",
+   "layout": "Healthians-style",
+   "inputType": "born_digital",
+   "panel": "Vitamin",
+   "patient": {
+    "name": "Kavita Menon",
+    "age": 13,
+    "sex": "M",
+    "date": "23-08-2026",
+    "labNo": "61340659"
+   },
+   "sha256": "6c1895148455f3cffdb6e8a2e8efb5b21c2f2ea426dbcbfb7173e4279e7c549f"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/038-hospit-lipid.pdf",
+   "layout": "Hospital LIS printout",
+   "inputType": "born_digital",
+   "panel": "Lipid",
+   "patient": {
+    "name": "Asha Rao",
+    "age": 36,
+    "sex": "F",
+    "date": "17-10-2026",
+    "labNo": "66355362"
+   },
+   "sha256": "52ad483d2e28a60ea9d8ba5859035f115d346a8949f1c0a072c3e45704fa278d"
+  },
+  {
+   "file": "eval/heldout/generated/born_digital/039-small-vitamin.pdf",
+   "layout": "Small local lab",
+   "inputType": "born_digital",
+   "panel": "Vitamin",
+   "patient": {
+    "name": "Rajesh Kumar",
+    "age": 58,
+    "sex": "F",
+    "date": "08-03-2026",
+    "labNo": "30588439"
+   },
+   "sha256": "7e24b332574578ba1a41bce2532959323eb94edd8b8de3bb2df559e83875f7e2"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/040-thyroc-lft.pdf",
+   "layout": "Thyrocare-style",
+   "inputType": "scanned",
+   "panel": "LFT",
+   "patient": {
+    "name": "Rajesh Iyer",
+    "age": 25,
+    "sex": "F",
+    "date": "05-11-2026",
+    "labNo": "91005015"
+   },
+   "sha256": "efbc4c291831e4bee791c3d916ad314fff079fd847894050af05f616b43bbfd4"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/041-dr-thyroid.pdf",
+   "layout": "Dr Lal PathLabs-style",
+   "inputType": "scanned",
+   "panel": "Thyroid",
+   "patient": {
+    "name": "Pooja Iyer",
+    "age": 38,
+    "sex": "F",
+    "date": "16-11-2026",
+    "labNo": "36593318"
+   },
+   "sha256": "47fcd1b9c0a28cba745370175f1d6795ea42d2fb7330fde9625538b9eb4ebe97"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/042-metrop-lft.pdf",
+   "layout": "Metropolis-style",
+   "inputType": "scanned",
+   "panel": "LFT",
+   "patient": {
+    "name": "Ananya Das",
+    "age": 10,
+    "sex": "F",
+    "date": "26-03-2026",
+    "labNo": "83243848"
+   },
+   "sha256": "c23d774cc2c13d6dd779e5522e94b9a3b54293a32c97ed2c5a8912083c2e6e2f"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/043-agilus-vitamin.pdf",
+   "layout": "Agilus/SRL-style",
+   "inputType": "scanned",
+   "panel": "Vitamin",
+   "patient": {
+    "name": "Kavya Singh",
+    "age": 30,
+    "sex": "M",
+    "date": "22-09-2026",
+    "labNo": "97058089"
+   },
+   "sha256": "30d8ea9196cd954f04edab597a3e71da2eca0894a0092904569cfa2e08e21247"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/044-apollo-kft.pdf",
+   "layout": "Apollo-style",
+   "inputType": "scanned",
+   "panel": "KFT",
+   "patient": {
+    "name": "Priya Patel",
+    "age": 17,
+    "sex": "M",
+    "date": "09-06-2026",
+    "labNo": "47255218"
+   },
+   "sha256": "468513c3767f7c7c93ede966488a6fea39b0e2697d4bf69c86d53442d9eaef11"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/045-redcli-thyroid.pdf",
+   "layout": "Redcliffe-style",
+   "inputType": "scanned",
+   "panel": "Thyroid",
+   "patient": {
+    "name": "Divya Bose",
+    "age": 77,
+    "sex": "M",
+    "date": "15-10-2026",
+    "labNo": "85640271"
+   },
+   "sha256": "5e5ad01cd7fe85f9a818e0a806ae4bdc2a8ee85b47bef7733574792b37acb040"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/046-tata-iron.pdf",
+   "layout": "Tata 1mg-style",
+   "inputType": "scanned",
+   "panel": "Iron",
+   "patient": {
+    "name": "Nikhil Iyer",
+    "age": 78,
+    "sex": "F",
+    "date": "01-03-2026",
+    "labNo": "25270414"
+   },
+   "sha256": "948398f65e8a2e4ba9e3b44fc78a9d6898de9c051f28e100e9ce05237ca46f81"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/047-health-lipid.pdf",
+   "layout": "Healthians-style",
+   "inputType": "scanned",
+   "panel": "Lipid",
+   "patient": {
+    "name": "Rahul Joshi",
+    "age": 24,
+    "sex": "F",
+    "date": "09-10-2026",
+    "labNo": "98851747"
+   },
+   "sha256": "963b133499077a64ddba7bc69074124bd7d122757962fbdc26de0b170d3910a2"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/048-hospit-kft.pdf",
+   "layout": "Hospital LIS printout",
+   "inputType": "scanned",
+   "panel": "KFT",
+   "patient": {
+    "name": "Meera Mehta",
+    "age": 48,
+    "sex": "M",
+    "date": "05-08-2026",
+    "labNo": "42788167"
+   },
+   "sha256": "ba1959c899140985460c41074aafea00ab7e5a8eaeef20d4eea0fc71a70bc5de"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/049-small-vitamin.pdf",
+   "layout": "Small local lab",
+   "inputType": "scanned",
+   "panel": "Vitamin",
+   "patient": {
+    "name": "Kavita Reddy",
+    "age": 69,
+    "sex": "F",
+    "date": "01-12-2026",
+    "labNo": "98938198"
+   },
+   "sha256": "a7f5f95bb590d0b965ddc3dbe0f0b67b704261fd646a44af82a2b4a45c4f132a"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/050-thyroc-urine.pdf",
+   "layout": "Thyrocare-style",
+   "inputType": "scanned",
+   "panel": "Urine",
+   "patient": {
+    "name": "Aditya Khan",
+    "age": 57,
+    "sex": "M",
+    "date": "10-09-2026",
+    "labNo": "87259018"
+   },
+   "sha256": "c3eeb401dad47a6c89c4054f8680d357da365711cffa94796b2cba1d227b30ef"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/051-dr-lipid.pdf",
+   "layout": "Dr Lal PathLabs-style",
+   "inputType": "scanned",
+   "panel": "Lipid",
+   "patient": {
+    "name": "Rohan Menon",
+    "age": 19,
+    "sex": "F",
+    "date": "09-11-2026",
+    "labNo": "91510907"
+   },
+   "sha256": "ebbae358030c3ba3b14a8adc1207fff882efab66c9f8530eb808517afbd80ff8"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/052-metrop-urine.pdf",
+   "layout": "Metropolis-style",
+   "inputType": "scanned",
+   "panel": "Urine",
+   "patient": {
+    "name": "Vikram Chatterjee",
+    "age": 82,
+    "sex": "F",
+    "date": "11-05-2026",
+    "labNo": "38371394"
+   },
+   "sha256": "0fc37488ea7c46651e8ba38689e5e5aa4aa8f59d65c29935b2e1c22cb04bd9fb"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/053-agilus-electrolytes.pdf",
+   "layout": "Agilus/SRL-style",
+   "inputType": "scanned",
+   "panel": "Electrolytes",
+   "patient": {
+    "name": "Ananya Rao",
+    "age": 14,
+    "sex": "M",
+    "date": "11-12-2026",
+    "labNo": "54462544"
+   },
+   "sha256": "a3756c39844052484f1d900ebc4fc981dfa5762dbe84b7c966a147f8a0071c4d"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/054-apollo-urine.pdf",
+   "layout": "Apollo-style",
+   "inputType": "scanned",
+   "panel": "Urine",
+   "patient": {
+    "name": "Sanjay Gupta",
+    "age": 44,
+    "sex": "F",
+    "date": "10-02-2026",
+    "labNo": "79201209"
+   },
+   "sha256": "e2c3db91392129d9cf96e142d358ae7933740c22009f40b917b8ab1431dc5b79"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/055-redcli-thyroid.pdf",
+   "layout": "Redcliffe-style",
+   "inputType": "scanned",
+   "panel": "Thyroid",
+   "patient": {
+    "name": "Rajesh Kulkarni",
+    "age": 18,
+    "sex": "M",
+    "date": "19-09-2026",
+    "labNo": "99276846"
+   },
+   "sha256": "d18741f462cbe668833e76004c19601ca60da0a5609c00423d8c9c376d7eda47"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/056-tata-kft.pdf",
+   "layout": "Tata 1mg-style",
+   "inputType": "scanned",
+   "panel": "KFT",
+   "patient": {
+    "name": "Aditya Nair",
+    "age": 69,
+    "sex": "F",
+    "date": "18-03-2026",
+    "labNo": "42051099"
+   },
+   "sha256": "5d1d86ede4e9028a17fb741abd71a4fe5e381a88f9a3d6efdc09447dfb4b0325"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/057-health-cbc.pdf",
+   "layout": "Healthians-style",
+   "inputType": "scanned",
+   "panel": "CBC",
+   "patient": {
+    "name": "Asha Das",
+    "age": 52,
+    "sex": "F",
+    "date": "15-11-2026",
+    "labNo": "76507014"
+   },
+   "sha256": "ff052d90b5868c7b8376c89e67cac792af7bf8ed4ce8f4252c7ea1daf704dd7d"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/058-hospit-cbc.pdf",
+   "layout": "Hospital LIS printout",
+   "inputType": "scanned",
+   "panel": "CBC",
+   "patient": {
+    "name": "Ravi Chatterjee",
+    "age": 55,
+    "sex": "F",
+    "date": "20-10-2026",
+    "labNo": "66235561"
+   },
+   "sha256": "92ec534b79d3d0e1422070513af9cbc386fc52f8413b7e6d777f768f78dc87df"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/059-small-lft.pdf",
+   "layout": "Small local lab",
+   "inputType": "scanned",
+   "panel": "LFT",
+   "patient": {
+    "name": "Rekha Mehta",
+    "age": 16,
+    "sex": "M",
+    "date": "14-01-2026",
+    "labNo": "21298113"
+   },
+   "sha256": "eafbd307dcaf56124f2967bb020d88aaa5fc2270aeb5d2ad6bb258c55f6797a8"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/060-thyroc-urine.pdf",
+   "layout": "Thyrocare-style",
+   "inputType": "scanned",
+   "panel": "Urine",
+   "patient": {
+    "name": "Rohan Agarwal",
+    "age": 73,
+    "sex": "M",
+    "date": "23-10-2026",
+    "labNo": "44880741"
+   },
+   "sha256": "60b7bfee1b31d91936f1c9077f0d6a93b5b4915743966186c452551326ad6c73"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/061-dr-glucose.pdf",
+   "layout": "Dr Lal PathLabs-style",
+   "inputType": "scanned",
+   "panel": "Glucose",
+   "patient": {
+    "name": "Ananya Sharma",
+    "age": 63,
+    "sex": "M",
+    "date": "22-05-2026",
+    "labNo": "73066340"
+   },
+   "sha256": "17aa2e5ecac2760edfcbe4e711bf0190666396270fb5412e8966299e290da2a9"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/062-metrop-thyroid.pdf",
+   "layout": "Metropolis-style",
+   "inputType": "scanned",
+   "panel": "Thyroid",
+   "patient": {
+    "name": "Kavita Joshi",
+    "age": 26,
+    "sex": "M",
+    "date": "07-08-2026",
+    "labNo": "33445027"
+   },
+   "sha256": "cfd59b020aae0bc62a97773cf0b508b1089ca3e73068ddf181c2b0531f7f05dc"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/063-agilus-urine.pdf",
+   "layout": "Agilus/SRL-style",
+   "inputType": "scanned",
+   "panel": "Urine",
+   "patient": {
+    "name": "Ravi Mehta",
+    "age": 66,
+    "sex": "F",
+    "date": "10-07-2026",
+    "labNo": "37252231"
+   },
+   "sha256": "8d71959e7968953edd2291df9bd6c51b3c7a9aca886a52360faa2eb29483699d"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/064-apollo-urine.pdf",
+   "layout": "Apollo-style",
+   "inputType": "scanned",
+   "panel": "Urine",
+   "patient": {
+    "name": "Pooja Sharma",
+    "age": 22,
+    "sex": "F",
+    "date": "11-09-2026",
+    "labNo": "63843980"
+   },
+   "sha256": "f3fd4fb02ce42f85648db821a5b770072b3d087bd38d7c6bbdd70205347c64b4"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/065-redcli-lft.pdf",
+   "layout": "Redcliffe-style",
+   "inputType": "scanned",
+   "panel": "LFT",
+   "patient": {
+    "name": "Sunita Kulkarni",
+    "age": 79,
+    "sex": "F",
+    "date": "14-07-2026",
+    "labNo": "93426181"
+   },
+   "sha256": "ad59513a3a5de46ee30025c89c73b5938537cee1952f08b8d2284114c5a79228"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/066-tata-cbc.pdf",
+   "layout": "Tata 1mg-style",
+   "inputType": "scanned",
+   "panel": "CBC",
+   "patient": {
+    "name": "Divya Chatterjee",
+    "age": 47,
+    "sex": "M",
+    "date": "11-10-2026",
+    "labNo": "42297573"
+   },
+   "sha256": "63b0ad854ee6cc0204df096ba92d415a045b7cb9b96576caad3a73f2da326a73"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/067-health-vitamin.pdf",
+   "layout": "Healthians-style",
+   "inputType": "scanned",
+   "panel": "Vitamin",
+   "patient": {
+    "name": "Varun Menon",
+    "age": 64,
+    "sex": "F",
+    "date": "16-10-2026",
+    "labNo": "40953203"
+   },
+   "sha256": "77c70810f3c0ffa8059749686ee31cce062370fd61869c5f9968c6aa67f16123"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/068-hospit-cbc.pdf",
+   "layout": "Hospital LIS printout",
+   "inputType": "scanned",
+   "panel": "CBC",
+   "patient": {
+    "name": "Meera Iyer",
+    "age": 81,
+    "sex": "M",
+    "date": "06-08-2026",
+    "labNo": "20297952"
+   },
+   "sha256": "fe51eab6440d30e7f36f2db32b4cacb22143725025cbfcbbbb5b3c786cd5b169"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/069-small-electrolytes.pdf",
+   "layout": "Small local lab",
+   "inputType": "scanned",
+   "panel": "Electrolytes",
+   "patient": {
+    "name": "Rahul Agarwal",
+    "age": 32,
+    "sex": "F",
+    "date": "03-09-2026",
+    "labNo": "62626983"
+   },
+   "sha256": "8b9da54a3bea373bd052616923617249b90b48113c42b365d861a3d6120ccfd8"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/070-thyroc-thyroid.pdf",
+   "layout": "Thyrocare-style",
+   "inputType": "scanned",
+   "panel": "Thyroid",
+   "patient": {
+    "name": "Aarav Joshi",
+    "age": 54,
+    "sex": "F",
+    "date": "25-11-2026",
+    "labNo": "70227166"
+   },
+   "sha256": "e934ecf5ea1bffb4c846daeed93c6148a6373fb83c3848973fc1449fc77a3bb9"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/071-dr-lft.pdf",
+   "layout": "Dr Lal PathLabs-style",
+   "inputType": "scanned",
+   "panel": "LFT",
+   "patient": {
+    "name": "Rahul Patel",
+    "age": 79,
+    "sex": "M",
+    "date": "25-01-2026",
+    "labNo": "42080357"
+   },
+   "sha256": "969ef638e6ad45aaa27de5159c2874084ec32c870f6909db9e7284bbf305d0c3"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/072-metrop-lipid.pdf",
+   "layout": "Metropolis-style",
+   "inputType": "scanned",
+   "panel": "Lipid",
+   "patient": {
+    "name": "Priya Khan",
+    "age": 25,
+    "sex": "F",
+    "date": "24-12-2026",
+    "labNo": "47282313"
+   },
+   "sha256": "f5c825bc809ef0ae1281b8ab30f0b3bdc83be6aec07dd55b101d15258bf66d92"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/073-agilus-lipid.pdf",
+   "layout": "Agilus/SRL-style",
+   "inputType": "scanned",
+   "panel": "Lipid",
+   "patient": {
+    "name": "Aarav Menon",
+    "age": 68,
+    "sex": "M",
+    "date": "14-07-2026",
+    "labNo": "68941829"
+   },
+   "sha256": "af1e2a3bd50398cdefcf9748588a2524a50e3b72db11a8b4966f4f024c53b608"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/074-apollo-lft.pdf",
+   "layout": "Apollo-style",
+   "inputType": "scanned",
+   "panel": "LFT",
+   "patient": {
+    "name": "Divya Iyer",
+    "age": 27,
+    "sex": "M",
+    "date": "16-05-2026",
+    "labNo": "76711368"
+   },
+   "sha256": "89810d063f604d136f447beff4251854e1e2137015c28c37f39f4453761c704b"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/075-redcli-lft.pdf",
+   "layout": "Redcliffe-style",
+   "inputType": "scanned",
+   "panel": "LFT",
+   "patient": {
+    "name": "Asha Nair",
+    "age": 6,
+    "sex": "M",
+    "date": "16-08-2026",
+    "labNo": "17375701"
+   },
+   "sha256": "3573ec28fe018f3100d9dc6d2863ebe19156b6cb7a52fa3ebaece234a07e6263"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/076-tata-lft.pdf",
+   "layout": "Tata 1mg-style",
+   "inputType": "scanned",
+   "panel": "LFT",
+   "patient": {
+    "name": "Varun Menon",
+    "age": 73,
+    "sex": "M",
+    "date": "07-01-2026",
+    "labNo": "83003584"
+   },
+   "sha256": "a9c3f7d745850d6980acdd5bb2922e700fa8a136384946125ff412d5e16f2fca"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/077-health-urine.pdf",
+   "layout": "Healthians-style",
+   "inputType": "scanned",
+   "panel": "Urine",
+   "patient": {
+    "name": "Meera Chatterjee",
+    "age": 32,
+    "sex": "F",
+    "date": "27-09-2026",
+    "labNo": "16198631"
+   },
+   "sha256": "066d4cebe952530bde83dd46f4ca1c16fed2c48243e852a4fa11174bfb30036e"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/078-hospit-urine.pdf",
+   "layout": "Hospital LIS printout",
+   "inputType": "scanned",
+   "panel": "Urine",
+   "patient": {
+    "name": "Rajesh Reddy",
+    "age": 50,
+    "sex": "M",
+    "date": "21-05-2026",
+    "labNo": "14238357"
+   },
+   "sha256": "06062704c19632005b25c7971d72319951e982136e1f6e7b930ba8d78d8a93f1"
+  },
+  {
+   "file": "eval/heldout/generated/scanned/079-small-iron.pdf",
+   "layout": "Small local lab",
+   "inputType": "scanned",
+   "panel": "Iron",
+   "patient": {
+    "name": "Kavita Kulkarni",
+    "age": 67,
+    "sex": "F",
+    "date": "24-04-2026",
+    "labNo": "83926356"
+   },
+   "sha256": "25b71d697b7277b9676f0191e9f0f205173ae8d147dc335b764e3cb0e8939e84"
+  },
+  {
+   "file": "eval/heldout/generated/photo_skew/080-thyroc-lft.jpg",
+   "layout": "Thyrocare-style",
+   "inputType": "photo_skew",
+   "panel": "LFT",
+   "patient": {
+    "name": "Arjun Hegde",
+    "age": 46,
+    "sex": "F",
+    "date": "23-06-2026",
+    "labNo": "55093973"
+   },
+   "sha256": "968b5a7e599abab953b03c437f67d0bcb94183a67a082bfff4d68a2f5589c583"
+  },
+  {
+   "file": "eval/heldout/generated/photo_skew/081-dr-lipid.jpg",
+   "layout": "Dr Lal PathLabs-style",
+   "inputType": "photo_skew",
+   "panel": "Lipid",
+   "patient": {
+    "name": "Sanjay Patel",
+    "age": 47,
+    "sex": "M",
+    "date": "11-07-2026",
+    "labNo": "87970717"
+   },
+   "sha256": "d8e9e38880bdf89b08d1faf746fd5be708257b57aa2c6fdca40c23b375ed7a29"
+  },
+  {
+   "file": "eval/heldout/generated/photo_skew/082-metrop-electrolytes.jpg",
+   "layout": "Metropolis-style",
+   "inputType": "photo_skew",
+   "panel": "Electrolytes",
+   "patient": {
+    "name": "Rekha Bose",
+    "age": 56,
+    "sex": "F",
+    "date": "24-03-2026",
+    "labNo": "86259789"
+   },
+   "sha256": "c0f72d9463e6cb0d96ee7cf1717f5c75ffe07d267ddd3e9da362e7b611c1ab85"
+  },
+  {
+   "file": "eval/heldout/generated/photo_skew/083-agilus-urine.jpg",
+   "layout": "Agilus/SRL-style",
+   "inputType": "photo_skew",
+   "panel": "Urine",
+   "patient": {
+    "name": "Nisha Das",
+    "age": 39,
+    "sex": "F",
+    "date": "05-10-2026",
+    "labNo": "02966877"
+   },
+   "sha256": "e5d1a5b2abfe20bc3a511eb7e01f765d0b8b5035b8b4812857209e71b635b0e5"
+  },
+  {
+   "file": "eval/heldout/generated/photo_skew/084-apollo-urine.jpg",
+   "layout": "Apollo-style",
+   "inputType": "photo_skew",
+   "panel": "Urine",
+   "patient": {
+    "name": "Asha Reddy",
+    "age": 16,
+    "sex": "M",
+    "date": "02-04-2026",
+    "labNo": "06132825"
+   },
+   "sha256": "34636a17c94cdd498e603fa978809b359570ad38e2313c12f57bc1737779bfc5"
+  },
+  {
+   "file": "eval/heldout/generated/photo_skew/085-redcli-iron.jpg",
+   "layout": "Redcliffe-style",
+   "inputType": "photo_skew",
+   "panel": "Iron",
+   "patient": {
+    "name": "Aditya Singh",
+    "age": 77,
+    "sex": "F",
+    "date": "23-06-2026",
+    "labNo": "46908339"
+   },
+   "sha256": "657f08c822e15435379aa699bd123ca7ffdfad1182329201d4442088f81ae0ec"
+  },
+  {
+   "file": "eval/heldout/generated/photo_skew/086-tata-electrolytes.jpg",
+   "layout": "Tata 1mg-style",
+   "inputType": "photo_skew",
+   "panel": "Electrolytes",
+   "patient": {
+    "name": "Rahul Patel",
+    "age": 74,
+    "sex": "F",
+    "date": "01-07-2026",
+    "labNo": "96749759"
+   },
+   "sha256": "38a7669233b1e97b290364958adf44d0d684afe3c60cfc334350ecd197b53d39"
+  },
+  {
+   "file": "eval/heldout/generated/photo_skew/087-health-iron.jpg",
+   "layout": "Healthians-style",
+   "inputType": "photo_skew",
+   "panel": "Iron",
+   "patient": {
+    "name": "Rohan Kumar",
+    "age": 13,
+    "sex": "F",
+    "date": "12-10-2026",
+    "labNo": "10269013"
+   },
+   "sha256": "a068a55beed2759844198997e2131cf494dc828fd27bd31735e15080e977777e"
+  },
+  {
+   "file": "eval/heldout/generated/photo_skew/088-hospit-vitamin.jpg",
+   "layout": "Hospital LIS printout",
+   "inputType": "photo_skew",
+   "panel": "Vitamin",
+   "patient": {
+    "name": "Sunita Sharma",
+    "age": 67,
+    "sex": "M",
+    "date": "10-04-2026",
+    "labNo": "35105710"
+   },
+   "sha256": "2183d81af705da32d7b6d5ea8cf2b2e86aa14c1cb9a29a0a8ab36196988d6539"
+  },
+  {
+   "file": "eval/heldout/generated/photo_skew/089-small-glucose.jpg",
+   "layout": "Small local lab",
+   "inputType": "photo_skew",
+   "panel": "Glucose",
+   "patient": {
+    "name": "Rahul Hegde",
+    "age": 20,
+    "sex": "M",
+    "date": "17-09-2026",
+    "labNo": "84916635"
+   },
+   "sha256": "b041867f64324c7d62f3a2c771691714c65f39f45737bb3343ec13a88ae00249"
+  },
+  {
+   "file": "eval/heldout/generated/photo_skew/090-thyroc-cbc.jpg",
+   "layout": "Thyrocare-style",
+   "inputType": "photo_skew",
+   "panel": "CBC",
+   "patient": {
+    "name": "Vikram Agarwal",
+    "age": 55,
+    "sex": "F",
+    "date": "14-11-2026",
+    "labNo": "31703147"
+   },
+   "sha256": "92478c601b05bc9dd90c767d7214f9a7ee51dbd7d991464a847dfd3f7288e58b"
+  },
+  {
+   "file": "eval/heldout/generated/photo_skew/091-dr-cbc.jpg",
+   "layout": "Dr Lal PathLabs-style",
+   "inputType": "photo_skew",
+   "panel": "CBC",
+   "patient": {
+    "name": "Nikhil Pillai",
+    "age": 9,
+    "sex": "F",
+    "date": "03-03-2026",
+    "labNo": "00131075"
+   },
+   "sha256": "f4dff8348d52c73db954b12f0e1367def32df0ad6e1009d1246d487e90b33773"
+  },
+  {
+   "file": "eval/heldout/generated/photo_blur/092-metrop-glucose.jpg",
+   "layout": "Metropolis-style",
+   "inputType": "photo_blur",
+   "panel": "Glucose",
+   "patient": {
+    "name": "Divya Singh",
+    "age": 26,
+    "sex": "F",
+    "date": "28-11-2026",
+    "labNo": "71766978"
+   },
+   "sha256": "72a03286b6d9b39efb341ed0ad1b394756d5d507ad795036fb3dd0d24f6c5ad1"
+  },
+  {
+   "file": "eval/heldout/generated/photo_blur/093-agilus-cbc.jpg",
+   "layout": "Agilus/SRL-style",
+   "inputType": "photo_blur",
+   "panel": "CBC",
+   "patient": {
+    "name": "Vikram Joshi",
+    "age": 22,
+    "sex": "F",
+    "date": "16-11-2026",
+    "labNo": "31229631"
+   },
+   "sha256": "1fee6be3dfef9d817cc1492c133f47276e95b7c77dd11b1d24c3e2799aad0fd6"
+  },
+  {
+   "file": "eval/heldout/generated/photo_blur/094-apollo-glucose.jpg",
+   "layout": "Apollo-style",
+   "inputType": "photo_blur",
+   "panel": "Glucose",
+   "patient": {
+    "name": "Shreya Gupta",
+    "age": 34,
+    "sex": "M",
+    "date": "21-10-2026",
+    "labNo": "33620202"
+   },
+   "sha256": "a8767df8a0e54cdfbf05aba21a7d415dc48049db3974cf2ae1dc16d38706f89f"
+  },
+  {
+   "file": "eval/heldout/generated/photo_blur/095-redcli-lft.jpg",
+   "layout": "Redcliffe-style",
+   "inputType": "photo_blur",
+   "panel": "LFT",
+   "patient": {
+    "name": "Nisha Kulkarni",
+    "age": 18,
+    "sex": "M",
+    "date": "10-03-2026",
+    "labNo": "64111554"
+   },
+   "sha256": "e82fd81ed97e580256cc0ee31a9809ca19e5db18ba1d8b399b0e5f413844a1ae"
+  },
+  {
+   "file": "eval/heldout/generated/photo_blur/096-tata-urine.jpg",
+   "layout": "Tata 1mg-style",
+   "inputType": "photo_blur",
+   "panel": "Urine",
+   "patient": {
+    "name": "Meera Bose",
+    "age": 11,
+    "sex": "M",
+    "date": "20-12-2026",
+    "labNo": "49478008"
+   },
+   "sha256": "67f5574c507f2e82ff2273f2f495a01164d87f86d1d796d0d8dc6b29d9c0cc48"
+  },
+  {
+   "file": "eval/heldout/generated/photo_blur/097-health-thyroid.jpg",
+   "layout": "Healthians-style",
+   "inputType": "photo_blur",
+   "panel": "Thyroid",
+   "patient": {
+    "name": "Aditya Kumar",
+    "age": 54,
+    "sex": "M",
+    "date": "15-03-2026",
+    "labNo": "72544100"
+   },
+   "sha256": "df1b605f7dea5d9f036bd46ee8d08de5bbaa2fd0254fbcb950a4e713ec81538d"
+  },
+  {
+   "file": "eval/heldout/generated/photo_blur/098-hospit-thyroid.jpg",
+   "layout": "Hospital LIS printout",
+   "inputType": "photo_blur",
+   "panel": "Thyroid",
+   "patient": {
+    "name": "Aarav Iyer",
+    "age": 49,
+    "sex": "M",
+    "date": "24-02-2026",
+    "labNo": "57476761"
+   },
+   "sha256": "b916ce43277ee49d721a53df5359a86bbf3c30f3ffb4401fdbc39fee37b01421"
+  },
+  {
+   "file": "eval/heldout/generated/photo_blur/099-small-electrolytes.jpg",
+   "layout": "Small local lab",
+   "inputType": "photo_blur",
+   "panel": "Electrolytes",
+   "patient": {
+    "name": "Rajesh Kumar",
+    "age": 25,
+    "sex": "F",
+    "date": "06-08-2026",
+    "labNo": "99576213"
+   },
+   "sha256": "d4229a3d821d5a2d2a37f9a5d56eb68f7b874a48ebdc25d843a05e36c95d52e9"
+  },
+  {
+   "file": "eval/heldout/generated/photo_blur/100-thyroc-iron.jpg",
+   "layout": "Thyrocare-style",
+   "inputType": "photo_blur",
+   "panel": "Iron",
+   "patient": {
+    "name": "Kavita Menon",
+    "age": 74,
+    "sex": "F",
+    "date": "10-06-2026",
+    "labNo": "90137584"
+   },
+   "sha256": "bfc6b632c6ae2272bf2cb19e526c38920282d44408e6db34a54675703677182d"
+  },
+  {
+   "file": "eval/heldout/generated/photo_blur/101-dr-lft.jpg",
+   "layout": "Dr Lal PathLabs-style",
+   "inputType": "photo_blur",
+   "panel": "LFT",
+   "patient": {
+    "name": "Sneha Joshi",
+    "age": 18,
+    "sex": "M",
+    "date": "03-11-2026",
+    "labNo": "94903290"
+   },
+   "sha256": "5605bd6b7190621596ef987b710f5cb32a94b496e21566a612d9239fcb81421a"
+  },
+  {
+   "file": "eval/heldout/generated/photo_blur/102-metrop-thyroid.jpg",
+   "layout": "Metropolis-style",
+   "inputType": "photo_blur",
+   "panel": "Thyroid",
+   "patient": {
+    "name": "Ravi Hegde",
+    "age": 67,
+    "sex": "F",
+    "date": "09-12-2026",
+    "labNo": "85753438"
+   },
+   "sha256": "06f0af3fe4cb16c9c51871f7aac12e2883984186f5f148d5ded5689c290cd776"
+  },
+  {
+   "file": "eval/heldout/generated/photo_blur/103-agilus-cbc.jpg",
+   "layout": "Agilus/SRL-style",
+   "inputType": "photo_blur",
+   "panel": "CBC",
+   "patient": {
+    "name": "Rajesh Patel",
+    "age": 81,
+    "sex": "M",
+    "date": "24-02-2026",
+    "labNo": "55978008"
+   },
+   "sha256": "ac742be5209349bf8143d3cd38fdf074bce0ae83b76b5e8973ce036213c33afb"
+  },
+  {
+   "file": "eval/heldout/generated/photo_glare/104-apollo-electrolytes.jpg",
+   "layout": "Apollo-style",
+   "inputType": "photo_glare",
+   "panel": "Electrolytes",
+   "patient": {
+    "name": "Ananya Chatterjee",
+    "age": 9,
+    "sex": "F",
+    "date": "09-03-2026",
+    "labNo": "99705023"
+   },
+   "sha256": "633be06f0ba45a67253d8a0015c9242b00e12f65f514f3dbe6d6589c0313c343"
+  },
+  {
+   "file": "eval/heldout/generated/photo_glare/105-redcli-electrolytes.jpg",
+   "layout": "Redcliffe-style",
+   "inputType": "photo_glare",
+   "panel": "Electrolytes",
+   "patient": {
+    "name": "Aditya Sharma",
+    "age": 11,
+    "sex": "M",
+    "date": "09-09-2026",
+    "labNo": "76506992"
+   },
+   "sha256": "42597628521db37b3c89e660e74450309816637c597bee3f48adc996cccec7f6"
+  },
+  {
+   "file": "eval/heldout/generated/photo_glare/106-tata-lft.jpg",
+   "layout": "Tata 1mg-style",
+   "inputType": "photo_glare",
+   "panel": "LFT",
+   "patient": {
+    "name": "Asha Patel",
+    "age": 59,
+    "sex": "M",
+    "date": "09-10-2026",
+    "labNo": "28058118"
+   },
+   "sha256": "26936a14a7955e1aaa8165a2990618be2d6b116767a094743e79f9003397ce5d"
+  },
+  {
+   "file": "eval/heldout/generated/photo_glare/107-health-iron.jpg",
+   "layout": "Healthians-style",
+   "inputType": "photo_glare",
+   "panel": "Iron",
+   "patient": {
+    "name": "Priya Patel",
+    "age": 34,
+    "sex": "F",
+    "date": "07-11-2026",
+    "labNo": "98662381"
+   },
+   "sha256": "529013480c8d550d656dda952b4eae0b35c3f3568797887fcbf974128a647290"
+  },
+  {
+   "file": "eval/heldout/generated/photo_glare/108-hospit-kft.jpg",
+   "layout": "Hospital LIS printout",
+   "inputType": "photo_glare",
+   "panel": "KFT",
+   "patient": {
+    "name": "Divya Joshi",
+    "age": 75,
+    "sex": "F",
+    "date": "18-09-2026",
+    "labNo": "69163884"
+   },
+   "sha256": "a5d44fb93115c418443502db584c8c65575a554191a7466449e38e6488a9ebf1"
+  },
+  {
+   "file": "eval/heldout/generated/photo_glare/109-small-lipid.jpg",
+   "layout": "Small local lab",
+   "inputType": "photo_glare",
+   "panel": "Lipid",
+   "patient": {
+    "name": "Pooja Rao",
+    "age": 54,
+    "sex": "M",
+    "date": "24-07-2026",
+    "labNo": "31279333"
+   },
+   "sha256": "38861f948d9d2ed811df0722fae3c6e3a664646d1f43d158db1ee3004173bc2a"
+  },
+  {
+   "file": "eval/heldout/generated/photo_glare/110-thyroc-electrolytes.jpg",
+   "layout": "Thyrocare-style",
+   "inputType": "photo_glare",
+   "panel": "Electrolytes",
+   "patient": {
+    "name": "Manoj Nair",
+    "age": 67,
+    "sex": "M",
+    "date": "13-04-2026",
+    "labNo": "72878797"
+   },
+   "sha256": "80ca492c98086f4469633da3a48fbced78867e38f64d4f68dd0244202c316fbb"
+  },
+  {
+   "file": "eval/heldout/generated/photo_glare/111-dr-vitamin.jpg",
+   "layout": "Dr Lal PathLabs-style",
+   "inputType": "photo_glare",
+   "panel": "Vitamin",
+   "patient": {
+    "name": "Sanjay Singh",
+    "age": 54,
+    "sex": "M",
+    "date": "02-01-2026",
+    "labNo": "77119021"
+   },
+   "sha256": "8bd74b71a61e5cb65caf95c6e859eee31200ed226b8b92a91962f0aef9d5b173"
+  },
+  {
+   "file": "eval/heldout/generated/photo_glare/112-metrop-lipid.jpg",
+   "layout": "Metropolis-style",
+   "inputType": "photo_glare",
+   "panel": "Lipid",
+   "patient": {
+    "name": "Rekha Patel",
+    "age": 42,
+    "sex": "M",
+    "date": "02-08-2026",
+    "labNo": "25610568"
+   },
+   "sha256": "d8fccb77b7f2a581c42f51fe273d09006360a7892adcba3977679798e2a33d57"
+  },
+  {
+   "file": "eval/heldout/generated/photo_glare/113-agilus-lft.jpg",
+   "layout": "Agilus/SRL-style",
+   "inputType": "photo_glare",
+   "panel": "LFT",
+   "patient": {
+    "name": "Rahul Sharma",
+    "age": 76,
+    "sex": "M",
+    "date": "10-06-2026",
+    "labNo": "62353847"
+   },
+   "sha256": "3fe9ae6da08e237b714dc51a94ae74b7a29c1450eca752465b26d9b376465fbf"
+  },
+  {
+   "file": "eval/heldout/generated/photo_glare/114-apollo-lipid.jpg",
+   "layout": "Apollo-style",
+   "inputType": "photo_glare",
+   "panel": "Lipid",
+   "patient": {
+    "name": "Rohan Rao",
+    "age": 29,
+    "sex": "F",
+    "date": "12-01-2026",
+    "labNo": "39160959"
+   },
+   "sha256": "1172bef0722c215404ad30d5c815071af850335422044e59b00536e0eb455b77"
+  },
+  {
+   "file": "eval/heldout/generated/photo_glare/115-redcli-glucose.jpg",
+   "layout": "Redcliffe-style",
+   "inputType": "photo_glare",
+   "panel": "Glucose",
+   "patient": {
+    "name": "Kavya Menon",
+    "age": 82,
+    "sex": "F",
+    "date": "09-08-2026",
+    "labNo": "97809806"
+   },
+   "sha256": "3bacaaa57b363864059c845e3df2202f622861fbd25d19a25a51e7ae87d8f99d"
+  },
+  {
+   "file": "eval/heldout/generated/photo_shadow/116-tata-thyroid.jpg",
+   "layout": "Tata 1mg-style",
+   "inputType": "photo_shadow",
+   "panel": "Thyroid",
+   "patient": {
+    "name": "Nikhil Patel",
+    "age": 52,
+    "sex": "F",
+    "date": "19-05-2026",
+    "labNo": "18149012"
+   },
+   "sha256": "506e3dda595021f68315c9c8546e018b126a12e2c705adaf3f21240642448115"
+  },
+  {
+   "file": "eval/heldout/generated/photo_shadow/117-health-glucose.jpg",
+   "layout": "Healthians-style",
+   "inputType": "photo_shadow",
+   "panel": "Glucose",
+   "patient": {
+    "name": "Rohan Hegde",
+    "age": 70,
+    "sex": "F",
+    "date": "05-10-2026",
+    "labNo": "67604751"
+   },
+   "sha256": "d0b3dd1867ac090a982ac0e8173a8c264411273d7a3c2bf2b0e3cd16173c7a63"
+  },
+  {
+   "file": "eval/heldout/generated/photo_shadow/118-hospit-thyroid.jpg",
+   "layout": "Hospital LIS printout",
+   "inputType": "photo_shadow",
+   "panel": "Thyroid",
+   "patient": {
+    "name": "Sneha Kumar",
+    "age": 62,
+    "sex": "M",
+    "date": "07-05-2026",
+    "labNo": "22394691"
+   },
+   "sha256": "9fafb4024fce7135dff75d26a208249d764f3745daefcd6c9fbafc4533075be5"
+  },
+  {
+   "file": "eval/heldout/generated/photo_shadow/119-small-lipid.jpg",
+   "layout": "Small local lab",
+   "inputType": "photo_shadow",
+   "panel": "Lipid",
+   "patient": {
+    "name": "Priya Reddy",
+    "age": 63,
+    "sex": "F",
+    "date": "13-09-2026",
+    "labNo": "53276872"
+   },
+   "sha256": "533575a6e28a4d704db71984d8a02fc7dc86e15f85132c6146396de7e3ecc5fc"
+  },
+  {
+   "file": "eval/heldout/generated/photo_shadow/120-thyroc-cbc.jpg",
+   "layout": "Thyrocare-style",
+   "inputType": "photo_shadow",
+   "panel": "CBC",
+   "patient": {
+    "name": "Divya Iyer",
+    "age": 20,
+    "sex": "M",
+    "date": "13-11-2026",
+    "labNo": "46010444"
+   },
+   "sha256": "08c48052806eb58964fad72ddb9adca0d8155c9796f6a0c118aea1c5cfe3d8f5"
+  },
+  {
+   "file": "eval/heldout/generated/photo_shadow/121-dr-cbc.jpg",
+   "layout": "Dr Lal PathLabs-style",
+   "inputType": "photo_shadow",
+   "panel": "CBC",
+   "patient": {
+    "name": "Rajesh Patel",
+    "age": 27,
+    "sex": "M",
+    "date": "14-08-2026",
+    "labNo": "89497408"
+   },
+   "sha256": "50aa6348a26b448ad4fc6c9d8fa6b99f5f7fdae66db630dea18acb37ef1c39c2"
+  },
+  {
+   "file": "eval/heldout/generated/photo_shadow/122-metrop-kft.jpg",
+   "layout": "Metropolis-style",
+   "inputType": "photo_shadow",
+   "panel": "KFT",
+   "patient": {
+    "name": "Meera Bose",
+    "age": 73,
+    "sex": "F",
+    "date": "13-10-2026",
+    "labNo": "31197871"
+   },
+   "sha256": "fdd80bd840954f7bfe1d03405b1dd15d92f35e58e57fd37d66b969f08f6dadbe"
+  },
+  {
+   "file": "eval/heldout/generated/photo_shadow/123-agilus-kft.jpg",
+   "layout": "Agilus/SRL-style",
+   "inputType": "photo_shadow",
+   "panel": "KFT",
+   "patient": {
+    "name": "Aarav Iyer",
+    "age": 17,
+    "sex": "M",
+    "date": "18-09-2026",
+    "labNo": "17850548"
+   },
+   "sha256": "2a3bb65e035f00d46faebf45d4f137806f1188901462216950616dd7365d902b"
+  },
+  {
+   "file": "eval/heldout/generated/photo_shadow/124-apollo-lipid.jpg",
+   "layout": "Apollo-style",
+   "inputType": "photo_shadow",
+   "panel": "Lipid",
+   "patient": {
+    "name": "Manoj Hegde",
+    "age": 28,
+    "sex": "M",
+    "date": "25-09-2026",
+    "labNo": "23435390"
+   },
+   "sha256": "88c6567345b7f008b42aa7c4c7bf287bc70d91230282d2212df56b034e8a6762"
+  },
+  {
+   "file": "eval/heldout/generated/photo_shadow/125-redcli-lft.jpg",
+   "layout": "Redcliffe-style",
+   "inputType": "photo_shadow",
+   "panel": "LFT",
+   "patient": {
+    "name": "Vikram Reddy",
+    "age": 67,
+    "sex": "M",
+    "date": "07-05-2026",
+    "labNo": "75401362"
+   },
+   "sha256": "f195627bdc1eceaff5683ec69d681c85a1ac4a88f3dce13adcccb773e823a06e"
+  },
+  {
+   "file": "eval/heldout/generated/photo_shadow/126-tata-urine.jpg",
+   "layout": "Tata 1mg-style",
+   "inputType": "photo_shadow",
+   "panel": "Urine",
+   "patient": {
+    "name": "Pooja Gupta",
+    "age": 14,
+    "sex": "M",
+    "date": "16-04-2026",
+    "labNo": "66424010"
+   },
+   "sha256": "df786c289a4633552e38b03d86099c7f04ece6649c695243768b2169b7c6a97d"
+  },
+  {
+   "file": "eval/heldout/generated/photo_shadow/127-health-glucose.jpg",
+   "layout": "Healthians-style",
+   "inputType": "photo_shadow",
+   "panel": "Glucose",
+   "patient": {
+    "name": "Ananya Gupta",
+    "age": 31,
+    "sex": "F",
+    "date": "09-09-2026",
+    "labNo": "73134617"
+   },
+   "sha256": "0769122c7b3d1db71b61465d6133ce9ef8fe49f17d8a5d400b9094ef4495d324"
+  },
+  {
+   "file": "eval/heldout/generated/photo_lowlight/128-hospit-kft.jpg",
+   "layout": "Hospital LIS printout",
+   "inputType": "photo_lowlight",
+   "panel": "KFT",
+   "patient": {
+    "name": "Asha Nair",
+    "age": 68,
+    "sex": "M",
+    "date": "11-07-2026",
+    "labNo": "56491403"
+   },
+   "sha256": "ae05a7fe531393944ee49d069a137840ea06c09ca1ef8c6eb461824a52343056"
+  },
+  {
+   "file": "eval/heldout/generated/photo_lowlight/129-small-electrolytes.jpg",
+   "layout": "Small local lab",
+   "inputType": "photo_lowlight",
+   "panel": "Electrolytes",
+   "patient": {
+    "name": "Rajesh Mehta",
+    "age": 37,
+    "sex": "F",
+    "date": "05-03-2026",
+    "labNo": "36487865"
+   },
+   "sha256": "98b9aecf43706eeba2024e021e740b6f38ea4794238999b5230b49c1c961c13d"
+  },
+  {
+   "file": "eval/heldout/generated/photo_lowlight/130-thyroc-lft.jpg",
+   "layout": "Thyrocare-style",
+   "inputType": "photo_lowlight",
+   "panel": "LFT",
+   "patient": {
+    "name": "Anil Bose",
+    "age": 15,
+    "sex": "F",
+    "date": "28-09-2026",
+    "labNo": "76850526"
+   },
+   "sha256": "23b8a5f51bc099677c7eca4a01e4e92b0c1163337875dce10c7388e2c9de02c6"
+  },
+  {
+   "file": "eval/heldout/generated/photo_lowlight/131-dr-urine.jpg",
+   "layout": "Dr Lal PathLabs-style",
+   "inputType": "photo_lowlight",
+   "panel": "Urine",
+   "patient": {
+    "name": "Priya Gupta",
+    "age": 30,
+    "sex": "M",
+    "date": "24-08-2026",
+    "labNo": "05613711"
+   },
+   "sha256": "dbc6ab8998711a0f277910a336f03874b3fbd625ba05c11cb7f1a30c49213eb7"
+  },
+  {
+   "file": "eval/heldout/generated/photo_lowlight/132-metrop-cbc.jpg",
+   "layout": "Metropolis-style",
+   "inputType": "photo_lowlight",
+   "panel": "CBC",
+   "patient": {
+    "name": "Rekha Chatterjee",
+    "age": 57,
+    "sex": "M",
+    "date": "26-12-2026",
+    "labNo": "00412256"
+   },
+   "sha256": "b27f65bc98e75d61f5b960d78be3663fc36a9dce344f711c781e14565b4a1291"
+  },
+  {
+   "file": "eval/heldout/generated/photo_lowlight/133-agilus-iron.jpg",
+   "layout": "Agilus/SRL-style",
+   "inputType": "photo_lowlight",
+   "panel": "Iron",
+   "patient": {
+    "name": "Shreya Joshi",
+    "age": 56,
+    "sex": "M",
+    "date": "08-01-2026",
+    "labNo": "81854495"
+   },
+   "sha256": "50fbbfd5af4dca16a1a837d0c2e4d866258c57164778e0c1b7396e518ca7e596"
+  },
+  {
+   "file": "eval/heldout/generated/photo_lowlight/134-apollo-glucose.jpg",
+   "layout": "Apollo-style",
+   "inputType": "photo_lowlight",
+   "panel": "Glucose",
+   "patient": {
+    "name": "Pooja Khan",
+    "age": 31,
+    "sex": "M",
+    "date": "09-03-2026",
+    "labNo": "07745577"
+   },
+   "sha256": "fd20153ff500853819982802fab24d06cfcdbef3e2f6f0e95641f06b1ff0dff5"
+  },
+  {
+   "file": "eval/heldout/generated/photo_lowlight/135-redcli-lipid.jpg",
+   "layout": "Redcliffe-style",
+   "inputType": "photo_lowlight",
+   "panel": "Lipid",
+   "patient": {
+    "name": "Asha Iyer",
+    "age": 26,
+    "sex": "M",
+    "date": "26-12-2026",
+    "labNo": "95750060"
+   },
+   "sha256": "e55a9b93d6bfefdc8bd3a094da159c5bdf3297b25cc7efa3045c2851b0803ea3"
+  },
+  {
+   "file": "eval/heldout/generated/photo_lowlight/136-tata-lft.jpg",
+   "layout": "Tata 1mg-style",
+   "inputType": "photo_lowlight",
+   "panel": "LFT",
+   "patient": {
+    "name": "Rekha Kumar",
+    "age": 79,
+    "sex": "F",
+    "date": "18-10-2026",
+    "labNo": "94718271"
+   },
+   "sha256": "b84f904512c487100ac0d21612569fd23fcb3b28d0d280a13e54e0d71075a322"
+  },
+  {
+   "file": "eval/heldout/generated/photo_lowlight/137-health-lipid.jpg",
+   "layout": "Healthians-style",
+   "inputType": "photo_lowlight",
+   "panel": "Lipid",
+   "patient": {
+    "name": "Kavya Joshi",
+    "age": 56,
+    "sex": "M",
+    "date": "22-03-2026",
+    "labNo": "37550843"
+   },
+   "sha256": "cd9ead9934202e958fda450c2c941b7d30a6ff5493a907564fcacb9179642e7e"
+  },
+  {
+   "file": "eval/heldout/generated/photo_lowlight/138-hospit-electrolytes.jpg",
+   "layout": "Hospital LIS printout",
+   "inputType": "photo_lowlight",
+   "panel": "Electrolytes",
+   "patient": {
+    "name": "Sanjay Iyer",
+    "age": 41,
+    "sex": "F",
+    "date": "22-09-2026",
+    "labNo": "28018780"
+   },
+   "sha256": "94ec76b48f62798c8c2a1c58f4ac32d5f49da0f9bf2fccc9f109e227a8c548df"
+  },
+  {
+   "file": "eval/heldout/generated/photo_lowlight/139-small-thyroid.jpg",
+   "layout": "Small local lab",
+   "inputType": "photo_lowlight",
+   "panel": "Thyroid",
+   "patient": {
+    "name": "Ananya Reddy",
+    "age": 8,
+    "sex": "F",
+    "date": "07-11-2026",
+    "labNo": "06148806"
+   },
+   "sha256": "56f5ee64db737cbc91c8712aa047be2de88d019f880d8ca212b165903c52effe"
+  },
+  {
+   "file": "eval/heldout/generated/photo_crumpled/140-thyroc-vitamin.jpg",
+   "layout": "Thyrocare-style",
+   "inputType": "photo_crumpled",
+   "panel": "Vitamin",
+   "patient": {
+    "name": "Neha Chatterjee",
+    "age": 34,
+    "sex": "F",
+    "date": "21-10-2026",
+    "labNo": "13041288"
+   },
+   "sha256": "a632eadda1d9527d725e0a8b544daf2b382626b441f5a74d1cf32b771142fcdd"
+  },
+  {
+   "file": "eval/heldout/generated/photo_crumpled/141-dr-electrolytes.jpg",
+   "layout": "Dr Lal PathLabs-style",
+   "inputType": "photo_crumpled",
+   "panel": "Electrolytes",
+   "patient": {
+    "name": "Kavita Kulkarni",
+    "age": 5,
+    "sex": "F",
+    "date": "16-08-2026",
+    "labNo": "91118760"
+   },
+   "sha256": "2d2be57455fe88e6101760dd215fafb87f02915dc582812972992f193200da73"
+  },
+  {
+   "file": "eval/heldout/generated/photo_crumpled/142-metrop-lft.jpg",
+   "layout": "Metropolis-style",
+   "inputType": "photo_crumpled",
+   "panel": "LFT",
+   "patient": {
+    "name": "Vikram Singh",
+    "age": 55,
+    "sex": "F",
+    "date": "24-04-2026",
+    "labNo": "75911488"
+   },
+   "sha256": "82b2f1a5e850337f3ee7613427902ea7557dbba6c06f58ed03a21fc1f7949517"
+  },
+  {
+   "file": "eval/heldout/generated/photo_crumpled/143-agilus-iron.jpg",
+   "layout": "Agilus/SRL-style",
+   "inputType": "photo_crumpled",
+   "panel": "Iron",
+   "patient": {
+    "name": "Vikram Agarwal",
+    "age": 29,
+    "sex": "F",
+    "date": "02-05-2026",
+    "labNo": "62081338"
+   },
+   "sha256": "327989079a75438ae81b84e4bdbc60c9672b76bdb5b19eb5fb1c97562d42b09a"
+  },
+  {
+   "file": "eval/heldout/generated/photo_crumpled/144-apollo-thyroid.jpg",
+   "layout": "Apollo-style",
+   "inputType": "photo_crumpled",
+   "panel": "Thyroid",
+   "patient": {
+    "name": "Rajesh Agarwal",
+    "age": 43,
+    "sex": "M",
+    "date": "01-11-2026",
+    "labNo": "10660525"
+   },
+   "sha256": "978273744944809f2fa2856f72d9c0352b323d5219b6cff959fdea0c00af308d"
+  },
+  {
+   "file": "eval/heldout/generated/photo_crumpled/145-redcli-vitamin.jpg",
+   "layout": "Redcliffe-style",
+   "inputType": "photo_crumpled",
+   "panel": "Vitamin",
+   "patient": {
+    "name": "Aarav Nair",
+    "age": 51,
+    "sex": "M",
+    "date": "05-09-2026",
+    "labNo": "33237916"
+   },
+   "sha256": "f227845351bf18303e4736b6489047efbc87565840d99328a8fde7bf41cae5b5"
+  },
+  {
+   "file": "eval/heldout/generated/photo_crumpled/146-tata-kft.jpg",
+   "layout": "Tata 1mg-style",
+   "inputType": "photo_crumpled",
+   "panel": "KFT",
+   "patient": {
+    "name": "Kavya Bose",
+    "age": 25,
+    "sex": "F",
+    "date": "02-06-2026",
+    "labNo": "99179957"
+   },
+   "sha256": "286343eab4410f6fe55e85ddbffb877aa9e2dd8cda5fea2c98ba08094515dc47"
+  },
+  {
+   "file": "eval/heldout/generated/photo_crumpled/147-health-vitamin.jpg",
+   "layout": "Healthians-style",
+   "inputType": "photo_crumpled",
+   "panel": "Vitamin",
+   "patient": {
+    "name": "Kiran Das",
+    "age": 71,
+    "sex": "M",
+    "date": "11-06-2026",
+    "labNo": "90201271"
+   },
+   "sha256": "23f808209a377700baadf267ef80032725e51da1e7e07293b7b8cb22b208e040"
+  },
+  {
+   "file": "eval/heldout/generated/photo_crumpled/148-hospit-glucose.jpg",
+   "layout": "Hospital LIS printout",
+   "inputType": "photo_crumpled",
+   "panel": "Glucose",
+   "patient": {
+    "name": "Neha Kulkarni",
+    "age": 33,
+    "sex": "F",
+    "date": "04-06-2026",
+    "labNo": "79735694"
+   },
+   "sha256": "7853d2b1ed5ce721dbca2ec99f873c2d86c10480b47a13bafb386f1c938170d8"
+  },
+  {
+   "file": "eval/heldout/generated/photo_crumpled/149-small-urine.jpg",
+   "layout": "Small local lab",
+   "inputType": "photo_crumpled",
+   "panel": "Urine",
+   "patient": {
+    "name": "Neha Chatterjee",
+    "age": 54,
+    "sex": "M",
+    "date": "28-08-2026",
+    "labNo": "43146679"
+   },
+   "sha256": "d934ac6ea7adc1725c270040d212365453a96a574d5f8ca6607714400ef04dcb"
+  },
+  {
+   "file": "eval/heldout/generated/photo_crumpled/150-thyroc-lft.jpg",
+   "layout": "Thyrocare-style",
+   "inputType": "photo_crumpled",
+   "panel": "LFT",
+   "patient": {
+    "name": "Ananya Nair",
+    "age": 50,
+    "sex": "M",
+    "date": "20-11-2026",
+    "labNo": "19581078"
+   },
+   "sha256": "69670f4ee88b815ee1f639fc9b7cb1f1a0176c4d3528cd4a839e68b36904d385"
+  },
+  {
+   "file": "eval/heldout/generated/photo_crumpled/151-dr-iron.jpg",
+   "layout": "Dr Lal PathLabs-style",
+   "inputType": "photo_crumpled",
+   "panel": "Iron",
+   "patient": {
+    "name": "Nisha Gupta",
+    "age": 76,
+    "sex": "F",
+    "date": "11-09-2026",
+    "labNo": "64718309"
+   },
+   "sha256": "cd1f9e3bee12eb6105a069a2b3f8cb756c49e58c80f584c08eae49dc24574b24"
+  },
+  {
+   "file": "eval/heldout/generated/photo_whatsapp/152-metrop-iron.jpg",
+   "layout": "Metropolis-style",
+   "inputType": "photo_whatsapp",
+   "panel": "Iron",
+   "patient": {
+    "name": "Ishita Rao",
+    "age": 52,
+    "sex": "F",
+    "date": "23-06-2026",
+    "labNo": "06164573"
+   },
+   "sha256": "8c04e22b4c42d0b378f13a3298a16281eb854f5e8813add4e89aa4bcda2c07f3"
+  },
+  {
+   "file": "eval/heldout/generated/photo_whatsapp/153-agilus-glucose.jpg",
+   "layout": "Agilus/SRL-style",
+   "inputType": "photo_whatsapp",
+   "panel": "Glucose",
+   "patient": {
+    "name": "Sunita Iyer",
+    "age": 71,
+    "sex": "F",
+    "date": "20-06-2026",
+    "labNo": "38303373"
+   },
+   "sha256": "998e8a7e1c582745001101251f87aaa8eab59e971607d4fde4bd7f78a7410d23"
+  },
+  {
+   "file": "eval/heldout/generated/photo_whatsapp/154-apollo-iron.jpg",
+   "layout": "Apollo-style",
+   "inputType": "photo_whatsapp",
+   "panel": "Iron",
+   "patient": {
+    "name": "Ravi Sharma",
+    "age": 59,
+    "sex": "M",
+    "date": "06-02-2026",
+    "labNo": "12541824"
+   },
+   "sha256": "dd69de21c96b7783a0bdf1711e2d331edc80003359042a2892e2bc6d04e5db6e"
+  },
+  {
+   "file": "eval/heldout/generated/photo_whatsapp/155-redcli-cbc.jpg",
+   "layout": "Redcliffe-style",
+   "inputType": "photo_whatsapp",
+   "panel": "CBC",
+   "patient": {
+    "name": "Pooja Mehta",
+    "age": 48,
+    "sex": "M",
+    "date": "13-02-2026",
+    "labNo": "26513448"
+   },
+   "sha256": "0ea11501a1570e8e76e9c4d70042e9a7ffbd92fd4dfaca4c04e979e551690b30"
+  },
+  {
+   "file": "eval/heldout/generated/photo_whatsapp/156-tata-cbc.jpg",
+   "layout": "Tata 1mg-style",
+   "inputType": "photo_whatsapp",
+   "panel": "CBC",
+   "patient": {
+    "name": "Varun Joshi",
+    "age": 69,
+    "sex": "M",
+    "date": "26-04-2026",
+    "labNo": "97336878"
+   },
+   "sha256": "409db3dce1131e4208dba65302b790c9eeaf310378d590caef5ad21e01663c85"
+  },
+  {
+   "file": "eval/heldout/generated/photo_whatsapp/157-health-kft.jpg",
+   "layout": "Healthians-style",
+   "inputType": "photo_whatsapp",
+   "panel": "KFT",
+   "patient": {
+    "name": "Rajesh Patel",
+    "age": 10,
+    "sex": "M",
+    "date": "02-10-2026",
+    "labNo": "38996647"
+   },
+   "sha256": "db95820eb7e49dc8abea53dde07a6d88df38213e5f4e93687afbb48bf6bd1adc"
+  },
+  {
+   "file": "eval/heldout/generated/photo_whatsapp/158-hospit-vitamin.jpg",
+   "layout": "Hospital LIS printout",
+   "inputType": "photo_whatsapp",
+   "panel": "Vitamin",
+   "patient": {
+    "name": "Varun Hegde",
+    "age": 47,
+    "sex": "M",
+    "date": "23-09-2026",
+    "labNo": "30058281"
+   },
+   "sha256": "23f0dbaeffe0d9f5a55a872658e56ea63155382fa098b81df66bf6a667f615d3"
+  },
+  {
+   "file": "eval/heldout/generated/photo_whatsapp/159-small-thyroid.jpg",
+   "layout": "Small local lab",
+   "inputType": "photo_whatsapp",
+   "panel": "Thyroid",
+   "patient": {
+    "name": "Arjun Agarwal",
+    "age": 64,
+    "sex": "M",
+    "date": "11-06-2026",
+    "labNo": "13526658"
+   },
+   "sha256": "b92bdb16fc5f21eae06047ea3b1a5ddf5132f73c8a3c39bbe6b8812b85acab3b"
+  },
+  {
+   "file": "eval/heldout/generated/photo_whatsapp/160-thyroc-cbc.jpg",
+   "layout": "Thyrocare-style",
+   "inputType": "photo_whatsapp",
+   "panel": "CBC",
+   "patient": {
+    "name": "Anil Hegde",
+    "age": 79,
+    "sex": "M",
+    "date": "07-04-2026",
+    "labNo": "07499392"
+   },
+   "sha256": "5b5457e54cd749ceece6d96d5f192f2b9a19a344cf6b435c60656169a3b4eadd"
+  },
+  {
+   "file": "eval/heldout/generated/photo_whatsapp/161-dr-kft.jpg",
+   "layout": "Dr Lal PathLabs-style",
+   "inputType": "photo_whatsapp",
+   "panel": "KFT",
+   "patient": {
+    "name": "Aarav Joshi",
+    "age": 52,
+    "sex": "M",
+    "date": "10-06-2026",
+    "labNo": "91539864"
+   },
+   "sha256": "b75d1775db8ca2de7dfff565bdebed0a270a4e38db591a9cd13d0a88f2f26413"
+  },
+  {
+   "file": "eval/heldout/generated/photo_whatsapp/162-metrop-kft.jpg",
+   "layout": "Metropolis-style",
+   "inputType": "photo_whatsapp",
+   "panel": "KFT",
+   "patient": {
+    "name": "Rajesh Nair",
+    "age": 13,
+    "sex": "M",
+    "date": "13-04-2026",
+    "labNo": "59353250"
+   },
+   "sha256": "48fed3608e4f88a6402bb84af48b9f1ca4a5b93c2cfc3fd16acfe70d2edf7082"
+  },
+  {
+   "file": "eval/heldout/generated/photo_whatsapp/163-agilus-kft.jpg",
+   "layout": "Agilus/SRL-style",
+   "inputType": "photo_whatsapp",
+   "panel": "KFT",
+   "patient": {
+    "name": "Sneha Khan",
+    "age": 72,
+    "sex": "M",
+    "date": "18-02-2026",
+    "labNo": "63457697"
+   },
+   "sha256": "dfe89fd32797e595efd5614e42201afea23c2ded5445498cbecac036a0a2c990"
+  },
+  {
+   "file": "eval/heldout/generated/photo_crop/164-apollo-thyroid.jpg",
+   "layout": "Apollo-style",
+   "inputType": "photo_crop",
+   "panel": "Thyroid",
+   "patient": {
+    "name": "Divya Sharma",
+    "age": 49,
+    "sex": "M",
+    "date": "20-01-2026",
+    "labNo": "22479692"
+   },
+   "sha256": "80113d9b516735dd92213f3a57e397898b269f5356aa4a9f2fb148b659e06830"
+  },
+  {
+   "file": "eval/heldout/generated/photo_crop/165-redcli-electrolytes.jpg",
+   "layout": "Redcliffe-style",
+   "inputType": "photo_crop",
+   "panel": "Electrolytes",
+   "patient": {
+    "name": "Neha Kumar",
+    "age": 81,
+    "sex": "M",
+    "date": "05-03-2026",
+    "labNo": "43745407"
+   },
+   "sha256": "1b778e60bbee3185e46a99e412dec15ee2c7aa666d3e77c7b0cfe6e2b1b7163a"
+  },
+  {
+   "file": "eval/heldout/generated/photo_crop/166-tata-urine.jpg",
+   "layout": "Tata 1mg-style",
+   "inputType": "photo_crop",
+   "panel": "Urine",
+   "patient": {
+    "name": "Nisha Joshi",
+    "age": 54,
+    "sex": "M",
+    "date": "14-09-2026",
+    "labNo": "60035031"
+   },
+   "sha256": "4350baefabf2bba3758fb7009b02df4d7ad63d08a006bd2be4f99f33bb134fba"
+  },
+  {
+   "file": "eval/heldout/generated/photo_crop/167-health-electrolytes.jpg",
+   "layout": "Healthians-style",
+   "inputType": "photo_crop",
+   "panel": "Electrolytes",
+   "patient": {
+    "name": "Divya Kumar",
+    "age": 48,
+    "sex": "F",
+    "date": "23-12-2026",
+    "labNo": "19930610"
+   },
+   "sha256": "1cff7612a69d84c924a1a67419d5df9860163d33d0996fc795ef7be255a21c3a"
+  },
+  {
+   "file": "eval/heldout/generated/photo_crop/168-hospit-vitamin.jpg",
+   "layout": "Hospital LIS printout",
+   "inputType": "photo_crop",
+   "panel": "Vitamin",
+   "patient": {
+    "name": "Aarav Mehta",
+    "age": 17,
+    "sex": "F",
+    "date": "19-08-2026",
+    "labNo": "11237904"
+   },
+   "sha256": "9f7379920e50a836ae9ca9cdac49ce2d5f4e76b1763f4586191372e5eb74bc90"
+  },
+  {
+   "file": "eval/heldout/generated/photo_crop/169-small-urine.jpg",
+   "layout": "Small local lab",
+   "inputType": "photo_crop",
+   "panel": "Urine",
+   "patient": {
+    "name": "Arjun Khan",
+    "age": 37,
+    "sex": "M",
+    "date": "09-06-2026",
+    "labNo": "06637860"
+   },
+   "sha256": "8526be7ffe8179b22e9b1aff91e4172c2b36791012e85f16145c5c3de5049664"
+  },
+  {
+   "file": "eval/heldout/generated/photo_crop/170-thyroc-lipid.jpg",
+   "layout": "Thyrocare-style",
+   "inputType": "photo_crop",
+   "panel": "Lipid",
+   "patient": {
+    "name": "Arjun Menon",
+    "age": 20,
+    "sex": "F",
+    "date": "20-09-2026",
+    "labNo": "10959274"
+   },
+   "sha256": "9da985dbd82264b59fe3956bbfdf90f16a3bded3eaf63c4c71f1de518e60cd91"
+  },
+  {
+   "file": "eval/heldout/generated/photo_crop/171-dr-thyroid.jpg",
+   "layout": "Dr Lal PathLabs-style",
+   "inputType": "photo_crop",
+   "panel": "Thyroid",
+   "patient": {
+    "name": "Sneha Bose",
+    "age": 11,
+    "sex": "F",
+    "date": "06-04-2026",
+    "labNo": "44796436"
+   },
+   "sha256": "5526967949918e9211f3dd0b25070b74fc0a6cf454afbf3cca3e2fac39e48b0a"
+  },
+  {
+   "file": "eval/heldout/generated/photo_crop/172-metrop-iron.jpg",
+   "layout": "Metropolis-style",
+   "inputType": "photo_crop",
+   "panel": "Iron",
+   "patient": {
+    "name": "Ananya Joshi",
+    "age": 82,
+    "sex": "M",
+    "date": "12-10-2026",
+    "labNo": "13096844"
+   },
+   "sha256": "717e45e9d8c43a133b888cb5982644ee862a5c7a514c3ce6c8e2e061aedf9eda"
+  },
+  {
+   "file": "eval/heldout/generated/photo_crop/173-agilus-urine.jpg",
+   "layout": "Agilus/SRL-style",
+   "inputType": "photo_crop",
+   "panel": "Urine",
+   "patient": {
+    "name": "Aarav Agarwal",
+    "age": 44,
+    "sex": "F",
+    "date": "21-07-2026",
+    "labNo": "29996742"
+   },
+   "sha256": "9681d4a484080880b997e05039400a1538bb8dadd86d4d1edc301c45422c0553"
+  },
+  {
+   "file": "eval/heldout/generated/photo_crop/174-apollo-vitamin.jpg",
+   "layout": "Apollo-style",
+   "inputType": "photo_crop",
+   "panel": "Vitamin",
+   "patient": {
+    "name": "Kavya Reddy",
+    "age": 25,
+    "sex": "F",
+    "date": "10-10-2026",
+    "labNo": "23214129"
+   },
+   "sha256": "bd2850e1176f1ea1a47279676f9c5ad8bf3be8053fdf70aa8f36b3eadf2b0318"
+  },
+  {
+   "file": "eval/heldout/generated/photo_crop/175-redcli-kft.jpg",
+   "layout": "Redcliffe-style",
+   "inputType": "photo_crop",
+   "panel": "KFT",
+   "patient": {
+    "name": "Kiran Kulkarni",
+    "age": 43,
+    "sex": "M",
+    "date": "15-04-2026",
+    "labNo": "93860782"
+   },
+   "sha256": "eb62c4e3c92b79576d6d7e544cba1b659fa23da32a03f12c4b672764e1ccf0e1"
+  },
+  {
+   "file": "eval/heldout/generated/multipage/176-tata-urine.pdf",
+   "layout": "Tata 1mg-style",
+   "inputType": "multipage",
+   "panel": "Urine",
+   "patient": {
+    "name": "Rajesh Mehta",
+    "age": 68,
+    "sex": "F",
+    "date": "27-08-2026",
+    "labNo": "97499589"
+   },
+   "sha256": "7196b1c19129f7d3b4555b566fb7bbb37219f2de8bb47a39ce1172ce38d6cefc"
+  },
+  {
+   "file": "eval/heldout/generated/multipage/177-health-lft.pdf",
+   "layout": "Healthians-style",
+   "inputType": "multipage",
+   "panel": "LFT",
+   "patient": {
+    "name": "Nisha Khan",
+    "age": 9,
+    "sex": "F",
+    "date": "20-12-2026",
+    "labNo": "11387767"
+   },
+   "sha256": "7b39e2bc7f6f71e254a8d31b14cd42ac451db1f553c806b7c7ad9b3fb5909568"
+  },
+  {
+   "file": "eval/heldout/generated/multipage/178-hospit-iron.pdf",
+   "layout": "Hospital LIS printout",
+   "inputType": "multipage",
+   "panel": "Iron",
+   "patient": {
+    "name": "Kavya Reddy",
+    "age": 56,
+    "sex": "F",
+    "date": "21-08-2026",
+    "labNo": "03419421"
+   },
+   "sha256": "dee3f6a58f3ead2b1005827ad72fdbfe00bf11c740f6fa97eeb40b6bde6472d0"
+  },
+  {
+   "file": "eval/heldout/generated/multipage/179-small-iron.pdf",
+   "layout": "Small local lab",
+   "inputType": "multipage",
+   "panel": "Iron",
+   "patient": {
+    "name": "Aditya Bose",
+    "age": 67,
+    "sex": "F",
+    "date": "01-05-2026",
+    "labNo": "92882086"
+   },
+   "sha256": "c69fd2b23361d3a0336a2b0eed19f2b038c2baa5cc83c9e7ba6df461de8d341c"
+  },
+  {
+   "file": "eval/heldout/generated/multipage/180-thyroc-lipid.pdf",
+   "layout": "Thyrocare-style",
+   "inputType": "multipage",
+   "panel": "Lipid",
+   "patient": {
+    "name": "Varun Pillai",
+    "age": 45,
+    "sex": "M",
+    "date": "19-02-2026",
+    "labNo": "49743696"
+   },
+   "sha256": "00f800abb7626f3a989418e064956f4fe3701a518ee53870282feacc42dde1b1"
+  },
+  {
+   "file": "eval/heldout/generated/multipage/181-dr-thyroid.pdf",
+   "layout": "Dr Lal PathLabs-style",
+   "inputType": "multipage",
+   "panel": "Thyroid",
+   "patient": {
+    "name": "Varun Das",
+    "age": 30,
+    "sex": "M",
+    "date": "04-02-2026",
+    "labNo": "26699771"
+   },
+   "sha256": "7f92f26e11d3f882731c995f7ca764d94dfde5e1e5777816e5af8a7421bc894d"
+  },
+  {
+   "file": "eval/heldout/generated/multipage/182-metrop-electrolytes.pdf",
+   "layout": "Metropolis-style",
+   "inputType": "multipage",
+   "panel": "Electrolytes",
+   "patient": {
+    "name": "Rajesh Singh",
+    "age": 28,
+    "sex": "M",
+    "date": "07-12-2026",
+    "labNo": "79655380"
+   },
+   "sha256": "3c17a6ff98ce908dc798454e32d5a764e807b70aaddd63f9532d6d6e6ae5112b"
+  },
+  {
+   "file": "eval/heldout/generated/multipage/183-agilus-glucose.pdf",
+   "layout": "Agilus/SRL-style",
+   "inputType": "multipage",
+   "panel": "Glucose",
+   "patient": {
+    "name": "Kavya Iyer",
+    "age": 69,
+    "sex": "M",
+    "date": "08-04-2026",
+    "labNo": "71424389"
+   },
+   "sha256": "5dd06629b8000af7f5b5fe386bef556a885dcd9df52ac757b0037f2608dc30c5"
+  },
+  {
+   "file": "eval/heldout/generated/multipage/184-apollo-vitamin.pdf",
+   "layout": "Apollo-style",
+   "inputType": "multipage",
+   "panel": "Vitamin",
+   "patient": {
+    "name": "Kiran Menon",
+    "age": 34,
+    "sex": "M",
+    "date": "17-03-2026",
+    "labNo": "63266574"
+   },
+   "sha256": "d70f1b91baaafb5ffb6313ab9c6d57cd0fc708ed9db268e13f007a783bc3eb2e"
+  },
+  {
+   "file": "eval/heldout/generated/multipage/185-redcli-urine.pdf",
+   "layout": "Redcliffe-style",
+   "inputType": "multipage",
+   "panel": "Urine",
+   "patient": {
+    "name": "Ishita Das",
+    "age": 27,
+    "sex": "F",
+    "date": "24-09-2026",
+    "labNo": "36291260"
+   },
+   "sha256": "32c82061a5efcc7ffbaa01bc12afd672c9213aa61d1b09a80871bf2f7639cf52"
+  },
+  {
+   "file": "eval/heldout/generated/multipage/186-tata-iron.pdf",
+   "layout": "Tata 1mg-style",
+   "inputType": "multipage",
+   "panel": "Iron",
+   "patient": {
+    "name": "Priya Reddy",
+    "age": 82,
+    "sex": "M",
+    "date": "27-12-2026",
+    "labNo": "28774903"
+   },
+   "sha256": "7bd1424700a5ca6fd5b72447bce181886bf93eb44ddff8dbb249a98f5e1cd09e"
+  },
+  {
+   "file": "eval/heldout/generated/multipage/187-health-iron.pdf",
+   "layout": "Healthians-style",
+   "inputType": "multipage",
+   "panel": "Iron",
+   "patient": {
+    "name": "Pooja Bose",
+    "age": 32,
+    "sex": "M",
+    "date": "04-12-2026",
+    "labNo": "71643556"
+   },
+   "sha256": "924dbe72f050101abcd167398024803797a17da0f7416453dbc75bf89a6a79cc"
+  },
+  {
+   "file": "eval/heldout/generated/hindi_mixed/188-hospit-lipid.jpg",
+   "layout": "Hospital LIS printout",
+   "inputType": "hindi_mixed",
+   "panel": "Lipid",
+   "patient": {
+    "name": "Aarav Kulkarni",
+    "age": 43,
+    "sex": "F",
+    "date": "01-01-2026",
+    "labNo": "20459528"
+   },
+   "sha256": "1c697d9d1f750ef23840747687d8e1794c4d061b433eb808f484ab0e6396d693"
+  },
+  {
+   "file": "eval/heldout/generated/hindi_mixed/189-small-electrolytes.jpg",
+   "layout": "Small local lab",
+   "inputType": "hindi_mixed",
+   "panel": "Electrolytes",
+   "patient": {
+    "name": "Rajesh Iyer",
+    "age": 74,
+    "sex": "F",
+    "date": "27-08-2026",
+    "labNo": "37211807"
+   },
+   "sha256": "e7972243d3b70b57b599b2c05e91141e9918107a0260f8ede3d96238a36831a2"
+  },
+  {
+   "file": "eval/heldout/generated/hindi_mixed/190-thyroc-lipid.jpg",
+   "layout": "Thyrocare-style",
+   "inputType": "hindi_mixed",
+   "panel": "Lipid",
+   "patient": {
+    "name": "Priya Khan",
+    "age": 46,
+    "sex": "M",
+    "date": "25-09-2026",
+    "labNo": "85340071"
+   },
+   "sha256": "156153c2ca969c736e4f3a1d94d84f1dd8d7a9502e121819e13f712798832289"
+  },
+  {
+   "file": "eval/heldout/generated/hindi_mixed/191-dr-iron.jpg",
+   "layout": "Dr Lal PathLabs-style",
+   "inputType": "hindi_mixed",
+   "panel": "Iron",
+   "patient": {
+    "name": "Nikhil Joshi",
+    "age": 13,
+    "sex": "F",
+    "date": "13-10-2026",
+    "labNo": "59450288"
+   },
+   "sha256": "3c818d13386efbe3b3a1101f57a02ada117d5457d9a35ca8b35025d4d24cf821"
+  },
+  {
+   "file": "eval/heldout/generated/hindi_mixed/192-metrop-kft.jpg",
+   "layout": "Metropolis-style",
+   "inputType": "hindi_mixed",
+   "panel": "KFT",
+   "patient": {
+    "name": "Vikram Kulkarni",
+    "age": 41,
+    "sex": "M",
+    "date": "19-07-2026",
+    "labNo": "75741002"
+   },
+   "sha256": "d320948fa00b8234e3d322d1a0eb06dd2c3bd0011afdb6af642fa041b0b630f8"
+  },
+  {
+   "file": "eval/heldout/generated/hindi_mixed/193-agilus-kft.jpg",
+   "layout": "Agilus/SRL-style",
+   "inputType": "hindi_mixed",
+   "panel": "KFT",
+   "patient": {
+    "name": "Vivek Reddy",
+    "age": 67,
+    "sex": "F",
+    "date": "21-07-2026",
+    "labNo": "25421870"
+   },
+   "sha256": "d620080a2f67a006de537e7e47feafe6f9b3663cd810a781610484a0ae63638d"
+  },
+  {
+   "file": "eval/heldout/generated/hindi_mixed/194-apollo-kft.jpg",
+   "layout": "Apollo-style",
+   "inputType": "hindi_mixed",
+   "panel": "KFT",
+   "patient": {
+    "name": "Kavya Pillai",
+    "age": 32,
+    "sex": "F",
+    "date": "12-07-2026",
+    "labNo": "10053247"
+   },
+   "sha256": "878643bf6ed633ed66579dca323bceacf6a32994dfac339b9f9347625bd8cb3f"
+  },
+  {
+   "file": "eval/heldout/generated/hindi_mixed/195-redcli-lipid.jpg",
+   "layout": "Redcliffe-style",
+   "inputType": "hindi_mixed",
+   "panel": "Lipid",
+   "patient": {
+    "name": "Nikhil Rao",
+    "age": 3,
+    "sex": "F",
+    "date": "21-10-2026",
+    "labNo": "70371053"
+   },
+   "sha256": "75520079b8bef2d957d311f4432e0c65355813e4cee8e94a09e78de038f51268"
+  },
+  {
+   "file": "eval/heldout/generated/hindi_mixed/196-tata-glucose.jpg",
+   "layout": "Tata 1mg-style",
+   "inputType": "hindi_mixed",
+   "panel": "Glucose",
+   "patient": {
+    "name": "Pooja Rao",
+    "age": 47,
+    "sex": "M",
+    "date": "15-05-2026",
+    "labNo": "89432491"
+   },
+   "sha256": "723fef2f02963ab56fb67f265130cf9f027e945fc79e831f1ef2168b690b6b12"
+  },
+  {
+   "file": "eval/heldout/generated/hindi_mixed/197-health-kft.jpg",
+   "layout": "Healthians-style",
+   "inputType": "hindi_mixed",
+   "panel": "KFT",
+   "patient": {
+    "name": "Shreya Rao",
+    "age": 13,
+    "sex": "M",
+    "date": "21-04-2026",
+    "labNo": "01373663"
+   },
+   "sha256": "70611f9a876546e9697cfde80959ff4b6747a486dd311a8a8bed65234f0c0051"
+  },
+  {
+   "file": "eval/heldout/generated/hindi_mixed/198-hospit-glucose.jpg",
+   "layout": "Hospital LIS printout",
+   "inputType": "hindi_mixed",
+   "panel": "Glucose",
+   "patient": {
+    "name": "Manoj Gupta",
+    "age": 62,
+    "sex": "M",
+    "date": "01-03-2026",
+    "labNo": "46710006"
+   },
+   "sha256": "0291edda10979d0727bfb3c0028db9554fa55b6d8bcbc9415a5d13bd304c2f54"
+  },
+  {
+   "file": "eval/heldout/generated/hindi_mixed/199-small-kft.jpg",
+   "layout": "Small local lab",
+   "inputType": "hindi_mixed",
+   "panel": "KFT",
+   "patient": {
+    "name": "Nikhil Menon",
+    "age": 67,
+    "sex": "F",
+    "date": "12-11-2026",
+    "labNo": "46830027"
+   },
+   "sha256": "f57b1c46b22a726be1f03c3b06eeeff94918b8588ae3e99cc428e922cb44ed0d"
+  },
+  {
+   "file": "eval/heldout/generated/handwritten/200-thyroc-electrolytes.jpg",
+   "layout": "Thyrocare-style",
+   "inputType": "handwritten",
+   "panel": "Electrolytes",
+   "patient": {
+    "name": "Sunita Chatterjee",
+    "age": 35,
+    "sex": "M",
+    "date": "24-08-2026",
+    "labNo": "85501013"
+   },
+   "sha256": "2e62b5fb29dd90f4e330f2b943ec94709be33c48a41a2401e0ddee7d07ae2097"
+  },
+  {
+   "file": "eval/heldout/generated/handwritten/201-dr-lipid.jpg",
+   "layout": "Dr Lal PathLabs-style",
+   "inputType": "handwritten",
+   "panel": "Lipid",
+   "patient": {
+    "name": "Kavita Chatterjee",
+    "age": 42,
+    "sex": "M",
+    "date": "21-01-2026",
+    "labNo": "84702547"
+   },
+   "sha256": "1b4c30767d9eae2757af09db4c01a76c7c710deaf7eb5d3a0a8d64437732c6c5"
+  },
+  {
+   "file": "eval/heldout/generated/handwritten/202-metrop-cbc.jpg",
+   "layout": "Metropolis-style",
+   "inputType": "handwritten",
+   "panel": "CBC",
+   "patient": {
+    "name": "Shreya Kumar",
+    "age": 17,
+    "sex": "M",
+    "date": "13-09-2026",
+    "labNo": "60043693"
+   },
+   "sha256": "b8920b3342353377e84fbfc3db078291a2b6ae613797ce9437512cb0286cade9"
+  },
+  {
+   "file": "eval/heldout/generated/handwritten/203-agilus-cbc.jpg",
+   "layout": "Agilus/SRL-style",
+   "inputType": "handwritten",
+   "panel": "CBC",
+   "patient": {
+    "name": "Vikram Chatterjee",
+    "age": 34,
+    "sex": "F",
+    "date": "02-07-2026",
+    "labNo": "07522302"
+   },
+   "sha256": "9f1d9c1d52d52b45b157ebf8a17cd8488f6f766bc6ed99ed85b497cd980fb65d"
+  },
+  {
+   "file": "eval/heldout/generated/handwritten/204-apollo-thyroid.jpg",
+   "layout": "Apollo-style",
+   "inputType": "handwritten",
+   "panel": "Thyroid",
+   "patient": {
+    "name": "Vikram Pillai",
+    "age": 55,
+    "sex": "M",
+    "date": "07-06-2026",
+    "labNo": "51347473"
+   },
+   "sha256": "d5a1ab677b9c52fb6f2fbd2d2b080d406006913f14f6bc059ba068b9bbded6a4"
+  },
+  {
+   "file": "eval/heldout/generated/handwritten/205-redcli-lipid.jpg",
+   "layout": "Redcliffe-style",
+   "inputType": "handwritten",
+   "panel": "Lipid",
+   "patient": {
+    "name": "Kavita Menon",
+    "age": 26,
+    "sex": "F",
+    "date": "20-05-2026",
+    "labNo": "76301870"
+   },
+   "sha256": "cd6e803dd8bf04f2825bbf3e9765b5fb2cd0cb8c5494aedf92402d9267679f55"
+  },
+  {
+   "file": "eval/heldout/generated/handwritten/206-tata-thyroid.jpg",
+   "layout": "Tata 1mg-style",
+   "inputType": "handwritten",
+   "panel": "Thyroid",
+   "patient": {
+    "name": "Ravi Patel",
+    "age": 67,
+    "sex": "F",
+    "date": "12-04-2026",
+    "labNo": "84556084"
+   },
+   "sha256": "acb522ae91ce196116a3ce4c013d1b8b4888e6cc04aef3d73e10d83b3bd8f5da"
+  },
+  {
+   "file": "eval/heldout/generated/handwritten/207-health-lipid.jpg",
+   "layout": "Healthians-style",
+   "inputType": "handwritten",
+   "panel": "Lipid",
+   "patient": {
+    "name": "Meera Sharma",
+    "age": 57,
+    "sex": "F",
+    "date": "17-05-2026",
+    "labNo": "17267145"
+   },
+   "sha256": "4e3da291023b18e18775c4ce9049f4efdaacf9fbb5f79bbeb12d87c5cfa40a6a"
+  },
+  {
+   "file": "eval/heldout/generated/handwritten/208-hospit-urine.jpg",
+   "layout": "Hospital LIS printout",
+   "inputType": "handwritten",
+   "panel": "Urine",
+   "patient": {
+    "name": "Divya Singh",
+    "age": 9,
+    "sex": "M",
+    "date": "24-12-2026",
+    "labNo": "39743303"
+   },
+   "sha256": "24f783e412108a5c99335098780baa5c8bd6d048bdd1f6fad3797dd89505397d"
+  },
+  {
+   "file": "eval/heldout/generated/handwritten/209-small-thyroid.jpg",
+   "layout": "Small local lab",
+   "inputType": "handwritten",
+   "panel": "Thyroid",
+   "patient": {
+    "name": "Nisha Patel",
+    "age": 64,
+    "sex": "M",
+    "date": "22-12-2026",
+    "labNo": "79893947"
+   },
+   "sha256": "fbf0583b1c8ed0cfe96abe9e441882797a30c619a4a3cf16633f202bcd0889f7"
+  }
+ ]
 }

@@ -55,11 +55,21 @@ low-confidence pages; RapidOCR as fast fallback. Tesseract discarded
 ## Reproduce
 
 ```bash
-pip install -r scripts/benchmarks/requirements-ml.txt   # in an isolated venv
-python scripts/benchmarks/medi_in_generate.py --count 210
+python -m venv %TEMP%\opencode\ml-venv
+%TEMP%\opencode\ml-venv\Scripts\pip install -r scripts/benchmarks/requirements-ml.txt
+set MEDI_IN_PYTHON=%TEMP%\opencode\ml-venv\Scripts\python.exe   # OCR sidecar python
+# LLM stage additionally needs a running local Ollama with qwen2.5:7b
+# (ollama serve; ollama pull qwen2.5:7b) - PHI never leaves loopback.
+%TEMP%\opencode\ml-venv\Scripts\python scripts/benchmarks/medi_in_generate.py --count 210
 npm run bench:medi-in -- --stage text,normalize,ocr,llm
 npm run eval            # dev golden set (CI gate)
 ```
+
+Notes: first OCR run downloads engine models (RapidOCR weights via pip
+package, docTR weights, Whisper/Piper for ml_bench.py) into the user cache;
+FUNSD data downloads once via `huggingface_hub.snapshot_download(
+"nielsr/funsd", repo_type="dataset")` (needs network + huggingface_hub).
+Torch CPU wheel comes from the extra index pinned in requirements-ml.txt.
 
 CI ratchet (`medi-in` job): regenerates the set and fails on
 born-digital F1 < 0.99 or any invented value/range/code in normalization.

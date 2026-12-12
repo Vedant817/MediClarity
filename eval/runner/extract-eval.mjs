@@ -21,7 +21,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { analyteTable } from "../../src/lib/analyte-table.ts";
-import { normalizeLabs } from "../../src/lib/labs.ts";
+import { normalizeLab, normalizeLabs } from "../../src/lib/labs.ts";
 
 const TOLERANCE = 0.01;
 
@@ -46,11 +46,32 @@ function wantsCode(entry) {
 /** Expected normalized row: `expect` keys override the printed row. */
 function expectedRow(entry) {
   const expect = entry.expect ?? {};
+  const hasExpectOverride =
+    expect.value !== undefined ||
+    expect.unit !== undefined ||
+    expect.refMin !== undefined ||
+    expect.refMax !== undefined;
+  if (!hasExpectOverride) {
+    // No curated expectation written: the wanted end state is what
+    // normalization of the printed row itself produces (unit conversion
+    // included). Without this, converted rows count as entry issues and
+    // a held-out PASS headline hides hundreds of false mismatches.
+    const n = normalizeLab(
+      {
+        ...entry,
+        value: Number(entry.value),
+        refMin: entry.refMin ?? undefined,
+        refMax: entry.refMax ?? undefined,
+      },
+      new Date("2026-09-01T00:00:00.000Z"),
+    );
+    return { value: n.value, unit: n.unit, refMin: n.refMin, refMax: n.refMax, flag: entry.flag };
+  }
   return {
     value: expect.value ?? entry.value,
     unit: expect.unit ?? entry.unit,
-    refMin: expect.refMin ?? entry.refMin,
-    refMax: expect.refMax ?? entry.refMax,
+    refMin: expect.refMin ?? entry.refMin ?? undefined,
+    refMax: expect.refMax ?? entry.refMax ?? undefined,
     flag: entry.flag,
   };
 }
@@ -291,6 +312,7 @@ function scoreSplit(splitName, dir) {
     coding_accuracy_100pct: splitName === "heldout" ? true : scoring.coding_accuracy === 1,
     // A gap that closed must be removed from the dataset in the same change.
     no_stale_gaps: staleGaps.length === 0,
+    all_reports_pass: reports.every((r) => r.pass),
     ...(frozenIntact === null ? {} : { frozen_set_intact: frozenIntact }),
   };
   const verdict = Object.values(gates).every(Boolean) ? "PASS" : "FAIL on some gates";
