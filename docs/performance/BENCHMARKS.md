@@ -318,10 +318,10 @@ repeats (Goal 3/7); raw artifact committed at scripts/benchmarks/ml-bench-result
 First 15 FUNSD test images (nielsr/funsd parquet), CER vs token-stream
 ground truth (scripts/benchmarks/funsd_bench.py):
 
-| Engine              | CER                                            | Total time (15 imgs) |
-| ------------------- | ---------------------------------------------- | -------------------- |
-| RapidOCR            | 0.3869 (earlier pre-normalization run: 0.4205) | 67 s                 |
-| Ollama qwen2.5vl:7b | 0.3211                                         | 445 s                |
+| Engine              | CER                                            | Total time (15 imgs)         |
+| ------------------- | ---------------------------------------------- | ---------------------------- |
+| RapidOCR            | 0.3869 (earlier pre-normalization run: 0.4205) | 67 s                         |
+| Ollama qwen2.5vl:7b | 0.3062                                         | 2221 s (under parallel load) |
 
 VLM wins accuracy on the public set too, at ~7x the time - consistent
 with the MediClarity-IN subset result behind ADR-0018 (docTR default,
