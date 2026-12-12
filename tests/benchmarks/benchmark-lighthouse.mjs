@@ -43,8 +43,15 @@ function chromePath() {
   ];
   for (const cache of caches) {
     try {
-      for (const dir of readdirSync(cache)) {
-        if (!dir.startsWith("chromium")) continue;
+      // Full chromium-<ver> before chromium_headless_shell-<ver>:
+      // chrome-launcher fails to get a debugging port from the
+      // headless-shell build on Linux runners (measured 2026-12-12).
+      const dirs = readdirSync(cache)
+        .filter((d) => d.startsWith("chromium"))
+        .sort(
+          (a, b) => Number(/^chromium-/.test(a) ? 0 : 1) - Number(/^chromium-/.test(b) ? 0 : 1),
+        );
+      for (const dir of dirs) {
         for (const rel of candidates) {
           const exe = join(cache, dir, rel);
           if (existsSync(exe)) return exe;
