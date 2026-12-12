@@ -85,6 +85,14 @@ Torch CPU wheel comes from the extra index pinned in requirements-ml.txt.
 CI ratchet (`medi-in` job): regenerates the set and fails on
 born-digital F1 < 0.99 or any invented value/range/code in normalization.
 
+## Suite 8 security (Goal 4/7)
+
+Malicious uploads rejected or inert (zip, oversized, MIME spoof,
+polyglot/JS PDFs); EXIF/GPS stripped before storage. Tenant-isolation
+matrix over all 45 API routes green in CI. ASVS L2 checklist with
+owned gaps in `docs/security/ASVS-L2.md`. Semgrep first run: 3
+informational findings, triaged.
+
 ## Suite 7 load & fault injection (Goal 4/7)
 
 Production-server load (localhost): 0 errors in 2160 requests across

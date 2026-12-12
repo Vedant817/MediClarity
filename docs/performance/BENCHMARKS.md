@@ -295,6 +295,30 @@ identically to `bench:models`. Machine: this Windows box (24 threads, CPU).
 Ingest starts the summary round-trip before extraction and settles it against normalized labs afterwards (template fallback needs the rows), so on the CPU-Ollama default the two LLM calls overlap rather than serialize; extraction still dominates wall time. Single-run values; LLM extraction is nondeterministic - an independent re-run measured 23/23 pinned, 6/7 exact-count, 54/55 rows at 27.7 s/report (±1 row / ±10% latency between runs). Local inference is the PHI default despite CPU latency; the hosted path is
 opt-in for non-PHI/staging/synthetic runs only (gap B gate in getLLM/boot).
 
+## Suite 8 - Security: malicious files, IDOR matrix, ASVS (2026-12-13, Goal 4/7)
+
+Malicious-file bench (`tests/benchmarks/benchmark-malicious.mjs`,
+artifact `docs/performance/suite8-malicious.json`) - all PASS:
+zip rejected (type + magic spoof), 15 MB+1 rejected, MIME spoof
+rejected, PDF/HTML polyglot inert in the text-layer parser,
+JS-bearing PDF inert, **EXIF/GPS stripped before storage** (sharp
+re-encode in ingest `uploadReport`; marker absent after strip,
+dimensions preserved; fails closed on decode error).
+
+Tenant isolation (`tests/integration/tenant-isolation.test.mjs`, in
+CI integration job): cross-user report/FHIR/reminder-by-id all 404
+with no data leak and no mutation; list routes scoped per user;
+unauthenticated sweep over all 45 API routes - none returns 200
+(capability routes reject on bad token/signature/secret; 4 routes
+skip on harness import limits, still covered by the static
+identity-safety test). Integration suite: 107 pass / 0 fail / 4 skipped.
+
+`docs/security/ASVS-L2.md` carries the chapter checklist with
+evidence and owned gaps (PHI encryption at rest until HA-012,
+Semgrep CI adoption, ZAP vs staging). Scanners: gitleaks (CI +
+pre-commit), `npm audit` prod gate (0 findings), Semgrep first run
+2026-12-13: 3 informational dynamic-regex findings, triaged.
+
 ## Suite 7 - Load, soak & fault injection (2026-12-13, Goal 4/7)
 
 Bench: `tests/benchmarks/benchmark-load.mjs` (artifact
