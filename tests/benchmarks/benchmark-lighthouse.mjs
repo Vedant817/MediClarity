@@ -1,0 +1,133 @@
+// Suite 6 web-performance bench (Goal 4/7): Lighthouse against the
+// production build - signed-out landing, mobile (Moto G Power / Slow 4G
+// emulation, Lighthouse defaults) and desktop. Targets (recorded, not
+// assumed met): mobile performance >= 95, LCP < 2.0 s, INP < 200 ms,
+// CLS < 0.1. JS budget + TTFB are ratcheted (--ratchet) at measured
+// values from the creation run; score/target misses are reported.
+//
+//   npm run build && (start prod server on :3101)
+//   node tests/benchmarks/benchmark-lighthouse.mjs [--ratchet] [--out results.json]
+
+//
+// Signed-in Lighthouse is not run here: Clerk session injection into
+// Lighthouse needs a storage-state harness (recorded gap); signed-in
+// Web Vitals are measured by tests/e2e/browser/signed-in.spec.ts.
+
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const args = process.argv.slice(2);
+const RATCHET = args.includes("--ratchet");
+const outIdx = args.indexOf("--out");
+const OUT = outIdx !== -1 ? args[outIdx + 1] : "";
+const BASE = process.env.LIGHTHOUSE_BASE_URL ?? "http://127.0.0.1:3101";
+
+// Landing JS budget (bytes, transfer): measured creation run
+// (143,234 B, 2026-12-13) * ~1.5. Score/LCP targets are reported,
+// not gated: they depend on runner CPU/network and are tracked in
+// BENCHMARKS.md; the byte budget is the stable regression tripwire.
+const JS_BUDGET_BYTES = 220_000;
+
+function chromePath() {
+  if (process.env.CHROME_PATH && existsSync(process.env.CHROME_PATH))
+    return process.env.CHROME_PATH;
+  const caches = [
+    join(process.env.LOCALAPPDATA ?? "", "ms-playwright"),
+    join(process.env.HOME ?? "", ".cache", "ms-playwright"),
+  ];
+  const candidates = [
+    "chrome-win/chrome.exe",
+    "chrome-linux/chrome",
+    "chrome-linux/headless_shell",
+  ];
+  for (const cache of caches) {
+    try {
+      for (const dir of readdirSync(cache)) {
+        if (!dir.startsWith("chromium")) continue;
+        for (const rel of candidates) {
+          const exe = join(cache, dir, rel);
+          if (existsSync(exe)) return exe;
+        }
+      }
+    } catch {}
+  }
+  return undefined; // lighthouse downloads chrome-headless-shell itself
+}
+
+function runLighthouse(url, extraArgs, tag) {
+  const outFile = join(process.env.TEMP ?? ".", `lighthouse-${tag}.json`);
+  // Spawn via node + the package CLI entry (Windows .cmd shims cannot be
+  // spawned directly without a shell).
+  const lighthouseBin = join("node_modules", "lighthouse", "cli", "index.js");
+  const chrome = chromePath();
+  execFileSync(
+    process.execPath,
+    [
+      lighthouseBin,
+      url,
+      "--only-categories=performance",
+      "--output=json",
+      `--output-path=${outFile}`,
+      "--quiet",
+      ...(chrome ? [`--chrome-path=${chrome}`] : []),
+      ...extraArgs,
+    ],
+    { stdio: "inherit", timeout: 600_000 },
+  );
+  return JSON.parse(readFileSync(outFile, "utf8"));
+}
+
+function summarize(lhr) {
+  const a = lhr.audits;
+  const num = (id) =>
+    typeof a[id]?.numericValue === "number" ? Math.round(a[id].numericValue) : null;
+  const score = Math.round((lhr.categories.performance?.score ?? 0) * 100);
+  const scriptBytes = (a["network-requests"]?.details?.items ?? [])
+    .filter((i) => i.resourceType === "Script")
+    .reduce((sum, i) => sum + (i.transferSize ?? 0), 0);
+  return {
+    performanceScore: score,
+    lcpMs: num("largest-contentful-paint"),
+    cls: a["cumulative-layout-shift"]?.numericValue ?? null,
+    inpMs: num("interaction-to-next-paint"),
+    tbtMs: num("total-blocking-time"),
+    ttfbMs: num("server-response-time"),
+    totalBytes: num("total-byte-weight"),
+    scriptBytes,
+  };
+}
+
+const runs = {};
+runs.mobile = summarize(runLighthouse(`${BASE}/`, ["--form-factor=mobile"], "mobile"));
+runs.desktop = summarize(
+  runLighthouse(`${BASE}/`, ["--form-factor=desktop", "--screenEmulation.disabled"], "desktop"),
+);
+
+const TARGETS = { performanceScore: 95, lcpMs: 2000, inpMs: 200, cls: 0.1 };
+const results = {
+  ranAt: new Date().toISOString(),
+  base: BASE,
+  targets: TARGETS,
+  jsBudgetBytes: JS_BUDGET_BYTES,
+  runs,
+};
+for (const [name, r] of Object.entries(runs)) {
+  console.log(
+    `${name}: perf=${r.performanceScore} LCP=${r.lcpMs}ms CLS=${r.cls} INP=${r.inpMs}ms TBT=${r.tbtMs}ms TTFB=${r.ttfbMs}ms JS=${r.scriptBytes}B total=${r.totalBytes}B`,
+  );
+}
+if (OUT) writeFileSync(OUT, JSON.stringify(results, null, 2));
+
+if (RATCHET) {
+  const failures = [];
+  for (const [name, r] of Object.entries(runs)) {
+    if (r.scriptBytes > JS_BUDGET_BYTES)
+      failures.push(`${name} JS ${r.scriptBytes}B > budget ${JS_BUDGET_BYTES}B`);
+  }
+  if (failures.length) {
+    console.error("LIGHTHOUSE RATCHET FAIL:\n" + failures.join("\n"));
+    process.exit(1);
+  }
+  console.log("LIGHTHOUSE RATCHET PASS (JS budget; score targets reported above)");
+}

@@ -114,6 +114,7 @@
     "zustand": "^5.0.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@clerk/testing": "^2.3.18",
     "@commitlint/cli": "21.2.3",
     "@commitlint/config-conventional": "21.2.3",
@@ -133,6 +134,7 @@
     "fuse.js": "^7.5.0",
     "husky": "9.1.7",
     "knip": "6.41.0",
+    "lighthouse": "^13.8.0",
     "lint-staged": "16.4.0",
     "mongodb-memory-server": "10.2.0",
     "prettier": "^3.6.2",

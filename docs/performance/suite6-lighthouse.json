@@ -1,0 +1,33 @@
+{
+  "ranAt": "2026-12-12T22:13:22.822Z",
+  "base": "http://127.0.0.1:3101",
+  "targets": {
+    "performanceScore": 95,
+    "lcpMs": 2000,
+    "inpMs": 200,
+    "cls": 0.1
+  },
+  "jsBudgetBytes": 220000,
+  "runs": {
+    "mobile": {
+      "performanceScore": 93,
+      "lcpMs": 2479,
+      "cls": 0,
+      "inpMs": null,
+      "tbtMs": 143,
+      "ttfbMs": 7,
+      "totalBytes": 270999,
+      "scriptBytes": 143234
+    },
+    "desktop": {
+      "performanceScore": 69,
+      "lcpMs": 2493,
+      "cls": 0.01110617828447942,
+      "inpMs": null,
+      "tbtMs": 150,
+      "ttfbMs": 7,
+      "totalBytes": 271012,
+      "scriptBytes": 143234
+    }
+  }
+}

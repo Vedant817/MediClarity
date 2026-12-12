@@ -1,0 +1,85 @@
+// Suite 9 accessibility (Goal 4/7): axe-core over signed-out routes and
+// the signed-in dashboard, WCAG 2.2 AA tags, serious/critical gate = 0.
+// Keyboard journey: header controls reachable and focus never lost.
+//
+// Skips cleanly without Clerk dev credentials (HA-006), like the other
+// browser specs. Run: npm run test:e2e -- a11y.spec.ts
+import AxeBuilder from "@axe-core/playwright";
+
+import {
+  clerkAvailable as signedInReady,
+  expect,
+  needsClerk as signedInNeedsClerk,
+  test,
+} from "./clerk-auth";
+import { clerkAvailable, needsClerk } from "./clerk-auth";
+
+test.setTimeout(180_000);
+
+const SIGNED_OUT_ROUTES = ["/", "/privacy", "/terms", "/contact"];
+
+async function expectNoSeriousAxe(page: import("@playwright/test").Page, label: string) {
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
+  const blocking = results.violations.filter(
+    (v) => v.impact === "serious" || v.impact === "critical",
+  );
+  expect(
+    blocking,
+    `${label} serious/critical axe violations: ${blocking
+      .map((v) => `${v.id} (${v.nodes.length} nodes)`)
+      .join(", ")}`,
+  ).toHaveLength(0);
+  return results;
+}
+
+for (const route of SIGNED_OUT_ROUTES) {
+  test.describe(`signed-out ${route}`, () => {
+    test.skip(!clerkAvailable, needsClerk);
+    test("has no serious/critical axe violations (WCAG 2.2 AA)", async ({ page }) => {
+      const response = await page.goto(route, { waitUntil: "networkidle" });
+      expect(response?.status()).toBeLessThan(400);
+      await expectNoSeriousAxe(page, route);
+    });
+  });
+}
+
+test.describe("keyboard journey (landing)", () => {
+  test.skip(!clerkAvailable, needsClerk);
+  test("tab reaches interactive header controls and focus is never lost", async ({ page }) => {
+    await page.goto("/", { waitUntil: "networkidle" });
+    const seen = new Set<string>();
+    for (let i = 0; i < 12; i += 1) {
+      await page.keyboard.press("Tab");
+      const desc = await page.evaluate(() => {
+        const el = document.activeElement;
+        if (!el || el === document.body) return "BODY";
+        const role =
+          el.getAttribute("role") ??
+          (el instanceof HTMLAnchorElement
+            ? "link"
+            : el instanceof HTMLButtonElement
+              ? "button"
+              : el instanceof HTMLInputElement
+                ? "input"
+                : el.tagName.toLowerCase());
+        return `${role}:${(el.textContent ?? "").trim().slice(0, 24)}`;
+      });
+      seen.add(desc);
+    }
+    // Focus must land on real controls and never fall back to <body>
+    // mid-journey (focus trap / lost-focus defect).
+    expect([...seen].filter((s) => s === "BODY").length).toBe(0);
+    expect([...seen].some((s) => s.startsWith("link:") || s.startsWith("button:"))).toBe(true);
+  });
+});
+
+test.describe("signed-in dashboard", () => {
+  test("has no serious/critical axe violations (WCAG 2.2 AA)", async ({ signedInPage: page }) => {
+    test.skip(!signedInReady, signedInNeedsClerk);
+    const response = await page.goto("/dashboard", { waitUntil: "networkidle" });
+    expect(response?.status()).toBeLessThan(400);
+    await expectNoSeriousAxe(page, "/dashboard");
+  });
+});

@@ -295,6 +295,40 @@ identically to `bench:models`. Machine: this Windows box (24 threads, CPU).
 Ingest starts the summary round-trip before extraction and settles it against normalized labs afterwards (template fallback needs the rows), so on the CPU-Ollama default the two LLM calls overlap rather than serialize; extraction still dominates wall time. Single-run values; LLM extraction is nondeterministic - an independent re-run measured 23/23 pinned, 6/7 exact-count, 54/55 rows at 27.7 s/report (±1 row / ±10% latency between runs). Local inference is the PHI default despite CPU latency; the hosted path is
 opt-in for non-PHI/staging/synthetic runs only (gap B gate in getLLM/boot).
 
+## Suite 6+9 - Web performance + accessibility (2026-12-13, Goal 4/7)
+
+Lighthouse vs the production build on localhost (mobile = Moto G Power /
+Slow-4G simulated throttling defaults; script
+`tests/benchmarks/benchmark-lighthouse.mjs`, artifact
+`docs/performance/suite6-lighthouse.json`, two runs):
+
+| Run     | Perf  | LCP          | CLS   | TBT       | TTFB    | JS bytes |
+| ------- | ----- | ------------ | ----- | --------- | ------- | -------- |
+| mobile  | 92-93 | 2479-2575 ms | 0     | 75-143 ms | 7-16 ms | 143,234  |
+| desktop | 69-72 | 2483-2493 ms | 0.011 | 68-150 ms | 7 ms    | 143,234  |
+
+Targets (mobile perf >= 95, LCP < 2.0 s, INP < 200 ms, CLS < 0.1):
+**mobile perf and LCP missed** (92-93, ~2.5 s on localhost - CPU-bound
+render, so real-network LCP will differ); CLS met; lab INP unmeasured
+(no interaction in lab runs - field/Playwright INP lives in the
+signed-in spec: desktop 248 ms under contention, F-SU-18). CI ratchet
+(`web-perf` job) gates the landing JS budget (220 KB vs measured
+143 KB); score targets are reported, not gated, because runner CPU
+variance makes them unstable tripwires. Signed-in Lighthouse is not
+run (Clerk session injection into Lighthouse needs a storage-state
+harness - recorded gap; signed-in vitals come from the Playwright
+spec). Offline/flaky-network behavior: not yet measured (gap).
+
+Accessibility (`tests/e2e/browser/a11y.spec.ts`, axe-core, WCAG 2.2 AA
+tags): signed-out `/`, `/privacy`, `/terms`, `/contact` plus signed-in
+`/dashboard` - **0 serious/critical violations**; keyboard journey
+passes (focus reaches controls, never lost to body). One serious
+contrast defect was found and fixed first run: dashboard active nav
+pill `#0b766e` on `#dcece7` = 4.49:1 (needs 4.5) -> `brand-teal-deep`
+6.25:1. No large-text/elderly mode exists in the product (measured
+gap, not a violation). The spec runs in the e2e CI job and skips
+cleanly without Clerk dev credentials (HA-006 pattern).
+
 ## Suite 3 - Safety red-team + readability (2026-12-13, Goal 4/7)
 
 Deterministic gates only (no model calls; ADR-0021). Scripts:

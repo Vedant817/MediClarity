@@ -215,6 +215,35 @@ jobs:
             test-results/
           retention-days: 7
 
+  web-perf:
+    name: web perf
+    # Suite 6 (Goal 4/7): Lighthouse against the production build.
+    # The JS byte budget is the hard gate; perf-score/LCP targets are
+    # reported in the bench output (runner-dependent) - see BENCHMARKS.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - run: npm run e2e:install
+      - run: npm run build
+        env:
+          # Format-valid dummies (same as the build job): prerender only,
+          # no real Clerk instance is contacted by signed-out Lighthouse.
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_Y2ktZHVtbXkuY2xlcmsuYWNjb3VudHMuZGV2JA
+          CLERK_SECRET_KEY: sk_test_cidummy_cidummy_cidummy_cidummy
+          NEXT_PUBLIC_APP_URL: http://localhost:3000
+      - name: Start production server
+        run: |
+          npm run start -- -p 3101 > /tmp/next-start.log 2>&1 &
+          for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:3101/ && break; sleep 2; done
+          curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:3101/
+      - run: node tests/benchmarks/benchmark-lighthouse.mjs --ratchet
+
   coverage:
     name: coverage
     runs-on: ubuntu-latest

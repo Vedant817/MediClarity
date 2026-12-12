@@ -85,6 +85,16 @@ Torch CPU wheel comes from the extra index pinned in requirements-ml.txt.
 CI ratchet (`medi-in` job): regenerates the set and fails on
 born-digital F1 < 0.99 or any invented value/range/code in normalization.
 
+## Suites 6+9 web performance + accessibility (Goal 4/7)
+
+Lighthouse (production build, localhost): mobile perf 92-93, LCP
+~2.5 s (target <2.0 s missed), CLS 0, JS 143 KB with a 220 KB CI
+budget ratchet. Accessibility: axe-core WCAG 2.2 AA over signed-out
+routes + dashboard - 0 serious/critical after fixing one contrast
+defect (4.49:1 -> 6.25:1); keyboard journey passes. Details and gaps
+(signed-in Lighthouse, offline behavior, large-text mode) in
+BENCHMARKS.md.
+
 ## Suite 5 medications (Goal 4/7)
 
 Brand-to-generic resolution via OpenFDA: 8/15 well-known brands present,
