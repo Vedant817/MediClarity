@@ -264,6 +264,12 @@ jobs:
           echo "server http_code: $code"
           if [ "$code" != "200" ]; then cat /tmp/next-start.log; exit 1; fi
       - run: node tests/benchmarks/benchmark-lighthouse.mjs --ratchet
+      - name: Dump server log on failure
+        if: failure()
+        run: |
+          tail -40 /tmp/next-start.log || true
+          echo "--- curl default UA:"; curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:3101/
+          echo "--- curl mobile UA:"; curl -s -o /dev/null -w "%{http_code}\n" -A "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36" http://127.0.0.1:3101/
 
   coverage:
     name: coverage
