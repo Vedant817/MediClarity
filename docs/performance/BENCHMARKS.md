@@ -384,15 +384,16 @@ treat p95s as upper bounds (photo_skew max is a contention outlier).
 | photo_whatsapp | 0.14              | None      | 2882          |
 | scanned        | 0.7125            | None      | 3980          |
 
-(Bundled-font renders (scripts/benchmarks/fonts/): identical bytes on every OS - the previous Windows-font renders scored differently on Linux CI. 222-report set: 12 appended multipatient pages carry two patients'
+(Bundled-font renders (scripts/benchmarks/fonts/): same fonts on every OS (the previous Windows-only font lookup fell back to a bitmap font on Linux CI and collapsed recalls); rasterization still differs by platform FreeType - CI image hashes do not match Windows renders, which is why OCR floors carry a 0.15 margin. 222-report set: 12 appended multipatient pages carry two patients'
 rows tagged by owner in ground truth - 83 rows, 24 patient tags.
-Recalls identical to the pre-append run on shared types; p95s are the
-2026-12-12 re-run. Patient/date presence recalls and second-patient
+Recalls are the bundled-font re-measure (previous Windows Arial renders
+scored differently - e.g. multipage 0.7813 -> 0.6875, whatsapp 0.26 -> 0.14);
+p95s are the 2026-12-12 re-run. Patient/date presence recalls and second-patient
 recall are in the committed raw artifact
 `docs/performance/medi-in/ocr.json`.)
 
 Patient/date presence recalls (OCR stage, committed artifact): first-patient
-name 0.17 (photo_whatsapp/photo_blur) to 1.0 by type (scanned 0.875); printed
+name 0 (photo_whatsapp/photo_blur on bundled-font renders) to 1.0 by type (scanned 0.875); printed
 date 1.0 on every type; **second-patient name recall 1.0 on multipatient**
 (both identities visible in OCR text on all 12 two-patient pages - no silent
 merge at the text layer; row extraction attribution is positional and is not
@@ -418,8 +419,9 @@ text+normalize+OCR and fails below born-digital F1 0.99, any invented
 value/range/code, or per-type OCR recall floors set at measured-minus-~0.15
 in `OCR_FLOORS` (`tests/benchmarks/medi-clarity-in.mjs`, bundled-font
 renders): scanned >= 0.56, hindi_mixed >= 0.72, multipage >= 0.54, multipatient >= 0.68, handwritten >= 0.48, photo_glare >= 0.66, photo_shadow >= 0.5, photo_crumpled >= 0.53, photo_lowlight >= 0.45, photo_blur >= 0.2, photo_skew >= 0.27, photo_whatsapp >= 0.05, photo_crop >= 0. The 0.15 margin (not 0.10) is evidence-based: with
-byte-identical renders, CI photo_lowlight measured 0.4894 vs local 0.5957
-(cross-CPU ONNX inference variance). Floors were recalibrated once to the
+same bundled fonts, CI photo_lowlight measured 0.4894 vs local 0.5957
+(cross-machine variance: ONNX CPU paths and/or FreeType rasterization -
+CI regenerated image hashes differ from Windows renders). Floors were recalibrated once to the
 bundled-font renders (some types measured lower there than on the previous
 Windows Arial renders - e.g. photo_whatsapp 0.26 -> 0.14); they are a
 regression tripwire beyond ~0.15 noise, not a claim that smaller drifts

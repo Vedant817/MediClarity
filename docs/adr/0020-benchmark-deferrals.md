@@ -28,7 +28,7 @@ items 1–2 and attempted items 3–4; outcomes below supersede the originals.
    check, at which point attribution accuracy becomes scoreable.
 2. **Patient-name/date metrics — MEASURED as presence + pipeline field.**
    OCR/text stages report patient-name and printed-date presence recall
-   per type (date 1.0 everywhere; patient 0.17–1.0) and second-patient
+   per type (date 1.0 everywhere; patient 0–1.0) and second-patient
    recall on multipatient pages. The LLM pipeline stage now also scores
    its per-lab `reportDate` field against the printed date:
    `dateFieldAccuracy` 0.475 (19/40 born-digital reports, qwen2.5:7b).
@@ -75,7 +75,7 @@ items 1–2 and attempted items 3–4; outcomes below supersede the originals.
 Suite targets (scanned F1 ≥ 0.96, photos ≥ 0.93, p95 ≤ 10 s CPU) are
 **not met** by any single engine measured (best subset: VLM 92.6%
 strict rows at ~55 s/image; docTR default 80% at ~10 s/image; full-set
-RapidOCR scanned recall 0.725). They are not passing gates. What CI
+RapidOCR scanned recall 0.7125). They are not passing gates. What CI
 ratchets instead, explicitly, are the measured floors (measured minus
 ~0.15 noise margin per type, `OCR_FLOORS` in the scorer; 0.15 not 0.10
 because CI photo_lowlight measured 0.489 vs local 0.596 on identical

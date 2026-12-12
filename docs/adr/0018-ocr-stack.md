@@ -22,7 +22,7 @@ Indian lab layout families, 13 input types) plus engine screening:
   - PaddleOCR: does not build on this Python 3.14 stack
     (meson requires GCC ≥ 8.4; no wheel path) — discarded here.
 
-Full-set RapidOCR on the 170 non-born-digital reports (corrected scorer): strict-row recall 0–0.87 by input type (scanned 0.725; photo types 0–0.81, crop 0 — edges truncated); precision is unmeasurable in text/OCR stages and reported null — detection/recall is the bottleneck.
+Full-set RapidOCR on the 170 non-born-digital reports (corrected scorer): strict-row recall 0–0.87 by input type (scanned 0.7125; photo types 0–0.81, crop 0 — edges truncated); precision is unmeasurable in text/OCR stages and reported null — detection/recall is the bottleneck.
 
 ## Decision
 
