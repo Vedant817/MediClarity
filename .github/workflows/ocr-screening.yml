@@ -26,7 +26,7 @@ jobs:
       # paddleocr 3.8 + paddlepaddle 3.3.1 crashes in the PIR/oneDNN
       # executor on GH runners (ConvertPirAttribute2RuntimeAttribute);
       # the 2.10/2.6.2 combo predates PIR and is the stable pairing.
-      - run: pip install pillow==13.0.0 fpdf2==2.9.0 paddleocr==2.10.0 paddlepaddle==2.6.2
+      - run: pip install pillow==13.0.0 fpdf2==2.9.0 setuptools paddleocr==2.10.0 paddlepaddle==2.6.2
       - run: python scripts/benchmarks/medi_in_generate.py --count 222 --force
       - run: python scripts/benchmarks/ocr_screen.py paddle ${{ inputs.limit }} > screening-paddle.json
       - if: always()
