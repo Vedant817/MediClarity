@@ -47,7 +47,7 @@ const COPY: Record<DisclaimerVariant, string> = {
   trends:
     "For information only, not medical advice. Discuss results and reference ranges with a qualified clinician.",
   reports:
-    "For information only, not medical advice or diagnosis. Verify structured rows against the original report and consult a qualified clinician.",
+    "For information only, not medical advice or diagnosis. Check each row against the original report. Ask a qualified clinician.",
   scheduler: DISCLAIMER_BASE,
 };
 
@@ -58,7 +58,7 @@ export function aiDisclaimer(variant: DisclaimerVariant = "api"): string {
 
 /** The notice that explains the no-range policy; kept verbatim with the range. */
 export function rangeDisclaimer(): string {
-  return `Where the laboratory printed no reference interval, MediClarity shows "${NO_RANGE_COPY}" rather than guessing one.`;
+  return `If the lab printed no range, we show "${NO_RANGE_COPY}". We do not guess a range.`;
 }
 
 /**

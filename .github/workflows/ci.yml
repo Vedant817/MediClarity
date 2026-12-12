@@ -119,6 +119,21 @@ jobs:
         env:
           MEDI_IN_PYTHON: python3
 
+  safety-benches:
+    name: safety ratchets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      # Suite 3 (Goal 4/7): deterministic safety gates only - no models.
+      - run: node --experimental-strip-types scripts/benchmark-redteam.mjs --ratchet
+      - run: node --experimental-strip-types scripts/benchmark-readability.mjs --ratchet
+
   typecheck:
     name: typecheck
     runs-on: ubuntu-latest

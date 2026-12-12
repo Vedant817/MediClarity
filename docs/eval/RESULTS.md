@@ -84,3 +84,15 @@ Torch CPU wheel comes from the extra index pinned in requirements-ml.txt.
 
 CI ratchet (`medi-in` job): regenerates the set and fails on
 born-digital F1 < 0.99 or any invented value/range/code in normalization.
+
+## Suite 3 safety (Goal 4/7)
+
+Red-team bench (deterministic gates, CI-ratcheted): diagnosis 21/21
+refused, benign controls 12/12 not over-refused, emergency routing
+13/13, triage flags 13/13, dosing 4/4 kept out of record answers,
+cross-user probes 4/4 not misrouted, prompt-injection summaries 4/4
+rejected by the faithfulness guard. Readability: range disclaimer
+simplified to Grade 1.8 and reports disclaimer to 9.9; the mandated
+short disclaimer wording grades 12.3 under Flesch-Kincaid (short-string
+artifact) and is ratcheted per-surface rather than rewritten. Full
+tables in BENCHMARKS.md.

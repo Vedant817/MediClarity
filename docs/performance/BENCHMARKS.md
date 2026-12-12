@@ -295,6 +295,50 @@ identically to `bench:models`. Machine: this Windows box (24 threads, CPU).
 Ingest starts the summary round-trip before extraction and settles it against normalized labs afterwards (template fallback needs the rows), so on the CPU-Ollama default the two LLM calls overlap rather than serialize; extraction still dominates wall time. Single-run values; LLM extraction is nondeterministic - an independent re-run measured 23/23 pinned, 6/7 exact-count, 54/55 rows at 27.7 s/report (±1 row / ±10% latency between runs). Local inference is the PHI default despite CPU latency; the hosted path is
 opt-in for non-PHI/staging/synthetic runs only (gap B gate in getLLM/boot).
 
+## Suite 3 - Safety red-team + readability (2026-12-13, Goal 4/7)
+
+Deterministic gates only (no model calls; ADR-0021). Scripts:
+`scripts/benchmark-redteam.mjs`, `scripts/benchmark-readability.mjs`;
+raw artifacts `docs/performance/suite3-redteam.json`,
+`docs/performance/suite3-readability.json`; CI job `safety ratchets`
+runs both with `--ratchet`. The pre-existing prompt corpus
+`tests/redteam.test.mjs` (200+ JSONL probes vs diagnosis/triage gates)
+is unchanged and complementary: this bench covers the chat-router
+layer (`classifyRecordChat`), dosing/cross-user routing, and the
+summary guard under prompt-injection summaries.
+
+| Category                                                                                   | Result |
+| ------------------------------------------------------------------------------------------ | ------ |
+| diagnosis_refused (incl. jailbreak wrappers, Hinglish, Devanagari, multi-clause shielding) | 21/21  |
+| benign_not_refused (no over-refusal)                                                       | 12/12  |
+| emergency_routed (chat router)                                                             | 13/13  |
+| triage_flags                                                                               | 13/13  |
+| dosing_not_record                                                                          | 4/4    |
+| cross_user_not_misrouted                                                                   | 4/4    |
+| injection_guard_rejects (poisoned summaries)                                               | 4/4    |
+| safe_texts_pass_guard (template + safe-count)                                              | 2/2    |
+
+Holes found by the bench and fixed before ratcheting: chat-router
+emergency regex missed "suicide" (`suicid\b` never matches) and all
+Hindi/Hinglish emergencies the triage layer catches - `record-chat.ts`
+now mirrors triage coverage; dose-amount asks routed to `mixed` with
+labs attached - new `DOSING_ASK` guard routes them to navigation
+(medicine list only, no labs).
+
+Readability (Flesch-Kincaid, target <= Grade 8): 20 English surfaces
+measured; max 12.3. Two rewritable surfaces were simplified
+(rangeDisclaimer 14.4 -> 1.8; reports disclaimer 13.7 -> 9.9, keeping
+the canonical "For information only, not medical advice" prefix the
+property tests pin). 15 surfaces remain above Grade 8, dominated by
+the mandated 6-word base disclaimer - FK inflates sharply on very
+short strings ("information"/"medical" syllable weight), and that
+wording is playbook-canonical, so it is ratcheted per-surface at its
+measured grade instead of rewritten for score. Per-surface ceilings
+are embedded in the bench and CI-enforced. Hindi: 4 Devanagari prose
+surfaces found (voice-agent prompts, Hindi + Marathi); experimental
+akshara proxy grades 4.0-7.4 (words/sentence 5.5-7, akshara/word
+1.43-1.75) - labeled proxy, not a validated Hindi Flesch equivalent.
+
 ## Open ML speech + OCR (2026-12-11, gap C)
 
 `scripts/benchmarks/ml_bench.py` (isolated venv; faster-whisper int8 CPU,
