@@ -1,0 +1,33 @@
+{
+  "ranAt": "2026-12-12T23:25:23.457Z",
+  "categories": {
+    "zip_rejected_as_zip": {
+      "pass": true,
+      "detail": "application/zip not in allowlist"
+    },
+    "zip_rejected_as_pdf_spoof": {
+      "pass": true,
+      "detail": "PK magic != %PDF- magic"
+    },
+    "oversized_rejected": {
+      "pass": true,
+      "detail": "15MB+1 exceeds MAX_REPORT_BYTES"
+    },
+    "mime_spoof_rejected": {
+      "pass": true,
+      "detail": "declared PDF but PNG magic"
+    },
+    "polyglot_pdf_inert": {
+      "pass": true,
+      "detail": "parser returned inert text (usable=false, chars=0)"
+    },
+    "js_pdf_inert": {
+      "pass": true,
+      "detail": "parser returned inert text (usable=false)"
+    },
+    "exif_stripped_before_storage": {
+      "pass": true,
+      "detail": "validation passes magic-valid JPEG; after strip: marker present=false, sharp exif=absent, size 308->270B, dims 8x8"
+    }
+  }
+}

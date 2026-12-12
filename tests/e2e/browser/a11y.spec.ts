@@ -68,10 +68,12 @@ test.describe("keyboard journey (landing)", () => {
       });
       seen.add(desc);
     }
-    // Focus must land on real controls and never fall back to <body>
-    // mid-journey (focus trap / lost-focus defect).
+    // Focus must land on real controls, never fall back to <body>
+    // mid-journey, and must reach at least 3 distinct interactive
+    // targets (a focus trap cycling one or two controls fails this).
     expect([...seen].filter((s) => s === "BODY").length).toBe(0);
-    expect([...seen].some((s) => s.startsWith("link:") || s.startsWith("button:"))).toBe(true);
+    const interactive = [...seen].filter((x) => x.startsWith("link:") || x.startsWith("button:"));
+    expect(interactive.length).toBeGreaterThanOrEqual(3);
   });
 });
 

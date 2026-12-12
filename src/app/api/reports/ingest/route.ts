@@ -23,6 +23,7 @@ import { guardSummary } from "@/lib/summary-guard";
 import {
   MAX_UPLOAD_BODY_BYTES,
   safeUploadFileName,
+  stripImageMetadata,
   validateReportFile,
 } from "@/lib/upload-security";
 import EducationCard from "@/models/educationCard";
@@ -62,7 +63,12 @@ function optionalFormString(formData: FormData, name: string): string | undefine
 }
 
 async function uploadReport(file: File, bytes: Uint8Array): Promise<CloudinaryUpload> {
-  const dataUri = `data:${file.type};base64,${Buffer.from(bytes).toString("base64")}`;
+  // Strip EXIF/GPS metadata from images before storage (Suite 8):
+  // stored originals are reachable via share links and packets.
+  const storedBytes = file.type.startsWith("image/")
+    ? await stripImageMetadata(bytes, file.type)
+    : bytes;
+  const dataUri = `data:${file.type};base64,${Buffer.from(storedBytes).toString("base64")}`;
   const result = await uploader.upload(dataUri, {
     invalidate: true,
     resource_type: "auto",

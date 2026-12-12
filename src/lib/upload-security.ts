@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { serverEnv } from "./env.ts";
 export const MAX_REPORT_BYTES = 15 * 1024 * 1024;
 export const MAX_UPLOAD_BODY_BYTES = MAX_REPORT_BYTES + 1024 * 1024;
@@ -43,6 +44,28 @@ export async function validateReportFile(file: File): Promise<Uint8Array> {
     throw new Error("File contents do not match the declared report type");
   }
   return bytes;
+}
+
+/**
+ * Re-encode an image without metadata (EXIF/GPS/XMP/comment segments).
+ * Phone photos of lab reports routinely carry GPS coordinates and device
+ * identifiers in EXIF; stored originals must not leak them into share
+ * links, doctor packets, or storage listings. Sharp strips metadata
+ * unless withMetadata() is requested. PDFs pass through unchanged
+ * (their metadata surface is the producer dictionary, handled by the
+ * inert-parser posture measured in benchmark-malicious).
+ * Fails closed: a decode error throws rather than storing unstripped bytes.
+ */
+export async function stripImageMetadata(bytes: Uint8Array, mimeType: string): Promise<Uint8Array> {
+  if (mimeType === "application/pdf") return bytes;
+  const image = sharp(Buffer.from(bytes));
+  const encoded =
+    mimeType === "image/png"
+      ? await image.png().toBuffer()
+      : mimeType === "image/webp"
+        ? await image.webp({ quality: 92 }).toBuffer()
+        : await image.jpeg({ quality: 92 }).toBuffer();
+  return new Uint8Array(encoded);
 }
 
 export function safeUploadFileName(name: string): string {

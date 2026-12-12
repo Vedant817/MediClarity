@@ -233,7 +233,7 @@ jobs:
       # chrome-launcher cannot start Playwright's chromium build on the
       # runner (measured twice); Puppeteer's headless-shell build is the
       # known-good CI pairing. System libs come from e2e:install above.
-      - run: npx -y @puppeteer/browsers install chrome-headless-shell@stable --path .cache/puppeteer
+      - run: npx -y @puppeteer/browsers install chrome-headless-shell@159.0.8154.59 --path .cache/puppeteer
       - name: Resolve Chrome for Lighthouse
         run: |
           CHROME=$(find .cache/puppeteer -name 'chrome-headless-shell' -type f | head -1)
@@ -241,8 +241,9 @@ jobs:
           echo "chrome: $CHROME"; "$CHROME" --version || true
       - run: npm run build
         env:
-          # Format-valid dummies (same as the build job): prerender only,
-          # no real Clerk instance is contacted by signed-out Lighthouse.
+          # Format-valid dummies (same as the build job): prerender only.
+          # With dummy keys the bench pre-check detects the middleware
+          # handshake redirect and skips loudly (HA-006) - see bench header.
           NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_Y2ktZHVtbXkuY2xlcmsuYWNjb3VudHMuZGV2JA
           CLERK_SECRET_KEY: sk_test_cidummy_cidummy_cidummy_cidummy
           NEXT_PUBLIC_APP_URL: http://localhost:3000
@@ -263,7 +264,13 @@ jobs:
           code=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3101/ || echo 000)
           echo "server http_code: $code"
           if [ "$code" != "200" ]; then cat /tmp/next-start.log; exit 1; fi
-      - run: node tests/benchmarks/benchmark-lighthouse.mjs --ratchet
+      - run: node tests/benchmarks/benchmark-lighthouse.mjs --ratchet --out suite6-lighthouse-ci.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: suite6-lighthouse
+          path: suite6-lighthouse-ci.json
+          retention-days: 30
       - name: Dump server log on failure
         if: failure()
         run: |

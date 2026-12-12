@@ -131,10 +131,18 @@ function summarize(lhr) {
 // navigations to a non-existent dummy instance, so Lighthouse cannot
 // load the page. Locally with real dev keys this pre-check passes and
 // the bench measures for real. Mirrors the e2e specs' skip discipline.
-const precheck = await fetch(`${BASE}/`, {
-  headers: { Accept: "text/html", "Sec-Fetch-Mode": "navigate" },
-  redirect: "manual",
-});
+let precheck;
+try {
+  precheck = await fetch(`${BASE}/`, {
+    headers: { Accept: "text/html", "Sec-Fetch-Mode": "navigate" },
+    redirect: "manual",
+  });
+} catch (err) {
+  console.error(
+    `LIGHTHOUSE FAIL: pre-check fetch to ${BASE}/ failed (${String(err).slice(0, 160)}) - is the production server running?`,
+  );
+  process.exit(1);
+}
 if (precheck.status >= 300 && precheck.status < 400) {
   const skipped = {
     ranAt: new Date().toISOString(),
