@@ -121,25 +121,18 @@ assert len(INPUT_TYPES) == 222
 def font(size, bold=False):
     bundled = "Arimo-Bold.ttf" if bold else "Arimo-Regular.ttf"
     p = BUNDLED_FONTS / bundled
-    if p.exists():
-        return ImageFont.truetype(str(p), size), bundled
-    names = ["arialbd.ttf"] if bold else ["arial.ttf"]
-    for n in names:
-        p = FONT_DIR / n
-        if p.exists():
-            return ImageFont.truetype(str(p), size), n
-    return ImageFont.load_default(), "pil-default"
+    if not p.exists():
+        # Fail loud: silent fallback to OS/PIL fonts makes renders
+        # machine-dependent and invalidates the frozen hashes.
+        raise RuntimeError(f"bundled font missing: {p} (see scripts/benchmarks/fonts/)")
+    return ImageFont.truetype(str(p), size), bundled
 
 
 def hindi_font(size):
     p = BUNDLED_FONTS / "NotoSansDevanagari-Regular.ttf"
-    if p.exists():
-        return ImageFont.truetype(str(p), size, index=0), p.name
-    for n in ("Nirmala.ttc", "mangal.ttf"):
-        p = FONT_DIR / n
-        if p.exists():
-            return ImageFont.truetype(str(p), size, index=0), n
-    return ImageFont.load_default(), "pil-default"
+    if not p.exists():
+        raise RuntimeError(f"bundled font missing: {p} (see scripts/benchmarks/fonts/)")
+    return ImageFont.truetype(str(p), size, index=0), p.name
 
 
 def make_rows(rng, panel):
@@ -294,8 +287,8 @@ def add_handwriting(img, rng):
     d = ImageDraw.Draw(img)
     p = BUNDLED_FONTS / "Caveat-Regular.ttf"
     if not p.exists():
-        p = FONT_DIR / "Inkfree.ttf"
-    f = ImageFont.truetype(str(p), 44) if p.exists() else ImageFont.load_default()
+        raise RuntimeError(f"bundled font missing: {p} (see scripts/benchmarks/fonts/)")
+    f = ImageFont.truetype(str(p), 44)
     notes = ["reviewed", "repeat fasting?", "ok - discuss", "see doctor"]
     note = rng.choice(notes)
     x, y = rng.randint(700, 900), rng.randint(300, 900)

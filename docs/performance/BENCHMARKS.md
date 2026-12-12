@@ -417,9 +417,12 @@ Measurable reality is now ratcheted explicitly: the `medi-in` CI job runs
 text+normalize+OCR and fails below born-digital F1 0.99, any invented
 value/range/code, or per-type OCR recall floors set at measured-minus-~0.15
 in `OCR_FLOORS` (`tests/benchmarks/medi-clarity-in.mjs`, bundled-font
-renders): scanned >= 0.56, hindi_mixed >= 0.72, multipage >= 0.54, multipatient >= 0.68, handwritten >= 0.48, photo_glare >= 0.66, photo_shadow >= 0.5, photo_crumpled >= 0.53, photo_lowlight >= 0.45, photo_blur >= 0.2, photo_skew >= 0.27, photo_whatsapp >= 0.0, photo_crop >= 0. The 0.15 margin (not 0.10) is evidence-based: with
+renders): scanned >= 0.56, hindi_mixed >= 0.72, multipage >= 0.54, multipatient >= 0.68, handwritten >= 0.48, photo_glare >= 0.66, photo_shadow >= 0.5, photo_crumpled >= 0.53, photo_lowlight >= 0.45, photo_blur >= 0.2, photo_skew >= 0.27, photo_whatsapp >= 0.05, photo_crop >= 0. The 0.15 margin (not 0.10) is evidence-based: with
 byte-identical renders, CI photo_lowlight measured 0.4894 vs local 0.5957
-(cross-CPU ONNX inference variance). The aspirational targets (scanned
-
-> = 0.96, photos >= 0.93, p95 <= 10 s on CPU) remain unmet and are not
-> converted into passing gates by these floors.
+(cross-CPU ONNX inference variance). Floors were recalibrated once to the
+bundled-font renders (some types measured lower there than on the previous
+Windows Arial renders - e.g. photo_whatsapp 0.26 -> 0.14); they are a
+regression tripwire beyond ~0.15 noise, not a claim that smaller drifts
+are caught. The aspirational targets (scanned >= 0.96, photos >= 0.93,
+p95 <= 10 s on CPU) remain unmet and are not converted into passing gates
+by these floors.

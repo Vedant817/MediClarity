@@ -73,9 +73,11 @@ jobs:
           python-version: "3.12"
       - run: pip install pillow==13.0.0 fpdf2==2.9.0 rapidocr-onnxruntime==1.2.3 onnxruntime==1.32.0
       # Freeze check BEFORE regeneration overwrites the workspace copy:
-      # committed GT bytes must hash to FROZEN.json (byte-stability is
-      # generator-format dependent; images are font-dependent and not
-      # hash-gated - see eval/heldout/FROZEN.json note).
+      # committed GT bytes must hash to FROZEN.json. A second check
+      # AFTER regeneration (below) hashes the regenerated GT + images
+      # against FROZEN, so a generator edit cannot silently change the
+      # held-out set. Images are byte-reproducible across OSes because
+      # the generator loads bundled fonts (scripts/benchmarks/fonts/).
       - name: Verify committed held-out ground truth hash
         run: |
           python3 - <<'PY'
@@ -88,6 +90,28 @@ jobs:
           print("held-out GT hash OK")
           PY
       - run: python scripts/benchmarks/medi_in_generate.py --count 222 --force
+      # Post-regen freeze gate: regenerated GT + every non-PDF file must
+      # hash-match FROZEN.json on this runner (cross-OS render identity).
+      - name: Verify regenerated held-out set hashes
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, sys
+          frozen = json.loads(pathlib.Path("eval/heldout/FROZEN.json").read_text())
+          failures = []
+          gt = hashlib.sha256(pathlib.Path("eval/heldout/ground-truth.json").read_bytes()).hexdigest()
+          if gt != frozen["groundTruthSha256"]:
+              failures.append(f"regenerated GT hash {gt} != FROZEN {frozen['groundTruthSha256']}")
+          for rel, want in frozen["files"].items():
+              p = pathlib.Path(rel)
+              if not p.exists():
+                  failures.append(f"missing regenerated file {rel}")
+              elif hashlib.sha256(p.read_bytes()).hexdigest() != want:
+                  failures.append(f"regenerated file hash mismatch {rel}")
+          if failures:
+              print("\n".join(failures[:20]))
+              sys.exit(1)
+          print(f"regenerated held-out hashes OK ({len(frozen['files'])} files)")
+          PY
       - run: npm ci --legacy-peer-deps
       - run: node --experimental-strip-types tests/benchmarks/medi-clarity-in.mjs --stage text,normalize,ocr --ratchet
         env:

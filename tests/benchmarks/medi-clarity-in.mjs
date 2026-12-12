@@ -330,10 +330,21 @@ if (STAGES.includes("ocr")) {
       }
     }
     const present = imageFiles.filter((f) => existsSync(f));
-    const out = execFileSync(PYTHON, ["scripts/benchmarks/ocr_sidecar.py", ...present], {
-      encoding: "utf8",
-      maxBuffer: 256 * 1024 * 1024,
-    });
+    let out;
+    try {
+      out = execFileSync(PYTHON, ["scripts/benchmarks/ocr_sidecar.py", ...present], {
+        encoding: "utf8",
+        maxBuffer: 256 * 1024 * 1024,
+      });
+    } catch (err) {
+      console.error(
+        "OCR sidecar failed (python=" +
+          PYTHON +
+          "): " +
+          String(err.stderr ?? err.message ?? err).slice(-2000),
+      );
+      process.exit(1);
+    }
     const ocrByFile = {};
     for (const line of out.split("\n")) {
       if (!line.trim()) continue;
@@ -440,7 +451,7 @@ const OCR_FLOORS = {
   photo_lowlight: 0.45,
   photo_blur: 0.2,
   photo_skew: 0.27,
-  photo_whatsapp: 0.0,
+  photo_whatsapp: 0.05, // measured 0.14 local / 0.16 CI; floor catches collapse to 0
   photo_crop: 0,
 };
 
@@ -468,10 +479,20 @@ if (RATCHET) {
     if (s.rangeFidelity !== null && s.rangeFidelity < 0.99)
       failures.push(`${type} normalize rangeFidelity ${s.rangeFidelity} < 0.99`);
   }
+  // Fail-closed per type (only when the OCR stage actually ran): a
+  // floor type present in the scored entries but missing from OCR
+  // results is a failure, never a silent pass.
+  const ocrRan = results.stages.ocr && typeof results.stages.ocr === "object";
+  const expectedOcrTypes = new Set(
+    entries.map(([, m]) => m.inputType).filter((t) => t !== "born_digital"),
+  );
   for (const [type, floor] of Object.entries(OCR_FLOORS)) {
     const s = results.stages.ocr?.[type];
-    if (s && typeof s.recall === "number" && s.recall < floor)
+    if (ocrRan && !s && expectedOcrTypes.has(type)) {
+      failures.push(`ocr ${type} missing from results (floor ${floor})`);
+    } else if (s && typeof s.recall === "number" && s.recall < floor) {
       failures.push(`ocr ${type} recall ${s.recall} < floor ${floor}`);
+    }
   }
   if (failures.length) {
     console.error("RATCHET FAIL:\n" + failures.join("\n"));
