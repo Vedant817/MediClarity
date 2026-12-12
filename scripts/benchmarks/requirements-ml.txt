@@ -2,10 +2,14 @@ av==19.0.2
 ctranslate2==4.9.2
 faster-whisper==1.2.1
 flatbuffers==25.12.19
+fpdf2==2.9.0
 numpy==2.5.5
 onnxruntime==1.32.0
 pillow==13.0.0
+piper-tts==1.9.1
 protobuf==7.37.0
+pyarrow==26.0.1
+python-doctr==1.2.0
 rapidocr-onnxruntime==1.2.3
 tokenizers==0.23.3
-piper-tts==1.9.1
+torch==2.15.0+cpu
