@@ -6627,6 +6627,777 @@
         "refMax": 1.8,
         "flag": "normal"
       }
+    ],
+    "eval/heldout/generated/multipatient/210-thyroc-iron.jpg": [
+      {
+        "test": "Ferritin",
+        "value": 281.0,
+        "unit": "ng/mL",
+        "refMin": null,
+        "refMax": null,
+        "flag": "unknown",
+        "patient": "Rohan Rao"
+      },
+      {
+        "test": "Serum Iron",
+        "value": 36.0,
+        "unit": "ug/dL",
+        "refMin": 50,
+        "refMax": 170,
+        "flag": "low",
+        "patient": "Rohan Rao"
+      },
+      {
+        "test": "Potassium (K+)",
+        "value": 3.0,
+        "unit": "mmol/L",
+        "refMin": 3.5,
+        "refMax": 5.1,
+        "flag": "low",
+        "patient": "Nisha Rao"
+      },
+      {
+        "test": "Sodium (Na+)",
+        "value": 139.0,
+        "unit": "mmol/L",
+        "refMin": null,
+        "refMax": null,
+        "flag": "unknown",
+        "patient": "Nisha Rao"
+      }
+    ],
+    "eval/heldout/generated/multipatient/211-dr-glucose.jpg": [
+      {
+        "test": "Fasting Glucose",
+        "value": 59.0,
+        "unit": "mg/dL",
+        "refMin": 70,
+        "refMax": 99,
+        "flag": "low",
+        "patient": "Sunita Reddy"
+      },
+      {
+        "test": "HbA1c",
+        "value": 4.5,
+        "unit": "%",
+        "refMin": null,
+        "refMax": null,
+        "flag": "unknown",
+        "patient": "Sunita Reddy"
+      },
+      {
+        "test": "Total Cholesterol",
+        "value": 184.0,
+        "unit": "mg/dL",
+        "refMin": 125,
+        "refMax": 200,
+        "flag": "normal",
+        "patient": "Kavya Khan"
+      },
+      {
+        "test": "HDL Cholesterol",
+        "value": 37.0,
+        "unit": "mg/dL",
+        "refMin": 40,
+        "refMax": 60,
+        "flag": "low",
+        "patient": "Kavya Khan"
+      },
+      {
+        "test": "VLDL Cholesterol",
+        "value": 10.0,
+        "unit": "mg/dL",
+        "refMin": 5,
+        "refMax": 30,
+        "flag": "normal",
+        "patient": "Kavya Khan"
+      },
+      {
+        "test": "Triglycerides",
+        "value": 89.0,
+        "unit": "mg/dL",
+        "refMin": 30,
+        "refMax": 150,
+        "flag": "normal",
+        "patient": "Kavya Khan"
+      },
+      {
+        "test": "LDL Cholesterol",
+        "value": 0,
+        "unit": "mg/dL",
+        "refMin": 0,
+        "refMax": 100,
+        "flag": "normal",
+        "patient": "Kavya Khan"
+      }
+    ],
+    "eval/heldout/generated/multipatient/212-metrop-kft.jpg": [
+      {
+        "test": "Urea",
+        "value": 23.0,
+        "unit": "mg/dL",
+        "refMin": 7,
+        "refMax": 20,
+        "flag": "high",
+        "patient": "Ravi Kulkarni"
+      },
+      {
+        "test": "eGFR",
+        "value": 122.0,
+        "unit": "mL/min/1.73m2",
+        "refMin": 90,
+        "refMax": 120,
+        "flag": "high",
+        "patient": "Ravi Kulkarni"
+      },
+      {
+        "test": "Creatinine",
+        "value": 0.64,
+        "unit": "mg/dL",
+        "refMin": 0.5,
+        "refMax": 1.2,
+        "flag": "normal",
+        "patient": "Ravi Kulkarni"
+      },
+      {
+        "test": "Specific Gravity",
+        "value": 0.999,
+        "unit": "",
+        "refMin": 1.005,
+        "refMax": 1.03,
+        "flag": "low",
+        "patient": "Rahul Chatterjee"
+      },
+      {
+        "test": "Urine pH",
+        "value": 6.3,
+        "unit": "",
+        "refMin": 4.6,
+        "refMax": 8.0,
+        "flag": "normal",
+        "patient": "Rahul Chatterjee"
+      }
+    ],
+    "eval/heldout/generated/multipatient/213-agilus-urine.jpg": [
+      {
+        "test": "Urine pH",
+        "value": 4.1,
+        "unit": "",
+        "refMin": 4.6,
+        "refMax": 8.0,
+        "flag": "low",
+        "patient": "Ishita Kumar"
+      },
+      {
+        "test": "Specific Gravity",
+        "value": 1.009,
+        "unit": "",
+        "refMin": 1.005,
+        "refMax": 1.03,
+        "flag": "normal",
+        "patient": "Ishita Kumar"
+      },
+      {
+        "test": "Serum Iron",
+        "value": 197.0,
+        "unit": "ug/dL",
+        "refMin": 50,
+        "refMax": 170,
+        "flag": "high",
+        "patient": "Pooja Pillai"
+      },
+      {
+        "test": "Ferritin",
+        "value": 282.0,
+        "unit": "ng/mL",
+        "refMin": 30,
+        "refMax": 400,
+        "flag": "normal",
+        "patient": "Pooja Pillai"
+      }
+    ],
+    "eval/heldout/generated/multipatient/214-apollo-urine.jpg": [
+      {
+        "test": "Urine pH",
+        "value": 7.5,
+        "unit": "",
+        "refMin": 4.6,
+        "refMax": 8.0,
+        "flag": "normal",
+        "patient": "Aarav Bose"
+      },
+      {
+        "test": "Specific Gravity",
+        "value": 1.036,
+        "unit": "",
+        "refMin": 1.005,
+        "refMax": 1.03,
+        "flag": "high",
+        "patient": "Aarav Bose"
+      },
+      {
+        "test": "Creatinine",
+        "value": 0.69,
+        "unit": "mg/dL",
+        "refMin": null,
+        "refMax": null,
+        "flag": "unknown",
+        "patient": "Varun Hegde"
+      },
+      {
+        "test": "Urea",
+        "value": 16.0,
+        "unit": "mg/dL",
+        "refMin": 7,
+        "refMax": 20,
+        "flag": "normal",
+        "patient": "Varun Hegde"
+      },
+      {
+        "test": "eGFR",
+        "value": 100.0,
+        "unit": "mL/min/1.73m2",
+        "refMin": 90,
+        "refMax": 120,
+        "flag": "normal",
+        "patient": "Varun Hegde"
+      }
+    ],
+    "eval/heldout/generated/multipatient/215-redcli-urine.jpg": [
+      {
+        "test": "Urine pH",
+        "value": 3.3,
+        "unit": "",
+        "refMin": 4.6,
+        "refMax": 8.0,
+        "flag": "low",
+        "patient": "Neha Hegde"
+      },
+      {
+        "test": "Specific Gravity",
+        "value": 1.036,
+        "unit": "",
+        "refMin": 1.005,
+        "refMax": 1.03,
+        "flag": "high",
+        "patient": "Neha Hegde"
+      },
+      {
+        "test": "Urine pH",
+        "value": 7.5,
+        "unit": "",
+        "refMin": 4.6,
+        "refMax": 8.0,
+        "flag": "normal",
+        "patient": "Rekha Khan"
+      },
+      {
+        "test": "Specific Gravity",
+        "value": 0.996,
+        "unit": "",
+        "refMin": 1.005,
+        "refMax": 1.03,
+        "flag": "low",
+        "patient": "Rekha Khan"
+      }
+    ],
+    "eval/heldout/generated/multipatient/216-tata-lft.jpg": [
+      {
+        "test": "Total Protein",
+        "value": 7.6,
+        "unit": "g/dL",
+        "refMin": 6.3,
+        "refMax": 8.2,
+        "flag": "normal",
+        "patient": "Rajesh Khan"
+      },
+      {
+        "test": "Albumin",
+        "value": 4.6,
+        "unit": "g/dL",
+        "refMin": null,
+        "refMax": null,
+        "flag": "unknown",
+        "patient": "Rajesh Khan"
+      },
+      {
+        "test": "AST (SGOT)",
+        "value": 28.0,
+        "unit": "U/L",
+        "refMin": 5,
+        "refMax": 40,
+        "flag": "normal",
+        "patient": "Rajesh Khan"
+      },
+      {
+        "test": "ALP",
+        "value": 62.0,
+        "unit": "U/L",
+        "refMin": 44,
+        "refMax": 147,
+        "flag": "normal",
+        "patient": "Rajesh Khan"
+      },
+      {
+        "test": "ALT (SGPT)",
+        "value": 0,
+        "unit": "U/L",
+        "refMin": 7,
+        "refMax": 56,
+        "flag": "low",
+        "patient": "Rajesh Khan"
+      },
+      {
+        "test": "Total Bilirubin",
+        "value": 0.8,
+        "unit": "mg/dL",
+        "refMin": 0.2,
+        "refMax": 1.2,
+        "flag": "normal",
+        "patient": "Rajesh Khan"
+      },
+      {
+        "test": "Specific Gravity",
+        "value": 1.011,
+        "unit": "",
+        "refMin": 1.005,
+        "refMax": 1.03,
+        "flag": "normal",
+        "patient": "Neha Agarwal"
+      },
+      {
+        "test": "Urine pH",
+        "value": 3.5,
+        "unit": "",
+        "refMin": 4.6,
+        "refMax": 8.0,
+        "flag": "low",
+        "patient": "Neha Agarwal"
+      }
+    ],
+    "eval/heldout/generated/multipatient/217-health-cbc.jpg": [
+      {
+        "test": "MCHC",
+        "value": 33.8,
+        "unit": "g/dL",
+        "refMin": 32.0,
+        "refMax": 36.0,
+        "flag": "normal",
+        "patient": "Sanjay Sharma"
+      },
+      {
+        "test": "WBC Count",
+        "value": 6.5,
+        "unit": "10^3/uL",
+        "refMin": 4.0,
+        "refMax": 11.0,
+        "flag": "normal",
+        "patient": "Sanjay Sharma"
+      },
+      {
+        "test": "Hemoglobin (Hb)",
+        "value": 12.7,
+        "unit": "g/dL",
+        "refMin": 13.0,
+        "refMax": 17.0,
+        "flag": "low",
+        "patient": "Sanjay Sharma"
+      },
+      {
+        "test": "RBC Count",
+        "value": 4.29,
+        "unit": "mill/cumm",
+        "refMin": 4.5,
+        "refMax": 5.5,
+        "flag": "low",
+        "patient": "Sanjay Sharma"
+      },
+      {
+        "test": "Platelet Count",
+        "value": 356.0,
+        "unit": "10^3/uL",
+        "refMin": 150,
+        "refMax": 450,
+        "flag": "normal",
+        "patient": "Sanjay Sharma"
+      },
+      {
+        "test": "Hematocrit (Hct)",
+        "value": 51.6,
+        "unit": "%",
+        "refMin": 40.0,
+        "refMax": 50.0,
+        "flag": "high",
+        "patient": "Sanjay Sharma"
+      },
+      {
+        "test": "MCH",
+        "value": 29.9,
+        "unit": "pg",
+        "refMin": 27.0,
+        "refMax": 32.0,
+        "flag": "normal",
+        "patient": "Sanjay Sharma"
+      },
+      {
+        "test": "MCV",
+        "value": 83.2,
+        "unit": "fL",
+        "refMin": 80.0,
+        "refMax": 100.0,
+        "flag": "normal",
+        "patient": "Sanjay Sharma"
+      },
+      {
+        "test": "RDW",
+        "value": 15.0,
+        "unit": "%",
+        "refMin": 11.5,
+        "refMax": 14.5,
+        "flag": "high",
+        "patient": "Sanjay Sharma"
+      },
+      {
+        "test": "Total Protein",
+        "value": 7.2,
+        "unit": "g/dL",
+        "refMin": 6.3,
+        "refMax": 8.2,
+        "flag": "normal",
+        "patient": "Manoj Hegde"
+      },
+      {
+        "test": "Albumin",
+        "value": 3.2,
+        "unit": "g/dL",
+        "refMin": 3.4,
+        "refMax": 5.4,
+        "flag": "low",
+        "patient": "Manoj Hegde"
+      },
+      {
+        "test": "AST (SGOT)",
+        "value": 0,
+        "unit": "U/L",
+        "refMin": 5,
+        "refMax": 40,
+        "flag": "low",
+        "patient": "Manoj Hegde"
+      },
+      {
+        "test": "ALP",
+        "value": 13.0,
+        "unit": "U/L",
+        "refMin": null,
+        "refMax": null,
+        "flag": "unknown",
+        "patient": "Manoj Hegde"
+      },
+      {
+        "test": "Total Bilirubin",
+        "value": 0.5,
+        "unit": "mg/dL",
+        "refMin": 0.2,
+        "refMax": 1.2,
+        "flag": "normal",
+        "patient": "Manoj Hegde"
+      },
+      {
+        "test": "ALT (SGPT)",
+        "value": 38.0,
+        "unit": "U/L",
+        "refMin": 7,
+        "refMax": 56,
+        "flag": "normal",
+        "patient": "Manoj Hegde"
+      }
+    ],
+    "eval/heldout/generated/multipatient/218-hospit-iron.jpg": [
+      {
+        "test": "Ferritin",
+        "value": 254.0,
+        "unit": "ng/mL",
+        "refMin": 30,
+        "refMax": 400,
+        "flag": "normal",
+        "patient": "Ananya Hegde"
+      },
+      {
+        "test": "Serum Iron",
+        "value": 146.0,
+        "unit": "ug/dL",
+        "refMin": 50,
+        "refMax": 170,
+        "flag": "normal",
+        "patient": "Ananya Hegde"
+      },
+      {
+        "test": "Vitamin D 25-OH",
+        "value": 60.1,
+        "unit": "ng/mL",
+        "refMin": 30,
+        "refMax": 100,
+        "flag": "normal",
+        "patient": "Nikhil Gupta"
+      },
+      {
+        "test": "Vitamin B12",
+        "value": 1452.0,
+        "unit": "pg/mL",
+        "refMin": 232,
+        "refMax": 1245,
+        "flag": "high",
+        "patient": "Nikhil Gupta"
+      }
+    ],
+    "eval/heldout/generated/multipatient/219-small-cbc.jpg": [
+      {
+        "test": "RDW",
+        "value": 13.6,
+        "unit": "%",
+        "refMin": 11.5,
+        "refMax": 14.5,
+        "flag": "normal",
+        "patient": "Sneha Chatterjee"
+      },
+      {
+        "test": "Hematocrit (Hct)",
+        "value": 54.2,
+        "unit": "%",
+        "refMin": 40.0,
+        "refMax": 50.0,
+        "flag": "high",
+        "patient": "Sneha Chatterjee"
+      },
+      {
+        "test": "Platelet Count",
+        "value": 71.0,
+        "unit": "10^3/uL",
+        "refMin": 150,
+        "refMax": 450,
+        "flag": "low",
+        "patient": "Sneha Chatterjee"
+      },
+      {
+        "test": "MCHC",
+        "value": 30.9,
+        "unit": "g/dL",
+        "refMin": 32.0,
+        "refMax": 36.0,
+        "flag": "low",
+        "patient": "Sneha Chatterjee"
+      },
+      {
+        "test": "MCH",
+        "value": 28.0,
+        "unit": "pg",
+        "refMin": 27.0,
+        "refMax": 32.0,
+        "flag": "normal",
+        "patient": "Sneha Chatterjee"
+      },
+      {
+        "test": "MCV",
+        "value": 105.3,
+        "unit": "fL",
+        "refMin": 80.0,
+        "refMax": 100.0,
+        "flag": "high",
+        "patient": "Sneha Chatterjee"
+      },
+      {
+        "test": "WBC Count",
+        "value": 7.5,
+        "unit": "10^3/uL",
+        "refMin": 4.0,
+        "refMax": 11.0,
+        "flag": "normal",
+        "patient": "Sneha Chatterjee"
+      },
+      {
+        "test": "RBC Count",
+        "value": 5.9,
+        "unit": "mill/cumm",
+        "refMin": null,
+        "refMax": null,
+        "flag": "unknown",
+        "patient": "Sneha Chatterjee"
+      },
+      {
+        "test": "Hemoglobin (Hb)",
+        "value": 18.6,
+        "unit": "g/dL",
+        "refMin": 13.0,
+        "refMax": 17.0,
+        "flag": "high",
+        "patient": "Sneha Chatterjee"
+      },
+      {
+        "test": "Serum Iron",
+        "value": 31.0,
+        "unit": "ug/dL",
+        "refMin": 50,
+        "refMax": 170,
+        "flag": "low",
+        "patient": "Ishita Nair"
+      },
+      {
+        "test": "Ferritin",
+        "value": 260.0,
+        "unit": "ng/mL",
+        "refMin": 30,
+        "refMax": 400,
+        "flag": "normal",
+        "patient": "Ishita Nair"
+      }
+    ],
+    "eval/heldout/generated/multipatient/220-thyroc-urine.jpg": [
+      {
+        "test": "Urine pH",
+        "value": 6.5,
+        "unit": "",
+        "refMin": 4.6,
+        "refMax": 8.0,
+        "flag": "normal",
+        "patient": "Aarav Das"
+      },
+      {
+        "test": "Specific Gravity",
+        "value": 1.011,
+        "unit": "",
+        "refMin": 1.005,
+        "refMax": 1.03,
+        "flag": "normal",
+        "patient": "Aarav Das"
+      },
+      {
+        "test": "eGFR",
+        "value": 108.0,
+        "unit": "mL/min/1.73m2",
+        "refMin": 90,
+        "refMax": 120,
+        "flag": "normal",
+        "patient": "Ananya Gupta"
+      },
+      {
+        "test": "Creatinine",
+        "value": 0.73,
+        "unit": "mg/dL",
+        "refMin": 0.5,
+        "refMax": 1.2,
+        "flag": "normal",
+        "patient": "Ananya Gupta"
+      },
+      {
+        "test": "Urea",
+        "value": 10.0,
+        "unit": "mg/dL",
+        "refMin": null,
+        "refMax": null,
+        "flag": "unknown",
+        "patient": "Ananya Gupta"
+      }
+    ],
+    "eval/heldout/generated/multipatient/221-dr-cbc.jpg": [
+      {
+        "test": "RBC Count",
+        "value": 5.31,
+        "unit": "mill/cumm",
+        "refMin": 4.5,
+        "refMax": 5.5,
+        "flag": "normal",
+        "patient": "Meera Joshi"
+      },
+      {
+        "test": "RDW",
+        "value": 12.3,
+        "unit": "%",
+        "refMin": 11.5,
+        "refMax": 14.5,
+        "flag": "normal",
+        "patient": "Meera Joshi"
+      },
+      {
+        "test": "Hemoglobin (Hb)",
+        "value": 15.5,
+        "unit": "g/dL",
+        "refMin": 13.0,
+        "refMax": 17.0,
+        "flag": "normal",
+        "patient": "Meera Joshi"
+      },
+      {
+        "test": "Hematocrit (Hct)",
+        "value": 52.5,
+        "unit": "%",
+        "refMin": 40.0,
+        "refMax": 50.0,
+        "flag": "high",
+        "patient": "Meera Joshi"
+      },
+      {
+        "test": "Platelet Count",
+        "value": 557.0,
+        "unit": "10^3/uL",
+        "refMin": 150,
+        "refMax": 450,
+        "flag": "high",
+        "patient": "Meera Joshi"
+      },
+      {
+        "test": "MCHC",
+        "value": 37.7,
+        "unit": "g/dL",
+        "refMin": 32.0,
+        "refMax": 36.0,
+        "flag": "high",
+        "patient": "Meera Joshi"
+      },
+      {
+        "test": "MCH",
+        "value": 33.2,
+        "unit": "pg",
+        "refMin": 27.0,
+        "refMax": 32.0,
+        "flag": "high",
+        "patient": "Meera Joshi"
+      },
+      {
+        "test": "MCV",
+        "value": 107.9,
+        "unit": "fL",
+        "refMin": 80.0,
+        "refMax": 100.0,
+        "flag": "high",
+        "patient": "Meera Joshi"
+      },
+      {
+        "test": "WBC Count",
+        "value": 3.2,
+        "unit": "10^3/uL",
+        "refMin": 4.0,
+        "refMax": 11.0,
+        "flag": "low",
+        "patient": "Meera Joshi"
+      },
+      {
+        "test": "Urine pH",
+        "value": 8.4,
+        "unit": "",
+        "refMin": null,
+        "refMax": null,
+        "flag": "unknown",
+        "patient": "Kiran Mehta"
+      },
+      {
+        "test": "Specific Gravity",
+        "value": 1.015,
+        "unit": "",
+        "refMin": 1.005,
+        "refMax": 1.03,
+        "flag": "normal",
+        "patient": "Kiran Mehta"
+      }
     ]
   }
 }

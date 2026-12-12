@@ -86,6 +86,23 @@ def run_doctr(files):
     return out, None
 
 
+def run_surya(files):
+    # Surya 0.24 API: RecognitionPredictor() full-page mode returns
+    # PageOCRResult blocks with html; text = cleaned block html in
+    # reading order (the earlier FoundationPredictor API no longer exists).
+    from PIL import Image
+    from surya.recognition import RecognitionPredictor, clean_block_html
+
+    recognizer = RecognitionPredictor()
+    out = {}
+    for rel, _meta, _rows in files:
+        image = Image.open(ROOT / rel)
+        pages = recognizer([image])
+        blocks = sorted(pages[0].blocks, key=lambda b: b.reading_order) if pages else []
+        out[rel] = "\n".join(clean_block_html(b.html) for b in blocks if b.html)
+    return out
+
+
 def run_vlm(files):
     out = {}
     prompt = (
@@ -113,10 +130,13 @@ def main():
 
     only = set(sys.argv[1].split(",")) if len(sys.argv) > 1 else None
     files = subset_files()
+    if len(sys.argv) > 2:
+        files = files[: int(sys.argv[2])]  # screening limit (first N subset files)
     engines = {}
-    rapid_ms = doctr_ms = vlm_ms = None
+    rapid_ms = doctr_ms = vlm_ms = surya_ms = None
     doctr_err = None
     vlm_err = None
+    surya_err = None
     doctr_texts = {}
     if only is None or "rapidocr" in only:
         started = time.perf_counter()
@@ -128,6 +148,15 @@ def main():
         doctr_ms = round((time.perf_counter() - started) * 1000)
         if doctr_texts:
             engines["doctr"] = doctr_texts
+    if only is None or "surya" in only:
+        started = time.perf_counter()
+        try:
+            engines["surya"] = run_surya(files)
+            surya_ms = round((time.perf_counter() - started) * 1000)
+            surya_err = None
+        except Exception as err:  # noqa: BLE001
+            surya_ms = None
+            surya_err = f"{type(err).__name__}: {err}"[:200]
     if only is None or "vlm" in only:
         started = time.perf_counter()
         try:
@@ -137,7 +166,7 @@ def main():
             vlm_err = f"{type(err).__name__}: {err}"[:200]
 
     summary = {"subset_reports": len(files), "engines": {}}
-    totals = {"rapidocr": rapid_ms, "doctr": doctr_ms if doctr_texts else None, "ollama-vlm-qwen2.5vl:7b": vlm_ms}
+    totals = {"rapidocr": rapid_ms, "doctr": doctr_ms if doctr_texts else None, "surya": surya_ms, "ollama-vlm-qwen2.5vl:7b": vlm_ms}
     for name, texts in engines.items():
         by_type = {}
         tot_pass = tot_rows = 0
@@ -161,6 +190,8 @@ def main():
             "strict_rows": f"{tot_pass}/{tot_rows}",
             "by_type": {t: f"{v['passed']}/{v['rows']}" for t, v in sorted(by_type.items())},
         }
+    if surya_err:
+        summary["engines"]["surya"] = {"error": surya_err}
     if doctr_err:
         summary["engines"]["doctr"] = {"error": doctr_err}
     if vlm_err:

@@ -12,7 +12,9 @@
 // numeric exact-match, digit-error rate, invented values/ranges/codes
 // (must be zero), LOINC precision (curated or MC-UNMAPPED only).
 // --ratchet: born-digital text F1 >= 0.99, normalize invented = 0,
-// normalize flag accuracy = 1 - exits non-zero below thresholds.
+// normalize flag accuracy = 1, and per-type OCR recall floors (measured
+// 2026-12-12 full set minus ~0.10 noise margin; see OCR_FLOORS below) -
+// exits non-zero below thresholds.
 import { loadDotEnvIntoProcess } from "../../src/lib/dotenv.ts";
 loadDotEnvIntoProcess(".env");
 delete process.env.ALLOW_DEVELOPMENT_FIXTURES;
@@ -111,6 +113,10 @@ function emptyAgg() {
     patientFound: 0,
     dateFound: 0,
     patientMeasurable: false,
+    secondPatientFound: 0,
+    secondPatientScored: 0,
+    dateFieldFound: 0,
+    dateFieldScored: 0,
   };
 }
 
@@ -190,6 +196,10 @@ function mergeAgg(into, from) {
     "unitScored",
     "patientFound",
     "dateFound",
+    "secondPatientFound",
+    "secondPatientScored",
+    "dateFieldFound",
+    "dateFieldScored",
   ]) {
     into[k] += from[k];
   }
@@ -234,6 +244,12 @@ function summarize(agg) {
       agg.patientMeasurable && agg.reports ? +(agg.patientFound / agg.reports).toFixed(4) : null,
     dateRecall:
       agg.patientMeasurable && agg.reports ? +(agg.dateFound / agg.reports).toFixed(4) : null,
+    secondPatientRecall: agg.secondPatientScored
+      ? +(agg.secondPatientFound / agg.secondPatientScored).toFixed(4)
+      : null,
+    dateFieldAccuracy: agg.dateFieldScored
+      ? +(agg.dateFieldFound / agg.dateFieldScored).toFixed(4)
+      : null,
     invented: agg.invented,
     inventedRanges: agg.inventedRanges,
     badCodes: agg.badCodes,
@@ -340,6 +356,14 @@ if (STAGES.includes("ocr")) {
       agg.patientMeasurable = true;
       agg.patientFound = text.includes(meta.patient.name.toLowerCase()) ? 1 : 0;
       agg.dateFound = text.includes(meta.patient.date.toLowerCase()) ? 1 : 0;
+      // Multipatient pages carry a second patient block; presence of the
+      // second name is the contamination-risk signal (both identities in
+      // one ingest must be visible to the pipeline, never merged silently).
+      const secondName = meta.patient?.secondPatient?.name;
+      if (secondName) {
+        agg.secondPatientScored = 1;
+        agg.secondPatientFound = text.includes(secondName.toLowerCase()) ? 1 : 0;
+      }
       agg.ms = [ms];
       for (const row of meta.rows) {
         if (rowInWindow(text, row)) {
@@ -374,6 +398,14 @@ if (STAGES.includes("llm")) {
     const normalized = extracted.map((lab) => normalizeLab({ ...lab, value: Number(lab.value) }));
     const agg = scoreExtracted(meta.rows, normalized);
     agg.reports = 1;
+    // Pipeline date field: extractStructuredLabs carries reportDate per
+    // lab; score it against the manifest printed date (DD-MM-YYYY -> ISO).
+    const [dd, mm, yyyy] = String(meta.patient.date).split("-");
+    const isoDate = `${yyyy}-${mm}-${dd}`;
+    agg.dateFieldScored = 1;
+    agg.dateFieldFound = extracted.some((lab) => String(lab.reportDate ?? "").startsWith(isoDate))
+      ? 1
+      : 0;
     agg.ms = [performance.now() - started];
     byType[meta.inputType] = mergeAgg(byType[meta.inputType] ?? emptyAgg(), agg);
   }
@@ -384,6 +416,28 @@ if (STAGES.includes("llm")) {
 
 console.log(JSON.stringify(results, null, 2));
 if (OUT) writeFileSync(OUT, JSON.stringify(results, null, 2));
+
+// Measured RapidOCR strict-row recall floors (full set 2026-12-12,
+// medi-in-ocr5) minus a ~0.10 noise margin. The aspirational suite
+// targets (scanned >= 0.96, photos >= 0.93) are NOT met by any measured
+// engine; these floors ratchet the measured reality so merges cannot
+// silently regress it. photo_crop floor is 0 by construction (edges
+// truncated; header/rows partially out of frame).
+const OCR_FLOORS = {
+  scanned: 0.65,
+  hindi_mixed: 0.78,
+  multipage: 0.68,
+  multipatient: 0.74,
+  handwritten: 0.51,
+  photo_glare: 0.71,
+  photo_shadow: 0.55,
+  photo_crumpled: 0.55,
+  photo_lowlight: 0.47,
+  photo_blur: 0.33,
+  photo_skew: 0.28,
+  photo_whatsapp: 0.16,
+  photo_crop: 0,
+};
 
 if (RATCHET) {
   const failures = [];
@@ -408,6 +462,11 @@ if (RATCHET) {
     if (s.recall < 0.99) failures.push(`${type} normalize recall ${s.recall} < 0.99`);
     if (s.rangeFidelity !== null && s.rangeFidelity < 0.99)
       failures.push(`${type} normalize rangeFidelity ${s.rangeFidelity} < 0.99`);
+  }
+  for (const [type, floor] of Object.entries(OCR_FLOORS)) {
+    const s = results.stages.ocr?.[type];
+    if (s && typeof s.recall === "number" && s.recall < floor)
+      failures.push(`ocr ${type} recall ${s.recall} < floor ${floor}`);
   }
   if (failures.length) {
     console.error("RATCHET FAIL:\n" + failures.join("\n"));

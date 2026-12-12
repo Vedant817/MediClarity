@@ -2,8 +2,8 @@
   "split": "heldout",
   "frozen": true,
   "frozen_at": "2026-12-11",
-  "reports": 210,
-  "groundTruthSha256": "68c1b63b802b6ddbf6e78e7c3b297529868615010c3bd38a0866da6d35f3120c",
+  "reports": 222,
+  "groundTruthSha256": "897d027f7f75305cb423993200bd018c7a0f39f9d1bfd09f3c9b199d9ac9b553",
   "files": {
     "eval/heldout/generated/photo_skew/080-thyroc-lft.jpg": "65872adeb4035dcd7685b597d8ec5516ff8cca1229429616577e82b0acc5ff50",
     "eval/heldout/generated/photo_skew/081-dr-lipid.jpg": "d8e9e38880bdf89b08d1faf746fd5be708257b57aa2c6fdca40c23b375ed7a29",
@@ -122,7 +122,19 @@
     "eval/heldout/generated/handwritten/206-tata-thyroid.jpg": "acb522ae91ce196116a3ce4c013d1b8b4888e6cc04aef3d73e10d83b3bd8f5da",
     "eval/heldout/generated/handwritten/207-health-lipid.jpg": "4e3da291023b18e18775c4ce9049f4efdaacf9fbb5f79bbeb12d87c5cfa40a6a",
     "eval/heldout/generated/handwritten/208-hospit-urine.jpg": "24f783e412108a5c99335098780baa5c8bd6d048bdd1f6fad3797dd89505397d",
-    "eval/heldout/generated/handwritten/209-small-thyroid.jpg": "220cc8d72abfecec95736cbdfea092cf8f6a5f4ff5824d220a737745fe16b072"
+    "eval/heldout/generated/handwritten/209-small-thyroid.jpg": "220cc8d72abfecec95736cbdfea092cf8f6a5f4ff5824d220a737745fe16b072",
+    "eval/heldout/generated/multipatient/210-thyroc-iron.jpg": "d235c6240129ad9acc9135d920cfdd997a6c266b32d3650a437d75ef56e2bef1",
+    "eval/heldout/generated/multipatient/211-dr-glucose.jpg": "4c1cb84f560cca27b08291d04a5108dde4e4693dcbe5a079880ce1b1206693c6",
+    "eval/heldout/generated/multipatient/212-metrop-kft.jpg": "ed7055d4188f8505475e90463aa0ccbda26e6a4b88056bc268fa4455f03023cc",
+    "eval/heldout/generated/multipatient/213-agilus-urine.jpg": "51c11d9dd8e3077b12a819c3dc76c7e327133c83e373d2c9d9a758d731086f40",
+    "eval/heldout/generated/multipatient/214-apollo-urine.jpg": "ee5d24f551f0185eaa4d87d8ef395d368024b6e16a5b3dab52ba56d724a2a46b",
+    "eval/heldout/generated/multipatient/215-redcli-urine.jpg": "cfe66e7581a620461d834074b3051bc804d34a95f286ce97fd032cf9ab4e8de2",
+    "eval/heldout/generated/multipatient/216-tata-lft.jpg": "0a9cb4251bfc3c69a4b46b9bee1e7fecd9c6d365f3937d188bac74ae2f0f4226",
+    "eval/heldout/generated/multipatient/217-health-cbc.jpg": "ec1b25fc7988750ff0154d59649aa0afb17ecb91f7d2660ed91ca64691377ff2",
+    "eval/heldout/generated/multipatient/218-hospit-iron.jpg": "c6f7a966f210c8468b343739d1aebd40ae4e9b811503f1faf2e852559f8de79e",
+    "eval/heldout/generated/multipatient/219-small-cbc.jpg": "6064dcf0638ac16458d4f0367fefc54a456962aca4dc98e0da538a3831e7bb1b",
+    "eval/heldout/generated/multipatient/220-thyroc-urine.jpg": "850949fcbe3485631b0f5af832ff89cb6d19d10c1d74887113fe4cace7bff0b4",
+    "eval/heldout/generated/multipatient/221-dr-cbc.jpg": "dcd838162abf73c9f6847d58070d368d15824a7a7d3705842619fe9413c7bc46"
   },
-  "note": "Held-out split for MediClarity-IN (Goal 3/7): deterministic generator seed 20261211. NEVER tune against this set. PDF containers carry timestamps and are excluded from file hashes (content verified via GT + text/OCR stages); JPG/PNG hashes are byte-reproducible on the generating machine class. GT bytes are canonical (indent=2, LF) - do not prettier-reformat GT/manifest/FROZEN (see .prettierignore)."
+  "note": "Held-out split for MediClarity-IN (Goal 3/7): deterministic generator seed 20261211; 222 reports (210 original + 12 multipatient appended 2026-12-12, first-210 rows unchanged). NEVER tune against this set. PDF containers carry timestamps and are excluded from file hashes (content verified via GT + text/OCR stages); JPG/PNG hashes are byte-reproducible on the generating machine class. GT bytes are canonical (indent=2, LF) - do not prettier-reformat GT/manifest/FROZEN (see .prettierignore)."
 }

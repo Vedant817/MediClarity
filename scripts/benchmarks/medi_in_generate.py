@@ -107,8 +107,9 @@ INPUT_TYPES = (
     + ["multipage"] * 12
     + ["hindi_mixed"] * 12
     + ["handwritten"] * 10
+    + ["multipatient"] * 12
 )
-assert len(INPUT_TYPES) == 210
+assert len(INPUT_TYPES) == 222
 
 
 def font(size, bold=False):
@@ -390,6 +391,33 @@ def main():
             img.save(path, "PDF", resolution=200.0)
             # PNG twin for the OCR stage (the PDF is a container of this image).
             img.save(target_dir / f"{rid}.png")
+        elif itype == "multipatient":
+            # Two patients printed on one page (contamination risk): rows
+            # are tagged with their owning patient in ground truth.
+            patient_b = {
+                "name": f"{rng.choice(FIRST)} {rng.choice(LAST)}",
+                "age": rng.randint(3, 82),
+                "sex": rng.choice(["M", "F"]),
+                "date": f"{rng.randint(1, 28):02d}-{rng.randint(1, 12):02d}-2026",
+                "labNo": "".join(rng.choices(string.digits, k=8)),
+            }
+            panel_b = rng.choice(list(PANELS.keys()))
+            rows_b = make_rows(rng, panel_b)
+            for r in rows:
+                r["patient"] = patient["name"]
+            for r in rows_b:
+                r["patient"] = patient_b["name"]
+            img_a = render_page(layout, patient, rows)
+            img_b = render_page(layout, patient_b, rows_b)
+            canvas = Image.new("RGB", (1240, 1754 + 1100), "white")
+            canvas.paste(img_a.crop((0, 0, 1240, 1100)), (0, 0))
+            canvas.paste(img_b.crop((0, 0, 1240, 1100)), (0, 1120))
+            d = ImageDraw.Draw(canvas)
+            d.rectangle([0, 1100, 1240, 1120], fill=layout["accent"])
+            path = target_dir / f"{rid}.jpg"
+            canvas.save(path, quality=85)
+            rows = rows + rows_b
+            patient = {**patient, "secondPatient": patient_b, "secondPanel": panel_b}
         elif multipage:
             half = (len(rows) + 1) // 2
             pages = [

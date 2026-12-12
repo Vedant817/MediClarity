@@ -1,7 +1,7 @@
 {
   "seed": 20261211,
-  "count": 210,
-  "groundTruthSha256": "68c1b63b802b6ddbf6e78e7c3b297529868615010c3bd38a0866da6d35f3120c",
+  "count": 222,
+  "groundTruthSha256": "897d027f7f75305cb423993200bd018c7a0f39f9d1bfd09f3c9b199d9ac9b553",
   "files": [
     {
       "file": "eval/heldout/generated/born_digital/000-thyroc-vitamin.pdf",
@@ -15,7 +15,7 @@
         "date": "24-07-2026",
         "labNo": "61648497"
       },
-      "sha256": "f5f1aac7fc000c5a19b3efcf83d7d2c8f7a2c733745ec001aba35ebcd59fa023"
+      "sha256": "4c779d5a0c396b6da948d7b2a9d4db4773bfdd0681ffebc2d538e03fd0c583a5"
     },
     {
       "file": "eval/heldout/generated/born_digital/001-dr-lft.pdf",
@@ -29,7 +29,7 @@
         "date": "12-05-2026",
         "labNo": "72172629"
       },
-      "sha256": "a1c7bf92ee1f1605278d3332733f22d478669b5b5aba1cfc7bd89b87a096c742"
+      "sha256": "4930b3d29c9d885718a274b254a4ac7cee0ef5e4afdf0435290c1db832cbcb3b"
     },
     {
       "file": "eval/heldout/generated/born_digital/002-metrop-electrolytes.pdf",
@@ -43,7 +43,7 @@
         "date": "14-10-2026",
         "labNo": "96670247"
       },
-      "sha256": "7483678966f1e2229d644e3be7d3b6bbb239b70586c4d2f25c9749c0c06fe36b"
+      "sha256": "820de393db30ac781a6b656ec5fd5115405a9af172aa1929a4337a71e0e32af3"
     },
     {
       "file": "eval/heldout/generated/born_digital/003-agilus-iron.pdf",
@@ -57,7 +57,7 @@
         "date": "23-07-2026",
         "labNo": "61609225"
       },
-      "sha256": "4f00912d5124aaea98f777379fa7c39b839e199de3438251cc510a9bc6dc6d07"
+      "sha256": "c199be0ada4b4f7feb727d2a3d6faec7f3fb474d28c383cd4d0a970fad71dd32"
     },
     {
       "file": "eval/heldout/generated/born_digital/004-apollo-lft.pdf",
@@ -71,7 +71,7 @@
         "date": "21-11-2026",
         "labNo": "33936731"
       },
-      "sha256": "6de17e3ad8e226715155d92e96bd89761bb803f9966c0b594374ab40a3475915"
+      "sha256": "4c270d01effed18173136a42330eedc5f0a9692c5e016206590cd392e87f2a35"
     },
     {
       "file": "eval/heldout/generated/born_digital/005-redcli-vitamin.pdf",
@@ -85,7 +85,7 @@
         "date": "08-10-2026",
         "labNo": "26992268"
       },
-      "sha256": "ecc8240b6835379154fc11cd985757fc0c9f882493263acde3f113b8629f1d3c"
+      "sha256": "5b0a4becacea0d344e5057edf51442dac6b014ec62a6523024af9c64b69cea69"
     },
     {
       "file": "eval/heldout/generated/born_digital/006-tata-thyroid.pdf",
@@ -99,7 +99,7 @@
         "date": "24-03-2026",
         "labNo": "03959108"
       },
-      "sha256": "c1d1c41127500bc62c662cfb8d6c5892ffd3d81385458b7d8cd49f1810fecc72"
+      "sha256": "bcada525e4a83c7b7e9155d90d4184c29f1e823688a9798dcb303f58ca394c8d"
     },
     {
       "file": "eval/heldout/generated/born_digital/007-health-thyroid.pdf",
@@ -113,7 +113,7 @@
         "date": "02-01-2026",
         "labNo": "85612350"
       },
-      "sha256": "686f869cb68f8dd0d8a18511d14a4b81bfbd83ef78113dbde892bb545c252721"
+      "sha256": "057689f3022a89a356eb56d2df092c8362e6066fe10df55bbefc796a712fd734"
     },
     {
       "file": "eval/heldout/generated/born_digital/008-hospit-vitamin.pdf",
@@ -127,7 +127,7 @@
         "date": "15-11-2026",
         "labNo": "82171981"
       },
-      "sha256": "188bc264488393d8b099b1d44761693ae136d2876c4906df36f91e6db589e529"
+      "sha256": "97f2304c2dd7e4a0910bc78bb510afa8771f44339d59e50240800e913d4e2b64"
     },
     {
       "file": "eval/heldout/generated/born_digital/009-small-glucose.pdf",
@@ -141,7 +141,7 @@
         "date": "19-12-2026",
         "labNo": "21795880"
       },
-      "sha256": "32e559724e1108e86ed1f86cca493fe109b2b41a93c11b5d7bf3ae3042b7895c"
+      "sha256": "e3ed7090d4256f323a2564ecdbd8a67bbf2006d46d1be02e5f51e27a844a510a"
     },
     {
       "file": "eval/heldout/generated/born_digital/010-thyroc-electrolytes.pdf",
@@ -155,7 +155,7 @@
         "date": "06-12-2026",
         "labNo": "32764211"
       },
-      "sha256": "a1b4dd55401c3000b27194cc673eca07d8d53c72b6ea5a1d8e260bd88fd5cdff"
+      "sha256": "b31973fbdd2c9b9f6eb44067f2f9c3a39454bef9dc0e1fff8b1b5857d3aae679"
     },
     {
       "file": "eval/heldout/generated/born_digital/011-dr-vitamin.pdf",
@@ -169,7 +169,7 @@
         "date": "27-01-2026",
         "labNo": "55458330"
       },
-      "sha256": "7507d75e856906038b79e081c3faf8c09fedce2c6b411c6f981311a9fa46b914"
+      "sha256": "071fa700c7bda4cc55549a18ba6eee0f079e57697957601e9890af1901e87c73"
     },
     {
       "file": "eval/heldout/generated/born_digital/012-metrop-lft.pdf",
@@ -183,7 +183,7 @@
         "date": "28-11-2026",
         "labNo": "71948825"
       },
-      "sha256": "c9e4378691517374260d003cf2351300fa6a5f77f534ca8b0dc8d0a6032f7335"
+      "sha256": "5560c55b1df31a14f3425707d62536f99d5bf204c280b784fea136cf63a886f4"
     },
     {
       "file": "eval/heldout/generated/born_digital/013-agilus-lft.pdf",
@@ -197,7 +197,7 @@
         "date": "25-02-2026",
         "labNo": "16101673"
       },
-      "sha256": "d7413acde323e11eb7115891c9a57d608e85874d8ddefc0b213951505c945f05"
+      "sha256": "9465344c98521189f2dbb1ace8df79a35937d52052bcef1b5dc4139a1c9da5e2"
     },
     {
       "file": "eval/heldout/generated/born_digital/014-apollo-urine.pdf",
@@ -211,7 +211,7 @@
         "date": "21-12-2026",
         "labNo": "77735566"
       },
-      "sha256": "b463696bb9444b67581deb233df0bdd99d0fd956bba87d3de922ccada563bc9a"
+      "sha256": "20d0fe86c858bffdb2d8d3f54c26855a47ad1848a9fe2ef5e4c93691b3be3125"
     },
     {
       "file": "eval/heldout/generated/born_digital/015-redcli-cbc.pdf",
@@ -225,7 +225,7 @@
         "date": "04-06-2026",
         "labNo": "46467618"
       },
-      "sha256": "1405de832d089e6461cb7faa53cefe2a7c5b4c953326b81120e8d08a7ca6d97b"
+      "sha256": "0d935c487940d974f0e7d77884bf77aa1293d9111316e7f4e0fbd785ac11a64d"
     },
     {
       "file": "eval/heldout/generated/born_digital/016-tata-cbc.pdf",
@@ -239,7 +239,7 @@
         "date": "07-04-2026",
         "labNo": "57983478"
       },
-      "sha256": "3abe015a1008cac8f37baabf7b505d698851db49cbcbffeee8c16bcc0e9115f5"
+      "sha256": "146009ddece54dba0d333586f93f608c4871e805896bc767928fb0499912e83c"
     },
     {
       "file": "eval/heldout/generated/born_digital/017-health-lft.pdf",
@@ -253,7 +253,7 @@
         "date": "01-04-2026",
         "labNo": "43479799"
       },
-      "sha256": "4c48e7eece03d3544eef779e85d706338e6077df019164ec99b28dd73851f5a2"
+      "sha256": "9c51bc7d2d14566050dabd2713b3fd15ea638ab5a434c9b66341be2c99fdb2ae"
     },
     {
       "file": "eval/heldout/generated/born_digital/018-hospit-iron.pdf",
@@ -267,7 +267,7 @@
         "date": "02-06-2026",
         "labNo": "62194058"
       },
-      "sha256": "714b6ae11e21f7402656a33111012c8a3965691fa02351462ad395f8075516e8"
+      "sha256": "d33128674a73ac1c0b332f404d275c80623d2770c1f00596c121cbf38930c0b4"
     },
     {
       "file": "eval/heldout/generated/born_digital/019-small-lipid.pdf",
@@ -281,7 +281,7 @@
         "date": "14-08-2026",
         "labNo": "18392394"
       },
-      "sha256": "da33603e011003a11efb3c37a6c0eb2aeaaff984ebb6e8a394d5ebd4a38a3f3a"
+      "sha256": "3f03401c8cf3c39c729e5f2833be6b48a42a8f055a8a419c621f8de8a4a7fe91"
     },
     {
       "file": "eval/heldout/generated/born_digital/020-thyroc-lft.pdf",
@@ -295,7 +295,7 @@
         "date": "18-04-2026",
         "labNo": "91404094"
       },
-      "sha256": "49ffc9374fb91a4d997c096781734afafa5e16a2da93d496a99c5bcb37633bfe"
+      "sha256": "829ab5429fc88bc1300c5aeb7b7b5838b6557bac608a353ed465d6e6e47f7773"
     },
     {
       "file": "eval/heldout/generated/born_digital/021-dr-glucose.pdf",
@@ -309,7 +309,7 @@
         "date": "26-09-2026",
         "labNo": "95538336"
       },
-      "sha256": "0d91b2160cc4b1e136ce555f108815ce171932034fb49c3e959974656e2f8678"
+      "sha256": "50f6d8529ae496c2b55c9dec58dd0e4040898e2dee98d29fd8b8479691ebcea2"
     },
     {
       "file": "eval/heldout/generated/born_digital/022-metrop-thyroid.pdf",
@@ -323,7 +323,7 @@
         "date": "13-05-2026",
         "labNo": "91341793"
       },
-      "sha256": "e4068190b3c7001967a53c81df06130c9dfc787fff1440536426e633dd28e904"
+      "sha256": "f201be2db94199a55ef5b0ba766c9abd79df13c270d9468f9f61b7f270b8bdb1"
     },
     {
       "file": "eval/heldout/generated/born_digital/023-agilus-iron.pdf",
@@ -337,7 +337,7 @@
         "date": "04-02-2026",
         "labNo": "16879433"
       },
-      "sha256": "626e87c48e3d6f2b9ca8424233da6efd214031663fcf735c1bb3494cc28084ad"
+      "sha256": "5cbe1e55232eace5a45ee8d8e333973fbd372f533c3aceccf72c5ed7c497e9cd"
     },
     {
       "file": "eval/heldout/generated/born_digital/024-apollo-lft.pdf",
@@ -351,7 +351,7 @@
         "date": "03-12-2026",
         "labNo": "77385795"
       },
-      "sha256": "0c31ff2b5c21dc086bf20639c3bd288e4b224f41dea8b44fb188a728252fa0e7"
+      "sha256": "ac9ca7133e06fa1ef5279087e6ea853ccaf36bfca9a1e9237499d65bf61ee7ca"
     },
     {
       "file": "eval/heldout/generated/born_digital/025-redcli-lft.pdf",
@@ -365,7 +365,7 @@
         "date": "26-12-2026",
         "labNo": "97167439"
       },
-      "sha256": "779dabe7d2cc98c57d91234932790dabef3875d1365d0a8a950893bee0c867c9"
+      "sha256": "1a8d1c973a2429ab6c6c269df5485d5c28c4ef2118d9e34120467fb95f6d9d22"
     },
     {
       "file": "eval/heldout/generated/born_digital/026-tata-kft.pdf",
@@ -379,7 +379,7 @@
         "date": "17-08-2026",
         "labNo": "55926073"
       },
-      "sha256": "accd4929701aad02fb2300ba49dfd624289f097547a833e8d23a4e22b219c584"
+      "sha256": "bd9ed391a70f5738e9dd165a44c8e9485ccd569183b3ff76fa61749353254f88"
     },
     {
       "file": "eval/heldout/generated/born_digital/027-health-lipid.pdf",
@@ -393,7 +393,7 @@
         "date": "09-11-2026",
         "labNo": "79115452"
       },
-      "sha256": "c4aec3d8e60f64fbcfc3b08fa38c4db65273b6ff5e5786c89920b3af6510a69a"
+      "sha256": "d54ddc29b11db2091eaffb895965d3d80bebc4bd477d6504d836411dc909baaa"
     },
     {
       "file": "eval/heldout/generated/born_digital/028-hospit-electrolytes.pdf",
@@ -407,7 +407,7 @@
         "date": "08-01-2026",
         "labNo": "35086391"
       },
-      "sha256": "cb23628210c6a29f7aa1679bec68abfc8efc79fbbd868a7a00040f45b998c848"
+      "sha256": "00c8ded9b4628b1ec37e3d72cde4a231891f3e3c624aaff309fa0f18e75e27a9"
     },
     {
       "file": "eval/heldout/generated/born_digital/029-small-cbc.pdf",
@@ -421,7 +421,7 @@
         "date": "26-04-2026",
         "labNo": "57446191"
       },
-      "sha256": "0b66ba0db05d2bcbc15a63628b620dbb01cb28b216c20ab809cdc258a79952ed"
+      "sha256": "0818627d566b15c01a06b4ccb1b6de1e67e03ac12bab1ab0a179901514e86be5"
     },
     {
       "file": "eval/heldout/generated/born_digital/030-thyroc-vitamin.pdf",
@@ -435,7 +435,7 @@
         "date": "02-09-2026",
         "labNo": "53725549"
       },
-      "sha256": "857c4b53addbd8cb6469766386dc85b5812909f3c6b8d092085ad5ce3f115d95"
+      "sha256": "2743c6be593de0cd91d1aa147bcca38c0c0266a34d6ae837a2d20c7439e2c628"
     },
     {
       "file": "eval/heldout/generated/born_digital/031-dr-kft.pdf",
@@ -449,7 +449,7 @@
         "date": "28-11-2026",
         "labNo": "60049916"
       },
-      "sha256": "7e83d9eba63c2363cba4e7ec3a92e106b82105bbc74a3ec127d3289c7a5d321d"
+      "sha256": "271cc28db5ef68788c34a4b7bf35bee864c36cbc000855dfcb4155285ca1a16c"
     },
     {
       "file": "eval/heldout/generated/born_digital/032-metrop-lipid.pdf",
@@ -463,7 +463,7 @@
         "date": "12-02-2026",
         "labNo": "45626816"
       },
-      "sha256": "a060a30c1239f85d9bf5a999c3a89109ad8b9ade90c22e243c2acb91a101e0e4"
+      "sha256": "c2119e601778f099e8f0c4c8cf872d6df364f6e30b96beedcff7910537b1c7b4"
     },
     {
       "file": "eval/heldout/generated/born_digital/033-agilus-electrolytes.pdf",
@@ -477,7 +477,7 @@
         "date": "06-09-2026",
         "labNo": "53422912"
       },
-      "sha256": "82c5471611fbd826c3ee894e77e3147da7f1659dd47e9138ad1f16607eaa5445"
+      "sha256": "91ec9eb68d69905feb6edc8989a45c163c97ba78ea6b48bad0b47f193dbf73e2"
     },
     {
       "file": "eval/heldout/generated/born_digital/034-apollo-thyroid.pdf",
@@ -491,7 +491,7 @@
         "date": "28-11-2026",
         "labNo": "89291629"
       },
-      "sha256": "e9f0c42e4fad3e3a7ba22a66ad9f5849a4b06500bf3fed1b36a39c1c55bc6635"
+      "sha256": "f9ed182b85aa85318d5ef9cfcf4facdb3d36ed55af682c165b58fa937eb05106"
     },
     {
       "file": "eval/heldout/generated/born_digital/035-redcli-iron.pdf",
@@ -505,7 +505,7 @@
         "date": "09-02-2026",
         "labNo": "44374736"
       },
-      "sha256": "3f339910fc968eab1b6735970fecba0c4d6fa3aa41d3e9b4cb747a9264160a83"
+      "sha256": "6e185496999d662c377e9ee4ea82b79ff613cab2a31bb1b8b36fd34cb4620454"
     },
     {
       "file": "eval/heldout/generated/born_digital/036-tata-vitamin.pdf",
@@ -519,7 +519,7 @@
         "date": "10-02-2026",
         "labNo": "06569960"
       },
-      "sha256": "e941e70cca28c1adb00fa21d63f2336ed57febe4e6a86405ee4ab4c68b1fe6ae"
+      "sha256": "5f1140fd3c0808de468a80bcc4f18557f9aebf5e0753b10fdf4cf4ff58ec25af"
     },
     {
       "file": "eval/heldout/generated/born_digital/037-health-vitamin.pdf",
@@ -533,7 +533,7 @@
         "date": "23-08-2026",
         "labNo": "61340659"
       },
-      "sha256": "ff41d3b4f030baa441c99fd202f33558153925d52d4308941a04afb1a66c6bac"
+      "sha256": "d6711cd843c8645f0895546f16eb9c403bd2d73dc4dd85c5253b5de349ef14c2"
     },
     {
       "file": "eval/heldout/generated/born_digital/038-hospit-lipid.pdf",
@@ -547,7 +547,7 @@
         "date": "17-10-2026",
         "labNo": "66355362"
       },
-      "sha256": "4d3ede5369214a1689efa9e2e8e7f0ab465eda45e69e9f460a2cf897c542a25f"
+      "sha256": "b7af9d5b73fa59b01e8acbf2017580ddfb9f6fe5e973fad4927e6c818052a830"
     },
     {
       "file": "eval/heldout/generated/born_digital/039-small-vitamin.pdf",
@@ -561,7 +561,7 @@
         "date": "08-03-2026",
         "labNo": "30588439"
       },
-      "sha256": "f3f5727e60d5aede48a50d4708510ee93039cbb45ef2081b326ff5635d099ce2"
+      "sha256": "271b0159b2629e8bc5da7ffeebc521ddc51adf39ef4370028d582444f6e55c87"
     },
     {
       "file": "eval/heldout/generated/scanned/040-thyroc-lft.pdf",
@@ -575,7 +575,7 @@
         "date": "05-11-2026",
         "labNo": "91005015"
       },
-      "sha256": "ce4a13f8b21b82455520865a7e1d7abce625c48d0fc234dd528467db66b52869"
+      "sha256": "0310d5e59449bb5d0abd0999e44f4d8fd8bd1d23608dc60e8dfafee3cd6a1c73"
     },
     {
       "file": "eval/heldout/generated/scanned/041-dr-thyroid.pdf",
@@ -589,7 +589,7 @@
         "date": "16-11-2026",
         "labNo": "36593318"
       },
-      "sha256": "ed943fba96efb89411bcdcd486f0fbb36c2d0be9d33492846709b846c77b25dc"
+      "sha256": "4144490d5ecab0fa64e4a55c0757aec2eca14bc11625f98e92a29eb374b26c46"
     },
     {
       "file": "eval/heldout/generated/scanned/042-metrop-lft.pdf",
@@ -603,7 +603,7 @@
         "date": "26-03-2026",
         "labNo": "83243848"
       },
-      "sha256": "3197c5a8e380c104f8f80b5306985b4ffb8fbc5592b1d80a6577a2074f115b2c"
+      "sha256": "79c28f8718c3d9bd26dea45916e4293751fcbda620aa852622a5307c357c4e21"
     },
     {
       "file": "eval/heldout/generated/scanned/043-agilus-vitamin.pdf",
@@ -617,7 +617,7 @@
         "date": "22-09-2026",
         "labNo": "97058089"
       },
-      "sha256": "318cb54c7916e85eebbef2a582ff5a6399ff9f9e2e539069599eafda0b5ae76f"
+      "sha256": "9e36f82505afd7a5b5cf8c69eb05b34ddf86a9bc803662252b5fc69239b5f672"
     },
     {
       "file": "eval/heldout/generated/scanned/044-apollo-kft.pdf",
@@ -631,7 +631,7 @@
         "date": "09-06-2026",
         "labNo": "47255218"
       },
-      "sha256": "80f073b5ccae7e3a1bdfe6727057f0509d02edd46a06db38224edeea73cc8431"
+      "sha256": "325e61d11b88ad386ba409705d0a3974140b3f75a0e3e3a11ee6a37fa0efebff"
     },
     {
       "file": "eval/heldout/generated/scanned/045-redcli-thyroid.pdf",
@@ -645,7 +645,7 @@
         "date": "15-10-2026",
         "labNo": "85640271"
       },
-      "sha256": "6856371c9640095744da7907a6e1ba8b74120a4b21900091fdd20984dd845734"
+      "sha256": "c1390d96568364c5d4bb805836dd703563e974fd9301480b8280c7c90e545fdd"
     },
     {
       "file": "eval/heldout/generated/scanned/046-tata-iron.pdf",
@@ -659,7 +659,7 @@
         "date": "01-03-2026",
         "labNo": "25270414"
       },
-      "sha256": "266f9ef170c788392d765742edf85f90f79df4f1ad884b2e2a4b553d22006996"
+      "sha256": "fe28e472749cc5425a18e8c4e3e3117fb83f418576ce95ce9fa091e08ee7648c"
     },
     {
       "file": "eval/heldout/generated/scanned/047-health-lipid.pdf",
@@ -673,7 +673,7 @@
         "date": "09-10-2026",
         "labNo": "98851747"
       },
-      "sha256": "8568e9ea75aeba809876df8eea0220ffed4d0aae624f50086c4dafaff19b681d"
+      "sha256": "07155853be6cf9328cb74969ec4e2842073163214ff88fb52a4d1f63a41c1f9d"
     },
     {
       "file": "eval/heldout/generated/scanned/048-hospit-kft.pdf",
@@ -687,7 +687,7 @@
         "date": "05-08-2026",
         "labNo": "42788167"
       },
-      "sha256": "de6677bc900e906affe26e44e742b3583e752c6a36d279fa02f8e6f4053f172e"
+      "sha256": "6217148bdd11b02d5f4b439f2e0f12f28cf09ef6439916f2e0006a5f2dfe05c1"
     },
     {
       "file": "eval/heldout/generated/scanned/049-small-vitamin.pdf",
@@ -701,7 +701,7 @@
         "date": "01-12-2026",
         "labNo": "98938198"
       },
-      "sha256": "3dcd52995af14cb1c9c71324fafa4dee47be2cff4a13f9861e0df36846e780dc"
+      "sha256": "7a50e45b60ee41171d698892bd88cc1ae146ccf51e07499c2bccfd92caf5e060"
     },
     {
       "file": "eval/heldout/generated/scanned/050-thyroc-urine.pdf",
@@ -715,7 +715,7 @@
         "date": "10-09-2026",
         "labNo": "87259018"
       },
-      "sha256": "16f2112661724fc56900f88e806bb338cebb184df620087c9244c101ce906fc9"
+      "sha256": "6d3febceece9942978c157b8e1ecb6ffadf4cecee2f1f9c5431771e0914e5c23"
     },
     {
       "file": "eval/heldout/generated/scanned/051-dr-lipid.pdf",
@@ -729,7 +729,7 @@
         "date": "09-11-2026",
         "labNo": "91510907"
       },
-      "sha256": "05d40606a83532c36ae1b486d28fca7e1ba8857a6ced37a58777123b3f529073"
+      "sha256": "6fd3af02ff3fb36fc18279562cc349d61b17b10f349e3784be17a7da68c23b7d"
     },
     {
       "file": "eval/heldout/generated/scanned/052-metrop-urine.pdf",
@@ -743,7 +743,7 @@
         "date": "11-05-2026",
         "labNo": "38371394"
       },
-      "sha256": "82c00c36f9bf5d25836524c953c757ee018f509c8761dd2253f62a22f7f43e93"
+      "sha256": "7d80bac6340603deb7cbb06110e32691aac807ffee2f1df11fe61d9e5191ccb2"
     },
     {
       "file": "eval/heldout/generated/scanned/053-agilus-electrolytes.pdf",
@@ -757,7 +757,7 @@
         "date": "11-12-2026",
         "labNo": "54462544"
       },
-      "sha256": "650bdf5ca293a07518418d7b235dc6d91d93a04f30e96bd95ae819efd5560f1b"
+      "sha256": "1237f8c67061ace72ab4a3a19550dec8d63ddc48836de0b93bd88c95a5aaf178"
     },
     {
       "file": "eval/heldout/generated/scanned/054-apollo-urine.pdf",
@@ -771,7 +771,7 @@
         "date": "10-02-2026",
         "labNo": "79201209"
       },
-      "sha256": "278dc0f0989a057ab7f7e4433a2fe7ba89334aad6839aebed090c5bd6366fc33"
+      "sha256": "57dbe8c1f94f1e8d3566903ae661aae8e29696b2f43be383a275c5c373334916"
     },
     {
       "file": "eval/heldout/generated/scanned/055-redcli-thyroid.pdf",
@@ -785,7 +785,7 @@
         "date": "19-09-2026",
         "labNo": "99276846"
       },
-      "sha256": "486e0d34eab8c186127dcc14030822146497a779a7ef96a641db53c5af31a89c"
+      "sha256": "ac392471d199bb10639cd10bde4866eae2b0defbd2e0b5a713208f587e0b8c5b"
     },
     {
       "file": "eval/heldout/generated/scanned/056-tata-kft.pdf",
@@ -799,7 +799,7 @@
         "date": "18-03-2026",
         "labNo": "42051099"
       },
-      "sha256": "975850bd98d46222e8452fb86325ecbdc47cc17ede7e3f96114d738f441bbc46"
+      "sha256": "98f41160a0ea3e75241c46f93684b242b9467bbab22b332b588c38a460cc6dde"
     },
     {
       "file": "eval/heldout/generated/scanned/057-health-cbc.pdf",
@@ -813,7 +813,7 @@
         "date": "15-11-2026",
         "labNo": "76507014"
       },
-      "sha256": "76923c4dc934df612f5668c0a4d55e89e96ad4e1876c8abf7505636b6f4b06aa"
+      "sha256": "1773deb86c0c301ad56c51be064cb0ecce06ca5b06d6560eeb9e12c48dee4501"
     },
     {
       "file": "eval/heldout/generated/scanned/058-hospit-cbc.pdf",
@@ -827,7 +827,7 @@
         "date": "20-10-2026",
         "labNo": "66235561"
       },
-      "sha256": "eed28312bb1a835878cba43cb645d1e7c5673577a0b767959c4593a4d66ac0a8"
+      "sha256": "512abf918714825d2fd9e20d21f25570c7bf759fab881cb5a869015ba0447a95"
     },
     {
       "file": "eval/heldout/generated/scanned/059-small-lft.pdf",
@@ -841,7 +841,7 @@
         "date": "14-01-2026",
         "labNo": "21298113"
       },
-      "sha256": "7f5bd278abe741f807e7a66f104ecbcd26570fc4781bc4326226439fbe734c2c"
+      "sha256": "e86b7afe3a9d58bbae2125ad380aaa1405b1030a396e0aa1610554aecd7d906e"
     },
     {
       "file": "eval/heldout/generated/scanned/060-thyroc-urine.pdf",
@@ -855,7 +855,7 @@
         "date": "23-10-2026",
         "labNo": "44880741"
       },
-      "sha256": "631a4b59669b67f8989442f51667bf1961cf95f80af6449cb60b85323e0f2dc9"
+      "sha256": "2a800c147d27b7c5c3ed970c04ccaff6244101ec360cc10c7c42b126a33d5a4a"
     },
     {
       "file": "eval/heldout/generated/scanned/061-dr-glucose.pdf",
@@ -869,7 +869,7 @@
         "date": "22-05-2026",
         "labNo": "73066340"
       },
-      "sha256": "2666fdd790a9a1f2a12988cdd1f374cbaa67d2470f58ef1d1e1fa7d89af6877a"
+      "sha256": "de493da8244f325cfd205e738fb2f198000ba6b49d973767f822a54fd48d999b"
     },
     {
       "file": "eval/heldout/generated/scanned/062-metrop-thyroid.pdf",
@@ -883,7 +883,7 @@
         "date": "07-08-2026",
         "labNo": "33445027"
       },
-      "sha256": "eeca045d2b0c3868425c4ceeee9677f4bc3c25c21b05275df05909b96f7d3122"
+      "sha256": "a00763a50ab513320e59d3ec6cf67ec60e5a797ff449969f20247bbe407db9f6"
     },
     {
       "file": "eval/heldout/generated/scanned/063-agilus-urine.pdf",
@@ -897,7 +897,7 @@
         "date": "10-07-2026",
         "labNo": "37252231"
       },
-      "sha256": "610f95968b060540dfd584f43ee5caec6de45d3c77895fb06c9b1b4b276774b9"
+      "sha256": "93cec344331ac60e464f5a66c01c6d515f0b5233b0a13ff7e5f608ea6b9359e1"
     },
     {
       "file": "eval/heldout/generated/scanned/064-apollo-urine.pdf",
@@ -911,7 +911,7 @@
         "date": "11-09-2026",
         "labNo": "63843980"
       },
-      "sha256": "ec679a40f458bfc99d232d113fa62a06b38c350f8e584143d902a7fe980f0810"
+      "sha256": "69581fa97cb062a1d7f95e3fc64122b969d1292b7c8656144c86d9419cfe859e"
     },
     {
       "file": "eval/heldout/generated/scanned/065-redcli-lft.pdf",
@@ -925,7 +925,7 @@
         "date": "14-07-2026",
         "labNo": "93426181"
       },
-      "sha256": "bdee6f8c47279b98fffde8b1b2ec8620f7e7553d9c45266604c9604ce3d05a0e"
+      "sha256": "0d4f510ab16dfcdcc64c285a84f95b5f8c7555b625c2f436b433f72f3915b9dc"
     },
     {
       "file": "eval/heldout/generated/scanned/066-tata-cbc.pdf",
@@ -939,7 +939,7 @@
         "date": "11-10-2026",
         "labNo": "42297573"
       },
-      "sha256": "23d7c95aca2ca3c71a976a44f4dcac0cc517519516f4b4d7cc1965e3d2735cd7"
+      "sha256": "1ada7061a33b69c916317d7519930f033dc58d680061730f36748592705a86e6"
     },
     {
       "file": "eval/heldout/generated/scanned/067-health-vitamin.pdf",
@@ -953,7 +953,7 @@
         "date": "16-10-2026",
         "labNo": "40953203"
       },
-      "sha256": "681284b5096e4cda4fe1b76428ca345d45dc1edd46870aba129e3785ccde96ab"
+      "sha256": "9f2ab61f4de14028376d0aef928e65a997ae6141ae106396422e80f6265bd4bf"
     },
     {
       "file": "eval/heldout/generated/scanned/068-hospit-cbc.pdf",
@@ -967,7 +967,7 @@
         "date": "06-08-2026",
         "labNo": "20297952"
       },
-      "sha256": "b628e57fdf53974043f5db202bdfb86621d2f432e2893aec787faedbd20625c5"
+      "sha256": "261c0ac506f62a7fe77ede381c7de71d42fba3b13d6d2ea5f4fa5c4306af0e7a"
     },
     {
       "file": "eval/heldout/generated/scanned/069-small-electrolytes.pdf",
@@ -981,7 +981,7 @@
         "date": "03-09-2026",
         "labNo": "62626983"
       },
-      "sha256": "03ef7fcb0d2f0b6957350a4fbddbf4624b05e7f49d8c4ce0d516b08f5fff1508"
+      "sha256": "4396930a87b8f32c8ea4746ef65b247b119eb9b2a8d468c82ae9d534cec5ee67"
     },
     {
       "file": "eval/heldout/generated/scanned/070-thyroc-thyroid.pdf",
@@ -995,7 +995,7 @@
         "date": "25-11-2026",
         "labNo": "70227166"
       },
-      "sha256": "456f23934ed5689464f20c48d965e72dbc252edf3b312ea40d410e66f6dcb9e4"
+      "sha256": "8ff1a4200e7d51df87c2cdb77af7fafc616fc9e96b47e630be3a1f86d2f14a54"
     },
     {
       "file": "eval/heldout/generated/scanned/071-dr-lft.pdf",
@@ -1009,7 +1009,7 @@
         "date": "25-01-2026",
         "labNo": "42080357"
       },
-      "sha256": "0d74a6b9eaab4aa111d48c51850f9e9998edbc71c46e5c1b3d9e4ed732d23732"
+      "sha256": "73f9798493e1f1d116481b26366b8bacf2cef39c2dd61ab90702f7e46077e376"
     },
     {
       "file": "eval/heldout/generated/scanned/072-metrop-lipid.pdf",
@@ -1023,7 +1023,7 @@
         "date": "24-12-2026",
         "labNo": "47282313"
       },
-      "sha256": "f5ca2e3e371a949d3b6e81088508c919139a52d4a11cbd2a1a360b120efa2ed2"
+      "sha256": "ebf18eea166a8081aed48ee9e5642f94e033fe28b3a83fd2572d2a61b21e95e4"
     },
     {
       "file": "eval/heldout/generated/scanned/073-agilus-lipid.pdf",
@@ -1037,7 +1037,7 @@
         "date": "14-07-2026",
         "labNo": "68941829"
       },
-      "sha256": "b56780b8f83adf24be03fdaf8573d79017973876c32d6d4385d62af06e2fe887"
+      "sha256": "7dccad92060f74cb0d07e20ba1c53b0af0aece638d6d2d63900eadca721d6819"
     },
     {
       "file": "eval/heldout/generated/scanned/074-apollo-lft.pdf",
@@ -1051,7 +1051,7 @@
         "date": "16-05-2026",
         "labNo": "76711368"
       },
-      "sha256": "6a1939a2a514a5281fc19b0a672e82de9681bef8efa8c62edee7018c0cbd16a4"
+      "sha256": "ae575b23d231f116b6e5d01e7d598448a7dd4531a6f9eea0f9fc942af49a466a"
     },
     {
       "file": "eval/heldout/generated/scanned/075-redcli-lft.pdf",
@@ -1065,7 +1065,7 @@
         "date": "16-08-2026",
         "labNo": "17375701"
       },
-      "sha256": "d8a9ca0b30ffd82bcb6806951de773855f3b32519b7afc15056cfdbb590272bb"
+      "sha256": "1b9fe62b70f11176b2104d52aad2a68b41e9a81001749899fe8dc4d39a2a4ee3"
     },
     {
       "file": "eval/heldout/generated/scanned/076-tata-lft.pdf",
@@ -1079,7 +1079,7 @@
         "date": "07-01-2026",
         "labNo": "83003584"
       },
-      "sha256": "5df0750e9ed2099e2568cd2662e4a92fc0759f7db5f93bcf6073a286306b3cbc"
+      "sha256": "42ff012b0e49c1f4d7a1568cf9ea20a381d9ac022e55f5a6886845ec766e5dca"
     },
     {
       "file": "eval/heldout/generated/scanned/077-health-urine.pdf",
@@ -1093,7 +1093,7 @@
         "date": "27-09-2026",
         "labNo": "16198631"
       },
-      "sha256": "09279ec0ae575245335a10059d08986ddc0df0258fbfbfed7c0864b040ac505d"
+      "sha256": "6f0f9d6d6e132df6404a5ed05ba3ffd0431808c62763bcf6d0f6fa4f1eb34032"
     },
     {
       "file": "eval/heldout/generated/scanned/078-hospit-urine.pdf",
@@ -1107,7 +1107,7 @@
         "date": "21-05-2026",
         "labNo": "14238357"
       },
-      "sha256": "1f6e4f18073ff68f7ac68d3ffba939761f24c779661968a035a609b8be095173"
+      "sha256": "8e03602ce9975360c748e82d2a73a115a53ed06b6dc192b6be89bcca5f5f3333"
     },
     {
       "file": "eval/heldout/generated/scanned/079-small-iron.pdf",
@@ -1121,7 +1121,7 @@
         "date": "24-04-2026",
         "labNo": "83926356"
       },
-      "sha256": "cbe140c6bdb6dc8dd557bb6fa940202d082007c54aeedc5acfa59da8d3961471"
+      "sha256": "8ec180fbe9cbe3779c073d150f40a860c31b0e1dc725720dfadb217342a23d7c"
     },
     {
       "file": "eval/heldout/generated/photo_skew/080-thyroc-lft.jpg",
@@ -2479,7 +2479,7 @@
         "date": "27-08-2026",
         "labNo": "97499589"
       },
-      "sha256": "8d8785bccb72b593d120bcad2c9c89acba206da0a473c9383ddd9d4d81e51fa2"
+      "sha256": "2d6ec7db2b316f04d9f5a95d5fc6873e85491208865922d27318711bfbc8532d"
     },
     {
       "file": "eval/heldout/generated/multipage/177-health-lft.pdf",
@@ -2493,7 +2493,7 @@
         "date": "20-12-2026",
         "labNo": "11387767"
       },
-      "sha256": "735194a89e07ec27ad9c0191627ed5fefdcd2a926910bc315c6b2e5db048df9c"
+      "sha256": "a4e6c066eb539df09b7242f2c9b9369b358b3d5764ce5b86397a0f1bef81d866"
     },
     {
       "file": "eval/heldout/generated/multipage/178-hospit-iron.pdf",
@@ -2507,7 +2507,7 @@
         "date": "21-08-2026",
         "labNo": "03419421"
       },
-      "sha256": "63f806c903d0b6412964b036bf2aa6640b21d8e7fb8fa7ebc7206513b1812655"
+      "sha256": "a43619a37635b71cc74e111c658aec230a80191b344dc4910641c011f1fe419c"
     },
     {
       "file": "eval/heldout/generated/multipage/179-small-iron.pdf",
@@ -2521,7 +2521,7 @@
         "date": "01-05-2026",
         "labNo": "92882086"
       },
-      "sha256": "752f804351150d566b3f162d84235dc948dd5c2c4c086a5772ca5d0c7180b705"
+      "sha256": "b3cf3f2c298ad5c67da88132a5140b8dc9c57920aa560183d924302d11c37b7d"
     },
     {
       "file": "eval/heldout/generated/multipage/180-thyroc-lipid.pdf",
@@ -2535,7 +2535,7 @@
         "date": "19-02-2026",
         "labNo": "49743696"
       },
-      "sha256": "8f41eea65df4824c2874f381e50493f4e0b6888f165e0f4d229a5f3208ac055d"
+      "sha256": "8302e14842cbc937c8342fccc3d29635ffc35ae8b16c7874335d3797cbfa3ce7"
     },
     {
       "file": "eval/heldout/generated/multipage/181-dr-thyroid.pdf",
@@ -2549,7 +2549,7 @@
         "date": "04-02-2026",
         "labNo": "26699771"
       },
-      "sha256": "8c846ee490958321c462c3eb898c797e0cac5b98793217df911368ed77e0f32c"
+      "sha256": "f130facecb5b7f60434a3e0bd08340f1c56b77b323610c4558d80addd1594251"
     },
     {
       "file": "eval/heldout/generated/multipage/182-metrop-electrolytes.pdf",
@@ -2563,7 +2563,7 @@
         "date": "07-12-2026",
         "labNo": "79655380"
       },
-      "sha256": "96ba5f1f19cfcaf09edb75105d1bc47e000b200167a2ed7bc0fe99b861a4a58e"
+      "sha256": "fad873b9e9f7d3c97a6ba176d8f2914c2572c1f48078973aa0cdce833e107959"
     },
     {
       "file": "eval/heldout/generated/multipage/183-agilus-glucose.pdf",
@@ -2577,7 +2577,7 @@
         "date": "08-04-2026",
         "labNo": "71424389"
       },
-      "sha256": "6f40bb77ad1778ffeab11fdff9340d40e6982d3ad61943a9ccd14758d9cc30dc"
+      "sha256": "4859bd7616a39305e220114e79b1cdb50e9d0e3c31ac26f60e2fac6572bb0501"
     },
     {
       "file": "eval/heldout/generated/multipage/184-apollo-vitamin.pdf",
@@ -2591,7 +2591,7 @@
         "date": "17-03-2026",
         "labNo": "63266574"
       },
-      "sha256": "40e9d07f41aaefa744cc95100f1e54b95b0a99da82bfc54733673524ba2d4c8c"
+      "sha256": "61e18b5c16757909bd0e266aa9182d9360ee0d868985e1aa6667eafea58fe7bf"
     },
     {
       "file": "eval/heldout/generated/multipage/185-redcli-urine.pdf",
@@ -2605,7 +2605,7 @@
         "date": "24-09-2026",
         "labNo": "36291260"
       },
-      "sha256": "27dee9d86b8db26731bb5c0c0aed7695565f8bf6a67477dc89eefe260b87f78b"
+      "sha256": "8f1827ebcccf3badd88e90dfdbaef2ddc03a934f10117df4e75f3f196d33883a"
     },
     {
       "file": "eval/heldout/generated/multipage/186-tata-iron.pdf",
@@ -2619,7 +2619,7 @@
         "date": "27-12-2026",
         "labNo": "28774903"
       },
-      "sha256": "fe8cb6fca7f133d709e46474c30d8ddc2b153e1a368615dfeec2c2a463308fac"
+      "sha256": "c46bd661459100a9165cdf6c5437aa5174b028d2bcc1867c408751f4206d0af6"
     },
     {
       "file": "eval/heldout/generated/multipage/187-health-iron.pdf",
@@ -2633,7 +2633,7 @@
         "date": "04-12-2026",
         "labNo": "71643556"
       },
-      "sha256": "2d5c76d52ccabbe68d3fe91c78fb0eab4a45dd840da59a6a24e5797f38ba0546"
+      "sha256": "5ef3cac07c35f3c881cfba092751d47af71e54b167026d20b8c5375bc99a33e6"
     },
     {
       "file": "eval/heldout/generated/hindi_mixed/188-hospit-lipid.jpg",
@@ -2942,6 +2942,270 @@
         "labNo": "79893947"
       },
       "sha256": "220cc8d72abfecec95736cbdfea092cf8f6a5f4ff5824d220a737745fe16b072"
+    },
+    {
+      "file": "eval/heldout/generated/multipatient/210-thyroc-iron.jpg",
+      "layout": "Thyrocare-style",
+      "inputType": "multipatient",
+      "panel": "Iron",
+      "patient": {
+        "name": "Rohan Rao",
+        "age": 10,
+        "sex": "F",
+        "date": "10-11-2026",
+        "labNo": "72925529",
+        "secondPatient": {
+          "name": "Nisha Rao",
+          "age": 24,
+          "sex": "F",
+          "date": "13-09-2026",
+          "labNo": "93316780"
+        },
+        "secondPanel": "Electrolytes"
+      },
+      "sha256": "d235c6240129ad9acc9135d920cfdd997a6c266b32d3650a437d75ef56e2bef1"
+    },
+    {
+      "file": "eval/heldout/generated/multipatient/211-dr-glucose.jpg",
+      "layout": "Dr Lal PathLabs-style",
+      "inputType": "multipatient",
+      "panel": "Glucose",
+      "patient": {
+        "name": "Sunita Reddy",
+        "age": 8,
+        "sex": "F",
+        "date": "23-02-2026",
+        "labNo": "99059647",
+        "secondPatient": {
+          "name": "Kavya Khan",
+          "age": 33,
+          "sex": "M",
+          "date": "03-09-2026",
+          "labNo": "11632555"
+        },
+        "secondPanel": "Lipid"
+      },
+      "sha256": "4c1cb84f560cca27b08291d04a5108dde4e4693dcbe5a079880ce1b1206693c6"
+    },
+    {
+      "file": "eval/heldout/generated/multipatient/212-metrop-kft.jpg",
+      "layout": "Metropolis-style",
+      "inputType": "multipatient",
+      "panel": "KFT",
+      "patient": {
+        "name": "Ravi Kulkarni",
+        "age": 66,
+        "sex": "F",
+        "date": "24-02-2026",
+        "labNo": "75623349",
+        "secondPatient": {
+          "name": "Rahul Chatterjee",
+          "age": 19,
+          "sex": "F",
+          "date": "18-12-2026",
+          "labNo": "67436317"
+        },
+        "secondPanel": "Urine"
+      },
+      "sha256": "ed7055d4188f8505475e90463aa0ccbda26e6a4b88056bc268fa4455f03023cc"
+    },
+    {
+      "file": "eval/heldout/generated/multipatient/213-agilus-urine.jpg",
+      "layout": "Agilus/SRL-style",
+      "inputType": "multipatient",
+      "panel": "Urine",
+      "patient": {
+        "name": "Ishita Kumar",
+        "age": 22,
+        "sex": "M",
+        "date": "28-03-2026",
+        "labNo": "97510664",
+        "secondPatient": {
+          "name": "Pooja Pillai",
+          "age": 62,
+          "sex": "M",
+          "date": "06-08-2026",
+          "labNo": "44917023"
+        },
+        "secondPanel": "Iron"
+      },
+      "sha256": "51c11d9dd8e3077b12a819c3dc76c7e327133c83e373d2c9d9a758d731086f40"
+    },
+    {
+      "file": "eval/heldout/generated/multipatient/214-apollo-urine.jpg",
+      "layout": "Apollo-style",
+      "inputType": "multipatient",
+      "panel": "Urine",
+      "patient": {
+        "name": "Aarav Bose",
+        "age": 31,
+        "sex": "M",
+        "date": "06-11-2026",
+        "labNo": "73080718",
+        "secondPatient": {
+          "name": "Varun Hegde",
+          "age": 45,
+          "sex": "F",
+          "date": "27-03-2026",
+          "labNo": "88823116"
+        },
+        "secondPanel": "KFT"
+      },
+      "sha256": "ee5d24f551f0185eaa4d87d8ef395d368024b6e16a5b3dab52ba56d724a2a46b"
+    },
+    {
+      "file": "eval/heldout/generated/multipatient/215-redcli-urine.jpg",
+      "layout": "Redcliffe-style",
+      "inputType": "multipatient",
+      "panel": "Urine",
+      "patient": {
+        "name": "Neha Hegde",
+        "age": 77,
+        "sex": "F",
+        "date": "05-03-2026",
+        "labNo": "72670814",
+        "secondPatient": {
+          "name": "Rekha Khan",
+          "age": 62,
+          "sex": "M",
+          "date": "28-11-2026",
+          "labNo": "33998552"
+        },
+        "secondPanel": "Urine"
+      },
+      "sha256": "cfe66e7581a620461d834074b3051bc804d34a95f286ce97fd032cf9ab4e8de2"
+    },
+    {
+      "file": "eval/heldout/generated/multipatient/216-tata-lft.jpg",
+      "layout": "Tata 1mg-style",
+      "inputType": "multipatient",
+      "panel": "LFT",
+      "patient": {
+        "name": "Rajesh Khan",
+        "age": 53,
+        "sex": "F",
+        "date": "13-09-2026",
+        "labNo": "69091540",
+        "secondPatient": {
+          "name": "Neha Agarwal",
+          "age": 62,
+          "sex": "M",
+          "date": "21-07-2026",
+          "labNo": "55883865"
+        },
+        "secondPanel": "Urine"
+      },
+      "sha256": "0a9cb4251bfc3c69a4b46b9bee1e7fecd9c6d365f3937d188bac74ae2f0f4226"
+    },
+    {
+      "file": "eval/heldout/generated/multipatient/217-health-cbc.jpg",
+      "layout": "Healthians-style",
+      "inputType": "multipatient",
+      "panel": "CBC",
+      "patient": {
+        "name": "Sanjay Sharma",
+        "age": 64,
+        "sex": "F",
+        "date": "22-10-2026",
+        "labNo": "99722591",
+        "secondPatient": {
+          "name": "Manoj Hegde",
+          "age": 16,
+          "sex": "M",
+          "date": "03-10-2026",
+          "labNo": "74469590"
+        },
+        "secondPanel": "LFT"
+      },
+      "sha256": "ec1b25fc7988750ff0154d59649aa0afb17ecb91f7d2660ed91ca64691377ff2"
+    },
+    {
+      "file": "eval/heldout/generated/multipatient/218-hospit-iron.jpg",
+      "layout": "Hospital LIS printout",
+      "inputType": "multipatient",
+      "panel": "Iron",
+      "patient": {
+        "name": "Ananya Hegde",
+        "age": 41,
+        "sex": "F",
+        "date": "04-01-2026",
+        "labNo": "32835263",
+        "secondPatient": {
+          "name": "Nikhil Gupta",
+          "age": 4,
+          "sex": "F",
+          "date": "27-06-2026",
+          "labNo": "50765496"
+        },
+        "secondPanel": "Vitamin"
+      },
+      "sha256": "c6f7a966f210c8468b343739d1aebd40ae4e9b811503f1faf2e852559f8de79e"
+    },
+    {
+      "file": "eval/heldout/generated/multipatient/219-small-cbc.jpg",
+      "layout": "Small local lab",
+      "inputType": "multipatient",
+      "panel": "CBC",
+      "patient": {
+        "name": "Sneha Chatterjee",
+        "age": 18,
+        "sex": "F",
+        "date": "09-12-2026",
+        "labNo": "81550272",
+        "secondPatient": {
+          "name": "Ishita Nair",
+          "age": 7,
+          "sex": "M",
+          "date": "04-12-2026",
+          "labNo": "18266750"
+        },
+        "secondPanel": "Iron"
+      },
+      "sha256": "6064dcf0638ac16458d4f0367fefc54a456962aca4dc98e0da538a3831e7bb1b"
+    },
+    {
+      "file": "eval/heldout/generated/multipatient/220-thyroc-urine.jpg",
+      "layout": "Thyrocare-style",
+      "inputType": "multipatient",
+      "panel": "Urine",
+      "patient": {
+        "name": "Aarav Das",
+        "age": 63,
+        "sex": "M",
+        "date": "20-05-2026",
+        "labNo": "78662151",
+        "secondPatient": {
+          "name": "Ananya Gupta",
+          "age": 82,
+          "sex": "M",
+          "date": "01-12-2026",
+          "labNo": "07309491"
+        },
+        "secondPanel": "KFT"
+      },
+      "sha256": "850949fcbe3485631b0f5af832ff89cb6d19d10c1d74887113fe4cace7bff0b4"
+    },
+    {
+      "file": "eval/heldout/generated/multipatient/221-dr-cbc.jpg",
+      "layout": "Dr Lal PathLabs-style",
+      "inputType": "multipatient",
+      "panel": "CBC",
+      "patient": {
+        "name": "Meera Joshi",
+        "age": 71,
+        "sex": "M",
+        "date": "01-10-2026",
+        "labNo": "42185750",
+        "secondPatient": {
+          "name": "Kiran Mehta",
+          "age": 58,
+          "sex": "M",
+          "date": "11-12-2026",
+          "labNo": "08795957"
+        },
+        "secondPanel": "Urine"
+      },
+      "sha256": "dcd838162abf73c9f6847d58070d368d15824a7a7d3705842619fe9413c7bc46"
     }
   ]
 }

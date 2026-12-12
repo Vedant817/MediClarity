@@ -55,11 +55,13 @@ jobs:
   medi-in:
     # MediClarity-IN ratchet (Goal 3/7): regenerates the deterministic
     # held-out set and gates born-digital text F1 >= 0.99 + zero invented
-    # values/ranges/codes in normalization. OCR/LLM stages need the ML
-    # venv / local Ollama and run locally only (reported not-run in CI).
+    # values/ranges/codes in normalization + per-type RapidOCR recall
+    # floors (measured 2026-12-12 minus noise margin; see OCR_FLOORS in
+    # tests/benchmarks/medi-clarity-in.mjs). The LLM stage needs a local
+    # Ollama and runs locally only (reported not-run in CI).
     name: medi-in ratchet
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -69,7 +71,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pillow==13.0.0 fpdf2==2.9.0
+      - run: pip install pillow==13.0.0 fpdf2==2.9.0 rapidocr-onnxruntime==1.2.3 onnxruntime==1.32.0
       # Freeze check BEFORE regeneration overwrites the workspace copy:
       # committed GT bytes must hash to FROZEN.json (byte-stability is
       # generator-format dependent; images are font-dependent and not
@@ -85,9 +87,11 @@ jobs:
               sys.exit(1)
           print("held-out GT hash OK")
           PY
-      - run: python scripts/benchmarks/medi_in_generate.py --count 210 --force
+      - run: python scripts/benchmarks/medi_in_generate.py --count 222 --force
       - run: npm ci --legacy-peer-deps
-      - run: node --experimental-strip-types tests/benchmarks/medi-clarity-in.mjs --stage text,normalize --ratchet
+      - run: node --experimental-strip-types tests/benchmarks/medi-clarity-in.mjs --stage text,normalize,ocr --ratchet
+        env:
+          MEDI_IN_PYTHON: python3
 
   typecheck:
     name: typecheck
