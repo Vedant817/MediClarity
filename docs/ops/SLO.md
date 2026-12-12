@@ -136,12 +136,12 @@ HTTP load (120 requests per cell, 0 errors in every cell):
 
 | Route         | c=1 p95 | c=5 p95 | c=20 p95 | c=20 p99 |
 | ------------- | ------- | ------- | -------- | -------- |
-| `/`           | 11 ms   | 33 ms   | 120 ms   | 123 ms   |
-| `/privacy`    | 8 ms    | 30 ms   | 100 ms   | 101 ms   |
-| `/terms`      | 8 ms    | 22 ms   | 80 ms    | 81 ms    |
-| `/contact`    | 6 ms    | 22 ms   | 79 ms    | 79 ms    |
-| `/login`      | 19 ms   | 60 ms   | 198 ms   | 219 ms   |
-| `/api/health` | 7 ms    | 35 ms   | 103 ms   | 104 ms   |
+| `/`           | 15 ms   | 29 ms   | 106 ms   | 107 ms   |
+| `/privacy`    | 6 ms    | 21 ms   | 63 ms    | 63 ms    |
+| `/terms`      | 6 ms    | 20 ms   | 74 ms    | 74 ms    |
+| `/contact`    | 6 ms    | 23 ms   | 73 ms    | 73 ms    |
+| `/login`      | 17 ms   | 53 ms   | 161 ms   | 162 ms   |
+| `/api/health` | 5 ms    | 23 ms   | 73 ms    | 75 ms    |
 
 In-process handler medians (`bench:api`, in-memory Mongo):
 getEntitlements 1.16 ms/op, reminders 1.30, settings 1.06, user-data
@@ -153,14 +153,14 @@ Fault injection (all fail loud, bounded, never silent-success):
 | Fault                      | Behavior                                   | Bound  |
 | -------------------------- | ------------------------------------------ | ------ |
 | AI provider unreachable    | health = degraded + `provider_unreachable` | 19 ms  |
-| MongoDB connection refused | connect throws (server-selection)          | 3.4 s  |
+| MongoDB connection refused | shipped connectDB throws                   | 30.4 s |
 | S3 storage refused         | upload throws ECONNREFUSED                 | 0.55 s |
 
 Capacity honesty: localhost numbers exclude network transfer and
 shared-tenancy effects; concurrency beyond 20 and signed-in HTTP load
 against a deployed instance are **unmeasured**. Shortened soak
-(5 min, `/api/health` every ~200 ms): 1,107 requests, **0 errors**,
-per-minute p95 stable at 7–9 ms (no drift). The full 1-hour soak is
+(5 min, `/api/health` every ~200 ms): 1,382 requests, **0 errors**,
+per-minute p95 stable at 7–9 ms (no drift; tail bucket flushed).
 a manual bench run (`--soak-seconds 3600`). Free-tier production
 capacity (hosting/Mongo limits) remains unproven until a deployed
 instance exists — these SLOs must not be read as production guarantees.

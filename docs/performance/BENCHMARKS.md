@@ -324,7 +324,7 @@ Bench: `tests/benchmarks/benchmark-load.mjs` (artifact
 `docs/performance/suite7-load.json`). HTTP load vs the production
 server (localhost): 6 signed-out routes x concurrency 1/5/20 x 120
 requests - **0 errors in all 2160 requests**; worst p95 = `/login`
-198 ms at c=20, landing p95 120 ms at c=20, health p95 103 ms at c=20.
+161 ms at c=20, landing p95 106 ms at c=20, health p95 73 ms at c=20 (tables generated from the artifact).
 In-process signed-in handler medians (`bench:api`): 1.06-2.69 ms/op
 for settings/reminders/user-data/meds/getReports/entitlements,
 13.8 ms/op for labs at 500 rows, 57.6 ms/op reminder sweep (200 due).
