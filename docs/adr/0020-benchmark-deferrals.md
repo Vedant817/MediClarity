@@ -77,7 +77,9 @@ Suite targets (scanned F1 ≥ 0.96, photos ≥ 0.93, p95 ≤ 10 s CPU) are
 strict rows at ~55 s/image; docTR default 80% at ~10 s/image; full-set
 RapidOCR scanned recall 0.725). They are not passing gates. What CI
 ratchets instead, explicitly, are the measured floors (measured minus
-~0.10 noise margin per type, `OCR_FLOORS` in the scorer) plus the hard
+~0.15 noise margin per type, `OCR_FLOORS` in the scorer; 0.15 not 0.10
+because CI photo_lowlight measured 0.489 vs local 0.596 on identical
+renders — cross-CPU ONNX variance) plus the hard
 gates that are met: born-digital F1 ≥ 0.99 and invented = 0. The
 aspirational targets stay recorded as the gap the docTR+VLM ensemble
 must close (ADR-0018), not as claimed results.
