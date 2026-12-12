@@ -108,6 +108,8 @@ function emptyAgg() {
     ms: [],
     inventedMeasurable: false,
     unitScored: 0,
+    patientFound: 0,
+    dateFound: 0,
   };
 }
 
@@ -185,10 +187,13 @@ function mergeAgg(into, from) {
     "badCodes",
     "digitErrors",
     "unitScored",
+    "patientFound",
+    "dateFound",
   ]) {
     into[k] += from[k];
   }
   into.ms.push(...from.ms);
+  into.inventedMeasurable = into.inventedMeasurable || from.inventedMeasurable;
   return into;
 }
 
@@ -223,6 +228,8 @@ function summarize(agg) {
     unitAccuracy: agg.unitScored ? +(agg.unitOk / agg.unitScored).toFixed(4) : null,
     rangeFidelity: agg.rangeScored ? +(agg.rangeOk / agg.rangeScored).toFixed(4) : null,
     flagAccuracy: agg.flagScored ? +(agg.flagOk / agg.flagScored).toFixed(4) : null,
+    patientRecall: agg.reports ? +(agg.patientFound / agg.reports).toFixed(4) : null,
+    dateRecall: agg.reports ? +(agg.dateFound / agg.reports).toFixed(4) : null,
     invented: agg.invented,
     inventedRanges: agg.inventedRanges,
     badCodes: agg.badCodes,
@@ -266,8 +273,13 @@ if (STAGES.includes("text")) {
       const strict = rowInWindow(text, row);
       if (strict) agg.rowsMatched += 1;
       if (strict) agg.valueExact += 1;
-      if (!row.unit || text.includes(row.unit.toLowerCase())) agg.unitOk += 1;
+      if (row.unit) {
+        agg.unitScored += 1;
+        if (strict) agg.unitOk += 1;
+      }
     }
+    agg.patientFound = text.includes(meta.patient.name.toLowerCase()) ? 1 : 0;
+    agg.dateFound = text.includes(meta.patient.date.toLowerCase()) ? 1 : 0;
     agg.ms = [performance.now() - started];
     byType[meta.inputType] = mergeAgg(byType[meta.inputType] ?? emptyAgg(), agg);
   }
@@ -320,6 +332,8 @@ if (STAGES.includes("ocr")) {
       const agg = emptyAgg();
       agg.reports = 1;
       agg.rowsExpected = meta.rows.length;
+      agg.patientFound = text.includes(meta.patient.name.toLowerCase()) ? 1 : 0;
+      agg.dateFound = text.includes(meta.patient.date.toLowerCase()) ? 1 : 0;
       agg.ms = [ms];
       for (const row of meta.rows) {
         if (rowInWindow(text, row)) {

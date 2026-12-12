@@ -23,14 +23,14 @@ stage was not run, it says so instead of implying a score.
 
 ## Headline results (this machine, CPU)
 
-| Stage                                     | Input                  | Result                                                                                                                 |
-| ----------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| pdf.js text layer                         | born-digital (40)      | strict-row F1 **1.0**                                                                                                  |
-| normalization (deterministic)             | all 210                | F1 **1.0**, flag accuracy 1.0, invented 0                                                                              |
-| LLM extraction, local qwen2.5:7b          | born-digital text (40) | P 0.958 / R 0.450 / F1 0.613, value-exact 0.985, invented 3 rows + 3 ranges, p95 44.9 s                                |
-| LLM extraction, local qwen2.5:7b          | dev golden (7)         | pinned 22–23/23, rows 53–54/55, ~29 s/report                                                                           |
-| LLM extraction, local qwen2.5:14b         | dev golden (1 report)  | 4/4 rows, **454 s** — accurate but hardware-infeasible here                                                            |
-| OCR RapidOCR (full set, corrected scorer) | scanned/photos         | strict-row recall 0–0.89 by type (scanned 0.75; crop 0 - edges truncated); precision unmeasurable in this stage (null) |
+| Stage                                     | Input                  | Result                                                                                                                  |
+| ----------------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| pdf.js text layer                         | born-digital (40)      | strict-row F1 **1.0**                                                                                                   |
+| normalization (deterministic)             | all 210                | F1 **1.0**, flag accuracy 1.0, invented 0                                                                               |
+| LLM extraction, local qwen2.5:7b          | born-digital text (40) | P 0.958 / R 0.450 / F1 0.613, value-exact 0.985, invented 3 rows + 3 ranges, p95 44.9 s                                 |
+| LLM extraction, local qwen2.5:7b          | dev golden (7)         | pinned 22–23/23, rows 53–54/55, ~29 s/report                                                                            |
+| LLM extraction, local qwen2.5:14b         | dev golden (1 report)  | 4/4 rows, **454 s** — accurate but hardware-infeasible here                                                             |
+| OCR RapidOCR (full set, corrected scorer) | scanned/photos         | strict-row recall 0–0.87 by type (scanned 0.725; crop 0 - edges truncated); precision unmeasurable in this stage (null) |
 
 Targets vs measured: born-digital ≥ 0.99 ✓ (1.0); scanned ≥ 0.96 and
 photos ≥ 0.93 ✗ — no single CPU OCR engine measured reaches them yet
