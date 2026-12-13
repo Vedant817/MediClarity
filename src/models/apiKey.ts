@@ -9,6 +9,8 @@ export interface IApiKey {
   quota: number;
   monthlyUsage: number;
   usageMonth: string;
+  /** Sandbox keys (Goal 7/7): deterministic synthetic results, no metering. */
+  sandbox?: boolean;
   lastUsedAt?: Date | null;
   revokedAt?: Date | null;
   createdAt: Date;
@@ -24,6 +26,7 @@ const ApiKeySchema = new Schema<IApiKey>(
     quota: { type: Number, default: API_LIMITS.defaultMonthlyQuota, min: 0 },
     monthlyUsage: { type: Number, default: 0, min: 0 },
     usageMonth: { type: String, required: true },
+    sandbox: { type: Boolean, default: false },
     lastUsedAt: { type: Date, default: null },
     revokedAt: { type: Date, default: null },
   },

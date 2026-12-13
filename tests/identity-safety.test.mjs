@@ -21,7 +21,7 @@ test("no route trusts a client-supplied userId (N6 / P2.L)", () => {
     // Sessionless exceptions, each authenticated by its own mechanism:
     //   webhooks/stripe       provider signature
     //   webhooks/razorpay     provider signature
-    //   v1/structure          API-key partner endpoint
+    //   v1/structure, v1/jobs API-key partner endpoints
     //   voice/context         worker service secret
     //   share/[token]         signed share capability
     //   reminders/sweep       shared-secret cron, acts across users
@@ -29,10 +29,12 @@ test("no route trusts a client-supplied userId (N6 / P2.L)", () => {
     //   reminders/unsubscribe signed unsubscribe token, no session by design
     //   health                liveness/provider-readiness probe, no user data
     //   status                public component booleans only, no user data
+    //   v1/openapi.json       public API contract description, no user data
     const forceOpen = [
       "webhooks/stripe",
       "webhooks/razorpay",
       "v1/structure",
+      "v1/jobs",
       "voice/context",
       "share/[token]",
       "reminders/sweep",
@@ -40,6 +42,7 @@ test("no route trusts a client-supplied userId (N6 / P2.L)", () => {
       "reminders/unsubscribe",
       "/api/health/",
       "api/status/",
+      "v1/openapi",
     ].some((path) => normalized.includes(path));
     if (forceOpen) continue;
     const src = readFileSync(file, "utf8");

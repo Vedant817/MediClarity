@@ -255,6 +255,8 @@ const UNAUTH_MATRIX = [
   ["feedback", "src/app/api/feedback/route.ts", "POST", {}],
   ["admin/overview", "src/app/api/admin/overview/route.ts", "GET"],
   ["admin/feedback", "src/app/api/admin/feedback/route.ts", "GET"],
+  ["v1/jobs", "src/app/api/v1/jobs/route.ts", "POST", {}],
+  ["v1/jobs/[id]", "src/app/api/v1/jobs/[id]/route.ts", "GET", null, { id: FAKE_ID }],
   ["webhooks/razorpay", "src/app/api/webhooks/razorpay/route.ts", "POST", {}],
   ["webhooks/stripe", "src/app/api/webhooks/stripe/route.ts", "POST", {}],
 ];
@@ -291,6 +293,15 @@ describe("unauthenticated sweep (no route returns data without identity/capabili
       );
     });
   }
+
+  test("openapi spec is a public 200 exception carrying no user data", async () => {
+    setSession(null);
+    const { GET } = await import("../../src/app/api/v1/openapi.json/route.ts");
+    const res = await invoke(GET, { url: "/api/v1/openapi.json" });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.openapi, "3.1.0");
+  });
 
   test("status probe is a public 200 exception carrying no user data or config values", async () => {
     setSession(null);

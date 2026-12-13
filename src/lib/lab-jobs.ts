@@ -1,0 +1,225 @@
+// Async Lab API jobs (Goal 7/7): creation is idempotent per
+// (apiKey, Idempotency-Key); processing reuses the shared structure
+// pipeline; completion/failure is delivered to the caller's callbackUrl
+// as an HMAC-SHA256-signed webhook (per-job secret, returned once).
+import { createHash, createHmac, randomBytes } from "node:crypto";
+import connectDB from "./db.ts";
+import ApiJob from "@/models/apiJob";
+import { safeFetchDocument, resolvePublicAddress } from "./safe-fetch.ts";
+import { validateReportFile } from "./upload-security.ts";
+import {
+  NoTextExtractedError,
+  sandboxStructureResult,
+  structureDocumentBytes,
+} from "./lab-structure.ts";
+import { labToFhirObservation } from "./fhir.ts";
+import { logger } from "./logger.ts";
+import { consumeAiBudget } from "./ai-budget.ts";
+
+export type CreateJobInput = {
+  documentUrl: string;
+  sourceLab?: string;
+  sourceCountry?: string;
+  reportDate?: string;
+  callbackUrl?: string;
+};
+
+export async function assertSafeCallbackUrl(callbackUrl: string): Promise<void> {
+  const url = new URL(callbackUrl);
+  if (url.protocol !== "https:") {
+    throw new Error("callbackUrl must use HTTPS");
+  }
+  // DNS-pinned public-address check (same primitive as document fetch);
+  // TOCTOU rebinding between check and POST remains a documented residual.
+  await resolvePublicAddress(url.hostname);
+}
+
+export function signJobWebhook(secret: string, timestamp: string, body: string): string {
+  return createHmac("sha256", secret).update(`${timestamp}.${body}`).digest("hex");
+}
+
+export async function createApiJob(
+  apiKey: { _id: unknown; userId: string; sandbox?: boolean },
+  idempotencyKey: string | null,
+  input: CreateJobInput,
+): Promise<{ jobId: string; webhookSecret: string | null; created: boolean; status: string }> {
+  await connectDB();
+  if (idempotencyKey) {
+    const existing = await ApiJob.findOne({ apiKeyId: apiKey._id, idempotencyKey }).lean();
+    if (existing) {
+      return {
+        jobId: String(existing._id),
+        webhookSecret: null,
+        created: false,
+        status: existing.status,
+      };
+    }
+  }
+  const webhookSecret = input.callbackUrl ? randomBytes(32).toString("hex") : null;
+  const job = await ApiJob.create({
+    apiKeyId: apiKey._id,
+    userId: apiKey.userId,
+    sandbox: Boolean(apiKey.sandbox),
+    documentUrl: input.documentUrl,
+    sourceLab: input.sourceLab,
+    sourceCountry: input.sourceCountry,
+    reportDate: input.reportDate,
+    callbackUrl: input.callbackUrl,
+    callbackSecretHash: webhookSecret
+      ? createHash("sha256").update(webhookSecret).digest("hex")
+      : undefined,
+    idempotencyKey: idempotencyKey ?? undefined,
+  }).catch(async (err: unknown) => {
+    // Concurrent duplicate creation: return the winner's job.
+    if ((err as { code?: number })?.code === 11000 && idempotencyKey) {
+      const existing = await ApiJob.findOne({ apiKeyId: apiKey._id, idempotencyKey }).lean();
+      if (existing) {
+        return { _id: existing._id, status: existing.status, raced: true as const };
+      }
+    }
+    throw err;
+  });
+  const raced = (job as { raced?: boolean }).raced === true;
+  return {
+    jobId: String(job._id),
+    webhookSecret: raced ? null : webhookSecret,
+    created: !raced,
+    status: job.status,
+  };
+}
+
+export type JobProcessingDeps = {
+  fetchDocument?: typeof safeFetchDocument;
+  structure?: typeof structureDocumentBytes;
+  deliver?: (url: string, body: string, headers: Record<string, string>) => Promise<boolean>;
+  sleep?: (ms: number) => Promise<void>;
+};
+
+async function deliverCallback(
+  job: { callbackUrl?: string; callbackAttempts: number },
+  secret: string | null,
+  payload: Record<string, unknown>,
+  deps: JobProcessingDeps,
+): Promise<number> {
+  if (!job.callbackUrl || !secret) return job.callbackAttempts;
+  const body = JSON.stringify(payload);
+  const deliver =
+    deps.deliver ??
+    (async (url: string, b: string, headers: Record<string, string>) => {
+      const res = await fetch(url, {
+        method: "POST",
+        headers,
+        body: b,
+        signal: AbortSignal.timeout(10_000),
+      });
+      return res.ok;
+    });
+  const sleep = deps.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
+  let attempts = job.callbackAttempts;
+  for (const delay of [0, 1000, 3000]) {
+    if (delay) await sleep(delay);
+    attempts += 1;
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const signature = signJobWebhook(secret, timestamp, body);
+    try {
+      const ok = await deliver(job.callbackUrl, body, {
+        "Content-Type": "application/json",
+        "X-MediClarity-Signature": `sha256=${signature}`,
+        "X-MediClarity-Timestamp": timestamp,
+        "X-MediClarity-Event": String(payload.event ?? "job.completed"),
+      });
+      if (ok) break;
+    } catch {
+      // retry loop continues; final failure is recorded on the job
+    }
+  }
+  return attempts;
+}
+
+/**
+ * Process one queued job. The webhook secret is kept only in memory for
+ * the delivery that immediately follows completion (the stored hash is
+ * for verification tooling/retry by operators with the returned secret).
+ */
+export async function processApiJob(
+  jobId: string,
+  opts: { webhookSecret?: string | null; deps?: JobProcessingDeps } = {},
+): Promise<void> {
+  await connectDB();
+  const job = await ApiJob.findById(jobId);
+  if (!job || job.status !== "queued") return;
+  job.status = "processing";
+  await job.save();
+
+  const deps = opts.deps ?? {};
+  const fetchDocument = deps.fetchDocument ?? safeFetchDocument;
+  const structure = deps.structure ?? structureDocumentBytes;
+
+  try {
+    let result: Record<string, unknown>;
+    if (job.sandbox) {
+      const demo = sandboxStructureResult();
+      result = {
+        labs: demo.labs,
+        fhir: demo.labs.map(labToFhirObservation),
+        summary: demo.summary,
+        synthetic: true,
+      };
+    } else {
+      await consumeAiBudget(job.userId, 2);
+      const document = await fetchDocument(job.documentUrl);
+      const bytes = await validateReportFile(
+        new File([document.bytes], "document", { type: document.contentType }),
+      );
+      const structured = await structure(bytes, document.contentType, {
+        sourceLab: job.sourceLab,
+        sourceCountry: job.sourceCountry,
+        reportDate: job.reportDate,
+      });
+      result = {
+        labs: structured.labs,
+        fhir: structured.labs.map(labToFhirObservation),
+        summary: structured.summary,
+        provenance: {
+          normalizedAt: new Date().toISOString(),
+          normalizationVersion: structured.labs[0]?.normalization.version ?? "2026-10-15",
+          warning: "Candidate name and LOINC mappings require validation before clinical use.",
+        },
+      };
+    }
+    job.result = result;
+    job.status = "completed";
+    job.completedAt = new Date();
+    await job.save();
+    job.callbackAttempts = await deliverCallback(
+      job,
+      opts.webhookSecret ?? null,
+      { event: "job.completed", jobId: String(job._id), result },
+      deps,
+    );
+    await job.save();
+  } catch (err) {
+    const code =
+      err instanceof NoTextExtractedError
+        ? "NO_TEXT_EXTRACTED"
+        : ((err as { code?: string })?.code ?? "PROCESSING_FAILED");
+    job.status = "failed";
+    job.errorCode = typeof code === "string" ? code : "PROCESSING_FAILED";
+    job.errorMessage =
+      err instanceof Error ? err.message.slice(0, 300) : "Document processing failed";
+    job.completedAt = new Date();
+    await job.save();
+    logger.warn({ errName: err instanceof Error ? err.name : "unknown", jobId }, "api job failed");
+    job.callbackAttempts = await deliverCallback(
+      job,
+      opts.webhookSecret ?? null,
+      {
+        event: "job.failed",
+        jobId: String(job._id),
+        error: { code: job.errorCode, message: job.errorMessage },
+      },
+      deps,
+    );
+    await job.save();
+  }
+}

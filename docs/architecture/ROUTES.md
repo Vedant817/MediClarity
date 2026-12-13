@@ -1,6 +1,6 @@
 # Routes inventory (T0.10)
 
-Auto-generated skeleton from `src/app/api/**/route.ts` (59 routes). Edit carefully: this file's row count must equal the route count, verified by `scripts/agent/check-routes-coverage.mjs`.
+Auto-generated skeleton from `src/app/api/**/route.ts` (62 routes). Edit carefully: this file's row count must equal the route count, verified by `scripts/agent/check-routes-coverage.mjs`.
 
 | #   | URL                                                        | Methods         | In-route auth | Models imported                                                                                                                                                                                                                                                                       | Zod | Rate limit | Tenant filter | LLM | Try/Catch |
 | --- | ---------------------------------------------------------- | --------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- | ---------- | ------------- | --- | --------- |
@@ -66,6 +66,10 @@ Auto-generated skeleton from `src/app/api/**/route.ts` (59 routes). Edit careful
 | 57 | /src\app\api\feedback\route.ts | POST | yes | models/feedbackReport | yes | no | field | no | no |
 | 58 | /src\app\api\admin\overview\route.ts | GET | admin | models/report, models/uploadSession, models/processedWebhookEvent, models/feedbackReport, models/userPreference | no | no | field | no | no |
 | 59 | /src\app\api\admin\feedback\route.ts | GET | admin | models/feedbackReport | no | no | field | no | no |
+
+| 60 | /src\app\api\v1\jobs\route.ts | POST | api-key | models/apiJob | yes | yes | field | no | yes |
+| 61 | /src\app\api\v1\jobs\[id\]\route.ts | GET | api-key | models/apiJob | no | yes | field | no | no |
+| 62 | /src\app\api\v1\openapi.json\route.ts | GET | public | — | no | no | — | no | no |
 
 ## Legend
 

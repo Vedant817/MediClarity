@@ -17,7 +17,10 @@ const SURFACES = [
   ["src/app/api/chat/route.ts", "aiDisclaimer("],
   ["src/app/api/translate/route.ts", "aiDisclaimer("],
   ["src/app/api/summaries/route.ts", "ensureDisclaimer("],
-  ["src/app/api/v1/structure/route.ts", "ensureDisclaimer("],
+  // The sync route delegates to the shared pipeline, which applies the
+  // disclaimer (lab-structure.ts below); jobs use the same pipeline.
+  ["src/app/api/v1/structure/route.ts", "structureDocumentBytes("],
+  ["src/lib/lab-structure.ts", "ensureDisclaimer("],
   ["src/lib/record-chat.ts", "aiDisclaimer("],
   ["src/lib/report-summary.ts", "ensureDisclaimer("],
   ["src/lib/triage.ts", "aiDisclaimer("],

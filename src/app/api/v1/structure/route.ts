@@ -2,13 +2,13 @@ import { logger } from "@/lib/logger";
 import { serverEnv } from "../../../../lib/env.ts";
 import { z } from "zod";
 import { authenticateAndMeterApiKey } from "@/lib/api-keys";
-import { aiDisclaimer, ensureDisclaimer } from "@/lib/disclaimers";
 import { labToFhirObservation } from "@/lib/fhir";
-import { extractStructuredLabs, llmMessageText } from "@/lib/lab-extraction";
-import { getLLM } from "@/lib/llm";
+import {
+  NoTextExtractedError,
+  sandboxStructureResult,
+  structureDocumentBytes,
+} from "@/lib/lab-structure";
 import { AiBudgetExceededError, AiConsentWithdrawnError, consumeAiBudget } from "@/lib/ai-budget";
-import { normalizeLabs } from "@/lib/labs";
-import { runOcrFromBytes } from "@/lib/ocr";
 import { safeFetchDocument } from "@/lib/safe-fetch";
 import { validateReportFile } from "@/lib/upload-security";
 import connectDB from "@/lib/db";
@@ -31,8 +31,6 @@ const requestSchema = z.object({
     .optional(),
 });
 
-type OcrPage = { markdown?: string; text?: string };
-
 export async function POST(request: Request) {
   if (!isFeatureEnabled("labApi")) return featureDisabledResponse("labApi");
   const authorization = await authenticateAndMeterApiKey(
@@ -43,6 +41,23 @@ export async function POST(request: Request) {
     return Response.json({ error: authorization.error }, { status: authorization.status });
 
   await connectDB();
+  if (authorization.sandbox) {
+    const parsedSandbox = requestSchema.safeParse(await request.json().catch(() => null));
+    if (!parsedSandbox.success)
+      return Response.json({ error: "A valid public documentUrl is required" }, { status: 400 });
+    const demo = sandboxStructureResult();
+    return Response.json({
+      labs: demo.labs,
+      fhir: demo.labs.map(labToFhirObservation),
+      summary: demo.summary,
+      provenance: {
+        normalizedAt: new Date().toISOString(),
+        normalizedVersion: demo.labs[0]?.normalization.version ?? "2026-10-15",
+        warning: "Candidate name and LOINC mappings require validation before clinical use.",
+      },
+      synthetic: true,
+    });
+  }
   const subscription = await Subscription.findOne({
     userId: authorization.apiKey.userId,
     plan: "lab",
@@ -104,27 +119,10 @@ export async function POST(request: Request) {
   }
 
   try {
-    const ocr =
-      document.contentType === "application/pdf"
-        ? await runOcrFromBytes(bytes, "pdf", "report.pdf")
-        : await runOcrFromBytes(bytes, "image", "report-image");
-    const text = ((ocr.pages ?? []) as OcrPage[])
-      .map((page) => page.markdown || page.text || "")
-      .join("\n\n")
-      .trim();
-    if (!text)
-      return Response.json(
-        { error: "No text could be extracted from the document" },
-        { status: 422 },
-      );
-
-    const extracted = await extractStructuredLabs(text, parsed.data);
-    const labs = normalizeLabs(
-      extracted,
-      parsed.data.reportDate ? new Date(parsed.data.reportDate) : new Date(),
-    );
-    const summaryMessage = await getLLM("summary").invoke(
-      `Summarize the following lab report in plain language. Use only facts in the text, never diagnose, and end with "${aiDisclaimer("api")}"\n\n${text.slice(0, 120_000)}`,
+    const { labs, summary } = await structureDocumentBytes(
+      bytes,
+      document.contentType,
+      parsed.data,
     );
 
     const idempotencyKey = request.headers.get("idempotency-key")?.slice(0, 128);
@@ -137,7 +135,7 @@ export async function POST(request: Request) {
     return Response.json({
       labs,
       fhir: labs.map(labToFhirObservation),
-      summary: ensureDisclaimer(llmMessageText(summaryMessage).trim(), "api"),
+      summary,
       provenance: {
         normalizedAt: new Date().toISOString(),
         normalizationVersion: labs[0]?.normalization.version ?? "2026-10-15",
@@ -146,6 +144,9 @@ export async function POST(request: Request) {
       usageEventId: reportEventId,
     });
   } catch (error) {
+    if (error instanceof NoTextExtractedError) {
+      return Response.json({ error: error.message }, { status: 422 });
+    }
     logger.error({ err: error }, "Lab Structure API failed");
     return Response.json({ error: "Document processing failed" }, { status: 422 });
   }

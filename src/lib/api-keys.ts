@@ -12,19 +12,35 @@ function currentMonth(): string {
   return new Date().toISOString().slice(0, 7);
 }
 
-export function generateApiKey(): { rawKey: string; hash: string; prefix: string } {
-  const rawKey = `mc_live_${randomBytes(32).toString("base64url")}`;
-  return { rawKey, hash: keyHash(rawKey), prefix: rawKey.slice(0, 16) };
+export function generateApiKey(opts?: { sandbox?: boolean }): {
+  rawKey: string;
+  hash: string;
+  prefix: string;
+  sandbox: boolean;
+} {
+  const sandbox = Boolean(opts?.sandbox);
+  const rawKey = `${sandbox ? "mc_sandbox_" : "mc_live_"}${randomBytes(32).toString("base64url")}`;
+  return { rawKey, hash: keyHash(rawKey), prefix: rawKey.slice(0, 16), sandbox };
 }
 
 export async function authenticateAndMeterApiKey(rawKey: string | null, endpoint: string) {
-  if (!rawKey || rawKey.length > 160 || !rawKey.startsWith("mc_live_")) {
+  if (
+    !rawKey ||
+    rawKey.length > 160 ||
+    (!rawKey.startsWith("mc_live_") && !rawKey.startsWith("mc_sandbox_"))
+  ) {
     return { ok: false as const, status: 401, error: "Invalid API key" };
   }
 
   await connectDB();
   let apiKey = await ApiKey.findOne({ keyHash: keyHash(rawKey), revokedAt: null });
   if (!apiKey) return { ok: false as const, status: 401, error: "Invalid API key" };
+
+  // Sandbox keys authenticate but never meter: no rate bucket, no quota,
+  // no provider calls are made for them (Goal 7/7 Lab API sandbox).
+  if (apiKey.sandbox) {
+    return { ok: true as const, apiKey, sandbox: true as const };
+  }
 
   const month = currentMonth();
   if (apiKey.usageMonth !== month) {
@@ -91,5 +107,5 @@ export async function authenticateAndMeterApiKey(rawKey: string | null, endpoint
   );
   if (!apiKey) return { ok: false as const, status: 429, error: "Monthly quota exceeded" };
 
-  return { ok: true as const, apiKey };
+  return { ok: true as const, apiKey, sandbox: false as const };
 }
