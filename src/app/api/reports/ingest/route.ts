@@ -502,6 +502,16 @@ export async function POST(request: Request) {
         ]);
       }
       await Promise.allSettled([destroyUpload(upload), releaseReportQuota(reservation)]);
+      // Resumable-session cleanup (F-SU-30): every non-committed outcome is
+      // terminal for this session (400/402/422/500, dedupe race) and the
+      // client already dropped its resume key at complete time - delete the
+      // staged bytes now instead of orphaning them until the 24h TTL.
+      if (sessionId) {
+        await Promise.allSettled([
+          UploadChunk.deleteMany({ sessionId, userId }),
+          UploadSession.deleteOne({ _id: sessionId, userId }),
+        ]);
+      }
     }
   }
 }

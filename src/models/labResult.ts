@@ -152,7 +152,10 @@ const LabResultSchema = new Schema<ILabResult>(
       },
     },
   },
-  { timestamps: true },
+  // optimisticConcurrency: concurrent corrections to the same row resolve
+  // as one 200 + one retryable 409 (VersionError) instead of silent
+  // last-writer-wins with a stale history `before` (F-SU-30).
+  { timestamps: true, optimisticConcurrency: true },
 );
 
 LabResultSchema.index({ userId: 1, canonicalName: 1, date: -1 });

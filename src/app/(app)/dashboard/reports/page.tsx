@@ -21,6 +21,10 @@ import LabValue from "@/components/LabValue";
 import PaywallCard from "@/components/PaywallCard";
 import type { GatedFeature } from "@/lib/paywall";
 import AiDisclaimer from "@/components/AiDisclaimer";
+// Bundled worker asset URL (F-SU-30): a bare package specifier inside
+// `new URL(..., import.meta.url)` is NOT treated as an asset reference by
+// webpack and 404s in production; `?url` emits/serves the worker file.
+import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.mjs?url";
 
 // Three.js and its loaders are heavy and only needed on the visual tab, so
 // they load on demand instead of in the route's initial chunk.
@@ -105,10 +109,7 @@ function SourcePanel({ lab, fileUrl }: { lab: Lab; fileUrl: string }) {
           getDocument(a: { url: string }): { promise: Promise<PdfDoc> };
         };
         const pdfjs = (await import("pdfjs-dist/legacy/build/pdf.mjs")) as unknown as PdfJs;
-        pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-          "pdfjs-dist/legacy/build/pdf.worker.mjs",
-          import.meta.url,
-        ).href;
+        pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
         const doc = await pdfjs.getDocument({ url: fileUrl }).promise;
         const page = await doc.getPage(span.page);
         const viewport1 = page.getViewport({ scale: 1 });

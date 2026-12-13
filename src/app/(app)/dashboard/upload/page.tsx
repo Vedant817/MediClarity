@@ -91,6 +91,26 @@ export default function UploadReportPage() {
   // localStorage keyed by file fingerprint, so a refresh/flaky network
   // resumes from already-received chunks. Returns the session id to
   // ingest from, or null to fall back to the direct multipart upload.
+  // Content-hash fingerprint of the ORIGINAL selection (F-SU-30):
+  // metadata-only keys (name:size:mtime) can collide for different bytes
+  // and leak filenames (often patient names) into localStorage forever.
+  // SHA-256 of each original file's bytes identifies the content exactly
+  // and contains no PHI. Falls back to metadata when WebCrypto is absent.
+  async function contentFingerprint(originals: File[]): Promise<string> {
+    try {
+      const parts: string[] = [];
+      for (const f of originals) {
+        const digest = await crypto.subtle.digest("SHA-256", await f.arrayBuffer());
+        parts.push(
+          [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join(""),
+        );
+      }
+      return parts.join("|");
+    } catch {
+      return originals.map((f) => `${f.name}:${f.size}:${f.lastModified}`).join("|");
+    }
+  }
+
   async function uploadViaChunks(
     prepared: File,
     onProgress: (pct: number) => void,
@@ -113,6 +133,9 @@ export default function UploadReportPage() {
           const status = await statusRes.json();
           received = new Set<number>(status.received ?? []);
           chunkCount = status.chunkCount;
+          if (typeof status.chunkSize === "number" && status.chunkSize > 0) {
+            chunkSize = status.chunkSize;
+          }
         } else {
           sessionId = null;
           localStorage.removeItem(storageKey);
@@ -236,7 +259,7 @@ export default function UploadReportPage() {
       const sessionId = await uploadViaChunks(
         preparedFile,
         (pct) => setStatusMessage(`Uploading… ${pct}%`),
-        files.map((f) => `${f.name}:${f.size}:${f.lastModified}`).join("|"),
+        await contentFingerprint(files),
       );
       let response: Response;
       if (sessionId) {

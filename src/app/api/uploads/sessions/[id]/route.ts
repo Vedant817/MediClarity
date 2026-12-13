@@ -4,7 +4,7 @@ import connectDB from "@/lib/db";
 import { auth } from "@clerk/nextjs/server";
 import { assembleUploadSession } from "@/lib/upload-session";
 import { validateReportFile } from "@/lib/upload-security";
-import { UploadSession } from "@/models/uploadSession";
+import { UploadChunk, UploadSession } from "@/models/uploadSession";
 
 export const runtime = "nodejs";
 
@@ -27,6 +27,7 @@ export async function GET(_req: Request, context: Ctx) {
       sessionId: String(session._id),
       received: session.received,
       chunkCount: session.chunkCount,
+      chunkSize: session.chunkSize,
       complete: session.received.length >= session.chunkCount,
     });
   } catch (err) {
@@ -65,6 +66,12 @@ export async function POST(_req: Request, context: Ctx) {
         }),
       );
     } catch (err) {
+      // Terminal: an invalid assembled file can never become valid by
+      // resuming (F-SU-30) - free the staged bytes immediately.
+      await Promise.allSettled([
+        UploadChunk.deleteMany({ sessionId: assembled.session._id, userId }),
+        UploadSession.deleteOne({ _id: assembled.session._id, userId }),
+      ]);
       return NextResponse.json(
         {
           error: err instanceof Error ? err.message : "Invalid assembled file",

@@ -400,6 +400,16 @@ describe("lab corrections", () => {
     assert.ok(stored.refMax < 10, `refMax ${stored.refMax} scaled`);
   });
 
+  test("optimistic concurrency: stale copy save rejects (F-SU-30)", async () => {
+    const { lab } = await seed();
+    const copyA = await LabResult.findById(lab._id);
+    const copyB = await LabResult.findById(lab._id);
+    copyA.value = 13.5;
+    await copyA.save();
+    copyB.value = 14.5;
+    await assert.rejects(copyB.save(), (err) => err.name === "VersionError");
+  });
+
   test("unauthenticated correction is 401", async () => {
     const { report, lab } = await seed();
     setSession(null);

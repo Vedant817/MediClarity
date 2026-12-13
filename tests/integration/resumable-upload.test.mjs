@@ -172,5 +172,23 @@ describe("resumable upload sessions", () => {
       params: Promise.resolve({ id: sessionId }),
     });
     assert.equal(res.status, 400);
+    // Terminal failure frees staged bytes immediately (F-SU-30), no TTL wait.
+    assert.equal(await UploadSession.countDocuments({}), 0);
+    assert.equal(await UploadChunk.countDocuments({}), 0);
+  });
+
+  test("per-user staged session cap: 6th active session is 429 (F-SU-30)", async () => {
+    for (let i = 0; i < 5; i += 1) {
+      const res = await createSession(ALICE);
+      assert.equal(res.status, 201, `session ${i + 1} created`);
+      await res.json();
+    }
+    const sixth = await createSession(ALICE);
+    assert.equal(sixth.status, 429);
+    const body = await sixth.json();
+    assert.equal(body.code, "UPLOAD_SESSION_CAP");
+    // Another user is unaffected.
+    const other = await createSession(BOB);
+    assert.equal(other.status, 201);
   });
 });

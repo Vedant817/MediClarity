@@ -200,6 +200,17 @@ export async function PATCH(request: Request, context: Ctx) {
       await lab.save();
     } catch (err) {
       await LabCorrection.deleteOne({ _id: correction._id }).catch(() => {});
+      // Concurrent correction won the version race: retryable conflict,
+      // not a 500 (F-SU-30 optimistic concurrency).
+      if (err instanceof Error && err.name === "VersionError") {
+        return NextResponse.json(
+          {
+            error: "This result was just changed — please review the current value and try again.",
+            code: "VERSION_CONFLICT",
+          },
+          { status: 409 },
+        );
+      }
       throw err;
     }
     return NextResponse.json({ lab: lab.toObject(), correction });

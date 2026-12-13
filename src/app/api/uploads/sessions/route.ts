@@ -35,6 +35,25 @@ export async function POST(request: Request) {
     const chunkSize = parsed.data.chunkSize ?? 1024 * 1024;
     const chunkCount = Math.ceil(parsed.data.size / chunkSize);
     await connectDB();
+    // Per-user staged-bytes cap (F-SU-30): without it an authenticated user
+    // could park unlimited 15 MB blobs for 24h before any quota check.
+    const active = await UploadSession.find({
+      userId,
+      expiresAt: { $gt: new Date() },
+    })
+      .select("totalSize")
+      .lean();
+    const stagedBytes = active.reduce((sum, s) => sum + s.totalSize, 0);
+    if (active.length >= 5 || stagedBytes + parsed.data.size > 75 * 1024 * 1024) {
+      return NextResponse.json(
+        {
+          error:
+            "You have too many uploads in progress. Wait for one to finish (they expire after 24 hours), then try again.",
+          code: "UPLOAD_SESSION_CAP",
+        },
+        { status: 429 },
+      );
+    }
     const session = await UploadSession.create({
       userId,
       filename: parsed.data.filename,
