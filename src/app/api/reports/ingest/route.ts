@@ -246,12 +246,10 @@ export async function POST(request: Request) {
       () => normalizeLabs(extractedLabs, reportDate ?? new Date()),
     );
     // Non-lab documents (prescriptions, bills, discharge summaries):
-    // say so plainly instead of storing an empty report. The stored
-    // upload is destroyed; quota release happens in the catch path
-    // convention below via committed=false handling - return directly
-    // after destroying the upload.
+    // say so plainly instead of storing an empty report. Cleanup is
+    // the finally block's job (committed=false: destroy upload +
+    // release quota exactly once) - do not duplicate it here.
     if (normalizedLabs.length === 0) {
-      await Promise.allSettled([destroyUpload(upload), releaseReportQuota(reservation)]);
       return Response.json(
         {
           error:
@@ -391,6 +389,26 @@ export async function POST(request: Request) {
       { status: 201 },
     );
   } catch (error) {
+    // Concurrent identical upload won the dedupe race (unique index):
+    // surface the existing report instead of a 500.
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      (error as { code?: unknown }).code === 11000
+    ) {
+      const winner = await Report.findOne({ userId, fileHash })
+        .select("_id")
+        .lean()
+        .catch(() => null);
+      if (winner) {
+        return Response.json({
+          duplicate: true,
+          reportId: String(winner._id),
+          message: "This report is already in your account.",
+        });
+      }
+    }
     logger.error({ err: error }, "Server-owned report ingest failed");
     void track("report_failed", { errorClass: errorClassOf(error) }, { distinctId: userId });
     return Response.json({ error: "Report processing failed" }, { status: 500 });

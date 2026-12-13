@@ -2,8 +2,11 @@
 // extracted report text. No diagnosis, no inference beyond presence.
 
 const NAME_PATTERNS = [
-  /\bpatient(?:\s+name)?\s*[:\-][ \t]*([A-Z][a-zA-Z.'\-]+(?:[ \t]+[A-Z][a-zA-Z.'\-]+){0,3})/i,
-  /\bname\s*[:\-][ \t]*([A-Z][a-zA-Z.'\-]+(?:[ \t]+[A-Z][a-zA-Z.'\-]+){0,3})/i,
+  // Patient-labeled only: a bare "Name:" label hijacks lab/clinic names
+  // (Tech F3). Newline after the colon is allowed (OCR line breaks);
+  // name tokens themselves stay on one line.
+  /\bpatient(?:\s+name)?\s*[:\-]\s*([A-Z][a-zA-Z.'\-]+(?:[ \t]+[A-Z][a-zA-Z.'\-]+){0,3})/i,
+  /\bname\s+of\s+(?:the\s+)?patient\s*[:\-]\s*([A-Z][a-zA-Z.'\-]+(?:[ \t]+[A-Z][a-zA-Z.'\-]+){0,3})/i,
 ];
 
 /** Best-effort patient name printed on the document (first match). */
@@ -16,12 +19,13 @@ export function extractPrintedPatientName(text: string): string | null {
   return null;
 }
 
+const HONORIFICS = new Set(["dr", "mr", "mrs", "ms", "miss", "shri", "kumari", "kumar"]);
 function nameTokens(name: string): Set<string> {
   return new Set(
     name
       .toLowerCase()
       .split(/[^a-z]+/)
-      .filter((t) => t.length >= 3),
+      .filter((t) => t.length >= 2 && !HONORIFICS.has(t)),
   );
 }
 
@@ -57,12 +61,15 @@ export function sensitivityFlagsFromText(
   patientAges: Array<number | null | undefined>,
 ): string[] {
   const flags: string[] = [];
-  if (PREGNANCY_TERMS.some((p) => p.test(text))) flags.push("pregnancy_mentioned");
-  if (patientAges.some((a) => typeof a === "number" && a >= 0 && a < 18)) {
-    flags.push("pediatric_patient");
+  const NEGATED_PREGNANCY =
+    /\b(not pregnant|no pregnancy|pregnancy test negative|non-?pregnant)\b/i;
+  if (PREGNANCY_TERMS.some((p) => p.test(text)) && !NEGATED_PREGNANCY.test(text)) {
+    flags.push("pregnancy_mentioned");
   }
-  if (patientAges.some((a) => typeof a === "number" && a >= 65)) {
-    flags.push("elderly_patient");
-  }
+  // Single age: per-lab patientAge repeats the same patient; inconsistent
+  // extractions (e.g. [7, 71]) must not raise both flags.
+  const age = patientAges.find((a) => typeof a === "number" && Number.isFinite(a));
+  if (typeof age === "number" && age >= 0 && age < 18) flags.push("pediatric_patient");
+  else if (typeof age === "number" && age >= 65) flags.push("elderly_patient");
   return flags;
 }

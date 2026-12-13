@@ -92,7 +92,7 @@ test("an unsupported type, an empty file and an oversized file are refused", asy
   await assert.rejects(
     () =>
       validateReportFile(new File([new Uint8Array([1, 2, 3])], "x.txt", { type: "text/plain" })),
-    /Only PDF, JPEG, PNG, and WebP/,
+    /Only PDF, JPEG, PNG, WebP, HEIC or HEIF/,
   );
   await assert.rejects(
     () => validateReportFile(new File([], "empty.pdf", { type: "application/pdf" })),

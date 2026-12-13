@@ -50,7 +50,7 @@ function hasValidMagicBytes(bytes: Uint8Array, mimeType: string): boolean {
 
 export async function validateReportFile(file: File): Promise<Uint8Array> {
   if (!allowedMimeTypes.has(file.type)) {
-    throw new Error("Only PDF, JPEG, PNG, and WebP reports are supported");
+    throw new Error("Only PDF, JPEG, PNG, WebP, HEIC or HEIF reports are supported");
   }
   if (file.size <= 0 || file.size > MAX_REPORT_BYTES) {
     throw new Error("Report must be between 1 byte and 15 MB");
@@ -75,7 +75,7 @@ export async function validateReportFile(file: File): Promise<Uint8Array> {
  */
 export async function stripImageMetadata(bytes: Uint8Array, mimeType: string): Promise<Uint8Array> {
   if (mimeType === "application/pdf") return bytes;
-  const image = sharp(Buffer.from(bytes));
+  const image = sharp(Buffer.from(bytes)).rotate();
   const encoded =
     mimeType === "image/png"
       ? await image.png().toBuffer()

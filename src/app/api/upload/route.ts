@@ -89,7 +89,8 @@ export async function POST(req: NextRequest) {
 
     const fileUri = `data:${mimeType};${encoding},${base64Data}`;
 
-    const res = await uploadToCloudinary(fileUri, safeUploadFileName(file.name));
+    const storedName = safeUploadFileName(file.name).replace(/\.(heic|heif)$/i, ".jpg");
+    const res = await uploadToCloudinary(fileUri, storedName);
 
     if (res.success && res.result) {
       return NextResponse.json({

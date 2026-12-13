@@ -47,7 +47,7 @@ const ReportSchema = new Schema<IReport>(
     sourceLab: { type: String, trim: true, maxlength: 160 },
     sourceCountry: { type: String, trim: true, maxlength: 80 },
     reportDate: { type: Date, index: true },
-    fileHash: { type: String, index: true, sparse: true },
+    fileHash: { type: String, sparse: true },
     patientMismatch: { type: Boolean, default: false },
     sensitivityFlags: { type: [String], default: [] },
     visualizations: {
@@ -68,6 +68,11 @@ const ReportSchema = new Schema<IReport>(
     updatedAt: { type: Date, default: Date.now },
   },
   { timestamps: true },
+);
+
+ReportSchema.index(
+  { userId: 1, fileHash: 1 },
+  { unique: true, sparse: true, name: "fileHashIndex" },
 );
 
 const Report =

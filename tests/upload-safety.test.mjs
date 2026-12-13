@@ -59,19 +59,41 @@ test("password-protected PDF is detected by the text layer", async () => {
 
 test("patient name extraction + mismatch (conservative)", () => {
   assert.equal(extractPrintedPatientName("Patient: Rahul Sharma\nAge: 41"), "Rahul Sharma");
-  assert.equal(extractPrintedPatientName("Name: Priya Patel"), "Priya Patel");
+  assert.equal(extractPrintedPatientName("Patient:\nRahul Sharma"), "Rahul Sharma");
+  assert.equal(extractPrintedPatientName("Name of patient: Priya Patel"), "Priya Patel");
+  // Bare "Name:" is not trusted (lab/clinic names hijack it - Tech F3).
+  assert.equal(extractPrintedPatientName("Lab Name: Greenpath Labs"), null);
+  assert.equal(extractPrintedPatientName("Name: Priya Patel"), null);
   assert.equal(extractPrintedPatientName("no patient line here"), null);
   assert.equal(patientNameMismatch("Rahul Sharma", "Rahul Sharma"), false);
   assert.equal(patientNameMismatch("Rahul Sharma", "Priya Sharma"), false); // shared token
   assert.equal(patientNameMismatch("Rahul Sharma", "Priya Patel"), true);
+  assert.equal(patientNameMismatch("Li Wei", "Li Wang"), false); // 2-letter token counts
   assert.equal(patientNameMismatch(null, "Priya Patel"), false);
   assert.equal(patientNameMismatch("Rahul Sharma", null), false);
+});
+
+test("stripImageMetadata auto-rotates EXIF orientation", async () => {
+  const base = await sharp({
+    create: { width: 12, height: 6, channels: 3, background: { r: 10, g: 20, b: 30 } },
+  })
+    .withMetadata({ orientation: 6 })
+    .jpeg()
+    .toBuffer();
+  const stripped = await stripImageMetadata(new Uint8Array(base), "image/jpeg");
+  const meta = await sharp(Buffer.from(stripped)).metadata();
+  assert.equal(meta.width, 6);
+  assert.equal(meta.height, 12);
 });
 
 test("sensitivity flags: pregnancy (EN+HI), pediatric, elderly", () => {
   assert.deepEqual(sensitivityFlagsFromText("patient is pregnant", [29]), ["pregnancy_mentioned"]);
   assert.deepEqual(sensitivityFlagsFromText("गर्भवती महिला", [24]), ["pregnancy_mentioned"]);
+  assert.deepEqual(sensitivityFlagsFromText("pregnancy test negative", [29]), []);
+  assert.deepEqual(sensitivityFlagsFromText("not pregnant", [29]), []);
   assert.deepEqual(sensitivityFlagsFromText("routine panel", [7]), ["pediatric_patient"]);
   assert.deepEqual(sensitivityFlagsFromText("routine panel", [71]), ["elderly_patient"]);
   assert.deepEqual(sensitivityFlagsFromText("routine panel", [40]), []);
+  // Inconsistent extracted ages must not raise both flags.
+  assert.deepEqual(sensitivityFlagsFromText("routine panel", [7, 71]), ["pediatric_patient"]);
 });
