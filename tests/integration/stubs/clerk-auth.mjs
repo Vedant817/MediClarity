@@ -29,8 +29,14 @@ export async function currentUser() {
   return session.current;
 }
 
+export const clerkDeletedUsers = [];
+
 export const clerkClient = {
   users: {
     getUser: async () => ({ id: session.current?.userId }),
+    deleteUser: async (userId) => {
+      clerkDeletedUsers.push(userId);
+      return {};
+    },
   },
 };
