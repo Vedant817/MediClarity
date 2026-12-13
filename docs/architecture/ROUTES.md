@@ -1,6 +1,6 @@
 # Routes inventory (T0.10)
 
-Auto-generated skeleton from `src/app/api/**/route.ts` (45 routes). Edit carefully: this file's row count must equal the route count, verified by `scripts/agent/check-routes-coverage.mjs`.
+Auto-generated skeleton from `src/app/api/**/route.ts` (49 routes). Edit carefully: this file's row count must equal the route count, verified by `scripts/agent/check-routes-coverage.mjs`.
 
 | #   | URL                                                        | Methods         | In-route auth | Models imported                                                                             | Zod | Rate limit | Tenant filter | LLM | Try/Catch |
 | --- | ---------------------------------------------------------- | --------------- | ------------- | ------------------------------------------------------------------------------------------- | --- | ---------- | ------------- | --- | --------- |

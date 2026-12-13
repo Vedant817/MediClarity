@@ -69,6 +69,10 @@ Goal 5/7 scenario audit (2026-12-13) against shipped code:
 - Dedupe by exact byte hash: re-encoded copies of the same photo
   (client downscale) hash differently and are not deduped — accepted;
   perceptual hashing is a follow-up if duplicate complaints appear.
+- Index migration: DBs that built the sparse-unique `fileHashIndex`
+  (commit 1199072 window) must drop it once before the partial index
+  (`fileHashPartialIndex`) can build - MongoDB raises IndexOptionsConflict
+  instead of replacing differing options. Fresh DBs are unaffected.
 - Wrong-person flag is conservative (shared name token = no flag):
   false negatives (same first name, different person) are accepted
   over false alarms on family-shared names.

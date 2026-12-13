@@ -355,7 +355,7 @@ CI integration job): cross-user report/FHIR/reminder-by-id all 404
 with no data leak and no mutation; list routes scoped per user;
 unauthenticated sweep over all 49 route files (48 matrix entries +
 health; 45 executed dynamically, 4 harness-import skips documented,
-static identity-safety test covers the rest) - none returns 200. Integration suite: 112 pass / 4 skipped (one pre-existing F-SU-12 timing flake intermittently fails locally and on CI rerun-green).
+static identity-safety test covers the rest) - none returns 200. Integration suite: 112-113 pass / 4 skipped (one pre-existing F-SU-12 timing flake intermittently fails locally and on CI rerun-green).
 
 `docs/security/ASVS-L2.md` carries the chapter checklist with
 evidence and owned gaps (PHI encryption at rest until HA-012,
