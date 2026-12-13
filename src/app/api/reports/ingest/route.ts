@@ -219,6 +219,9 @@ export async function POST(request: Request) {
     }
     return Response.json({
       duplicate: true,
+      // Both keys: success shape uses report.id, duplicate historically
+      // reportId - keep them identical so clients need one contract (QA1).
+      id: String(existingReport._id),
       reportId: String(existingReport._id),
       message: "This report is already in your account.",
     });

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useAuth, useUser } from "@clerk/nextjs";
 import { toast } from "sonner";
@@ -182,6 +182,7 @@ export default function ReportsPage() {
   const { userId } = useAuth();
   const { user } = useUser();
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [shareEmail, setShareEmail] = useState("");
   const [shareUrl, setShareUrl] = useState("");
   const [actionError, setActionError] = useState("");
@@ -350,23 +351,31 @@ export default function ReportsPage() {
     pdf.save(`mediclarity-doctor-packet-${selectedReport._id}.pdf`);
   };
 
-  useEffect(() => {
-    const fetchReports = async () => {
-      if (!userId) return;
-
+  // A rejected fetch must never strand the page on skeletons forever
+  // (QA1 real-user pass): always settle loading, surface an error state.
+  const fetchReports = useCallback(async () => {
+    if (!userId) return;
+    setLoading(true);
+    setLoadError(false);
+    try {
       const res = await fetch("/api/reports/getReports", {
         method: "POST",
       });
-
+      if (!res.ok) throw new Error(`getReports failed: ${res.status}`);
       const data = await res.json();
       setReports(data.reports || []);
       const userRes = await fetch("/api/user-data");
       if (userRes.ok) setPlan((await userRes.json()).plan ?? null);
+    } catch {
+      setLoadError(true);
+    } finally {
       setLoading(false);
-    };
-
-    fetchReports();
+    }
   }, [userId]);
+
+  useEffect(() => {
+    void fetchReports();
+  }, [fetchReports]);
 
   return (
     <>
@@ -382,7 +391,25 @@ export default function ReportsPage() {
             </Badge>
           </div>
 
-          {loading ? (
+          {!loading && loadError ? (
+            <div
+              className="rounded-md border border-brand-line bg-card p-4 text-sm text-brand-muted"
+              role="alert"
+            >
+              <p className="font-medium text-brand-text">We couldn&apos;t load your reports.</p>
+              <p className="mt-1">
+                Your reports are safe — this is a loading problem, not a data problem.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-3"
+                onClick={() => void fetchReports()}
+              >
+                Try again
+              </Button>
+            </div>
+          ) : loading ? (
             <div className="space-y-4">
               <ReportSkeleton />
               <ReportSkeleton />

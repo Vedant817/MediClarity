@@ -396,7 +396,8 @@ export default function UploadReportPage() {
           <CardHeader>
             <CardTitle>Upload Report</CardTitle>
             <CardDescription>
-              Upload your medical reports for AI analysis and insights.
+              Upload your medical reports to organise your results and track values over time. For
+              information only — not a diagnosis or medical advice.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
