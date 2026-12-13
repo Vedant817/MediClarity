@@ -40,6 +40,7 @@ type Lab = {
   unit: string | null;
   ucumUnit?: string | null;
   canonicalValue?: number | null;
+  confidence?: string | null;
   original?: { value: number; unit?: string | null; refMin?: number; refMax?: number } | null;
   refMin: number | null;
   refMax: number | null;
@@ -352,6 +353,7 @@ export default function TrendsPage() {
                               original={lab.original}
                               ucumUnit={lab.ucumUnit}
                               canonicalValue={lab.canonicalValue}
+                              confidence={lab.confidence}
                             />
                             {lab.normalization.unitConverted && (
                               <div className="text-xs text-brand-muted">

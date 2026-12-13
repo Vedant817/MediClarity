@@ -177,6 +177,21 @@ describe("resumable upload sessions", () => {
     assert.equal(await UploadChunk.countDocuments({}), 0);
   });
 
+  test("all chunks received but wrong total size -> 422 UPLOAD_SIZE_MISMATCH + cleanup (F-SU-27)", async () => {
+    const createRes = await createSession(ALICE); // declares PDF_BYTES.length
+    const { sessionId } = await createRes.json();
+    await putChunk(ALICE, sessionId, 0, new TextEncoder().encode("short!"));
+    setSession(ALICE);
+    const { POST } = await import("../../src/app/api/uploads/sessions/[id]/route.ts");
+    const res = await POST(new Request("http://localhost/x", { method: "POST" }), {
+      params: Promise.resolve({ id: sessionId }),
+    });
+    assert.equal(res.status, 422);
+    const body = await res.json();
+    assert.equal(body.code, "UPLOAD_SIZE_MISMATCH");
+    assert.equal(await UploadSession.countDocuments({}), 0);
+  });
+
   test("per-user staged session cap: 6th active session is 429 (F-SU-30)", async () => {
     for (let i = 0; i < 5; i += 1) {
       const res = await createSession(ALICE);

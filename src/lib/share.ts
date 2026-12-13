@@ -5,7 +5,7 @@ import connectDB from "@/lib/db";
 import { isValidShareToken } from "@/lib/share-token";
 import { type AuditAction } from "@/models/auditLog";
 import { appendAuditEvent } from "@/lib/audit-log";
-import LabResult from "@/models/labResult";
+import LabResult, { type ILabResult } from "@/models/labResult";
 import { resolvePublicVisualizations } from "@/lib/anatomy/share-visualize";
 import LabBrand from "@/models/labBrand";
 import Report from "@/models/report";
@@ -71,9 +71,12 @@ export async function readPublicShare(token: string) {
         original: 1,
         ucumUnit: 1,
         canonicalValue: 1,
+        // Provenance tier so a corrected row displays its corrected value
+        // instead of the printed original (lab-display policy).
+        confidence: 1,
       })
       .sort({ canonicalName: 1 })
-      .lean(),
+      .lean<ILabResult[]>(),
     LabBrand.findOne({ userId: share.ownerId })
       // `_id: 0`: nothing renders a brand id, and an inclusion projection
       // would return it by default.

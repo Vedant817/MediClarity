@@ -39,6 +39,7 @@ export async function GET(request: NextRequest) {
       unit: lab.unit ?? null,
       ucumUnit: lab.ucumUnit ?? null,
       canonicalValue: lab.canonicalValue ?? null,
+      confidence: lab.confidence ?? null,
       refMin: lab.refMin ?? null,
       refMax: lab.refMax ?? null,
       refText: lab.refText ?? null,

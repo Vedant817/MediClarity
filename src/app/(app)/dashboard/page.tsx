@@ -50,6 +50,7 @@ type DashboardPayload = {
     unit?: string;
     ucumUnit?: string;
     canonicalValue?: number;
+    confidence?: string;
     original?: { value: number; unit?: string };
     flag: "high" | "low";
     date: string;
@@ -215,6 +216,7 @@ export default function DashboardPage() {
                       original={lab.original}
                       ucumUnit={lab.ucumUnit}
                       canonicalValue={lab.canonicalValue}
+                      confidence={lab.confidence}
                     />{" "}
                     · {lab.flag}
                   </Badge>

@@ -54,6 +54,24 @@ test("no toggle when printed and SI agree", () => {
   assert.equal(labDisplayOptions(metric).canToggle, true);
 });
 
+test("a corrected row displays the corrected value, not the printed original (QA1 M1)", () => {
+  const correctedRow = {
+    value: 32,
+    unit: "U/L",
+    original: { value: 31, unit: "U/L" },
+    ucumUnit: "U/L",
+    canonicalValue: 32,
+    confidence: "corrected",
+    correctionCount: 1,
+  };
+  const options = labDisplayOptions(correctedRow);
+  assert.deepEqual(options.printed, { value: 32, unit: "U/L" });
+  assert.equal(options.canToggle, false);
+  // correctionCount alone (no confidence field on some projections) suffices.
+  const byCount = labDisplayOptions({ ...correctedRow, confidence: undefined });
+  assert.deepEqual(byCount.printed, { value: 32, unit: "U/L" });
+});
+
 test("a missing unit renders empty rather than 'undefined'", () => {
   const unitless = { value: 1.2, unit: null, original: { value: 1.2, unit: null } };
   assert.deepEqual(labDisplayOptions(unitless).printed, { value: 1.2, unit: "" });

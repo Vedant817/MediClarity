@@ -15,6 +15,14 @@ export type LabDisplayInput = {
   ucumUnit?: string | null;
   /** The stored value expressed in `ucumUnit`. */
   canonicalValue?: number | null;
+  /**
+   * Provenance tier / edit count. A corrected row must DISPLAY the
+   * corrected current value, not the printed original (QA1 rerun2:
+   * badge said "Corrected by you" while the headline still showed
+   * the pre-correction printed value).
+   */
+  confidence?: string | null;
+  correctionCount?: number | null;
 };
 
 export type LabDisplayForm = { value: number | string; unit: string };
@@ -48,10 +56,13 @@ function sameForm(a: LabDisplayForm, b: LabDisplayForm): boolean {
  * nothing else to show.
  */
 export function labDisplayOptions(lab: LabDisplayInput): LabDisplayOptions {
-  const printed: LabDisplayForm = {
-    value: lab.original?.value ?? lab.value,
-    unit: lab.original?.unit ?? lab.unit ?? "",
-  };
+  const corrected = (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected";
+  const printed: LabDisplayForm = corrected
+    ? { value: lab.value, unit: lab.unit ?? "" }
+    : {
+        value: lab.original?.value ?? lab.value,
+        unit: lab.original?.unit ?? lab.unit ?? "",
+      };
   const si: LabDisplayForm = {
     value: lab.canonicalValue ?? lab.value,
     unit: lab.ucumUnit ?? lab.unit ?? "",

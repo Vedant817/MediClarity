@@ -53,6 +53,31 @@ export async function POST(_req: Request, context: Ctx) {
       const missing = Array.from({ length: session.chunkCount }, (_, i) => i).filter(
         (i) => !session.received.includes(i),
       );
+      if (missing.length === 0) {
+        // All chunks received but assembly failed: expired sessions are
+        // simply gone; anything else is a size mismatch that can never
+        // complete by resuming - say so plainly (422, not a misleading
+        // 409 with an empty missing list) and free the staged bytes
+        // (F-SU-27).
+        if (session.expiresAt < new Date()) {
+          return NextResponse.json(
+            { error: "Upload session not found or expired" },
+            { status: 404 },
+          );
+        }
+        await Promise.allSettled([
+          UploadChunk.deleteMany({ sessionId: session._id, userId }),
+          UploadSession.deleteOne({ _id: session._id, userId }),
+        ]);
+        return NextResponse.json(
+          {
+            error:
+              "The uploaded pieces do not add up to the original file — please upload the report again.",
+            code: "UPLOAD_SIZE_MISMATCH",
+          },
+          { status: 422 },
+        );
+      }
       return NextResponse.json(
         { error: "Upload is incomplete", code: "UPLOAD_INCOMPLETE", missing },
         { status: 409 },

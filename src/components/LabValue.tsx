@@ -24,7 +24,12 @@ export default function LabValue({ className, ...lab }: Props) {
       {options.canToggle ? (
         <button
           type="button"
-          onClick={() => setSi((current) => !current)}
+          onClick={(event) => {
+            // LabValue is rendered inside the reports row's source-toggle
+            // control; toggling SI must not also toggle the source panel.
+            event.stopPropagation();
+            setSi((current) => !current);
+          }}
           aria-pressed={si}
           aria-label={si ? "Show the unit the lab printed" : "Show the value in SI units"}
           title={si ? "Show the unit the lab printed" : "Show the value in SI units"}

@@ -100,12 +100,15 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
                     <tr key={`lab-${index}`} className="border-t border-muted">
                       <td className="px-5 py-3 font-medium">{lab.canonicalName || lab.test}</td>
                       <td className="px-5 py-3">
+                        {/* share.ts projection includes confidence; mongoose
+                            lean() inference drops it from the inferred type */}
                         <LabValue
                           value={lab.value}
                           unit={lab.unit}
                           original={lab.original}
                           ucumUnit={lab.ucumUnit}
                           canonicalValue={lab.canonicalValue}
+                          confidence={(lab as { confidence?: string }).confidence}
                         />
                       </td>
                       <td className="px-5 py-3 font-mono text-brand-muted">

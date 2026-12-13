@@ -1,11 +1,7 @@
-// Static asset `?url` imports (webpack/vite style): the import resolves to
-// the emitted asset URL string. Used for the pdf.js worker in the report
-// viewer's source-highlight canvas (F-SU-30).
-declare module "*.mjs?url" {
-  const src: string;
-  export default src;
-}
-declare module "*.js?url" {
+// pdf.js client worker: emitted as a static asset (webpack rule in
+// next.config.ts, asset/resource for pdf.worker.mjs), so the default
+// import is the asset URL string at runtime.
+declare module "pdfjs-dist/legacy/build/pdf.worker.mjs" {
   const src: string;
   export default src;
 }

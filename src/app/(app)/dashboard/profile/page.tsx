@@ -43,6 +43,7 @@ type AbnormalLab = {
   unit?: string;
   ucumUnit?: string;
   canonicalValue?: number;
+  confidence?: string;
   original?: { value: number; unit?: string };
   flag: "high" | "low";
   date: string;
@@ -309,6 +310,7 @@ export default function ProfilePage() {
                           original={lab.original}
                           ucumUnit={lab.ucumUnit}
                           canonicalValue={lab.canonicalValue}
+                          confidence={lab.confidence}
                         />
                       </Badge>
                     </li>

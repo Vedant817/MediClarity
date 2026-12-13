@@ -61,6 +61,7 @@ export async function GET() {
           unit: 1,
           ucumUnit: 1,
           canonicalValue: 1,
+          confidence: 1,
           original: 1,
           flag: 1,
           date: 1,

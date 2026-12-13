@@ -48,6 +48,19 @@ const nextConfig: NextConfig = {
   // tracing boundary so production bundles cannot accidentally include parent
   // workspace files.
   outputFileTracingRoot: process.cwd(),
+  webpack(config) {
+    // pdf.js client worker as a static asset URL. Next's default asset
+    // rules do not cover .mjs, so importing the worker file otherwise
+    // resolves to the ESM module (no default export) and the source
+    // highlight canvas silently degrades to the quote fallback
+    // (measured by QA1 rerun2: render-error on every tap).
+    config.module.rules.push({
+      test: /pdf\.worker\.mjs$/,
+      type: "asset/resource",
+      generator: { filename: "static/media/[name].[hash][ext]" },
+    });
+    return config;
+  },
   // P5 T5.3: the OTel SDK must load as a real Node package (it reads the
   // runtime environment and patches modules); bundling it breaks both.
   serverExternalPackages: [

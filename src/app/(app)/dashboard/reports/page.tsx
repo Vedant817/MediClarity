@@ -23,8 +23,10 @@ import type { GatedFeature } from "@/lib/paywall";
 import AiDisclaimer from "@/components/AiDisclaimer";
 // Bundled worker asset URL (F-SU-30): a bare package specifier inside
 // `new URL(..., import.meta.url)` is NOT treated as an asset reference by
-// webpack and 404s in production; `?url` emits/serves the worker file.
-import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.mjs?url";
+// webpack and 404s in production. The worker file is emitted as a static
+// asset via the explicit webpack rule in next.config.ts (Next's default
+// asset rules do not cover .mjs, so `?url` alone has no default export).
+import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.mjs";
 
 // Three.js and its loaders are heavy and only needed on the visual tab, so
 // they load on demand instead of in the route's initial chunk.
@@ -552,7 +554,7 @@ export default function ReportsPage() {
                     </p>
                   ) : (
                     <div className="overflow-auto border border-brand-line">
-                      <table className="w-full text-left text-sm">
+                      <table className="w-full min-w-[600px] text-left text-sm">
                         <thead className="bg-muted text-xs uppercase text-brand-muted">
                           <tr>
                             <th className="px-4 py-2">Test</th>
@@ -563,125 +565,154 @@ export default function ReportsPage() {
                           </tr>
                         </thead>
                         <tbody>
-                          {selectedReport.labs.map((lab) => (
-                            <tr key={lab._id} className="border-t border-muted">
-                              <td className="px-4 py-2 font-medium">
-                                {lab.canonicalName || lab.test}
-                              </td>
-                              <td className="px-4 py-2">
-                                <button
-                                  type="button"
-                                  className="text-left underline decoration-dotted underline-offset-2 hover:text-brand-teal"
-                                  title="Show source in the report"
-                                  onClick={() =>
-                                    setSourceLabId((cur) => (cur === lab._id ? null : lab._id))
-                                  }
+                          {[...selectedReport.labs]
+                            .sort((a, b) =>
+                              (a.canonicalName || a.test).localeCompare(b.canonicalName || b.test),
+                            )
+                            .map((lab) => (
+                              <tr key={lab._id} className="border-t border-muted">
+                                <td className="px-4 py-2 font-medium">
+                                  {lab.canonicalName || lab.test}
+                                </td>
+                                <td className="px-4 py-2">
+                                  {/* span[role=button], not <button>: LabValue
+                                    renders its own SI-toggle <button> inside,
+                                    and button-in-button is invalid HTML that
+                                    hydration rejects (QA1 rerun2 console). */}
+                                  <span
+                                    role="button"
+                                    tabIndex={0}
+                                    className="cursor-pointer text-left underline decoration-dotted underline-offset-2 hover:text-brand-teal"
+                                    title="Show source in the report"
+                                    onClick={() =>
+                                      setSourceLabId((cur) => (cur === lab._id ? null : lab._id))
+                                    }
+                                    onKeyDown={(event) => {
+                                      if (event.key === "Enter" || event.key === " ") {
+                                        event.preventDefault();
+                                        setSourceLabId((cur) => (cur === lab._id ? null : lab._id));
+                                      }
+                                    }}
+                                  >
+                                    <LabValue
+                                      value={lab.value}
+                                      unit={lab.unit}
+                                      original={lab.original}
+                                      ucumUnit={lab.ucumUnit}
+                                      canonicalValue={lab.canonicalValue}
+                                      confidence={lab.confidence}
+                                      correctionCount={lab.correctionCount}
+                                    />
+                                  </span>
+                                  {lab.confidence ? (
+                                    <div className="mt-0.5 text-[10px] font-normal text-brand-muted">
+                                      {lab.confidence === "text"
+                                        ? "From PDF text"
+                                        : lab.confidence === "corrected"
+                                          ? "Corrected by you"
+                                          : "Read from photo/scan — verify"}
+                                    </div>
+                                  ) : null}
+                                  {lab.unitConflict ? (
+                                    <div className="mt-0.5 text-[10px] font-normal text-amber-700">
+                                      Units differ in this report — converted for trends
+                                    </div>
+                                  ) : null}
+                                </td>
+                                <td className="px-4 py-2 font-mono text-brand-muted">
+                                  {formatReferenceRange(
+                                    lab.original
+                                      ? {
+                                          ...lab,
+                                          refMin: lab.original.refMin ?? lab.refMin,
+                                          refMax: lab.original.refMax ?? lab.refMax,
+                                        }
+                                      : lab,
+                                  )}
+                                </td>
+                                <td
+                                  className={`px-4 py-2 font-semibold ${lab.flag === "normal" ? "text-brand-teal" : lab.flag === "unknown" ? "text-brand-muted" : "text-rose-700"}`}
                                 >
-                                  <LabValue
-                                    value={lab.value}
-                                    unit={lab.unit}
-                                    original={lab.original}
-                                    ucumUnit={lab.ucumUnit}
-                                    canonicalValue={lab.canonicalValue}
-                                  />
-                                </button>
-                                {lab.confidence ? (
-                                  <div className="mt-0.5 text-[10px] font-normal text-brand-muted">
-                                    {lab.confidence === "text"
-                                      ? "From PDF text"
-                                      : lab.confidence === "corrected"
-                                        ? "Corrected by you"
-                                        : "Read from photo/scan — verify"}
-                                  </div>
-                                ) : null}
-                                {lab.unitConflict ? (
-                                  <div className="mt-0.5 text-[10px] font-normal text-amber-700">
-                                    Units differ in this report — converted for trends
-                                  </div>
-                                ) : null}
-                              </td>
-                              <td className="px-4 py-2 font-mono text-brand-muted">
-                                {formatReferenceRange(
-                                  lab.original
-                                    ? {
-                                        ...lab,
-                                        refMin: lab.original.refMin ?? lab.refMin,
-                                        refMax: lab.original.refMax ?? lab.refMax,
-                                      }
-                                    : lab,
-                                )}
-                              </td>
-                              <td
-                                className={`px-4 py-2 font-semibold ${lab.flag === "normal" ? "text-brand-teal" : lab.flag === "unknown" ? "text-brand-muted" : "text-rose-700"}`}
-                              >
-                                {lab.flag}
-                                {lab.flagDiscrepancy ? (
-                                  <div className="text-[10px] font-normal text-brand-muted">
-                                    lab printed: {lab.flagAsPrinted}
-                                  </div>
-                                ) : null}
-                              </td>
-                              <td className="px-4 py-2">
-                                {editingLabId === lab._id ? (
-                                  <div className="flex items-center gap-1">
-                                    <input
-                                      aria-label="Corrected value"
-                                      inputMode="decimal"
-                                      className="w-20 rounded border border-input bg-transparent px-1 py-0.5"
-                                      value={editDraft.value}
-                                      onChange={(e) =>
-                                        setEditDraft({ ...editDraft, value: e.target.value })
-                                      }
-                                    />
-                                    <input
-                                      aria-label="Corrected unit"
-                                      className="w-16 rounded border border-input bg-transparent px-1 py-0.5"
-                                      value={editDraft.unit}
-                                      onChange={(e) =>
-                                        setEditDraft({ ...editDraft, unit: e.target.value })
-                                      }
-                                    />
-                                    <button
-                                      type="button"
-                                      disabled={editSaving}
-                                      className="text-brand-teal hover:underline disabled:opacity-50"
-                                      onClick={() => saveLabCorrection(lab)}
-                                    >
-                                      Save
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className="text-brand-muted hover:underline"
-                                      onClick={() => setEditingLabId(null)}
-                                    >
-                                      Cancel
-                                    </button>
-                                  </div>
-                                ) : (
-                                  <div className="flex items-center gap-2">
-                                    <button
-                                      type="button"
-                                      className="text-brand-teal hover:underline"
-                                      onClick={() => {
-                                        setEditingLabId(lab._id);
-                                        setEditDraft({
-                                          value: String(lab.original?.value ?? lab.value),
-                                          unit: lab.original?.unit ?? lab.unit ?? "",
-                                        });
-                                      }}
-                                    >
-                                      Edit
-                                    </button>
-                                    {lab.correctionCount ? (
-                                      <span className="text-[10px] font-normal text-brand-muted">
-                                        edited ×{lab.correctionCount}
-                                      </span>
-                                    ) : null}
-                                  </div>
-                                )}
-                              </td>
-                            </tr>
-                          ))}
+                                  {lab.flag}
+                                  {lab.flagDiscrepancy ? (
+                                    <div className="text-[10px] font-normal text-brand-muted">
+                                      lab printed: {lab.flagAsPrinted}
+                                    </div>
+                                  ) : null}
+                                </td>
+                                <td className="px-4 py-2">
+                                  {editingLabId === lab._id ? (
+                                    <div className="flex items-center gap-1">
+                                      <input
+                                        aria-label="Corrected value"
+                                        inputMode="decimal"
+                                        className="w-20 rounded border border-input bg-transparent px-1 py-0.5"
+                                        value={editDraft.value}
+                                        onChange={(e) =>
+                                          setEditDraft({ ...editDraft, value: e.target.value })
+                                        }
+                                      />
+                                      <input
+                                        aria-label="Corrected unit"
+                                        className="w-16 rounded border border-input bg-transparent px-1 py-0.5"
+                                        value={editDraft.unit}
+                                        onChange={(e) =>
+                                          setEditDraft({ ...editDraft, unit: e.target.value })
+                                        }
+                                      />
+                                      <button
+                                        type="button"
+                                        disabled={editSaving}
+                                        className="text-brand-teal hover:underline disabled:opacity-50"
+                                        onClick={() => saveLabCorrection(lab)}
+                                      >
+                                        Save
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="text-brand-muted hover:underline"
+                                        onClick={() => setEditingLabId(null)}
+                                      >
+                                        Cancel
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <div className="flex items-center gap-2">
+                                      <button
+                                        type="button"
+                                        className="text-brand-teal hover:underline"
+                                        onClick={() => {
+                                          setEditingLabId(lab._id);
+                                          // Prefill with the DISPLAYED form:
+                                          // corrected rows edit the current
+                                          // value; untouched rows edit the
+                                          // printed form they are shown.
+                                          setEditDraft(
+                                            (lab.correctionCount ?? 0) > 0 ||
+                                              lab.confidence === "corrected"
+                                              ? {
+                                                  value: String(lab.value),
+                                                  unit: lab.unit ?? "",
+                                                }
+                                              : {
+                                                  value: String(lab.original?.value ?? lab.value),
+                                                  unit: lab.original?.unit ?? lab.unit ?? "",
+                                                },
+                                          );
+                                        }}
+                                      >
+                                        Edit
+                                      </button>
+                                      {lab.correctionCount ? (
+                                        <span className="text-[10px] font-normal text-brand-muted">
+                                          edited ×{lab.correctionCount}
+                                        </span>
+                                      ) : null}
+                                    </div>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
                         </tbody>
                       </table>
                       {sourceLabId && selectedReport.labs?.some((l) => l._id === sourceLabId) ? (
