@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+export const metadata = { title: "Refunds | MediClarity" };
+
 export default function RefundPage() {
   return (
     <main className="min-h-screen bg-brand-cream px-5 py-12 text-[#102321]">

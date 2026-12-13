@@ -15,16 +15,27 @@ export async function POST(request: Request) {
   if (!isFeatureEnabled("voice")) return featureDisabledResponse("voice");
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  // Validate the request shape BEFORE charging budget, so a malformed
+  // locale never burns a unit (SysDesign delta minor).
+  const body = (await request.json().catch(() => ({}))) as { locale?: unknown };
+  const locale = body.locale ?? "en-IN";
+  if (!isVoiceLocale(locale)) {
+    return NextResponse.json({ error: "Unsupported voice language" }, { status: 400 });
+  }
+
   // Same choke point as every other LLM surface (SysDesign final H1):
   // voice runs a provider LLM on PHI, so it obeys the chat kill switch,
-  // ai_processing consent, the monthly AI budget, and a session rate limit.
+  // ai_processing consent (fail-closed on lookup error), the monthly
+  // AI budget, and a session rate limit.
   if (isAiTaskKilled("chat")) {
     return NextResponse.json(
       { error: "Voice assistant is temporarily unavailable.", code: "AI_PROVIDER_KILLED" },
       { status: 503 },
     );
   }
-  if (await consentWithdrawn(userId, "ai_processing")) {
+  const withdrawn = await consentWithdrawn(userId, "ai_processing").catch(() => true);
+  if (withdrawn) {
     return NextResponse.json(
       {
         error: "AI processing is turned off in your privacy settings.",
@@ -59,11 +70,6 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = (await request.json().catch(() => ({}))) as { locale?: unknown };
-    const locale = body.locale ?? "en-IN";
-    if (!isVoiceLocale(locale)) {
-      return NextResponse.json({ error: "Unsupported voice language" }, { status: 400 });
-    }
     const sessionId = randomUUID();
     const { token, claims } = createVoiceCapability(userId, sessionId, locale);
     return NextResponse.json(

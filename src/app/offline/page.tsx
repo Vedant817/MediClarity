@@ -1,3 +1,4 @@
+export const metadata = { title: "Offline | MediClarity" };
 export default function OfflinePage() {
   return (
     <main className="flex min-h-[50vh] flex-1 items-center justify-center p-6">

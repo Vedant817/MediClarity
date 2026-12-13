@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+export const metadata = { title: "Medical disclaimer | MediClarity" };
+
 export default function DisclaimerPage() {
   return (
     <main className="min-h-screen bg-brand-cream px-5 py-12 text-[#102321]">

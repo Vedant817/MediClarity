@@ -1,5 +1,7 @@
 import { getSystemStatus } from "@/lib/status";
 
+export const metadata = { title: "Status | MediClarity" };
+
 export const dynamic = "force-dynamic";
 
 // Public status page (Goal 7/7): component states only, no config values.

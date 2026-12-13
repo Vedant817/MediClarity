@@ -129,6 +129,7 @@ export async function collectUserExport(userId: string) {
     ReportQuota.find({ userId }).lean(),
     AiUsageCounter.find({ userId }).lean(),
     ApiJob.find({ userId })
+      .select({ callbackSecretHash: 0 })
       .limit(caps.apiJobs + 1)
       .lean(),
     FeedbackReport.find({ userId })

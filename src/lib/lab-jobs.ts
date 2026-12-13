@@ -152,7 +152,7 @@ export async function processApiJob(
   // account was erased (or its key revoked) must never process or deliver.
   const { isUserErased } = await import("./account-deletion.ts");
   const { default: ApiKeyModel } = await import("@/models/apiKey");
-  const erased = await isUserErased(job.userId).catch(() => false);
+  const erased = await isUserErased(job.userId).catch(() => true);
   const keyAlive = await ApiKeyModel.exists({ _id: job.apiKeyId, revokedAt: null }).catch(
     () => false,
   );
@@ -202,6 +202,22 @@ export async function processApiJob(
           warning: "Candidate name and LOINC mappings require validation before clinical use.",
         },
       };
+    }
+    // Pre-delivery re-check (Tech delta minor): erasure/key revocation
+    // that lands mid-flight must not receive PHI via webhook.
+    const erasedNow = await isUserErased(job.userId).catch(() => true);
+    const keyAliveNow = await ApiKeyModel.exists({
+      _id: job.apiKeyId,
+      revokedAt: null,
+    }).catch(() => false);
+    if (erasedNow || !keyAliveNow) {
+      job.status = "failed";
+      job.errorCode = erasedNow ? "USER_ERASED" : "API_KEY_REVOKED";
+      job.errorMessage = "Job owner or API key no longer exists; not processed.";
+      job.result = undefined;
+      job.completedAt = new Date();
+      await job.save();
+      return;
     }
     job.result = result;
     job.status = "completed";
