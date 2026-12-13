@@ -92,8 +92,9 @@ password PDFs get an explicit remedy,
 duplicates deduped by content hash, non-lab documents rejected
 cleanly, wrong-person and pregnancy/pediatric/elderly flags surface
 as banners (printed ranges still never invented), public sample
-report before signup, client-side orientation/downscale for huge
-photos. Value corrections ship with append-only history (printed ranges
+report before signup (time-to-first-value measured 13.4 s signed-in,
+mobile viewport), client-side orientation/downscale + multi-photo
+stitching for huge files. Value corrections ship with append-only history (printed ranges
 can never be.client-set). Deferred with owners in ADR-0023
 (resumable upload, confidence/source-highlight, family profiles).
 

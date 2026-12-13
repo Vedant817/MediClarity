@@ -461,10 +461,22 @@ chunks, resume status, complete-assemble byte-equality, cross-user
 404, invalid-assembly 400). Limitations: per-browser resume only,
 24 h session expiry, no background notify yet (ADR-0023 item 1).
 
-Deferred with triggers (ADR-0023): resumable/chunked upload,
-per-value confidence + source-region highlight, correction UX with
-history (no edit surface exists today), family profiles (consent
-model), perspective correction. Trends deltas, chronic reminders,
+Time-to-first-value (signed-in upload journey, mobile viewport,
+`tests/e2e/browser/ttfv.spec.ts`): synthetic born-digital PDF ->
+structured-result toast in **13.4 s** (budget 60 s; artifact
+`docs/performance/suite10-ttfv.json`). The bench exposed a latent
+bug: pdf.js's fake worker fails to resolve inside the Next server
+bundle, silently degrading every born-digital PDF to the OCR path
+in dev/prod - fixed by forcing the bare worker specifier
+server-side (`pdf-text-layer.ts`); extraction failures now log at
+warn level (error name/message only). Multi-photo stitching ships
+client-side (1600px target width, orientation baked, layout
+unit-tested in `tests/image-stitch.test.mjs`).
+
+Deferred with triggers (ADR-0023): per-value confidence values
+(span capture + highlight shipped; OCR path has no confidence),
+family profiles (consent model), perspective correction.
+Trends deltas, chronic reminders,
 doctor packet, expiring share links, and the critical-values banner
 already shipped in earlier goals and are re-verified by their suites.
 
