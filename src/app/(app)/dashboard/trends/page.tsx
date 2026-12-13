@@ -187,11 +187,8 @@ export default function TrendsPage() {
                     {series.unitConflict ? (
                       <span className="mt-1 block font-medium text-amber-700">
                         {series.units.length > 1
-                          ? `Your reports print this test in different units (${series.units.join(", ")}). `
-                          : "Your reports print this test in different units. "}
-                        This chart shows the {series.unit ?? "reported-unit"} series; results
-                        printed in other units are grouped separately. Each report keeps its
-                        original printed unit.
+                          ? `Your reports print this test in different units (${series.units.join(", ")}). Values are shown in ${series.unit ?? "one unit"} in this chart; each report keeps its printed unit.`
+                          : `Your reports also print this test in another unit. This chart shows the ${series.unit ?? "reported-unit"} series; results printed in other units are grouped separately. Each report keeps its printed unit.`}
                       </span>
                     ) : null}
                   </CardDescription>

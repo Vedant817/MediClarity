@@ -213,6 +213,193 @@ describe("lab corrections", () => {
     assert.equal(stored.original.value, 14); // printed snapshot untouched
   });
 
+  test("converted-unit multi-band correction scales restored bounds (Tech delta must-fix)", async () => {
+    const report = await Report.create({
+      userId: ALICE,
+      fileUrl: "https://example.invalid/glucose.pdf",
+      summary: "s",
+      ocr: "Glucose 100 mg/dL",
+    });
+    // Ingest-shaped converted row: printed mg/dL, stored mmol/L (x0.0554994).
+    const lab = await LabResult.create({
+      userId: ALICE,
+      reportId: report._id,
+      test: "Glucose, Fasting",
+      canonicalName: "Glucose",
+      value: 5.5499439,
+      unit: "mmol/L",
+      ucumUnit: "mmol/L",
+      refMin: 60 * 0.0554994394556615,
+      refMax: 110 * 0.0554994394556615,
+      refText: "Child: 60 - 100 mg/dL; Adult: 70 - 110 mg/dL",
+      refBands: [
+        { label: "Child", text: "60 - 100 mg/dL", min: 60, max: 100 },
+        { label: "Adult", text: "70 - 110 mg/dL", min: 70, max: 110 },
+      ],
+      bandLabel: "Adult",
+      flag: "normal",
+      original: {
+        test: "Glucose, Fasting",
+        value: 100,
+        unit: "mg/dL",
+        refMin: 70,
+        refMax: 110,
+      },
+      referenceRangeSource: "lab_provided",
+      normalization: {
+        version: "2026-10-15",
+        aliasMatched: true,
+        unitConverted: true,
+        conversion: "mg/dl to mmol/L",
+        loincMapping: "none",
+        mappingMethod: "exact_alias",
+      },
+    });
+    setSession(ALICE);
+    const { PATCH } = await import("../../src/app/api/reports/[id]/labs/[labId]/route.ts");
+    const res = await invoke(PATCH, {
+      method: "PATCH",
+      reportId: String(report._id),
+      labId: String(lab._id),
+      body: { value: 120, unit: "mg/dL" }, // printed-unit entry, above Adult max 110
+    });
+    assert.equal(res.status, 200);
+    const stored = await LabResult.findById(lab._id).lean();
+    assert.equal(stored.bandLabel, "Adult");
+    assert.equal(stored.flag, "high");
+    assert.ok(Math.abs(stored.value - 6.6599335) < 0.001, `value ${stored.value}`);
+    assert.ok(
+      Math.abs(stored.refMax - 110 * 0.0554994394556615) < 0.01,
+      `refMax ${stored.refMax} must be scaled to mmol/L, not raw 110`,
+    );
+    assert.ok(stored.refMax < 10);
+  });
+
+  test("correction restores stored band even when normalizer picks a rule-less band (Clinical M3)", async () => {
+    const report = await Report.create({
+      userId: ALICE,
+      fileUrl: "https://example.invalid/mixed-band.pdf",
+      summary: "s",
+      ocr: "Hemoglobin 14 g/dL",
+    });
+    const lab = await LabResult.create({
+      userId: ALICE,
+      reportId: report._id,
+      test: "Hemoglobin (Hb)",
+      canonicalName: "Hemoglobin",
+      value: 14,
+      unit: "g/dL",
+      refMin: 13.0,
+      refMax: 17.0,
+      refText: "Adult (18+ years): 13.0 - 17.0; Normal: 11.5 - 15.5",
+      refBands: [
+        { label: "Adult (18+ years)", text: "13.0 - 17.0", min: 13.0, max: 17.0 },
+        { label: "Normal", text: "11.5 - 15.5", min: 11.5, max: 15.5 },
+      ],
+      bandLabel: "Adult (18+ years)",
+      flag: "normal",
+      original: { test: "Hemoglobin (Hb)", value: 14, unit: "g/dL", refMin: 13.0, refMax: 17.0 },
+      referenceRangeSource: "lab_provided",
+      normalization: {
+        version: "v1",
+        aliasMatched: true,
+        unitConverted: false,
+        loincMapping: "none",
+      },
+    });
+    setSession(ALICE);
+    const { PATCH } = await import("../../src/app/api/reports/[id]/labs/[labId]/route.ts");
+    const res = await invoke(PATCH, {
+      method: "PATCH",
+      reportId: String(report._id),
+      labId: String(lab._id),
+      body: { value: 16 },
+    });
+    assert.equal(res.status, 200);
+    const stored = await LabResult.findById(lab._id).lean();
+    // Without the printed age the normalizer alone would select "Normal"
+    // (max 15.5 -> high); the STORED Adult band (max 17.0) must win.
+    assert.equal(stored.bandLabel, "Adult (18+ years)");
+    assert.equal(stored.flag, "normal");
+    assert.equal(stored.refMax, 17.0);
+  });
+
+  test("partial PATCH keeps the other current field (SysDesign measured bug)", async () => {
+    const { report, lab } = await seed();
+    setSession(ALICE);
+    const { PATCH } = await import("../../src/app/api/reports/[id]/labs/[labId]/route.ts");
+    const first = await invoke(PATCH, {
+      method: "PATCH",
+      reportId: String(report._id),
+      labId: String(lab._id),
+      body: { value: 13.1, unit: "g/dL" },
+    });
+    assert.equal(first.status, 200);
+    // Unit-only correction must NOT revert the value to the printed 12.3.
+    const second = await invoke(PATCH, {
+      method: "PATCH",
+      reportId: String(report._id),
+      labId: String(lab._id),
+      body: { unit: "g/dl" },
+    });
+    assert.equal(second.status, 200);
+    const stored = await LabResult.findById(lab._id).lean();
+    assert.equal(stored.value, 13.1);
+  });
+
+  test("converted row, stored-unit entry without unit field (SysDesign semantics)", async () => {
+    const report = await Report.create({
+      userId: ALICE,
+      fileUrl: "https://example.invalid/glucose-stored.pdf",
+      summary: "s",
+      ocr: "Glucose 100 mg/dL",
+    });
+    const F = 0.0554994394556615;
+    const lab = await LabResult.create({
+      userId: ALICE,
+      reportId: report._id,
+      test: "Glucose, Fasting",
+      canonicalName: "Glucose",
+      value: 100 * F,
+      unit: "mmol/L",
+      ucumUnit: "mmol/L",
+      refMin: 70 * F,
+      refMax: 110 * F,
+      refText: "Child: 60 - 100 mg/dL; Adult: 70 - 110 mg/dL",
+      refBands: [
+        { label: "Child", text: "60 - 100 mg/dL", min: 60, max: 100 },
+        { label: "Adult", text: "70 - 110 mg/dL", min: 70, max: 110 },
+      ],
+      bandLabel: "Adult",
+      flag: "normal",
+      original: { test: "Glucose, Fasting", value: 100, unit: "mg/dL", refMin: 70, refMax: 110 },
+      referenceRangeSource: "lab_provided",
+      normalization: {
+        version: "2026-10-15",
+        aliasMatched: true,
+        unitConverted: true,
+        conversion: "mg/dl to mmol/L",
+        loincMapping: "none",
+        mappingMethod: "exact_alias",
+      },
+    });
+    setSession(ALICE);
+    const { PATCH } = await import("../../src/app/api/reports/[id]/labs/[labId]/route.ts");
+    // No unit field: 6.7 is in the STORED unit (mmol/L), above Adult max.
+    const res = await invoke(PATCH, {
+      method: "PATCH",
+      reportId: String(report._id),
+      labId: String(lab._id),
+      body: { value: 6.7 },
+    });
+    assert.equal(res.status, 200);
+    const stored = await LabResult.findById(lab._id).lean();
+    assert.ok(Math.abs(stored.value - 6.7) < 0.001, `value ${stored.value}`);
+    assert.equal(stored.bandLabel, "Adult");
+    assert.equal(stored.flag, "high");
+    assert.ok(stored.refMax < 10, `refMax ${stored.refMax} scaled`);
+  });
+
   test("unauthenticated correction is 401", async () => {
     const { report, lab } = await seed();
     setSession(null);

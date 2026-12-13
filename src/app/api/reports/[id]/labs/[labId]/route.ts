@@ -4,6 +4,7 @@ import { z } from "zod";
 import connectDB from "@/lib/db";
 import { auth } from "@clerk/nextjs/server";
 import { normalizeLab } from "@/lib/labs";
+import { detectUnitConflicts } from "@/lib/report-signals";
 import LabCorrection from "@/models/labCorrection";
 import LabResult from "@/models/labResult";
 import Report from "@/models/report";
@@ -74,11 +75,40 @@ export async function PATCH(request: Request, context: Ctx) {
     const before = { value: lab.value, unit: lab.unit ?? "" };
     // Re-normalize from the PRINTED fields (never client-supplied ranges):
     // original test/unit/range come from the stored document.
+    //
+    // Partial-correction semantics (SysDesign measured bug): an omitted
+    // field means "keep the CURRENT stored value", never "revert to the
+    // printed original" - the printed snapshot is immutable provenance.
+    // An entered value is in the unit sent with it; an omitted unit means
+    // the stored unit (what the client sees). The normalizer is fed in
+    // PRINTED space (refText/bands are printed), converting stored-space
+    // entries back via the ingest-applied factor (stored/original).
+    const printedUnit = lab.original?.unit ?? lab.unit ?? null;
+    const storedUnit = lab.unit ?? null;
+    const storedFactor =
+      lab.normalization?.unitConverted && lab.original?.value ? lab.value / lab.original.value : 1;
+    const enteredUnit = parsed.data.unit ?? storedUnit;
+    const unitRebased =
+      parsed.data.unit !== undefined &&
+      parsed.data.unit !== printedUnit &&
+      parsed.data.unit !== storedUnit;
+    let inputValue = parsed.data.value ?? lab.value;
+    let inputUnit: string | null = printedUnit;
+    if (unitRebased) {
+      inputUnit = parsed.data.unit ?? null;
+    } else if (storedFactor !== 1) {
+      inputValue =
+        parsed.data.value !== undefined
+          ? enteredUnit === storedUnit
+            ? parsed.data.value / storedFactor
+            : parsed.data.value
+          : lab.value / storedFactor;
+    }
     const normalized = normalizeLab(
       {
         test: lab.original?.test ?? lab.test,
-        value: parsed.data.value ?? lab.original?.value ?? lab.value,
-        unit: parsed.data.unit ?? lab.original?.unit ?? lab.unit ?? null,
+        value: inputValue,
+        unit: inputUnit,
         refMin: lab.original?.refMin ?? lab.refMin ?? null,
         refMax: lab.original?.refMax ?? lab.refMax ?? null,
         refText: lab.refText ?? null,
@@ -97,16 +127,27 @@ export async function PATCH(request: Request, context: Ctx) {
     // no patient age/sex (not stored), so a multi-band row would lose its
     // selected band and flag. Restore the printed band + flag provenance
     // from the stored row, recomputing the flag against that printed band.
-    if (lab.bandLabel && !normalized.bandLabel && lab.refBands?.length) {
+    // Restore whenever the normalizer did not select the STORED band:
+    // with no age/sex it can pick a different rule-less band (Clinical M3).
+    if (
+      !unitRebased &&
+      lab.bandLabel &&
+      normalized.bandLabel !== lab.bandLabel &&
+      lab.refBands?.length
+    ) {
       const band = lab.refBands.find((b) => b.label === lab.bandLabel);
       if (band) {
         normalized.bandLabel = band.label;
-        if (band.min !== undefined) normalized.refMin = band.min;
-        if (band.max !== undefined) normalized.refMax = band.max;
+        // refBands are PRINTED units; scale bounds into stored space with
+        // the ingest-applied factor, then compare the normalized (stored-
+        // space) value against them (Tech delta must-fix).
+        const scale = (n: number) => Number((n * storedFactor).toPrecision(8));
+        if (band.min !== undefined) normalized.refMin = scale(band.min);
+        if (band.max !== undefined) normalized.refMax = scale(band.max);
         normalized.flag =
-          band.max !== undefined && normalized.value > band.max
+          band.max !== undefined && normalized.value > scale(band.max)
             ? "high"
-            : band.min !== undefined && normalized.value < band.min
+            : band.min !== undefined && normalized.value < scale(band.min)
               ? "low"
               : band.min !== undefined || band.max !== undefined
                 ? "normal"
@@ -118,6 +159,28 @@ export async function PATCH(request: Request, context: Ctx) {
     // `original` is the row exactly as printed; corrections live in the
     // current fields + LabCorrection history, not in the printed snapshot.
     if (lab.original) normalized.original = lab.original;
+
+    // unitConflict is ingest-time state; a unit correction can create or
+    // resolve a same-report conflict, so recompute it against siblings
+    // (SysDesign minor) instead of leaving a stale badge.
+    const siblings = await LabResult.find({ reportId: lab.reportId, userId })
+      .select("canonicalName unit original")
+      .lean();
+    const conflictFlags = detectUnitConflicts(
+      siblings.map((sib) =>
+        String(sib._id) === String(lab._id)
+          ? {
+              canonicalName: normalized.canonicalName,
+              unit: normalized.original?.unit ?? normalized.unit,
+            }
+          : {
+              canonicalName: sib.canonicalName,
+              unit: sib.original?.unit ?? sib.unit,
+            },
+      ),
+    );
+    const selfIndex = siblings.findIndex((sib) => String(sib._id) === String(lab._id));
+    const recomputedUnitConflict = selfIndex >= 0 ? (conflictFlags[selfIndex] ?? false) : false;
 
     // History row first, lab mutation second, compensating delete on
     // failure: a failed save must never leave a mutated value with no
@@ -132,6 +195,7 @@ export async function PATCH(request: Request, context: Ctx) {
     });
     try {
       Object.assign(lab, normalized);
+      lab.unitConflict = recomputedUnitConflict;
       lab.confidence = "corrected";
       await lab.save();
     } catch (err) {

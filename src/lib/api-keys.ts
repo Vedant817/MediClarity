@@ -53,7 +53,16 @@ export async function authenticateAndMeterApiKey(rawKey: string | null, endpoint
                   {
                     $multiply: [
                       {
-                        $divide: [{ $subtract: [now, { $ifNull: ["$updatedAt", now] }] }, 60_000],
+                        // Clamp elapsed at 0: concurrent refills can execute
+                        // out of JS-clock order in Mongo, and a negative
+                        // elapsed would SUBTRACT tokens (under-admission
+                        // flake F-SU-12: 9 of 10 admitted under CI load).
+                        $divide: [
+                          {
+                            $max: [0, { $subtract: [now, { $ifNull: ["$updatedAt", now] }] }],
+                          },
+                          60_000,
+                        ],
                       },
                       capacity,
                     ],
