@@ -102,6 +102,28 @@ describe("consent capture", () => {
     assert.equal(await hasConsent(ALICE, "marketing_email"), false);
   });
 
+  test("essential_processing withdrawal is rejected server-side (422)", async () => {
+    setSession(ALICE);
+    const { POST } = await import("../../src/app/api/account/consent/route.ts");
+    const res = await invoke(POST, {
+      method: "POST",
+      body: { kind: "essential_processing", granted: false },
+    });
+    assert.equal(res.status, 422);
+    const body = await res.json();
+    assert.equal(body.code, "ESSENTIAL_CONSENT_LOCKED");
+  });
+
+  test("withdrawn ai_processing consent blocks AI budget consumption", async () => {
+    const { consumeAiBudget, AiConsentWithdrawnError } = await import("../../src/lib/ai-budget.ts");
+    const { recordConsent: record } = await import("../../src/lib/consent.ts");
+    await record(ALICE, { kind: "ai_processing", granted: false, source: "api" });
+    await assert.rejects(consumeAiBudget(ALICE, 1), AiConsentWithdrawnError);
+    // Re-granting restores access.
+    await record(ALICE, { kind: "ai_processing", granted: true, source: "api" });
+    await consumeAiBudget(ALICE, 1);
+  });
+
   test("invalid kind is 400 and unauthenticated is 401", async () => {
     setSession(ALICE);
     const { POST } = await import("../../src/app/api/account/consent/route.ts");

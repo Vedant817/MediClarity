@@ -18,6 +18,11 @@ const AiUsageCounterSchema = new Schema<IAiUsageCounter>(
 );
 
 AiUsageCounterSchema.index({ userId: 1, month: 1 }, { unique: true, name: "userMonth" });
+// Monthly counters are worthless after the month rolls: expire stale rows.
+AiUsageCounterSchema.index(
+  { updatedAt: 1 },
+  { expireAfterSeconds: 90 * 24 * 3600, name: "counterTtl" },
+);
 
 export default mongoose.models.AiUsageCounter ||
   mongoose.model<IAiUsageCounter>("AiUsageCounter", AiUsageCounterSchema);

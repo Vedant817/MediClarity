@@ -5,7 +5,7 @@ import { z } from "zod";
 import { extractStructuredLabs, llmMessageText } from "@/lib/lab-extraction";
 import { aiDisclaimer, ensureDisclaimer } from "@/lib/disclaimers";
 import { AiProviderKilledError, getLLM } from "@/lib/llm";
-import { AiBudgetExceededError, consumeAiBudget } from "@/lib/ai-budget";
+import { AiBudgetExceededError, AiConsentWithdrawnError, consumeAiBudget } from "@/lib/ai-budget";
 import { getEntitlements } from "@/lib/entitlements";
 import { extractReportEnrichment } from "@/lib/report-enrichment";
 import { guardSummary } from "@/lib/summary-guard";
@@ -113,6 +113,16 @@ Structured results (JSON): ${JSON.stringify(labs)}`,
       degradationReason: summarized.degraded ? summarized.reason : null,
     });
   } catch (err) {
+    if (err instanceof AiConsentWithdrawnError) {
+      return NextResponse.json(
+        {
+          error: "AI processing is turned off in your privacy settings.",
+          code: err.code,
+          requestId,
+        },
+        { status: 403 },
+      );
+    }
     if (err instanceof AiProviderKilledError) {
       return NextResponse.json(
         { error: "AI processing is temporarily unavailable.", code: err.code, requestId },

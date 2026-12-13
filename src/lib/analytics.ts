@@ -221,6 +221,17 @@ export async function track(
 ): Promise<boolean> {
   const validation = validateEvent(event, props);
   if (!validation.ok) return false;
+  // DPDP analytics consent (Goal 6/7): a user who withdrew analytics
+  // consent gets no events. Only the production path checks the DB;
+  // injected transports are tests/fixtures. Fail closed on lookup error.
+  if (!options.transport) {
+    try {
+      const { consentWithdrawn } = await import("./consent.ts");
+      if (await consentWithdrawn(options.distinctId, "analytics")) return false;
+    } catch {
+      return false;
+    }
+  }
   const secret = options.secret ?? safeSecret();
   if (!secret || !options.distinctId) return false;
   const transport = options.transport ?? defaultTransport();

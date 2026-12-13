@@ -36,7 +36,7 @@ import {
 } from "@/lib/report-signals";
 import { assembleUploadSession } from "@/lib/upload-session";
 import { AiProviderKilledError } from "@/lib/llm";
-import { AiBudgetExceededError, consumeAiBudget } from "@/lib/ai-budget";
+import { AiBudgetExceededError, AiConsentWithdrawnError, consumeAiBudget } from "@/lib/ai-budget";
 import { rateLimit } from "@/lib/rate-limit";
 import { UploadChunk, UploadSession } from "@/models/uploadSession";
 import EducationCard from "@/models/educationCard";
@@ -378,6 +378,7 @@ export async function POST(request: Request) {
           userId,
           fileUrl: uploadUrl,
           storageId: upload?.public_id,
+          storageResourceType: upload?.resource_type,
           summary: guarded.summary,
           summaryDegraded: summarized.degraded,
           summaryDegradationReason: summarized.degraded ? summarized.reason : undefined,
@@ -519,6 +520,16 @@ export async function POST(request: Request) {
           message: "This report is already in your account.",
         });
       }
+    }
+    if (error instanceof AiConsentWithdrawnError) {
+      return Response.json(
+        {
+          error:
+            "AI processing is turned off in your privacy settings. Your file was not processed — turn AI processing back on in Settings to upload reports.",
+          code: error.code,
+        },
+        { status: 403 },
+      );
     }
     if (error instanceof AiProviderKilledError) {
       return Response.json(

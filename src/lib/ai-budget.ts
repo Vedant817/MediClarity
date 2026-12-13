@@ -6,6 +6,15 @@ import connectDB from "./db.ts";
 import AiUsageCounter from "@/models/aiUsageCounter";
 import { serverEnv } from "./env.ts";
 import { logger } from "./logger.ts";
+import { consentWithdrawn } from "./consent.ts";
+
+export class AiConsentWithdrawnError extends Error {
+  readonly code = "AI_CONSENT_WITHDRAWN";
+  constructor() {
+    super("AI processing consent has been withdrawn");
+    this.name = "AiConsentWithdrawnError";
+  }
+}
 
 export class AiBudgetExceededError extends Error {
   readonly code = "AI_BUDGET_EXCEEDED";
@@ -23,6 +32,12 @@ function monthlyCap(): number {
 
 export async function consumeAiBudget(userId: string, units = 1): Promise<void> {
   await connectDB();
+  // DPDP consent enforcement (Clinical goal6): withdrawing ai_processing
+  // consent stops ALL provider LLM calls for this user (every gated route
+  // consumes budget before calling the provider).
+  if (await consentWithdrawn(userId, "ai_processing")) {
+    throw new AiConsentWithdrawnError();
+  }
   const cap = monthlyCap();
   const month = new Date().toISOString().slice(0, 7);
   for (let attempt = 0; attempt < 2; attempt += 1) {

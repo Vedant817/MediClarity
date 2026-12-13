@@ -89,6 +89,8 @@ implemented behaviour, not aspiration.
    finding against provider-side-only. This is a recorded limitation,
    not a claim: if the deployment uses an unencrypted store, the
    Privacy page statement does not hold and must be corrected.
+   Verification is tracked as HA-015 (operator confirms SSE/volume
+   encryption on the production store + Clerk bot-protection settings).
 
 7. **Offline/PWA: shell only, never PHI.** The service worker caches
    static assets and the `/offline` page; `/api/*` is never
@@ -116,7 +118,9 @@ implemented behaviour, not aspiration.
   ledger + audit chain, export isolation, deletion purge + tombstone,
   retention sweep) — see tests/integration/consent-retention.test.mjs
   and data-rights.test.mjs.
-- The Privacy page now matches implemented behaviour; any deployment
+- The Privacy page is maintained to match implemented behaviour (signed
+  URLs only on the S3 path, conditional encryption wording, honest
+  voice-retention limits); any deployment
   deviation (unencrypted store, Cloudinary without proxy) must update
   it via ADR amendment.
 - Open follow-ups: field-level encryption trigger (decision 6),

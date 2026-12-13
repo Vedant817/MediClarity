@@ -16,8 +16,8 @@ export default function ErrorPage({
       >
         <h1 className="text-lg font-semibold">Something went wrong</h1>
         <p className="mt-2 text-sm text-brand-muted">
-          This page hit an unexpected problem. Your reports are safe — this is a display problem,
-          not a data problem.
+          We couldn&apos;t load this page. Please try again — if it keeps happening, reload the page
+          or check your connection.
         </p>
         <button
           type="button"

@@ -136,6 +136,13 @@ export function snapshotFromRazorpayEntity(
   };
 }
 
+export async function cancelRazorpaySubscription(subscriptionId: string): Promise<void> {
+  await razorpay(`/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`, {
+    method: "POST",
+    body: JSON.stringify({ cancel_at_cycle_end: false }),
+  });
+}
+
 export const razorpayProvider: PaymentProvider = {
   id: "razorpay",
 

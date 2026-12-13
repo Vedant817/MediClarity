@@ -16,6 +16,7 @@ export interface IReport extends Document {
   fileUrl: string;
   /** Storage object id (Cloudinary public_id / S3 key) for purge + signed reads. Absent on legacy rows (parsed from fileUrl). */
   storageId?: string;
+  storageResourceType?: string;
   summary: string;
   // Absent on pre-flag documents means "not flagged" (older template
   // fallbacks are indistinguishable) - not "confirmed model summary".
@@ -42,6 +43,7 @@ const ReportSchema = new Schema<IReport>(
     userId: { type: String, required: true, index: true },
     fileUrl: { type: String, required: true },
     storageId: String,
+    storageResourceType: String,
     summary: { type: String, required: true },
     summaryDegraded: { type: Boolean, default: false },
     summaryDegradationReason: { type: String, trim: true, maxlength: 80 },

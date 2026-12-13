@@ -73,6 +73,11 @@ export async function POST(request: Request) {
         : null;
       if (sub?.userId) {
         await recordRazorpayInvoice(parsed.invoice, sub.userId);
+      } else {
+        // Subscription not seen yet (out-of-order delivery): fail so the
+        // provider retries after the subscription event lands, instead
+        // of silently dropping the invoice as "processed" (m-7).
+        throw new Error("Razorpay invoice subscription not yet known");
       }
     }
     await finishWebhookEvent(claimId, "processed");

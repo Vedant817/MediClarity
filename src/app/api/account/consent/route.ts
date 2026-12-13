@@ -31,6 +31,16 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
+  if (parsed.data.kind === "essential_processing" && !parsed.data.granted) {
+    return NextResponse.json(
+      {
+        error:
+          "Essential processing cannot be withdrawn while your account exists — delete your account instead.",
+        code: "ESSENTIAL_CONSENT_LOCKED",
+      },
+      { status: 422 },
+    );
+  }
   const forwardedFor = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
   const entry = await recordConsent(userId, {
     kind: parsed.data.kind,

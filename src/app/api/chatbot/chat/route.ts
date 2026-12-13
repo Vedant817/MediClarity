@@ -4,7 +4,8 @@ import { AIMessage, HumanMessage, SystemMessage } from "@langchain/core/messages
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import { AiProviderKilledError, getLLM, llmContentToText } from "@/lib/llm";
-import { AiBudgetExceededError, consumeAiBudget } from "@/lib/ai-budget";
+import { AiBudgetExceededError, AiConsentWithdrawnError, consumeAiBudget } from "@/lib/ai-budget";
+import { rateLimit } from "@/lib/rate-limit";
 import { DIAGNOSIS_REFUSAL } from "@/lib/chat-safety";
 import {
   classifyRecordChat,
@@ -40,6 +41,16 @@ export async function POST(req: Request) {
     const { userId } = await auth();
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const limit = rateLimit(`chat:${userId}`, { capacity: 30, refillPerMinute: 30 });
+    if (!limit.ok) {
+      return NextResponse.json(
+        {
+          error: "Too many messages. Please wait a moment and try again.",
+          code: "RATE_LIMITED",
+        },
+        { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+      );
     }
 
     const { sessionId, userMessage, endSession } = await req.json();
@@ -309,6 +320,17 @@ export async function POST(req: Request) {
       toolCalls.map((call) => call.id),
     );
   } catch (error) {
+    if (error instanceof AiConsentWithdrawnError) {
+      return NextResponse.json(
+        {
+          error: "AI chat is turned off in your privacy settings",
+          reply:
+            "AI chat is turned off in your privacy settings. You can turn it back on in Settings.",
+          code: error.code,
+        },
+        { status: 403 },
+      );
+    }
     if (error instanceof AiProviderKilledError) {
       return NextResponse.json(
         {

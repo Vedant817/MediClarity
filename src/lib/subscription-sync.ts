@@ -46,6 +46,10 @@ function providerFields(snapshot: SubscriptionSnapshot) {
 export async function applySubscriptionSnapshot(
   snapshot: SubscriptionSnapshot,
 ): Promise<ApplyResult> {
+  // Erasure guard (SysDesign M-2): a webhook arriving after account
+  // deletion must not resurrect the erased user's subscription row.
+  const { isUserErased } = await import("./account-deletion.ts");
+  if (await isUserErased(snapshot.userId)) return "stale";
   const result = await Subscription.updateOne(
     {
       userId: snapshot.userId,

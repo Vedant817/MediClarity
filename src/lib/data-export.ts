@@ -20,6 +20,11 @@ import Conversation from "@/models/conversation";
 import ConsentRecord from "@/models/consentRecord";
 import UserPreference from "@/models/userPreference";
 import AuditLog from "@/models/auditLog";
+import BillingProfile from "@/models/billingProfile";
+import Invoice from "@/models/invoice";
+import CreditLedger from "@/models/creditLedger";
+import ReportQuota from "@/models/reportQuota";
+import AiUsageCounter from "@/models/aiUsageCounter";
 import { appendAuditEvent } from "./audit-log.ts";
 
 export const EXPORT_REPORT_LIMIT = 1000;
@@ -34,35 +39,105 @@ export async function collectUserExport(userId: string) {
   const boundedReports = truncated ? reports.slice(0, EXPORT_REPORT_LIMIT) : reports;
   const reportIds = boundedReports.map((r) => r._id);
 
+  // Per-collection caps so one request cannot assemble an unbounded
+  // payload (SysDesign m-3); overflow is reported via truncatedSections.
+  const caps = {
+    labs: 10_000,
+    corrections: 5_000,
+    medications: 1_000,
+    educationCards: 1_000,
+    appointments: 1_000,
+    retestReminders: 1_000,
+    shares: 500,
+    conversations: 1_000,
+    consents: 1_000,
+    auditLog: 5_000,
+    invoices: 500,
+  } as const;
+  const truncatedSections: string[] = truncated ? ["reports"] : [];
+  const capped = <T>(label: keyof typeof caps, rows: T[]): T[] => {
+    if (rows.length > caps[label]) {
+      truncatedSections.push(label);
+      return rows.slice(0, caps[label]);
+    }
+    return rows;
+  };
+
   const [
-    labs,
-    corrections,
-    medications,
-    educationCards,
-    appointments,
-    retestReminders,
+    labsRaw,
+    correctionsRaw,
+    medicationsRaw,
+    educationCardsRaw,
+    appointmentsRaw,
+    retestRemindersRaw,
     labBrand,
     subscription,
-    shares,
-    conversations,
-    consents,
+    sharesRaw,
+    conversationsRaw,
+    consentsRaw,
     preferences,
-    auditEntries,
+    billingProfile,
+    invoicesRaw,
+    creditLedger,
+    reportQuotas,
+    aiUsageCounters,
+    auditEntriesRaw,
   ] = await Promise.all([
-    LabResult.find({ userId, reportId: { $in: reportIds } }).lean(),
-    LabCorrection.find({ userId }).lean(),
-    Medication.find({ userId }).lean(),
-    EducationCard.find({ userId }).lean(),
-    Appointment.find({ patientId: userId }).lean(),
-    RetestReminder.find({ userId }).lean(),
+    LabResult.find({ userId, reportId: { $in: reportIds } })
+      .limit(caps.labs + 1)
+      .lean(),
+    LabCorrection.find({ userId })
+      .limit(caps.corrections + 1)
+      .lean(),
+    Medication.find({ userId })
+      .limit(caps.medications + 1)
+      .lean(),
+    EducationCard.find({ userId })
+      .limit(caps.educationCards + 1)
+      .lean(),
+    Appointment.find({ patientId: userId })
+      .limit(caps.appointments + 1)
+      .lean(),
+    RetestReminder.find({ userId })
+      .limit(caps.retestReminders + 1)
+      .lean(),
     LabBrand.findOne({ userId }).lean(),
     Subscription.findOne({ userId }).lean(),
-    VaultShare.find({ ownerId: userId }).select({ tokenHash: 0 }).lean(),
-    Conversation.find({ userId }).lean(),
-    ConsentRecord.find({ userId }).sort({ capturedAt: 1 }).lean(),
+    VaultShare.find({ ownerId: userId })
+      .select({ tokenHash: 0 })
+      .limit(caps.shares + 1)
+      .lean(),
+    Conversation.find({ userId })
+      .limit(caps.conversations + 1)
+      .lean(),
+    ConsentRecord.find({ userId })
+      .sort({ capturedAt: 1 })
+      .limit(caps.consents + 1)
+      .lean(),
     UserPreference.findOne({ userId }).lean(),
-    AuditLog.find({ scope: userId }).sort({ seq: 1 }).lean(),
+    BillingProfile.findOne({ userId }).lean(),
+    Invoice.find({ userId })
+      .limit(caps.invoices + 1)
+      .lean(),
+    CreditLedger.findOne({ userId }).lean(),
+    ReportQuota.find({ userId }).lean(),
+    AiUsageCounter.find({ userId }).lean(),
+    AuditLog.find({ scope: userId })
+      .sort({ seq: 1 })
+      .limit(caps.auditLog + 1)
+      .lean(),
   ]);
+  const labs = capped("labs", labsRaw);
+  const corrections = capped("corrections", correctionsRaw);
+  const medications = capped("medications", medicationsRaw);
+  const educationCards = capped("educationCards", educationCardsRaw);
+  const appointments = capped("appointments", appointmentsRaw);
+  const retestReminders = capped("retestReminders", retestRemindersRaw);
+  const shares = capped("shares", sharesRaw);
+  const conversations = capped("conversations", conversationsRaw);
+  const consents = capped("consents", consentsRaw);
+  const auditEntries = capped("auditLog", auditEntriesRaw);
+  const invoices = capped("invoices", invoicesRaw);
 
   await appendAuditEvent({
     scope: userId,
@@ -70,13 +145,14 @@ export async function collectUserExport(userId: string) {
     actorId: userId,
     resourceType: "account",
     resourceId: userId,
-    metadata: { reports: boundedReports.length, truncated },
+    metadata: { reports: boundedReports.length, truncated, truncatedSections },
   }).catch(() => {});
 
   return {
     exportedAt: new Date().toISOString(),
     userId,
     truncated,
+    truncatedSections,
     preferences: preferences ?? null,
     consents,
     reports: boundedReports,
@@ -99,5 +175,10 @@ export async function collectUserExport(userId: string) {
     shares,
     conversations,
     auditLog: auditEntries,
+    billingProfile: billingProfile ?? null,
+    invoices,
+    creditLedger: creditLedger ?? null,
+    reportQuotas,
+    aiUsageCounters,
   };
 }

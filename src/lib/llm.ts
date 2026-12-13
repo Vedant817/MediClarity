@@ -150,7 +150,11 @@ export class AiProviderKilledError extends Error {
 /** Per-task kill switches (Goal 6/7): AI_KILL_<TASK>=true disables the task everywhere. */
 export function isAiTaskKilled(task: LLMTask): boolean {
   const key = `AI_KILL_${task.replace(/-/g, "_").toUpperCase()}` as keyof typeof serverEnv;
-  return serverEnv[key] === "true";
+  return (
+    String(serverEnv[key] ?? "")
+      .trim()
+      .toLowerCase() === "true"
+  );
 }
 
 export function getLLM(task: LLMTask = "chat"): ChatModel {

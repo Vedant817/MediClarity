@@ -40,6 +40,8 @@ import AiUsageCounter from "@/models/aiUsageCounter";
 import ApiKey from "@/models/apiKey";
 import ApiRateBucket from "@/models/apiRateBucket";
 import { storage } from "./storage.ts";
+import { getStripe } from "./stripe.ts";
+import { cancelRazorpaySubscription } from "./billing/razorpay.ts";
 import { parseStorageRef } from "./retention.ts";
 import { appendAuditEvent } from "./audit-log.ts";
 import { logger } from "./logger.ts";
@@ -54,6 +56,14 @@ export type DeletionReport = {
 async function defaultDeleteClerkUser(userId: string): Promise<void> {
   const client = await clerkClient();
   await client.users.deleteUser(userId);
+}
+
+export async function isUserErased(userId: string): Promise<boolean> {
+  await connectDB();
+  const tombstone = await AuditLog.findOne({ scope: erasureScopeFor(userId) })
+    .select({ _id: 1 })
+    .lean();
+  return Boolean(tombstone);
 }
 
 export function erasureScopeFor(userId: string): string {
@@ -80,6 +90,31 @@ export async function deleteUserAccount(
     if (status !== 404) throw err;
   }
 
+  const failures: string[] = [];
+
+  // 1b) Cancel paid provider subscriptions first (SysDesign M-2): erasure
+  // must not leave billing running, and post-erasure webhooks are guarded
+  // by isUserErased. Failures are recorded and surfaced, never silent;
+  // they do not block erasure (an operator can cancel provider-side).
+  const sub = await Subscription.findOne({ userId })
+    .select({ provider: 1, stripeSubscriptionId: 1, razorpaySubscriptionId: 1 })
+    .lean();
+  if (sub) {
+    try {
+      if (sub.provider === "stripe" && sub.stripeSubscriptionId) {
+        await getStripe().subscriptions.cancel(sub.stripeSubscriptionId);
+      } else if (sub.provider === "razorpay" && sub.razorpaySubscriptionId) {
+        await cancelRazorpaySubscription(sub.razorpaySubscriptionId);
+      }
+    } catch (err) {
+      failures.push("providerCancel");
+      logger.error(
+        { errName: err instanceof Error ? err.name : "unknown", provider: sub.provider },
+        "account deletion: provider subscription cancel failed",
+      );
+    }
+  }
+
   // 2) Record the request in the user's own chain, then purge everything.
   await appendAuditEvent({
     scope: userId,
@@ -89,18 +124,36 @@ export async function deleteUserAccount(
     resourceId: userId,
   }).catch(() => {});
 
-  const reports = await Report.find({ userId }).select({ fileUrl: 1, storageId: 1 }).lean();
+  const reports = await Report.find({ userId })
+    .select({ fileUrl: 1, storageId: 1, storageResourceType: 1 })
+    .lean();
   let storageFailures = 0;
+  const storageFailedReportIds: string[] = [];
   for (const report of reports) {
-    const ref = report.storageId ? { publicId: report.storageId } : parseStorageRef(report.fileUrl);
+    const ref = report.storageId
+      ? { publicId: report.storageId, resourceType: report.storageResourceType }
+      : parseStorageRef(report.fileUrl);
     if (!ref) continue;
     try {
-      await storage.destroy(
+      const outcome = await storage.destroy(
         ref.publicId,
         ref.resourceType ? { resource_type: ref.resourceType } : undefined,
       );
+      // Cloudinary destroy reports {result:"not found"} instead of throwing
+      // for a wrong resource_type - that is an orphan, not success (M-5).
+      if (outcome.result && outcome.result !== "ok") {
+        storageFailures += 1;
+        storageFailedReportIds.push(String(report._id));
+        failures.push(`storage:${String(report._id)}`);
+        logger.warn(
+          { reportId: String(report._id), outcome: outcome.result },
+          "account deletion: storage destroy did not confirm",
+        );
+      }
     } catch (err) {
       storageFailures += 1;
+      storageFailedReportIds.push(String(report._id));
+      failures.push(`storage:${String(report._id)}`);
       logger.warn(
         { errName: err instanceof Error ? err.name : "unknown", reportId: String(report._id) },
         "account deletion: storage destroy failed",
@@ -108,7 +161,6 @@ export async function deleteUserAccount(
     }
   }
 
-  const failures: string[] = [];
   const wipe = async (label: string, run: () => Promise<{ deletedCount?: number }>) => {
     try {
       const res = await run();
@@ -140,7 +192,11 @@ export async function deleteUserAccount(
     wipe("consents", () => ConsentRecord.deleteMany({ userId }).exec()),
     wipe("uploadChunks", () => UploadChunk.deleteMany({ userId }).exec()),
     wipe("uploadSessions", () => UploadSession.deleteMany({ userId }).exec()),
-    wipe("reports", () => Report.deleteMany({ userId }).exec()),
+    // Reports whose objects could not be destroyed stay in the DB so an
+    // operator retry (erase-user.mjs) can find and destroy them later.
+    wipe("reports", () =>
+      Report.deleteMany({ userId, _id: { $nin: storageFailedReportIds } }).exec(),
+    ),
     wipe("billingProfiles", () => BillingProfile.deleteMany({ userId }).exec()),
     wipe("invoices", () => Invoice.deleteMany({ userId }).exec()),
     wipe("creditLedger", () => CreditLedger.deleteMany({ userId }).exec()),
@@ -152,11 +208,19 @@ export async function deleteUserAccount(
   ]);
   const deleted: Record<string, number> = Object.fromEntries(entries);
 
-  // 3) Remove the user's audit chain; leave a pseudonymous tombstone.
+  // Capture the erased chain's head BEFORE deletion so the tombstone can
+  // prove which chain was removed (SysDesign m-5), then remove the user
+  // scope plus any legacy unscoped rows still carrying the actor id.
+  const erasedHead = await AuditLog.findOne({ scope: userId, seq: { $exists: true } })
+    .sort({ seq: -1 })
+    .select({ seq: 1, hash: 1 })
+    .lean();
   //    `erasure_completed` is only claimed when every wipe succeeded;
   //    otherwise the tombstone records the failure honestly and an
   //    operator can re-run this lib (Clerk 404 is idempotent).
-  await AuditLog.deleteMany({ scope: userId });
+  await AuditLog.deleteMany({
+    $or: [{ scope: userId }, { actorId: userId, scope: { $ne: erasureScopeFor(userId) } }],
+  });
   const scope = erasureScopeFor(userId);
   if (failures.length === 0) {
     await appendAuditEvent({
@@ -164,7 +228,12 @@ export async function deleteUserAccount(
       action: "erasure_completed",
       resourceType: "account",
       resourceId: "erased",
-      metadata: { reports: deleted.reports ?? 0, storageFailures },
+      metadata: {
+        reports: deleted.reports ?? 0,
+        storageFailures,
+        erasedHeadSeq: erasedHead?.seq ?? null,
+        erasedHeadHash: erasedHead?.hash ?? null,
+      },
     }).catch(() => {});
   }
   await appendAuditEvent({

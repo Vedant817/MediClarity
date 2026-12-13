@@ -20,11 +20,9 @@ export async function GET() {
   if (!isFeatureEnabled("medications")) return featureDisabledResponse("medications");
   const { userId } = await auth();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
-  if (!(await requireMedicationPlan(userId)))
-    return Response.json(
-      { error: "Medication tools require Pro", upgradeUrl: "/pricing" },
-      { status: 402 },
-    );
+  // Read-only downgrade fallback (Clinical goal6): a downgraded user can
+  // always LIST their own existing medication record; mutations below
+  // stay Pro-gated. Nothing is hidden or deleted on downgrade.
   await connectDB();
   const medications = await Medication.find({ userId }).sort({ status: 1, createdAt: -1 }).lean();
   const reportIds = [

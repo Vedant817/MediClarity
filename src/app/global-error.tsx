@@ -19,7 +19,7 @@ export default function GlobalError({ reset }: { error: Error; reset: () => void
           <div style={{ maxWidth: "28rem", textAlign: "center" }} role="alert">
             <h1 style={{ fontSize: "1.25rem", fontWeight: 600 }}>Something went wrong</h1>
             <p style={{ marginTop: "0.5rem", color: "#555" }}>
-              MediClarity hit an unexpected problem. Your reports are safe — please reload the page.
+              We couldn&apos;t load MediClarity. Please reload the page or check your connection.
             </p>
             <button
               type="button"

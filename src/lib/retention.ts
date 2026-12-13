@@ -51,7 +51,26 @@ function subtractMonths(date: Date, months: number): Date {
   return d;
 }
 
+let purgeChain: Promise<unknown> = Promise.resolve();
+
 export async function purgeExpiredReports(
+  options: {
+    now?: Date;
+    batchLimit?: number;
+  } = {},
+): Promise<{ users: number; reportsDeleted: number; storageFailures: number }> {
+  // Serialize concurrent sweeps in this instance (SysDesign m-6):
+  // overlapping cron calls would double-delete and double-audit.
+  // (Multi-instance deployments still race; the sweep is idempotent.)
+  const run = purgeChain.then(
+    () => purgeExpiredReportsInner(options),
+    () => purgeExpiredReportsInner(options),
+  );
+  purgeChain = run.catch(() => {});
+  return run;
+}
+
+async function purgeExpiredReportsInner(
   options: {
     now?: Date;
     batchLimit?: number;
@@ -77,25 +96,34 @@ export async function purgeExpiredReports(
       userId: pref.userId,
       $or: [{ reportDate: { $lt: cutoff } }, { reportDate: null, createdAt: { $lt: cutoff } }],
     })
-      .select({ _id: 1, fileUrl: 1, storageId: 1 })
+      .select({ _id: 1, fileUrl: 1, storageId: 1, storageResourceType: 1 })
       .limit(limit - reportsDeleted)
       .lean();
     for (const report of expired) {
       const ref = report.storageId
-        ? { publicId: report.storageId }
+        ? { publicId: report.storageId, resourceType: report.storageResourceType }
         : parseStorageRef(report.fileUrl);
       if (ref) {
         try {
-          await storage.destroy(
+          const outcome = await storage.destroy(
             ref.publicId,
             ref.resourceType ? { resource_type: ref.resourceType } : undefined,
           );
+          if (outcome.result && outcome.result !== "ok") {
+            storageFailures += 1;
+            logger.warn(
+              { reportId: String(report._id), outcome: outcome.result },
+              "retention purge: storage destroy unconfirmed; report kept for next sweep",
+            );
+            continue;
+          }
         } catch (err) {
           storageFailures += 1;
           logger.warn(
             { errName: err instanceof Error ? err.name : "unknown", reportId: String(report._id) },
-            "retention purge: storage destroy failed (DB purge continues)",
+            "retention purge: storage destroy failed (report kept for next sweep)",
           );
+          continue;
         }
       }
       const cascade = await Promise.allSettled([

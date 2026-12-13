@@ -3,11 +3,14 @@ import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import Report from "@/models/report";
 import { storage } from "@/lib/storage";
+import { safeFetchDocument } from "@/lib/safe-fetch";
 import { logger } from "@/lib/logger";
 
 export const runtime = "nodejs";
 
 type Ctx = { params: Promise<{ id: string }> };
+
+const MAX_BYTES = 20 * 1024 * 1024;
 
 /**
  * Owner-only PDF stream for the source-highlight canvas (Goal 6/7).
@@ -16,6 +19,12 @@ type Ctx = { params: Promise<{ id: string }> };
  * fallback - QA1/QA2 measured), and S3 rows store an expiring presigned
  * URL. This route re-signs server-side when a storageId is known and
  * streams the bytes with private/no-store caching.
+ *
+ * SSRF posture (SysDesign M-6): the signed path fetches only a URL this
+ * server just generated from configuration; the legacy fallback goes
+ * through safeFetchDocument (HTTPS-only, public-IP pinning, redirects
+ * re-validated, bounded size/timeout) because legacy fileUrl values
+ * predate server-side URL control.
  */
 export async function GET(_req: Request, context: Ctx) {
   const { userId } = await auth();
@@ -30,16 +39,30 @@ export async function GET(_req: Request, context: Ctx) {
     .lean();
   if (!report) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const signed = report.storageId ? await storage.signedReadUrl(report.storageId) : "";
-  const target = signed || report.fileUrl;
   try {
-    const upstream = await fetch(target);
-    if (!upstream.ok || !upstream.body) {
-      return NextResponse.json({ error: "Stored file unavailable" }, { status: 502 });
+    const signed = report.storageId ? await storage.signedReadUrl(report.storageId) : "";
+    let bytes: Uint8Array;
+    let contentType = "application/pdf";
+    if (signed) {
+      const upstream = await fetch(signed, { signal: AbortSignal.timeout(15_000) });
+      if (!upstream.ok || !upstream.body) {
+        return NextResponse.json({ error: "Stored file unavailable" }, { status: 502 });
+      }
+      const buf = new Uint8Array(await upstream.arrayBuffer());
+      if (buf.byteLength > MAX_BYTES) {
+        return NextResponse.json({ error: "Stored file unavailable" }, { status: 502 });
+      }
+      bytes = buf;
+      contentType = upstream.headers.get("content-type") ?? contentType;
+    } else {
+      const doc = await safeFetchDocument(report.fileUrl);
+      bytes = doc.bytes;
+      contentType = doc.contentType || contentType;
     }
-    return new NextResponse(upstream.body, {
+    return new NextResponse(Buffer.from(bytes), {
       headers: {
-        "Content-Type": upstream.headers.get("content-type") ?? "application/pdf",
+        "Content-Type": contentType,
+        "Content-Length": String(bytes.byteLength),
         "Cache-Control": "private, no-store",
       },
     });

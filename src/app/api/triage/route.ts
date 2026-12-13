@@ -2,6 +2,7 @@ import { logger } from "@/lib/logger";
 import { auth } from "@clerk/nextjs/server";
 import { getLLM } from "@/lib/llm";
 import { consumeAiBudget } from "@/lib/ai-budget";
+import { rateLimit } from "@/lib/rate-limit";
 import {
   applyDeterministicSafetyRules,
   deterministicEmergencyResponse,
@@ -31,6 +32,13 @@ function jsonObject(text: string): unknown {
 export async function POST(request: Request) {
   const { userId } = await auth();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  const limit = rateLimit(`triage:${userId}`, { capacity: 30, refillPerMinute: 30 });
+  if (!limit.ok) {
+    return Response.json(
+      { error: "Too many requests. Please wait a moment and try again.", code: "RATE_LIMITED" },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+    );
+  }
   if (!(await getEntitlements(userId)).triage) {
     return Response.json(
       { error: "Care direction requires Pro", upgradeUrl: "/pricing" },

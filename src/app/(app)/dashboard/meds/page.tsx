@@ -73,6 +73,10 @@ export default function MedicationsPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(form),
     });
+    if (response.status === 402) {
+      setPaywalled(true);
+      return;
+    }
     if (response.ok) {
       setForm({ name: "", dose: "", frequency: "" });
       await refresh();
@@ -80,7 +84,7 @@ export default function MedicationsPage() {
   }
 
   async function toggleMedication(medication: Medication) {
-    await fetch("/api/meds", {
+    const response = await fetch("/api/meds", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -88,6 +92,10 @@ export default function MedicationsPage() {
         status: medication.status === "active" ? "stopped" : "active",
       }),
     });
+    if (response.status === 402) {
+      setPaywalled(true);
+      return;
+    }
     await refresh();
   }
 
@@ -106,10 +114,12 @@ export default function MedicationsPage() {
         <section className="flex flex-col gap-3 border border-brand-teal/30 bg-brand-mint p-5 sm:flex-row sm:items-center">
           <Crown className="h-6 w-6 shrink-0 text-brand-teal" />
           <div className="flex-1">
-            <h2 className="font-semibold text-brand-pine">Medication tools need Pro</h2>
+            <h2 className="font-semibold text-brand-pine">
+              Editing your medication record needs Pro
+            </h2>
             <p className="mt-1 text-sm text-brand-pine">
-              Your plan does not include the medication record or interaction review. Upgrade to
-              track medicines and check them against your reports.
+              Your existing medication record stays readable below. Upgrade to add or change entries
+              and check them against your reports.
             </p>
           </div>
           <Button asChild className="bg-brand-teal hover:bg-brand-teal-deep">
@@ -161,7 +171,7 @@ export default function MedicationsPage() {
           ))}
         </section>
       )}
-      {!paywalled && (
+      {
         <section
           className="divide-y border border-brand-line bg-card shadow-sm"
           aria-busy={loadingMeds}
@@ -220,7 +230,7 @@ export default function MedicationsPage() {
             </>
           )}
         </section>
-      )}
+      }
       <AiDisclaimer variant="meds" className="text-xs text-brand-muted" />
     </main>
   );

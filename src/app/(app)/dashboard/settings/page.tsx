@@ -393,10 +393,13 @@ export default function SettingsPage() {
               </p>
             </div>
             <div className="border-t border-brand-line pt-4">
-              <p className="font-medium">Download everything we hold about you</p>
+              <p className="font-medium">
+                Download everything we hold about you (except API-key hashes)
+              </p>
               <p className="mt-1 text-brand-muted">
-                A single JSON file with your reports, results, corrections, conversations, settings,
-                consents and access-log entries.
+                A single JSON file with your reports (up to 1,000 per export), results, corrections,
+                conversations, medications, billing profile, invoices, settings, consents and
+                access-log entries.
               </p>
               <Button
                 variant="outline"
@@ -409,8 +412,9 @@ export default function SettingsPage() {
             <div className="border-t border-rose-200 pt-4">
               <p className="font-medium text-rose-700">Delete your account permanently</p>
               <p className="mt-1 text-brand-muted">
-                Deletes your sign-in, every report file, results, conversations and settings. This
-                cannot be undone. Type DELETE to confirm.
+                Deletes your sign-in, every report file, results, conversations, billing profile,
+                invoices and settings, and cancels any paid subscription. This cannot be undone.
+                Type DELETE to confirm.
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-3">
                 <input

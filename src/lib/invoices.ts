@@ -18,6 +18,8 @@ export type InvoiceSnapshot = {
 
 export async function recordInvoice(snapshot: InvoiceSnapshot): Promise<void> {
   await connectDB();
+  const { isUserErased } = await import("./account-deletion.ts");
+  if (await isUserErased(snapshot.userId)) return;
   await Invoice.findOneAndUpdate(
     { provider: snapshot.provider, providerInvoiceId: snapshot.providerInvoiceId },
     {

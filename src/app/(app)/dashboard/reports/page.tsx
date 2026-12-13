@@ -414,7 +414,7 @@ export default function ReportsPage() {
             >
               <p className="font-medium text-brand-text">We couldn&apos;t load your reports.</p>
               <p className="mt-1">
-                Your reports are safe — this is a loading problem, not a data problem.
+                This is a loading problem. Please check your connection and try again.
               </p>
               <Button
                 variant="outline"

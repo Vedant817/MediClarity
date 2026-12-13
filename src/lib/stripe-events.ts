@@ -140,7 +140,19 @@ export async function handleStripeEvent(
           throw error;
         }
       }
-      const snapshot = snapshotFromStripeSubscription(subscription, event.created, fallbackUserId);
+      let snapshot: SubscriptionSnapshot;
+      try {
+        snapshot = snapshotFromStripeSubscription(subscription, event.created, fallbackUserId);
+      } catch (err) {
+        // Invoice for a subscription with no Clerk attribution can never
+        // become attributable: acknowledge instead of retrying forever
+        // (SysDesign m-7 poison pill).
+        if (invoiceToRecord && err instanceof Error && err.message.includes("no Clerk user ID")) {
+          await deps.finish(claimId, "processed");
+          return "processed";
+        }
+        throw err;
+      }
       await deps.apply(snapshot);
       if (invoiceToRecord && deps.recordInvoice) {
         await deps.recordInvoice({

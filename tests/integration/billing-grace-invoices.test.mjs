@@ -54,6 +54,27 @@ describe("dunning grace", () => {
   });
 });
 
+describe("downgrade read-only meds", () => {
+  test("free user can still GET their own existing medication record", async () => {
+    const { default: Medication } = await import("../../src/models/medication.ts");
+    await Medication.create({
+      userId: ALICE,
+      name: "Metformin",
+      dose: "500mg",
+      frequency: "twice daily",
+      status: "active",
+      source: "manual",
+    });
+    setSession(ALICE);
+    const { GET } = await import("../../src/app/api/meds/route.ts");
+    const res = await GET(new Request("http://localhost/api/meds"));
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.medications.length, 1);
+    assert.equal(body.medications[0].name, "Metformin");
+  });
+});
+
 describe("invoice capture", () => {
   test("redelivery upserts one row; list endpoint joins GSTIN from profile", async () => {
     const base = {

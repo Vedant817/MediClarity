@@ -5,7 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import { aiDisclaimer } from "@/lib/disclaimers";
 import { AiProviderKilledError, getLLM, llmContentToText } from "@/lib/llm";
-import { AiBudgetExceededError, consumeAiBudget } from "@/lib/ai-budget";
+import { AiBudgetExceededError, AiConsentWithdrawnError, consumeAiBudget } from "@/lib/ai-budget";
 import Conversation, { IMessage } from "@/models/conversation";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
@@ -130,6 +130,12 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ reply, conversationId: conversation._id });
   } catch (err) {
+    if (err instanceof AiConsentWithdrawnError) {
+      return NextResponse.json(
+        { error: "AI chat is turned off in your privacy settings.", code: err.code },
+        { status: 403 },
+      );
+    }
     if (err instanceof AiProviderKilledError) {
       return NextResponse.json(
         { error: "AI chat is temporarily unavailable. Please try again later.", code: err.code },
