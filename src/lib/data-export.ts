@@ -1,6 +1,8 @@
 // DPDP access right (Goal 6/7): full machine-readable export of the
-// caller's own data. Internal/provider identifiers and credential hashes
-// are excluded; everything clinical and account-scoped is included.
+// caller's own data. Credential material (share token hashes, provider
+// customer/subscription ids) is excluded; storage locators (fileUrl,
+// storageId), content hash, and HMAC'd IPs are included because this
+// bundle goes only to the authenticated owner (private, no-store).
 // Bounded: reports are capped (with an explicit truncation flag) so a
 // single request cannot assemble an unbounded payload.
 import connectDB from "./db.ts";

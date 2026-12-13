@@ -1,6 +1,7 @@
 import { logger } from "@/lib/logger";
 import { auth } from "@clerk/nextjs/server";
 import { getLLM } from "@/lib/llm";
+import { consumeAiBudget } from "@/lib/ai-budget";
 import {
   applyDeterministicSafetyRules,
   deterministicEmergencyResponse,
@@ -62,6 +63,7 @@ The disclaimer must state that this is information only, not medical advice or d
   }
 
   try {
+    await consumeAiBudget(userId, 1);
     const result = await getLLM("triage").invoke(prompt);
     const parsed = triageResultSchema.parse(jsonObject(responseText(result.content)));
     return Response.json(applyDeterministicSafetyRules(input.data, parsed));

@@ -87,6 +87,7 @@ export async function POST(req: NextRequest) {
           summary: summarized.summary,
           labs,
           regenerate: async (previous, issues) => {
+            await consumeAiBudget(userId, 1);
             const message = await getLLM("summary").invoke(
               `Rewrite the summary below so it states only facts supported by the structured results.
 Problems found: ${issues.map((issue) => issue.detail).join("; ")}.

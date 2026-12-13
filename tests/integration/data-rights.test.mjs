@@ -115,6 +115,49 @@ describe("data export", () => {
       granted: true,
       source: "api",
     });
+    // Every other user-scoped collection must also be purged (Tech delta
+    // deletion-completeness probe): billing PII, invoices, credits,
+    // quotas, AI counters, and API-key credentials.
+    const { default: BillingProfile } = await import("../../src/models/billingProfile.ts");
+    const { default: Invoice } = await import("../../src/models/invoice.ts");
+    const { default: CreditLedger } = await import("../../src/models/creditLedger.ts");
+    const { default: ReportQuota } = await import("../../src/models/reportQuota.ts");
+    const { default: AiUsageCounter } = await import("../../src/models/aiUsageCounter.ts");
+    const { default: ApiKey } = await import("../../src/models/apiKey.ts");
+    const { default: ApiRateBucket } = await import("../../src/models/apiRateBucket.ts");
+    await BillingProfile.create({
+      userId: ALICE,
+      legalName: "Alice Traders",
+      gstin: "29ABCDE1234F1Z5",
+    });
+    await Invoice.create({
+      userId: ALICE,
+      provider: "stripe",
+      providerInvoiceId: "in_test_1",
+      status: "paid",
+      amountMinor: 1900,
+      currency: "USD",
+    });
+    await CreditLedger.create({
+      userId: ALICE,
+      balance: 5,
+      entries: [{ amount: 5, kind: "grant", idempotencyKey: "test-credit-1", at: new Date() }],
+    });
+    await ReportQuota.create({ userId: ALICE, month: "2026-12", used: 1 });
+    await AiUsageCounter.create({ userId: ALICE, month: "2026-12", calls: 7 });
+    const apiKey = await ApiKey.create({
+      userId: ALICE,
+      name: "k",
+      keyHash: "h",
+      prefix: "mc_live_",
+      usageMonth: "2026-12",
+    });
+    await ApiRateBucket.create({
+      apiKeyId: apiKey._id,
+      endpoint: "/api/v1/structure",
+      tokens: 5,
+      updatedAt: new Date(),
+    });
 
     const { deleteUserAccount } = await import("../../src/lib/account-deletion.ts");
     const deletedClerk = [];
@@ -132,6 +175,15 @@ describe("data export", () => {
     assert.equal(await Report.findById(aliceReport._id).lean(), null);
     assert.equal(await LabResult.countDocuments({ userId: ALICE }), 0);
     assert.equal(await ConsentRecord.countDocuments({ userId: ALICE }), 0);
+    // Completeness probe: no survivor collections remain for Alice.
+    assert.equal(await BillingProfile.countDocuments({ userId: ALICE }), 0);
+    assert.equal(await Invoice.countDocuments({ userId: ALICE }), 0);
+    assert.equal(await CreditLedger.countDocuments({ userId: ALICE }), 0);
+    assert.equal(await ReportQuota.countDocuments({ userId: ALICE }), 0);
+    assert.equal(await AiUsageCounter.countDocuments({ userId: ALICE }), 0);
+    assert.equal(await ApiKey.countDocuments({ userId: ALICE }), 0);
+    assert.equal(await ApiRateBucket.countDocuments({}), 0);
+    assert.deepEqual(report.failures, []);
     // Bob untouched.
     assert.ok(await Report.findById(bobReport._id).lean());
     assert.ok((await LabResult.countDocuments({ userId: BOB })) >= 1);

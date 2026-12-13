@@ -4,6 +4,7 @@ import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { NextRequest, NextResponse } from "next/server";
 import { aiDisclaimer } from "@/lib/disclaimers";
 import { getLLM, llmContentToText } from "@/lib/llm";
+import { consumeAiBudget } from "@/lib/ai-budget";
 
 export const runtime = "nodejs";
 
@@ -37,6 +38,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid translation request" }, { status: 400 });
     }
 
+    await consumeAiBudget(userId, 1);
     const model = getLLM("translate");
     const result = await model.invoke([
       new SystemMessage(

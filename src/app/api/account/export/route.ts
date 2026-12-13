@@ -24,7 +24,7 @@ export async function GET() {
   const bundle = await collectUserExport(userId);
   return NextResponse.json(bundle, {
     headers: {
-      "Content-Disposition": `attachment; filename="mediclarity-export-${userId}.json"`,
+      "Content-Disposition": `attachment; filename="mediclarity-export.json"`,
       "Cache-Control": "private, no-store",
     },
   });

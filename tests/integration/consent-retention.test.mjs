@@ -83,6 +83,25 @@ describe("consent capture", () => {
     assert.equal(getRes.status, 200);
   });
 
+  test("hasConsent is true only for a current-version grant", async () => {
+    const { hasConsent } = await import("../../src/lib/consent.ts");
+    assert.equal(await hasConsent(ALICE, "analytics"), false);
+    await recordConsent(ALICE, { kind: "analytics", granted: true, source: "api" });
+    assert.equal(await hasConsent(ALICE, "analytics"), true);
+    await recordConsent(ALICE, { kind: "analytics", granted: false, source: "api" });
+    assert.equal(await hasConsent(ALICE, "analytics"), false);
+    // An old-version grant does not carry forward.
+    await ConsentRecord.create({
+      userId: ALICE,
+      kind: "marketing_email",
+      version: "2020-01-01.v0",
+      granted: true,
+      source: "signup",
+      capturedAt: new Date(),
+    });
+    assert.equal(await hasConsent(ALICE, "marketing_email"), false);
+  });
+
   test("invalid kind is 400 and unauthenticated is 401", async () => {
     setSession(ALICE);
     const { POST } = await import("../../src/app/api/account/consent/route.ts");

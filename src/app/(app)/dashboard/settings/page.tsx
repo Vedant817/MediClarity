@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useClerk } from "@clerk/nextjs";
 import { CreditCard, Crown, Globe, LogOut, Shield } from "lucide-react";
@@ -84,21 +84,32 @@ export default function SettingsPage() {
   const [quota, setQuota] = useState<{ used: number; limit: number | null } | null>(null);
   const { signOut } = useClerk();
 
+  const [consentLoadFailed, setConsentLoadFailed] = useState(false);
   useEffect(() => {
     fetch("/api/settings")
       .then((response) => (response.ok ? response.json() : null))
       .then((data) => {
-        if (data?.preferences) setPreferences(data.preferences);
-      });
-  }, []);
-  useEffect(() => {
-    fetch("/api/account/consent")
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data) => {
-        if (data?.consents) setConsents(data.consents);
+        // Merge over defaults: legacy preference docs lack newer fields
+        // (e.g. reportRetentionMonths) and must not blank their controls.
+        if (data?.preferences) setPreferences({ ...defaults, ...data.preferences });
       })
       .catch(() => null);
   }, []);
+  const loadConsents = useCallback(async () => {
+    try {
+      const response = await fetch("/api/account/consent");
+      if (!response.ok) throw new Error("consent load failed");
+      const data = await response.json();
+      setConsents(data.consents ?? []);
+      setConsentLoadFailed(false);
+    } catch {
+      // Never render unchecked defaults that look like withdrawn consent.
+      setConsentLoadFailed(true);
+    }
+  }, []);
+  useEffect(() => {
+    void loadConsents();
+  }, [loadConsents]);
   useEffect(() => {
     fetch("/api/user-data")
       .then((response) => (response.ok ? response.json() : null))
@@ -122,11 +133,17 @@ export default function SettingsPage() {
 
   async function setConsent(kind: string, granted: boolean) {
     setConsentStatus("Saving…");
-    const response = await fetch("/api/account/consent", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind, granted }),
-    });
+    let response: Response;
+    try {
+      response = await fetch("/api/account/consent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind, granted }),
+      });
+    } catch {
+      setConsentStatus("Consent could not be saved — check your connection and try again");
+      return;
+    }
     if (response.ok) {
       setConsents((prev) => {
         const rest = prev.filter((c) => c.kind !== kind);
@@ -328,6 +345,25 @@ export default function SettingsPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-5 text-sm">
+            {consentLoadFailed ? (
+              <div
+                className="rounded-md border border-brand-line bg-card p-3 text-brand-muted"
+                role="alert"
+              >
+                <p>
+                  We couldn&apos;t load your privacy choices. The toggles below may not show your
+                  saved choices.
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-2"
+                  onClick={() => void loadConsents()}
+                >
+                  Try again
+                </Button>
+              </div>
+            ) : null}
             <div className="space-y-3">
               {Object.entries(CONSENT_LABELS).map(([kind, meta]) => {
                 const entry = consents.find((c) => c.kind === kind);

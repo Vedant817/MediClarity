@@ -16,7 +16,20 @@ export async function GET() {
   const { userId } = await auth();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
   await connectDB();
-  const preferences = await UserPreference.findOne({ userId }).lean();
+  const stored = await UserPreference.findOne({ userId }).lean();
+  // Merge over defaults so legacy docs missing newer fields (e.g.
+  // reportRetentionMonths) still produce complete preferences.
+  const preferences = stored
+    ? {
+        locale: "en",
+        regionProfile: "GLOBAL",
+        dateFormat: "YYYY-MM-DD",
+        labs: false,
+        textSize: "standard",
+        reportRetentionMonths: null,
+        ...stored,
+      }
+    : null;
   return Response.json({
     preferences: preferences ?? {
       locale: "en",

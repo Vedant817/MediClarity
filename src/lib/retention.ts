@@ -98,13 +98,22 @@ export async function purgeExpiredReports(
           );
         }
       }
-      await Promise.allSettled([
+      const cascade = await Promise.allSettled([
         LabResult.deleteMany({ reportId: report._id, userId: pref.userId }),
         LabCorrection.deleteMany({ reportId: report._id, userId: pref.userId }),
         Medication.deleteMany({ reportId: report._id, userId: pref.userId }),
         EducationCard.deleteMany({ reportId: report._id, userId: pref.userId }),
         VaultShare.deleteMany({ reportId: report._id }),
       ]);
+      if (cascade.some((r) => r.status === "rejected")) {
+        // Keep the report for the next sweep instead of orphaning rows
+        // behind a deleted report shell (Tech delta cascade minor).
+        logger.error(
+          { reportId: String(report._id), userId: pref.userId },
+          "retention purge: cascade delete failed; report kept for retry",
+        );
+        continue;
+      }
       await Report.deleteOne({ _id: report._id, userId: pref.userId });
       await appendAuditEvent({
         scope: pref.userId,

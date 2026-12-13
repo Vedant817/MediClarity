@@ -3,7 +3,8 @@ import { auth } from "@clerk/nextjs/server";
 import { AIMessage, HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
-import { getLLM, llmContentToText } from "@/lib/llm";
+import { AiProviderKilledError, getLLM, llmContentToText } from "@/lib/llm";
+import { AiBudgetExceededError, consumeAiBudget } from "@/lib/ai-budget";
 import { DIAGNOSIS_REFUSAL } from "@/lib/chat-safety";
 import {
   classifyRecordChat,
@@ -270,6 +271,7 @@ export async function POST(req: Request) {
       .map((result) => `${result.title}:\n${result.lines.map((line) => `- ${line}`).join("\n")}`)
       .join("\n\n");
 
+    await consumeAiBudget(userId, 1);
     const model = getLLM("chat");
     const history = compactChatHistory(conversation.messages).map((message) =>
       message.role === "assistant"
@@ -307,6 +309,26 @@ export async function POST(req: Request) {
       toolCalls.map((call) => call.id),
     );
   } catch (error) {
+    if (error instanceof AiProviderKilledError) {
+      return NextResponse.json(
+        {
+          error: "AI chat is temporarily unavailable",
+          reply: "AI chat is temporarily unavailable. Please try again later.",
+          code: error.code,
+        },
+        { status: 503 },
+      );
+    }
+    if (error instanceof AiBudgetExceededError) {
+      return NextResponse.json(
+        {
+          error: "Monthly AI limit reached",
+          reply: "You have reached this month's AI limit. Your saved reports remain available.",
+          code: error.code,
+        },
+        { status: 429 },
+      );
+    }
     logger.error({ err: error }, "Chat API error:");
     return NextResponse.json(
       { error: "Chat failed", reply: "I'm having trouble responding right now. Please try again." },

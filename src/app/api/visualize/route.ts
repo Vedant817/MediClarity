@@ -7,6 +7,7 @@ import connectDB from "@/lib/db";
 import Report from "@/models/report";
 import LabResult from "@/models/labResult";
 import { getEntitlements } from "@/lib/entitlements";
+import { consumeAiBudget } from "@/lib/ai-budget";
 import { suggestOrgans } from "@/lib/anatomy/organ-keywords.ts";
 import { refineOrgansWithLLM, resolveVisualizations } from "@/lib/anatomy/organ-llm.ts";
 import { VISUALIZATION_COPY } from "@/lib/anatomy/types.ts";
@@ -60,7 +61,10 @@ export async function POST(req: Request) {
   );
   const { suggestions, usedLlm } = await resolveVisualizations({
     deterministic,
-    refine: () => refineOrgansWithLLM(text),
+    refine: async () => {
+      await consumeAiBudget(userId, 1);
+      return refineOrgansWithLLM(text);
+    },
   });
 
   const cached = suggestions.map((suggestion) => ({ ...suggestion, computedAt: new Date() }));

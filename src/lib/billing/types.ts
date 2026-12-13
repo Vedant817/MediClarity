@@ -72,7 +72,8 @@ import { serverEnv } from "../env.ts";
  * Test keys (rzp_test_ / sk_test_) always pass.
  */
 export function assertBillingTestMode(keyId: string, providerLabel: string): void {
-  const isLive = keyId.startsWith("rzp_live_") || keyId.startsWith("sk_live_");
+  const isLive =
+    keyId.startsWith("rzp_live_") || keyId.startsWith("sk_live_") || keyId.startsWith("rk_live_");
   if (isLive && serverEnv.ALLOW_LIVE_BILLING !== "true") {
     throw new ProviderUnsupported(
       `${providerLabel} live keys are disabled (test mode only until ALLOW_LIVE_BILLING=true)`,

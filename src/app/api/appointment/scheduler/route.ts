@@ -9,6 +9,7 @@ import { AIMessage, HumanMessage, SystemMessage } from "@langchain/core/messages
 import { auth } from "@clerk/nextjs/server";
 import { z } from "zod";
 import { getLLM, invokeWithRetry, isTransientLLMError, llmContentToText } from "@/lib/llm";
+import { consumeAiBudget } from "@/lib/ai-budget";
 import { getAvailability, getAvailabilityWindow } from "@/lib/availability";
 import { appointmentTypeIds } from "@/lib/data";
 import { clinicClock, formatSlotTimeLabel, upcomingAppointmentDates } from "@/lib/appointment-slot";
@@ -190,6 +191,7 @@ ${formattedSlots || "None"}
         `;
 
   try {
+    await consumeAiBudget(userId, 1);
     const model = getLLM("scheduler");
 
     const recentConversationMessages = boundedSchedulerMessages(conversation.messages);

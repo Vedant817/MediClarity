@@ -6,6 +6,7 @@ import { aiDisclaimer, ensureDisclaimer } from "@/lib/disclaimers";
 import { labToFhirObservation } from "@/lib/fhir";
 import { extractStructuredLabs, llmMessageText } from "@/lib/lab-extraction";
 import { getLLM } from "@/lib/llm";
+import { AiBudgetExceededError, consumeAiBudget } from "@/lib/ai-budget";
 import { normalizeLabs } from "@/lib/labs";
 import { runOcrFromBytes } from "@/lib/ocr";
 import { safeFetchDocument } from "@/lib/safe-fetch";
@@ -56,6 +57,20 @@ export async function POST(request: Request) {
   const parsed = requestSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success)
     return Response.json({ error: "A valid public documentUrl is required" }, { status: 400 });
+
+  // Per-user AI budget (Goal 6/7): extract + summary below = 2 units,
+  // consumed before any provider call (fail-closed).
+  try {
+    await consumeAiBudget(authorization.apiKey.userId, 2);
+  } catch (error) {
+    if (error instanceof AiBudgetExceededError) {
+      return Response.json(
+        { error: "Monthly AI limit reached for this API key's owner", code: error.code },
+        { status: 429 },
+      );
+    }
+    throw error;
+  }
 
   // P6 T2.10: the server fetches the untrusted URL itself (pinned DNS,
   // bounded body), validates the bytes, and hands only the bytes to OCR.

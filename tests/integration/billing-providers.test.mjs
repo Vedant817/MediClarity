@@ -110,10 +110,11 @@ describe("provider-neutral entitlements", () => {
     });
     assert.equal(entitlements.plan, "free");
 
-    // Trialing is access; past_due and paused are not.
+    // Trialing is access; past_due keeps access only inside the paid
+    // period (dunning grace, Goal 6/7); paused is not access.
     for (const [status, expected] of [
       ["trialing", "pro"],
-      ["past_due", "free"],
+      ["past_due", "pro"],
       ["paused", "free"],
     ]) {
       await Subscription.deleteMany({});
