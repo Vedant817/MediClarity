@@ -4,7 +4,8 @@ import { AIMessage, HumanMessage, SystemMessage } from "@langchain/core/messages
 import { NextRequest, NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import { aiDisclaimer } from "@/lib/disclaimers";
-import { getLLM, llmContentToText } from "@/lib/llm";
+import { AiProviderKilledError, getLLM, llmContentToText } from "@/lib/llm";
+import { AiBudgetExceededError, consumeAiBudget } from "@/lib/ai-budget";
 import Conversation, { IMessage } from "@/models/conversation";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
@@ -94,6 +95,7 @@ export async function POST(req: NextRequest) {
 
     const reportSummary = conversation.context?.summary || summary;
     const reportOcr = conversation.context?.ocr || ocr;
+    await consumeAiBudget(userId, 1);
     const model = getLLM("chat");
     const result = await model.invoke([
       new SystemMessage(
@@ -128,6 +130,18 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ reply, conversationId: conversation._id });
   } catch (err) {
+    if (err instanceof AiProviderKilledError) {
+      return NextResponse.json(
+        { error: "AI chat is temporarily unavailable. Please try again later.", code: err.code },
+        { status: 503 },
+      );
+    }
+    if (err instanceof AiBudgetExceededError) {
+      return NextResponse.json(
+        { error: "You have reached this month's AI limit.", code: err.code },
+        { status: 429 },
+      );
+    }
     logger.error({ err: err }, "Chat error:");
     return NextResponse.json({ error: "Chat failed" }, { status: 500 });
   }

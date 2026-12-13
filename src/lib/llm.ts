@@ -137,7 +137,24 @@ export interface ChatModel {
   invoke(input: unknown): Promise<{ content: string }>;
 }
 
+export class AiProviderKilledError extends Error {
+  readonly code = "AI_PROVIDER_KILLED";
+  readonly task: LLMTask;
+  constructor(task: LLMTask) {
+    super(`AI task "${task}" is disabled by kill switch`);
+    this.name = "AiProviderKilledError";
+    this.task = task;
+  }
+}
+
+/** Per-task kill switches (Goal 6/7): AI_KILL_<TASK>=true disables the task everywhere. */
+export function isAiTaskKilled(task: LLMTask): boolean {
+  const key = `AI_KILL_${task.replace(/-/g, "_").toUpperCase()}` as keyof typeof serverEnv;
+  return serverEnv[key] === "true";
+}
+
 export function getLLM(task: LLMTask = "chat"): ChatModel {
+  if (isAiTaskKilled(task)) throw new AiProviderKilledError(task);
   const provider = (serverEnv.AI_PROVIDER || "ollama").trim().toLowerCase();
 
   // Gap B (Goal 2/7) + SysCrit hardening: every LLM task here processes

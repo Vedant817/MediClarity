@@ -4,7 +4,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { extractStructuredLabs, llmMessageText } from "@/lib/lab-extraction";
 import { aiDisclaimer, ensureDisclaimer } from "@/lib/disclaimers";
-import { getLLM } from "@/lib/llm";
+import { AiProviderKilledError, getLLM } from "@/lib/llm";
+import { AiBudgetExceededError, consumeAiBudget } from "@/lib/ai-budget";
 import { getEntitlements } from "@/lib/entitlements";
 import { extractReportEnrichment } from "@/lib/report-enrichment";
 import { guardSummary } from "@/lib/summary-guard";
@@ -58,6 +59,7 @@ export async function POST(req: NextRequest) {
 
     const { text, metadata } = parsed.data;
     const entitlements = await getEntitlements(userId);
+    await consumeAiBudget(userId, 2);
     const summaryPromise = (async () => {
       const message = await getLLM("summary").invoke(patientFriendlyPrompt(text));
       const raw = llmMessageText(message).trim();
@@ -110,6 +112,18 @@ Structured results (JSON): ${JSON.stringify(labs)}`,
       degradationReason: summarized.degraded ? summarized.reason : null,
     });
   } catch (err) {
+    if (err instanceof AiProviderKilledError) {
+      return NextResponse.json(
+        { error: "AI processing is temporarily unavailable.", code: err.code, requestId },
+        { status: 503 },
+      );
+    }
+    if (err instanceof AiBudgetExceededError) {
+      return NextResponse.json(
+        { error: "You have reached this month's AI limit.", code: err.code, requestId },
+        { status: 429 },
+      );
+    }
     log.error({ err: err }, "Summary Error:");
     return NextResponse.json({ error: "Failed to generate summary", requestId }, { status: 500 });
   }

@@ -35,6 +35,9 @@ import {
   sensitivityFlagsFromText,
 } from "@/lib/report-signals";
 import { assembleUploadSession } from "@/lib/upload-session";
+import { AiProviderKilledError } from "@/lib/llm";
+import { AiBudgetExceededError, consumeAiBudget } from "@/lib/ai-budget";
+import { rateLimit } from "@/lib/rate-limit";
 import { UploadChunk, UploadSession } from "@/models/uploadSession";
 import EducationCard from "@/models/educationCard";
 import LabResult from "@/models/labResult";
@@ -112,6 +115,16 @@ async function destroyUpload(upload: CloudinaryUpload | null): Promise<void> {
 export async function POST(request: Request) {
   const { userId } = await auth();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  const limit = rateLimit(`ingest:${userId}`, { capacity: 20, refillPerMinute: 20 });
+  if (!limit.ok) {
+    return Response.json(
+      {
+        error: "Too many uploads in a short time. Please wait a moment and try again.",
+        code: "RATE_LIMITED",
+      },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+    );
+  }
   // P5 T5.6: process-level analytics only; the person id is hashed inside
   // track() and no clinical content is ever a property.
   const startedAt = performance.now();
@@ -286,6 +299,9 @@ export async function POST(request: Request) {
     }
 
     const analysisText = fullText.slice(0, 200_000);
+    // Per-user AI cost cap (Goal 6/7): extract + summary = 2 units,
+    // consumed before either provider call (fail-closed).
+    await consumeAiBudget(userId, 2);
     // Start the summary round-trip BEFORE extraction so it overlaps
     // instead of serializing after it on the CPU-Ollama default path
     // (QA2 F2). The no-op catch marks it handled until settled below.
@@ -503,6 +519,26 @@ export async function POST(request: Request) {
           message: "This report is already in your account.",
         });
       }
+    }
+    if (error instanceof AiProviderKilledError) {
+      return Response.json(
+        {
+          error:
+            "AI processing is temporarily unavailable. Your file was not processed — please try again later.",
+          code: error.code,
+        },
+        { status: 503 },
+      );
+    }
+    if (error instanceof AiBudgetExceededError) {
+      return Response.json(
+        {
+          error:
+            "You have reached this month's AI processing limit. Your earlier reports remain available.",
+          code: error.code,
+        },
+        { status: 429 },
+      );
     }
     if (error instanceof HeicDecodeUnavailableError) {
       return Response.json({ error: error.message, code: error.code }, { status: 422 });

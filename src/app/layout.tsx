@@ -4,6 +4,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Script from "next/script";
 import { ThemeProvider } from "@/components/theme-provider";
+import { serverEnv } from "@/lib/env";
 import { Toaster } from "@/components/ui/sonner";
 
 const geistSans = Geist({
@@ -36,6 +37,11 @@ export default function RootLayout({
           enableSystem={false}
           disableTransitionOnChange
         >
+          {serverEnv.NODE_ENV === "production" ? (
+            <Script id="sw-register" strategy="afterInteractive">
+              {`if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){})})}`}
+            </Script>
+          ) : null}
           <Script id="text-size-init" strategy="beforeInteractive">
             {`try{var v=localStorage.getItem("mediclarity-text-size");if(v==="large"){document.documentElement.dataset.textSize="large"}}catch(e){}`}
           </Script>

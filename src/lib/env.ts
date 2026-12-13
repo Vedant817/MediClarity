@@ -177,6 +177,18 @@ const serverSchema = z
     // Live billing keys are refused unless this is exactly "true"
     // (HA-010: Vedant supplies live keys; test mode is the default).
     ALLOW_LIVE_BILLING: optionalString,
+    // Per-task AI kill switches (Goal 6/7): "true" disables that LLM task
+    // immediately (coded AiProviderKilledError), independent of provider.
+    AI_KILL_EXTRACT: optionalString,
+    AI_KILL_ENRICH: optionalString,
+    AI_KILL_SUMMARY: optionalString,
+    AI_KILL_VISUALIZE: optionalString,
+    AI_KILL_CHAT: optionalString,
+    AI_KILL_TRIAGE: optionalString,
+    AI_KILL_TRANSLATE: optionalString,
+    AI_KILL_SCHEDULER: optionalString,
+    AI_KILL_FOLLOW_UP: optionalString,
+    AI_MONTHLY_CALL_CAP_PER_USER: optionalString,
     RAZORPAY_KEY_ID: optionalString,
     RAZORPAY_KEY_SECRET: optionalString,
     RAZORPAY_WEBHOOK_SECRET: optionalString,

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { NextResponse } from "next/server";
 import { deleteUserAccount } from "@/lib/account-deletion";
 import { logger } from "@/lib/logger";
+import { rateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 
@@ -21,6 +22,13 @@ const deleteBodySchema = z
 export async function DELETE(request: Request) {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const limit = rateLimit(`delete-account:${userId}`, { capacity: 3, refillPerMinute: 3 });
+  if (!limit.ok) {
+    return NextResponse.json(
+      { error: "Too many deletion attempts. Please wait a moment.", code: "RATE_LIMITED" },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+    );
+  }
   const parsed = deleteBodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json(
