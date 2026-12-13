@@ -1,0 +1,29 @@
+{
+  "ranAt": "2026-12-13T00:14:15.830Z",
+  "funnelEventsPresent": [
+    "signup_completed",
+    "report_upload_started",
+    "report_processed",
+    "report_failed",
+    "results_viewed",
+    "paywall_shown",
+    "checkout_started",
+    "subscription_started"
+  ],
+  "funnelEventsRequired": [
+    "signup_completed",
+    "report_upload_started",
+    "report_processed",
+    "report_failed",
+    "results_viewed",
+    "paywall_shown",
+    "checkout_started",
+    "subscription_started"
+  ],
+  "literalCallSites": 7,
+  "failures": [],
+  "gaps": [
+    "user-correction event absent from EVENT_SPECS (correction rate not instrumented)",
+    "time-to-first-value rate requires live transport timestamps (synthetic timing deferred to signed-in upload e2e)"
+  ]
+}

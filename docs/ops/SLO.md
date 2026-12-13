@@ -161,6 +161,6 @@ shared-tenancy effects; concurrency beyond 20 and signed-in HTTP load
 against a deployed instance are **unmeasured**. Shortened soak
 (5 min, `/api/health` every ~200 ms): 1,382 requests, **0 errors**,
 per-minute p95 stable at 7–9 ms (no drift; tail bucket flushed).
-a manual bench run (`--soak-seconds 3600`). Free-tier production
+The full 1-hour soak is a manual bench run (`--soak-seconds 3600`). Free-tier production
 capacity (hosting/Mongo limits) remains unproven until a deployed
 instance exists — these SLOs must not be read as production guarantees.

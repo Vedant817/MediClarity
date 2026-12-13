@@ -1,0 +1,27 @@
+{
+  "ranAt": "2026-12-13T00:11:21.047Z",
+  "model": "whisper-large-v3-turbo",
+  "provider": "groq-hosted",
+  "langs": {
+    "en_us": {
+      "clips": 15,
+      "meanWER": 0.0512,
+      "meanCER": 0.0283,
+      "medianLatencyMs": 363,
+      "medicalTerms": {
+        "present": 3,
+        "recognized": 3
+      }
+    },
+    "hi_in": {
+      "clips": 15,
+      "meanWER": 0.343,
+      "meanCER": 0.0932,
+      "medianLatencyMs": 489,
+      "medicalTerms": {
+        "present": 1,
+        "recognized": 1
+      }
+    }
+  }
+}

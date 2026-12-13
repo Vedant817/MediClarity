@@ -295,6 +295,46 @@ identically to `bench:models`. Machine: this Windows box (24 threads, CPU).
 Ingest starts the summary round-trip before extraction and settles it against normalized labs afterwards (template fallback needs the rows), so on the CPU-Ollama default the two LLM calls overlap rather than serialize; extraction still dominates wall time. Single-run values; LLM extraction is nondeterministic - an independent re-run measured 23/23 pinned, 6/7 exact-count, 54/55 rows at 27.7 s/report (±1 row / ±10% latency between runs). Local inference is the PHI default despite CPU latency; the hosted path is
 opt-in for non-PHI/staging/synthetic runs only (gap B gate in getLLM/boot).
 
+## Suite 4 - Voice WER via hosted STT (2026-12-13, Goal 4/7)
+
+Hosted Groq Whisper (`whisper-large-v3-turbo`) only - no local models
+(ADR-0021/0022). FLEURS test clips, first 15 per language (en_us
+stand-in: en_in is absent from the current `google/fleurs` parquet
+conversion; Svarah is HF-gated, HA-014). Bench:
+`tests/benchmarks/benchmark-voice-wer.mjs`, artifact
+`docs/performance/suite4-voice-wer.json`. Free-tier 429s retried with
+backoff (all 30 clips eventually transcribed); latencies are
+successful-attempt medians.
+
+| Language | Clips | mean WER | mean CER | median latency | Medical terms  |
+| -------- | ----- | -------- | -------- | -------------- | -------------- |
+| en_us    | 15    | 0.051    | 0.028    | 363 ms         | 3/3 recognized |
+| hi_in    | 15    | 0.343    | 0.093    | 489 ms         | 1/1 recognized |
+
+Hindi read-speech WER is materially worse than English (0.34 vs 0.05)
+while CER stays low (0.09) - word-boundary/tokenization errors dominate;
+Hindi voice UX needs correction loops. Medical vocabulary in FLEURS
+transcripts is sparse (4 term occurrences total), so the medical-term
+claim is thin by construction. Deferred (ADR-0022): Svarah, en_in,
+Common Voice Hindi, TTS intelligibility (no TTS credential), custom
+synthetic medical-term speech (needs hosted TTS), any local-voice
+comparison (off-PC per ADR-0021).
+
+## Suite 10 - Funnel instrumentation audit (2026-12-13, Goal 4/7)
+
+`tests/benchmarks/benchmark-funnel.mjs` (artifact
+`docs/performance/suite10-funnel.json`): all 8 funnel-critical events
+exist in the analytics allowlist (signup_completed,
+report_upload_started/processed/failed, results_viewed, paywall_shown,
+checkout_started, subscription_started); 0 non-allowlisted literal
+call sites; 0 PHI-shaped properties at call sites or in
+`report_processed` spec. Gaps (recorded, not hidden): no
+user-correction event exists (correction rate uninstrumented);
+time-to-first-value and upload success _rates_ need live transport
+timestamps (PostHog configured transport + production traffic) —
+synthetic timing deferred to a signed-in upload e2e. Upload success
+rate is partially observable today via report_failed error classes.
+
 ## Suite 8 - Security: malicious files, IDOR matrix, ASVS (2026-12-13, Goal 4/7)
 
 Malicious-file bench (`tests/benchmarks/benchmark-malicious.mjs`,
@@ -310,7 +350,7 @@ CI integration job): cross-user report/FHIR/reminder-by-id all 404
 with no data leak and no mutation; list routes scoped per user;
 unauthenticated sweep over all 45 route files (44 matrix entries +
 health; 41 executed dynamically, 4 harness-import skips documented,
-static identity-safety test covers the rest) - none returns 200. Integration suite: 107 pass / 0 fail / 4 skipped.
+static identity-safety test covers the rest) - none returns 200. Integration suite: 108 pass / 0 fail / 4 skipped.
 
 `docs/security/ASVS-L2.md` carries the chapter checklist with
 evidence and owned gaps (PHI encryption at rest until HA-012,
@@ -347,15 +387,15 @@ run recorded in the artifact; a full 1-hour soak is a manual
 Lighthouse vs the production build on localhost (mobile = Moto G Power /
 Slow-4G simulated throttling defaults; script
 `tests/benchmarks/benchmark-lighthouse.mjs`, artifact
-`docs/performance/suite6-lighthouse.json`, two runs):
+`docs/performance/suite6-lighthouse.json`, latest committed run; three local runs total):
 
-| Run     | Perf  | LCP          | CLS   | TBT       | TTFB    | JS bytes |
-| ------- | ----- | ------------ | ----- | --------- | ------- | -------- |
-| mobile  | 92-93 | 2479-2575 ms | 0     | 75-143 ms | 7-16 ms | 143,234  |
-| desktop | 69-72 | 2483-2493 ms | 0.011 | 68-150 ms | 7 ms    | 143,234  |
+| Run     | Perf | LCP     | CLS   | TBT    | TTFB  | JS bytes |
+| ------- | ---- | ------- | ----- | ------ | ----- | -------- |
+| mobile  | 93   | 2463 ms | 0     | 130 ms | 14 ms | 143,234  |
+| desktop | 70   | 2530 ms | 0.011 | 130 ms | 6 ms  | 143,234  |
 
 Targets (mobile perf >= 95, LCP < 2.0 s, INP < 200 ms, CLS < 0.1):
-**mobile perf and LCP missed** (92-93, ~2.5 s on localhost - CPU-bound
+**mobile perf and LCP missed** (93, ~2.5 s on localhost - CPU-bound; three local runs spanned perf 92-93 / LCP 2463-2575 ms, latest committed run in artifact; desktop perf 70 is also below the same 95 reference)
 render, so real-network LCP will differ); CLS met; lab INP unmeasured
 (no interaction in lab runs - field/Playwright INP lives in the
 signed-in spec: desktop 248 ms under contention, F-SU-18). CI ratchet

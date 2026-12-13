@@ -85,6 +85,15 @@ Torch CPU wheel comes from the extra index pinned in requirements-ml.txt.
 CI ratchet (`medi-in` job): regenerates the set and fails on
 born-digital F1 < 0.99 or any invented value/range/code in normalization.
 
+## Suite 4 voice (hosted STT) + Suite 10 funnel (Goal 4/7)
+
+Hosted Whisper WER on FLEURS test clips: English 0.051, Hindi 0.343
+(CER 0.028 / 0.093), median latency 363/489 ms; medical terms 4/4
+recognized (sparse in FLEURS). Local-voice comparison and TTS
+intelligibility deferred off-PC (ADR-0022). Funnel: allowlist covers
+all 8 critical events with PHI-free properties; correction-rate and
+live conversion rates are recorded gaps (BENCHMARKS).
+
 ## Suite 8 security (Goal 4/7)
 
 Malicious uploads rejected or inert (zip, oversized, MIME spoof,
