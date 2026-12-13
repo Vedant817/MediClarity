@@ -16,6 +16,9 @@ export async function GET(_req: Request, context: Ctx) {
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     await connectDB();
     const { id } = await context.params;
+    if (!/^[0-9a-fA-F]{24}$/.test(id)) {
+      return NextResponse.json({ error: "Upload session not found" }, { status: 404 });
+    }
     const session = await UploadSession.findOne({ _id: id, userId }).lean();
     if (!session || session.expiresAt < new Date()) {
       return NextResponse.json({ error: "Upload session not found or expired" }, { status: 404 });
@@ -38,6 +41,9 @@ export async function POST(_req: Request, context: Ctx) {
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     await connectDB();
     const { id } = await context.params;
+    if (!/^[0-9a-fA-F]{24}$/.test(id)) {
+      return NextResponse.json({ error: "Upload session not found" }, { status: 404 });
+    }
     const assembled = await assembleUploadSession(id, userId);
     if (!assembled) {
       const session = await UploadSession.findOne({ _id: id, userId }).lean();

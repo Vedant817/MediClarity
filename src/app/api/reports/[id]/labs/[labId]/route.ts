@@ -89,16 +89,24 @@ export async function PATCH(request: Request, context: Ctx) {
       },
       lab.date ?? new Date(),
     );
-    Object.assign(lab, normalized);
-    await lab.save();
-
+    // History row first, lab mutation second, compensating delete on
+    // failure: a failed save must never leave a mutated value with no
+    // history, nor history for a value that never changed (Tech R5).
+    // No transaction: standalone test mongod has none; Atlas could.
     const correction = await LabCorrection.create({
       labResultId: lab._id,
       reportId: id,
       userId,
       before,
-      after: { value: lab.value, unit: lab.unit ?? "" },
+      after: { value: normalized.value, unit: normalized.unit ?? "" },
     });
+    try {
+      Object.assign(lab, normalized);
+      await lab.save();
+    } catch (err) {
+      await LabCorrection.deleteOne({ _id: correction._id }).catch(() => {});
+      throw err;
+    }
     return NextResponse.json({ lab: lab.toObject(), correction });
   } catch (err) {
     logger.error({ err });

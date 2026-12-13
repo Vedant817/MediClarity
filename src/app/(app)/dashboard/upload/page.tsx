@@ -18,6 +18,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PHOTO_TIPS } from "@/lib/onboarding";
+import { computeStitchLayout } from "@/lib/image-stitch";
 
 const UploadResults = dynamic(() => import("@/components/UploadResults"), {
   ssr: false,
@@ -32,7 +33,7 @@ const UploadResults = dynamic(() => import("@/components/UploadResults"), {
 
 export default function UploadReportPage() {
   const router = useRouter();
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [fileUrl, setFileUrl] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -93,9 +94,14 @@ export default function UploadReportPage() {
   async function uploadViaChunks(
     prepared: File,
     onProgress: (pct: number) => void,
+    fingerprintSource?: string,
   ): Promise<string | null> {
     try {
-      const fingerprint = `${prepared.name}:${prepared.size}:${prepared.lastModified}`;
+      // Fingerprint from the ORIGINAL selection (not the prepared file):
+      // re-encoded files get a fresh lastModified, which would defeat
+      // resume for exactly the large photos resumable upload exists for.
+      const fingerprint =
+        fingerprintSource ?? `${prepared.name}:${prepared.size}:${prepared.lastModified}`;
       const storageKey = `mediclarity-upload-session:${fingerprint}`;
       let sessionId = localStorage.getItem(storageKey);
       let chunkSize = 1024 * 1024;
@@ -151,10 +157,46 @@ export default function UploadReportPage() {
     }
   }
 
+  // Multi-photo stitch (Goal 5/7): stack several page photos into one
+  // image so a multi-page report photographed page-by-page uploads as
+  // a single report. PDFs already carry their pages server-side.
+  async function stitchPhotos(selected: File[]): Promise<File> {
+    if (!selected.every((f) => f.type.startsWith("image/"))) {
+      throw new Error(
+        "Stitching works for photos — upload PDFs one at a time (multi-page PDFs are read in full).",
+      );
+    }
+    const bitmaps = await Promise.all(
+      selected.map((f) => createImageBitmap(f, { imageOrientation: "from-image" })),
+    );
+    try {
+      const layout = computeStitchLayout(
+        bitmaps.map((b) => ({ width: b.width, height: b.height })),
+      );
+      const canvas = document.createElement("canvas");
+      canvas.width = layout.width;
+      canvas.height = layout.height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Could not prepare the stitched image");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      bitmaps.forEach((bitmap, i) => {
+        const p = layout.placements[i];
+        ctx.drawImage(bitmap, p.x, p.y, p.w, p.h);
+      });
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, "image/jpeg", 0.92),
+      );
+      if (!blob) throw new Error("Could not prepare the stitched image");
+      return new File([blob], "stitched-report.jpg", { type: "image/jpeg" });
+    } finally {
+      bitmaps.forEach((b) => b.close());
+    }
+  }
+
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files) return;
-    const selectedFile = e.target.files[0];
-    setFile(selectedFile);
+    setFiles(Array.from(e.target.files));
     setFileUrl("");
     setUploadStatus(null);
     setOcrResult(null);
@@ -166,7 +208,7 @@ export default function UploadReportPage() {
   };
 
   const handleUpload = async () => {
-    if (!file) {
+    if (files.length === 0) {
       toast.error("No file selected", {
         description: "Please select a file to upload.",
       });
@@ -179,10 +221,13 @@ export default function UploadReportPage() {
       setUploadStatus(null);
       setQuotaExhausted(false);
 
-      const preparedFile = await prepareImageForUpload(file);
+      const preparedFile =
+        files.length > 1 ? await stitchPhotos(files) : await prepareImageForUpload(files[0]);
       setStatusMessage("Uploading, reading, and structuring your report…");
-      const sessionId = await uploadViaChunks(preparedFile, (pct) =>
-        setStatusMessage(`Uploading… ${pct}%`),
+      const sessionId = await uploadViaChunks(
+        preparedFile,
+        (pct) => setStatusMessage(`Uploading… ${pct}%`),
+        files.map((f) => `${f.name}:${f.size}:${f.lastModified}`).join("|"),
       );
       let response: Response;
       if (sessionId) {
@@ -261,7 +306,7 @@ export default function UploadReportPage() {
     } finally {
       setStatusMessage("");
       setUploading(false);
-      setFile(null);
+      setFiles([]);
     }
   };
 
@@ -327,6 +372,7 @@ export default function UploadReportPage() {
               <Input
                 id="file-upload"
                 type="file"
+                multiple
                 className="hidden"
                 onChange={handleFileChange}
                 accept="application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif"
@@ -335,7 +381,10 @@ export default function UploadReportPage() {
                 <div className="flex flex-col items-center justify-center space-y-2">
                   <Upload className="h-10 w-10 text-brand-muted" />
                   <p className="text-sm font-medium">Drag and drop or click to upload</p>
-                  <p className="text-xs text-brand-muted">Support for images and PDF files</p>
+                  <p className="text-xs text-brand-muted">
+                    Support for images and PDF files. Pick several photos of one report and
+                    we&apos;ll stitch them into a single upload.
+                  </p>
                 </div>
               </label>
               <ul className="mt-4 space-y-1 text-left text-xs text-brand-muted">
@@ -371,10 +420,14 @@ export default function UploadReportPage() {
               reference ranges remain authoritative.
             </p>
 
-            {file && (
+            {files.length > 0 && (
               <div className="flex items-center space-x-2 rounded-md bg-brand-paper p-3">
                 <FileIcon className="h-5 w-5 text-brand-teal" />
-                <span className="flex-1 truncate text-sm">{file.name}</span>
+                <span className="flex-1 truncate text-sm">
+                  {files.length === 1
+                    ? files[0].name
+                    : `${files.length} photos — will be stitched into one report`}
+                </span>
                 {uploadStatus === "success" && <CheckCircle className="h-5 w-5 text-green-500" />}
                 {uploadStatus === "error" && <AlertCircle className="h-5 w-5 text-red-500" />}
               </div>
@@ -411,7 +464,7 @@ export default function UploadReportPage() {
           <CardFooter>
             <Button
               onClick={handleUpload}
-              disabled={!file || uploading}
+              disabled={files.length === 0 || uploading}
               className="w-full bg-brand-teal hover:bg-brand-teal"
             >
               {uploading ? statusMessage : "Upload Report"}

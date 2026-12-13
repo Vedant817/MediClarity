@@ -14,6 +14,9 @@ export async function PUT(
     const { userId } = await auth();
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     const { id, index: rawIndex } = await context.params;
+    if (!/^[0-9a-fA-F]{24}$/.test(id)) {
+      return NextResponse.json({ error: "Upload session not found" }, { status: 404 });
+    }
     const index = Number.parseInt(rawIndex, 10);
     if (!Number.isInteger(index) || index < 0) {
       return NextResponse.json({ error: "Invalid chunk index" }, { status: 400 });
@@ -26,13 +29,17 @@ export async function PUT(
     if (index >= session.chunkCount) {
       return NextResponse.json({ error: "Chunk index out of range" }, { status: 400 });
     }
+    const declared = Number(request.headers.get("content-length") ?? "0");
+    if (declared > session.chunkSize + 1024) {
+      return NextResponse.json({ error: "Chunk size out of bounds" }, { status: 413 });
+    }
     const data = new Uint8Array(await request.arrayBuffer());
     if (data.byteLength === 0 || data.byteLength > session.chunkSize + 1024) {
       return NextResponse.json({ error: "Chunk size out of bounds" }, { status: 413 });
     }
     await UploadChunk.updateOne(
       { sessionId: session._id, index, userId },
-      { $set: { data: Buffer.from(data) } },
+      { $set: { data: Buffer.from(data), expiresAt: session.expiresAt } },
       { upsert: true, setDefaultsOnInsert: true },
     );
     if (!session.received.includes(index)) {

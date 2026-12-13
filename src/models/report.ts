@@ -74,7 +74,7 @@ ReportSchema.index(
   { userId: 1, fileHash: 1 },
   {
     unique: true,
-    name: "fileHashIndex",
+    name: "fileHashPartialIndex",
     // Partial: only string hashes are constrained. Legacy rows have no
     // fileHash (null/absent) and must not collide (measured in CI:
     // sparse unique indexed nulls and broke multi-report seeding).

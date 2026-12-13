@@ -5,8 +5,8 @@ const NAME_PATTERNS = [
   // Patient-labeled only: a bare "Name:" label hijacks lab/clinic names
   // (Tech F3). Newline after the colon is allowed (OCR line breaks);
   // name tokens themselves stay on one line.
-  /\bpatient(?:\s+name)?\s*[:\-]\s*(?!(?:age|sex|gender|date|name|patient|lab|report|by)(?![a-zA-Z]))([A-Z][a-zA-Z.'\-]+(?:[ \t]+[A-Z][a-zA-Z.'\-]+){0,3})/i,
-  /\bname\s+of\s+(?:the\s+)?patient\s*[:\-]\s*(?!(?:age|sex|gender|date|name|patient|lab|report|by)(?![a-zA-Z]))([A-Z][a-zA-Z.'\-]+(?:[ \t]+[A-Z][a-zA-Z.'\-]+){0,3})/i,
+  /\bpatient(?:\s+name)?\s*[:\-]\s*(?!(?:age|sex|gender|date|name|patient|lab|report|by|dob|mrn|uhid|address|mobile|phone|email|ref(?:erence)?(?:\s+no)?|doctor|physician)(?![a-zA-Z]))([A-Z][a-zA-Z.'\-]+(?:[ \t]+[A-Z][a-zA-Z.'\-]+){0,3})/i,
+  /\bname\s+of\s+(?:the\s+)?patient\s*[:\-]\s*(?!(?:age|sex|gender|date|name|patient|lab|report|by|dob|mrn|uhid|address|mobile|phone|email|ref(?:erence)?(?:\s+no)?|doctor|physician)(?![a-zA-Z]))([A-Z][a-zA-Z.'\-]+(?:[ \t]+[A-Z][a-zA-Z.'\-]+){0,3})/i,
 ];
 
 /** Best-effort patient name printed on the document (first match). */
@@ -65,7 +65,7 @@ export function sensitivityFlagsFromText(
   // ("not pregnant; wife is pregnant" -> flag) while pure negations
   // ("pregnancy test negative", "Pregnancy: No") do not.
   const cleaned = text.replace(
-    /\b(?:not pregnant|no pregnancy|pregnancy test negative|non-?pregnant|pregnancy ruled out|pregnancy\s*:\s*no)\b[^.;]*/gi,
+    /\b(?:not pregnant|no pregnancy|pregnancy test negative|non-?pregnant|pregnancy ruled out|pregnancy\s*:\s*(?:no|negative)|pregnancy\s+(?:test\s+)?negative|hcg[^.;\n]{0,20}negative)\b/gi,
     " ",
   );
   if (PREGNANCY_TERMS.some((p) => p.test(cleaned))) flags.push("pregnancy_mentioned");

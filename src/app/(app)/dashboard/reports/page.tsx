@@ -123,7 +123,7 @@ function SourcePanel({ lab, fileUrl }: { lab: Lab; fileUrl: string }) {
       } catch {
         if (!cancelled)
           setRenderError(
-            "The PDF page could not be rendered here — the exact source text is shown below.",
+            "The PDF page could not be rendered here — the exact source text is shown above.",
           );
       }
     })();
@@ -138,9 +138,9 @@ function SourcePanel({ lab, fileUrl }: { lab: Lab; fileUrl: string }) {
         className="mt-3 rounded-md border border-brand-line bg-card p-3 text-sm text-brand-muted"
         role="status"
       >
-        We couldn&apos;t locate this value in the uploaded file, so there is no source highlight to
-        show. The value came from OCR text extraction — please verify it against your report using
-        “View Full Report Here” above.
+        We couldn&apos;t pinpoint this value in the uploaded file, so there is no source highlight
+        to show (photo/scan extraction has no page positions). Please verify it against your report
+        using “View Full Report Here” above.
       </div>
     );
   }

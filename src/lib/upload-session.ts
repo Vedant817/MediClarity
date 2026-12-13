@@ -17,6 +17,7 @@ export async function assembleUploadSession(sessionId: string, userId: string) {
     .select("data index");
   if (chunks.length !== session.chunkCount) return null;
   const bytes = new Uint8Array(Buffer.concat(chunks.map((c) => c.data)));
+  if (bytes.byteLength !== session.totalSize) return null;
   const fileHash = createHash("sha256").update(bytes).digest("hex");
   return { session, bytes, fileHash };
 }

@@ -11,7 +11,8 @@
 // glyphs (ISO 32000); pdf.js is the reference open-source extractor (Mozilla,
 // Apache-2.0). Scanned PDFs and photos have no text layer and stay on OCR.
 
-import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { getDocument, GlobalWorkerOptions } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { logger } from "./logger.ts";
 
 /** One positioned text item (scale-1 viewport points, origin top-left). */
 export type TextSpanItem = {
@@ -80,10 +81,15 @@ export function findSourceSpan(
     for (let j = i; j < Math.min(items.length, i + 8) && items[j].page === anchor.page; j += 1) {
       windowItems.push(items[j]);
     }
-    const valueItem = windowItems.find((it) =>
-      spanNumbers(it.str).some(
-        (n) => Math.abs(n - value) <= Math.max(0.05, Math.abs(value) * 0.01),
-      ),
+    // Same-row requirement: the value must sit on the anchor's text row
+    // (Tech recheck N2 - a sibling row's value must not false-locate).
+    const rowTolerance = Math.max(...windowItems.map((it) => it.h)) * 1.5;
+    const valueItem = windowItems.find(
+      (it) =>
+        Math.abs(it.y - anchor.y) <= rowTolerance &&
+        spanNumbers(it.str).some(
+          (n) => Math.abs(n - value) <= Math.max(0.05, Math.abs(value) * 0.01),
+        ),
     );
     if (!valueItem) continue;
     return {
@@ -93,6 +99,7 @@ export function findSourceSpan(
       w: Math.max(last.w, valueItem.x + valueItem.w - anchor.x),
       h: Math.max(anchor.h, valueItem.h),
       quote: windowItems
+        .slice(0, windowItems.indexOf(valueItem) + 1)
         .map((it) => it.str)
         .join(" ")
         .replace(/\s+/g, " ")
@@ -113,6 +120,17 @@ export async function extractPdfTextLayer(
 ): Promise<TextLayerResult> {
   const empty: TextLayerResult = { text: "", pages: 0, charsPerPage: 0, usable: false, items: [] };
   if (!(bytes instanceof Uint8Array) || bytes.byteLength === 0) return empty;
+
+  // Server-side: point pdf.js at its worker file on disk. Without this
+  // the fake-worker fallback fails inside the Next webpack bundle
+  // ("Setting up fake worker failed") and every born-digital PDF
+  // silently degraded to the OCR path (measured via TTFV bench).
+  if (typeof window === "undefined") {
+    // Bare specifier: dynamic import() resolves it from node_modules
+    // regardless of the bundler chunk's own location (the default
+    // resolution lands in .next/server/vendor-chunks and fails).
+    GlobalWorkerOptions.workerSrc = "pdfjs-dist/legacy/build/pdf.worker.mjs";
+  }
 
   const task = getDocument({
     // pdf.js rejects Buffer instances on some builds; normalize to a plain
@@ -167,6 +185,13 @@ export async function extractPdfTextLayer(
     if (err instanceof Error && err.name === "PasswordException") {
       return { ...empty, passwordProtected: true };
     }
+    logger.warn(
+      {
+        errName: err instanceof Error ? err.name : "unknown",
+        errMessage: err instanceof Error ? err.message.slice(0, 160) : "unknown",
+      },
+      "pdf text layer extraction failed; falling back to OCR",
+    );
     return empty;
   } finally {
     await task.destroy().catch(() => {});
