@@ -145,9 +145,12 @@ describe("resumable upload sessions", () => {
   });
 
   test("assembled invalid file is rejected at complete (400)", async () => {
-    const createRes = await createSession(ALICE);
+    // Declare the exact (invalid) payload size so assembly succeeds and
+    // the failure comes from file validation, not size mismatch.
+    const invalid = new TextEncoder().encode("not a pdf at all");
+    const createRes = await createSession(ALICE, { size: invalid.byteLength });
     const { sessionId } = await createRes.json();
-    await putChunk(ALICE, sessionId, 0, new TextEncoder().encode("not a pdf at all"));
+    await putChunk(ALICE, sessionId, 0, invalid);
     setSession(ALICE);
     const { POST } = await import("../../src/app/api/uploads/sessions/[id]/route.ts");
     const res = await POST(new Request("http://localhost/x", { method: "POST" }), {
