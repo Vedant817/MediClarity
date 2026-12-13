@@ -1,0 +1,107 @@
+import { logger } from "@/lib/logger";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import connectDB from "@/lib/db";
+import { auth } from "@clerk/nextjs/server";
+import { normalizeLab } from "@/lib/labs";
+import LabCorrection from "@/models/labCorrection";
+import LabResult from "@/models/labResult";
+import Report from "@/models/report";
+
+export const runtime = "nodejs";
+
+/**
+ * Strict body: only value/unit may change. Reference ranges are NEVER
+ * client-settable (strict object rejects refMin/refMax/refText and any
+ * other field) - ranges remain exactly as printed on the source report.
+ */
+const correctionSchema = z
+  .object({
+    value: z.number().finite().optional(),
+    unit: z.string().trim().min(1).max(32).optional(),
+  })
+  .strict()
+  .refine((v) => v.value !== undefined || v.unit !== undefined, {
+    message: "Nothing to correct: provide a new value and/or unit",
+  });
+
+type Ctx = { params: Promise<{ id: string; labId: string }> };
+
+async function ownedLab(userId: string, reportId: string, labId: string) {
+  const report = await Report.findOne({ _id: reportId, userId }).select("_id").lean();
+  if (!report) return null;
+  return LabResult.findOne({ _id: labId, reportId, userId });
+}
+
+export async function GET(_req: Request, context: Ctx) {
+  try {
+    const { userId } = await auth();
+    if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    await connectDB();
+    const { id, labId } = await context.params;
+    const lab = await ownedLab(userId, id, labId);
+    if (!lab) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    const corrections = await LabCorrection.find({ labResultId: lab._id, userId })
+      .sort({ createdAt: 1 })
+      .lean();
+    return NextResponse.json({ lab: lab.toObject(), corrections });
+  } catch (err) {
+    logger.error({ err });
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+  }
+}
+
+export async function PATCH(request: Request, context: Ctx) {
+  try {
+    const { userId } = await auth();
+    if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const parsed = correctionSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Invalid correction", details: parsed.error.flatten() },
+        { status: 400 },
+      );
+    }
+    await connectDB();
+    const { id, labId } = await context.params;
+    const lab = await ownedLab(userId, id, labId);
+    if (!lab) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+    const before = { value: lab.value, unit: lab.unit ?? "" };
+    // Re-normalize from the PRINTED fields (never client-supplied ranges):
+    // original test/unit/range come from the stored document.
+    const normalized = normalizeLab(
+      {
+        test: lab.original?.test ?? lab.test,
+        value: parsed.data.value ?? lab.original?.value ?? lab.value,
+        unit: parsed.data.unit ?? lab.original?.unit ?? lab.unit ?? null,
+        refMin: lab.original?.refMin ?? lab.refMin ?? null,
+        refMax: lab.original?.refMax ?? lab.refMax ?? null,
+        refText: lab.refText ?? null,
+        flag: null,
+        printedCritical: lab.labMarkedCritical ? true : undefined,
+        patientAge: null,
+        patientSex: null,
+        reportDate: lab.date ? new Date(lab.date).toISOString().slice(0, 10) : null,
+        source: lab.source ?? "ocr",
+        sourceLab: lab.sourceLab ?? null,
+        sourceCountry: lab.sourceCountry ?? null,
+      },
+      lab.date ?? new Date(),
+    );
+    Object.assign(lab, normalized);
+    await lab.save();
+
+    const correction = await LabCorrection.create({
+      labResultId: lab._id,
+      reportId: id,
+      userId,
+      before,
+      after: { value: lab.value, unit: lab.unit ?? "" },
+    });
+    return NextResponse.json({ lab: lab.toObject(), correction });
+  } catch (err) {
+    logger.error({ err });
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+  }
+}

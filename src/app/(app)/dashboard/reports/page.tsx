@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useAuth, useUser } from "@clerk/nextjs";
+import { toast } from "sonner";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Braces, CalendarIcon, Copy, Download, FileText, Share2 } from "lucide-react";
@@ -43,6 +44,7 @@ type Lab = {
   bandLabel?: string | null;
   flagAsPrinted?: "normal" | "high" | "low" | null;
   flagDiscrepancy?: boolean;
+  correctionCount?: number;
   flag: "normal" | "high" | "low" | "unknown";
   sourceLab?: string;
   source?: string | null;
@@ -58,6 +60,7 @@ type Report = {
   summaryDegradationReason?: string;
   patientMismatch?: boolean;
   sensitivityFlags?: string[];
+  correctionCount?: number;
   createdAt: string;
   labs?: Lab[];
   education?: EducationCard[];
@@ -81,6 +84,56 @@ export default function ReportsPage() {
   const [dialogTab, setDialogTab] = useState("summary");
   const [paywall, setPaywall] = useState<GatedFeature | null>(null);
   const [plan, setPlan] = useState<string | null>(null);
+  const [editingLabId, setEditingLabId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState<{ value: string; unit: string }>({
+    value: "",
+    unit: "",
+  });
+  const [editSaving, setEditSaving] = useState(false);
+
+  async function saveLabCorrection(lab: Lab) {
+    if (!selectedReport) return;
+    const value = Number(editDraft.value);
+    if (!Number.isFinite(value)) {
+      toast.error("Enter a number value");
+      return;
+    }
+    setEditSaving(true);
+    try {
+      const response = await fetch(
+        `/api/reports/${encodeURIComponent(selectedReport._id)}/labs/${encodeURIComponent(lab._id)}`,
+        {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ value, unit: editDraft.unit.trim() || lab.unit || undefined }),
+        },
+      );
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Correction could not be saved");
+      setSelectedReport((prev) =>
+        prev
+          ? {
+              ...prev,
+              labs: (prev.labs ?? []).map((l) =>
+                l._id === lab._id
+                  ? { ...data.lab, correctionCount: (l.correctionCount ?? 0) + 1 }
+                  : l,
+              ),
+            }
+          : prev,
+      );
+      setEditingLabId(null);
+      toast.success("Correction saved", {
+        description: "The printed reference range was kept unchanged.",
+      });
+    } catch (err) {
+      toast.error("Correction could not be saved", {
+        description: err instanceof Error ? err.message : undefined,
+      });
+    } finally {
+      setEditSaving(false);
+    }
+  }
 
   const openReport = async (report: Report) => {
     setSelectedReport(report);
@@ -374,6 +427,7 @@ export default function ReportsPage() {
                             <th className="px-4 py-2">Result</th>
                             <th className="px-4 py-2">Reference</th>
                             <th className="px-4 py-2">Status</th>
+                            <th className="px-4 py-2">Correct</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -411,6 +465,65 @@ export default function ReportsPage() {
                                     lab printed: {lab.flagAsPrinted}
                                   </div>
                                 ) : null}
+                              </td>
+                              <td className="px-4 py-2">
+                                {editingLabId === lab._id ? (
+                                  <div className="flex items-center gap-1">
+                                    <input
+                                      aria-label="Corrected value"
+                                      inputMode="decimal"
+                                      className="w-20 rounded border border-input bg-transparent px-1 py-0.5"
+                                      value={editDraft.value}
+                                      onChange={(e) =>
+                                        setEditDraft({ ...editDraft, value: e.target.value })
+                                      }
+                                    />
+                                    <input
+                                      aria-label="Corrected unit"
+                                      className="w-16 rounded border border-input bg-transparent px-1 py-0.5"
+                                      value={editDraft.unit}
+                                      onChange={(e) =>
+                                        setEditDraft({ ...editDraft, unit: e.target.value })
+                                      }
+                                    />
+                                    <button
+                                      type="button"
+                                      disabled={editSaving}
+                                      className="text-brand-teal hover:underline disabled:opacity-50"
+                                      onClick={() => saveLabCorrection(lab)}
+                                    >
+                                      Save
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="text-brand-muted hover:underline"
+                                      onClick={() => setEditingLabId(null)}
+                                    >
+                                      Cancel
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <div className="flex items-center gap-2">
+                                    <button
+                                      type="button"
+                                      className="text-brand-teal hover:underline"
+                                      onClick={() => {
+                                        setEditingLabId(lab._id);
+                                        setEditDraft({
+                                          value: String(lab.original?.value ?? lab.value),
+                                          unit: lab.original?.unit ?? lab.unit ?? "",
+                                        });
+                                      }}
+                                    >
+                                      Edit
+                                    </button>
+                                    {lab.correctionCount ? (
+                                      <span className="text-[10px] font-normal text-brand-muted">
+                                        edited ×{lab.correctionCount}
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                )}
                               </td>
                             </tr>
                           ))}

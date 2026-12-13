@@ -447,6 +447,12 @@ Scenario audit + shipped fixes (tests `tests/upload-safety.test.mjs`,
 | Sample before signup        | behind auth             | public `/sample` + landing CTA                                                                      |
 | Huge phone photos           | raw 15 MB wall          | client orientation bake + downscale to 2400 px before upload                                        |
 
+Correction slice (same day): `PATCH .../labs/[labId]` re-normalizes
+from printed fields only (strict schema rejects client ranges -
+integration-tested), append-only `LabCorrection` history, inline
+edit UI with edited-count badges. Owner/cross-user/unauthenticated/
+range-injection cases green in `tests/integration/lab-corrections.test.mjs`.
+
 Deferred with triggers (ADR-0023): resumable/chunked upload,
 per-value confidence + source-region highlight, correction UX with
 history (no edit surface exists today), family profiles (consent

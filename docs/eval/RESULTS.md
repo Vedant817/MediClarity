@@ -92,8 +92,9 @@ duplicates deduped by content hash, non-lab documents rejected
 cleanly, wrong-person and pregnancy/pediatric/elderly flags surface
 as banners (printed ranges still never invented), public sample
 report before signup, client-side orientation/downscale for huge
-photos. Deferred with owners in ADR-0023 (resumable upload,
-confidence/source-highlight, correction history, family profiles).
+photos. Value corrections ship with append-only history (printed ranges
+can never be.client-set). Deferred with owners in ADR-0023
+(resumable upload, confidence/source-highlight, family profiles).
 
 ## Suite 4 voice (hosted STT) + Suite 10 funnel (Goal 4/7)
 

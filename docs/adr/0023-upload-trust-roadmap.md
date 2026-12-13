@@ -35,9 +35,16 @@ Goal 5/7 scenario audit (2026-12-13) against shipped code:
    pdf.js item transforms at extraction, store spans per lab row,
    render highlight overlay in the report viewer. Trigger: viewer
    milestone with position capture in `pdf-text-layer`.
-3. **One-tap correction with edit history**: needs a labs PATCH
-   endpoint + append-only correction log + minimal edit UI on the
-   report page. Trigger: extraction-trust milestone (with #2).
+   Correction (item 3) shipped ahead of this because it needs no
+   provenance plumbing.
+3. **One-tap correction with edit history** — SHIPPED (2026-12-13):
+   `PATCH /api/reports/[id]/labs/[labId]` (strict schema: value/unit
+   only - client-supplied ranges are rejected, re-normalization always
+   uses the PRINTED fields), append-only `LabCorrection` log, inline
+   edit UI on the report page with edited-count badges. Integration
+   tests cover owner/cross-user/unauthenticated/range-injection.
+   Remaining in this item: none for v1; source-region highlight (item 2)
+   still pending.
 4. **Family profiles**: needs a consent model (who may view whose
    reports, adult vs dependent, revocation) — a product/legal design
    decision, not just code. Trigger: post-launch family milestone.
