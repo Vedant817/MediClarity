@@ -1,4 +1,6 @@
 import Link from "next/link";
+import HeroCopy from "@/components/HeroCopy";
+import LanguageToggle from "@/components/LanguageToggle";
 import {
   ArrowRight,
   BookOpen,
@@ -157,6 +159,8 @@ const plans = getPlanDisplay();
 const navLinks = [
   { href: "#product", label: "Product" },
   { href: "#features", label: "Features" },
+  { href: "/accuracy", label: "Accuracy" },
+  { href: "/lab-tests", label: "Lab tests" },
   { href: "#pricing", label: "Pricing" },
   { href: "#boundaries", label: "Boundaries" },
 ];
@@ -219,6 +223,7 @@ export default function Home() {
             </nav>
           </details>
           <div className="flex items-center gap-2">
+            <LanguageToggle />
             <Button variant="ghost" asChild className="min-h-11 md:min-h-9">
               <Link href="/login">Log in</Link>
             </Button>
@@ -240,17 +245,7 @@ export default function Home() {
         <section className="border-b border-brand-pine/15">
           <div className="mx-auto grid max-w-7xl gap-12 px-5 py-16 lg:grid-cols-[1.05fr_.95fr] lg:px-8 lg:py-24">
             <div className="self-center">
-              <p className="mb-5 font-mono text-xs font-semibold uppercase tracking-[0.2em] text-brand-teal">
-                For the tests you repeat
-              </p>
-              <h1 className="max-w-3xl text-5xl font-semibold leading-[.98] tracking-[-0.045em] sm:text-6xl lg:text-7xl">
-                Understand your lab report. Track it over time.
-              </h1>
-              <p className="mt-7 max-w-2xl text-lg leading-8 text-brand-ink-soft">
-                MediClarity turns lab reports and phone photos into structured results you can
-                understand, compare across retests, and share as a clean summary with your doctor.
-                Every value stays connected to its source document.
-              </p>
+              <HeroCopy />
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Button
                   size="lg"
@@ -599,6 +594,18 @@ export default function Home() {
             </Link>
             <Link href="/terms" className="inline-block px-1 py-3 hover:text-brand-teal">
               Terms
+            </Link>
+            <Link href="/disclaimer" className="inline-block px-1 py-3 hover:text-brand-teal">
+              Medical disclaimer
+            </Link>
+            <Link href="/refund" className="inline-block px-1 py-3 hover:text-brand-teal">
+              Refunds
+            </Link>
+            <Link href="/accuracy" className="inline-block px-1 py-3 hover:text-brand-teal">
+              Accuracy
+            </Link>
+            <Link href="/status" className="inline-block px-1 py-3 hover:text-brand-teal">
+              Status
             </Link>
             <Link href="/contact" className="inline-block px-1 py-3 hover:text-brand-teal">
               Contact
