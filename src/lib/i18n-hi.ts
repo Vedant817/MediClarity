@@ -12,13 +12,10 @@ export const HINDI_COPY = {
   heroStep1: "निकालें — PDF या फ़ोटो, स्रोत से जुड़ा हुआ",
   heroStep2: "रुझान — हर दोबारा टेस्ट, एक ही चार्ट में",
   heroStep3: "साझा करें — समय-सीमित लिंक या डॉक्टर पैकेट",
-  heroCtaPrimary: "3 मुफ़्त रिपोर्ट से शुरू करें",
-  heroCtaSample: "पहले नमूना रिपोर्ट देखें",
   heroDisclaimer:
     "केवल जानकारी के लिए, चिकित्सा सलाह या निदान नहीं। रिज़ल्ट और ज़रूरी लक्षणों पर हमेशा योग्य डॉक्टर से सलाह लें।",
   sampleCardTitle: "रिपोर्ट कैसी दिखती है",
   sampleHeaders: ["टेस्ट", "रिज़ल्ट", "छपी हुई रेंज", "रेंज की स्थिति"],
-  sampleUploadOwn: "अपनी रिपोर्ट अपलोड करें (मुफ़्त)",
 } as const;
 
 export type HindiCopyKey = keyof typeof HINDI_COPY;

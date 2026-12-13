@@ -1,5 +1,6 @@
 import Link from "next/link";
 import HeroCopy from "@/components/HeroCopy";
+import HeroDisclaimer from "@/components/HeroDisclaimer";
 import LanguageToggle from "@/components/LanguageToggle";
 import {
   ArrowRight,
@@ -17,7 +18,6 @@ import {
   Pill,
   ScanLine,
   Share2,
-  ShieldCheck,
 } from "lucide-react";
 import { BillingButton } from "@/components/BillingButton";
 import { Button } from "@/components/ui/button";
@@ -288,16 +288,7 @@ export default function Home() {
                   </div>
                 ))}
               </dl>
-              <div className="mt-7 flex max-w-xl items-start gap-3 border-l-2 border-brand-teal pl-4 text-sm leading-6 text-brand-muted">
-                <ShieldCheck
-                  className="mt-0.5 size-4 shrink-0 text-brand-teal"
-                  aria-hidden="true"
-                />
-                <p>
-                  For information only, not medical advice or diagnosis. Always discuss results and
-                  urgent symptoms with a qualified clinician.
-                </p>
-              </div>
+              <HeroDisclaimer />
             </div>
 
             <div className="self-center overflow-hidden rounded-2xl border border-brand-pine/20 bg-brand-surface shadow-[12px_12px_0_var(--color-brand-shadow)]">

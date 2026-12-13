@@ -32,6 +32,11 @@ const SURFACES = [
   ["src/app/(app)/dashboard/reports/page.tsx", "AiDisclaimer"],
   ["src/app/(app)/dashboard/trends/page.tsx", "AiDisclaimer"],
   ["src/app/share/[token]/page.tsx", "AiDisclaimer"],
+  ["src/app/accuracy/page.tsx", "AiDisclaimer"],
+  ["src/app/lab-tests/page.tsx", "AiDisclaimer"],
+  ["src/app/lab-tests/[slug]/page.tsx", "AiDisclaimer"],
+  ["src/app/api-docs/page.tsx", "AiDisclaimer"],
+  ["src/app/sample/page.tsx", "AiDisclaimer"],
 ];
 
 test("every disclaimer variant is information-only and never reassuring", () => {

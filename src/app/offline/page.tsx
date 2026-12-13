@@ -8,8 +8,8 @@ export default function OfflinePage() {
         <h1 className="text-lg font-semibold">You are offline</h1>
         <p className="mt-2 text-sm text-brand-muted">
           MediClarity needs a connection to load your reports. Your uploaded files and results are
-          safe on the server — reconnect and reload to continue. An upload in progress resumes
-          automatically after you reconnect.
+          safe on the server — reconnect and reload to continue. If an upload was in progress,
+          re-selecting the same file after reconnecting resumes it from where it left off.
         </p>
       </div>
     </main>

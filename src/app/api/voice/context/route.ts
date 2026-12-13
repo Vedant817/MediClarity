@@ -8,6 +8,8 @@ import {
   verifyVoiceServiceRequest,
 } from "@/lib/voice-auth";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
+import { isAiTaskKilled } from "@/lib/llm";
+import { consentWithdrawn } from "@/lib/consent";
 
 export const runtime = "nodejs";
 
@@ -55,6 +57,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Voice service is unavailable" }, { status: 503 });
   }
   if (!capability || capability.sid !== parsed.data.sessionId) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  // Re-check the kill switch + consent at context-serve time (SysDesign
+  // final H1): consent withdrawn or kill switch flipped after the token
+  // was minted must stop PHI from reaching the worker.
+  if (isAiTaskKilled("chat")) {
+    return NextResponse.json({ error: "Voice service is unavailable" }, { status: 503 });
+  }
+  if (await consentWithdrawn(capability.sub, "ai_processing").catch(() => true)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

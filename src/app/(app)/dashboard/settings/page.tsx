@@ -61,7 +61,7 @@ const CONSENT_LABELS: Record<string, { label: string; hint: string }> = {
   },
   marketing_email: {
     label: "Product email",
-    hint: "Occasional product news by email. Never required, never sold.",
+    hint: "Not yet used — we send no marketing email today. This switch is recorded for when we do.",
   },
 };
 const defaults: Preferences = {
@@ -565,7 +565,7 @@ export default function SettingsPage() {
             ) : (
               <p>
                 Free includes 3 report uploads a month. Pro and Lab unlock trends, sharing,
-                medications, and triage.
+                medications, and care direction.
               </p>
             )}
             <div className="flex flex-wrap gap-3 pt-1">

@@ -12,9 +12,9 @@ export type AccuracyFigure = {
 export const ACCURACY_FIGURES: AccuracyFigure[] = [
   {
     area: "Born-digital PDFs (text layer)",
-    metric: "Strict row recall",
-    value: "1.0 (222/222 reports)",
-    basis: "MediClarity-IN frozen set: 222 reports, 859 rows, 10 layouts",
+    metric: "Strict-row F1",
+    value: "1.0 (40 born-digital reports)",
+    basis: "MediClarity-IN frozen set subset: 40 born-digital reports of 222 total / 859 rows",
     source: "docs/eval/RESULTS.md",
   },
   {
@@ -22,6 +22,14 @@ export const ACCURACY_FIGURES: AccuracyFigure[] = [
     metric: "Strict-row recall",
     value: "0.7125",
     basis: "Same frozen set, scanned-photo input type",
+    source: "docs/eval/RESULTS.md",
+  },
+  {
+    area: "LLM extraction (local qwen2.5:7b)",
+    metric: "Precision / Recall / F1",
+    value: "0.952 / 0.391 / 0.554",
+    basis:
+      "Born-digital text (40 reports); 3 invented rows + 3 ranges — the weakest measured stage, kept visible",
     source: "docs/eval/RESULTS.md",
   },
   {
