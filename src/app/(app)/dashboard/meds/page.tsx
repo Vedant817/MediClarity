@@ -40,6 +40,7 @@ export default function MedicationsPage() {
   const [signals, setSignals] = useState<Signal[]>([]);
   const [paywalled, setPaywalled] = useState(false);
   const [readOnly, setReadOnly] = useState(false);
+  const [planKnown, setPlanKnown] = useState(false);
   const [loadingMeds, setLoadingMeds] = useState(true);
   const [loadingSignals, setLoadingSignals] = useState(true);
   const [form, setForm] = useState({ name: "", dose: "", frequency: "" });
@@ -76,7 +77,8 @@ export default function MedicationsPage() {
       .then((data) => {
         if (data?.plan === "free") setReadOnly(true);
       })
-      .catch(() => null);
+      .catch(() => null)
+      .finally(() => setPlanKnown(true));
   }, []);
   const editingBlocked = paywalled || readOnly;
 
@@ -141,7 +143,7 @@ export default function MedicationsPage() {
           </Button>
         </section>
       )}
-      {!editingBlocked && (
+      {!editingBlocked && planKnown && (
         <form
           onSubmit={addMedication}
           className="grid gap-3 border border-brand-line bg-card p-5 shadow-sm md:grid-cols-[1fr_160px_1fr_auto]"
@@ -231,7 +233,7 @@ export default function MedicationsPage() {
                       </p>
                     ) : null}
                   </div>
-                  {!editingBlocked ? (
+                  {!editingBlocked && planKnown ? (
                     <Button variant="outline" onClick={() => toggleMedication(medication)}>
                       {medication.status === "active" ? "Mark stopped" : "Mark active"}
                     </Button>
@@ -240,7 +242,9 @@ export default function MedicationsPage() {
               ))}
               {medications.length === 0 && (
                 <p className="p-8 text-center text-brand-muted">
-                  No medicines recorded. Add one or upload a report that lists medicines.
+                  {editingBlocked
+                    ? "No medicines recorded. Upload a report that lists medicines to build your record."
+                    : "No medicines recorded. Add one or upload a report that lists medicines."}
                 </p>
               )}
             </>
