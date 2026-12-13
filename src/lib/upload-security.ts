@@ -73,16 +73,37 @@ export async function validateReportFile(file: File): Promise<Uint8Array> {
  * inert-parser posture measured in benchmark-malicious).
  * Fails closed: a decode error throws rather than storing unstripped bytes.
  */
+export class HeicDecodeUnavailableError extends Error {
+  readonly code = "HEIC_DECODE_UNAVAILABLE";
+  constructor() {
+    super(
+      "This HEIC photo couldn't be converted on the server. Please convert it to JPG or PNG " +
+        "(iPhone: Settings > Camera > Formats > Most Compatible) and upload again.",
+    );
+    this.name = "HeicDecodeUnavailableError";
+  }
+}
+
 export async function stripImageMetadata(bytes: Uint8Array, mimeType: string): Promise<Uint8Array> {
   if (mimeType === "application/pdf") return bytes;
   const image = sharp(Buffer.from(bytes)).rotate();
-  const encoded =
-    mimeType === "image/png"
-      ? await image.png().toBuffer()
-      : mimeType === "image/webp"
-        ? await image.webp({ quality: 92 }).toBuffer()
-        : await image.jpeg({ quality: 92 }).toBuffer();
-  return new Uint8Array(encoded);
+  try {
+    const encoded =
+      mimeType === "image/png"
+        ? await image.png().toBuffer()
+        : mimeType === "image/webp"
+          ? await image.webp({ quality: 92 }).toBuffer()
+          : await image.jpeg({ quality: 92 }).toBuffer();
+    return new Uint8Array(encoded);
+  } catch (err) {
+    // Bundled sharp builds lack libde265: HEIC pixel decode fails with a
+    // plugin error. Surface a coded, actionable failure (422 at the
+    // route) instead of an opaque 500 (Clinical delta-goal5a F1).
+    if (mimeType === "image/heic" || mimeType === "image/heif") {
+      throw new HeicDecodeUnavailableError();
+    }
+    throw err;
+  }
 }
 
 export function safeUploadFileName(name: string): string {

@@ -87,7 +87,8 @@ born-digital F1 < 0.99 or any invented value/range/code in normalization.
 
 ## Goal 5/7 upload trust slice
 
-HEIC accepted + transcoded, password PDFs get an explicit remedy,
+HEIC accepted (transcoded where libheif exists, else coded convert-remedy),
+password PDFs get an explicit remedy,
 duplicates deduped by content hash, non-lab documents rejected
 cleanly, wrong-person and pregnancy/pediatric/elderly flags surface
 as banners (printed ranges still never invented), public sample

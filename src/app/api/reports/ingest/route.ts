@@ -22,6 +22,7 @@ import { appendAuditEvent } from "@/lib/audit-log";
 import { withSpan } from "@/lib/telemetry";
 import { guardSummary } from "@/lib/summary-guard";
 import {
+  HeicDecodeUnavailableError,
   MAX_UPLOAD_BODY_BYTES,
   safeUploadFileName,
   stripImageMetadata,
@@ -253,7 +254,7 @@ export async function POST(request: Request) {
       return Response.json(
         {
           error:
-            "We couldn't find lab results in this document. Upload a lab report (PDF or photo) - prescriptions, bills and discharge summaries aren't supported yet.",
+            "We couldn't find lab results in this document. If this is a lab report, try a clearer photo or a PDF copy. Prescriptions, bills and discharge summaries aren't supported yet.",
           code: "NOT_A_LAB_REPORT",
         },
         { status: 422 },
@@ -408,6 +409,9 @@ export async function POST(request: Request) {
           message: "This report is already in your account.",
         });
       }
+    }
+    if (error instanceof HeicDecodeUnavailableError) {
+      return Response.json({ error: error.message, code: error.code }, { status: 422 });
     }
     logger.error({ err: error }, "Server-owned report ingest failed");
     void track("report_failed", { errorClass: errorClassOf(error) }, { distinctId: userId });

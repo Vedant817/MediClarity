@@ -25,6 +25,23 @@ test("HEIC magic accepted, spoofed HEIC rejected", async () => {
   await assert.rejects(validateReportFile(spoof), /do not match/);
 });
 
+test("real HEIC fixture: validates; strip converts or fails coded (never opaque)", async () => {
+  const bytes = new Uint8Array(readFileSync("tests/fixtures/sample.heic"));
+  await assert.doesNotReject(
+    validateReportFile(new File([bytes], "photo.heic", { type: "image/heic" })),
+  );
+  try {
+    const out = await stripImageMetadata(bytes, "image/heic");
+    const meta = await sharp(Buffer.from(out)).metadata();
+    assert.equal(meta.format, "jpeg");
+  } catch (err) {
+    // Bundled sharp lacks libde265 on this machine (Clinical F1): the
+    // contract is a coded, actionable failure - never a bare 500.
+    assert.equal(err.code, "HEIC_DECODE_UNAVAILABLE");
+    assert.match(err.message, /Most Compatible/);
+  }
+});
+
 test("stripImageMetadata re-encodes JPEG without EXIF payload", async () => {
   const base = await sharp({
     create: { width: 8, height: 8, channels: 3, background: { r: 10, g: 20, b: 30 } },

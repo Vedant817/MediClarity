@@ -385,7 +385,8 @@ numbers exclude network/shared-tenancy; concurrency >20 and signed-in
 HTTP load on a deployed instance are unmeasured; free-tier production
 capacity remains unproven until deployment. Soak: full 1-hour run
 recorded in `suite7-load-1h.json` (16,644 requests, 0 errors,
-per-minute p95 5-10 ms, no drift).
+per-minute p95 5-10 ms, no drift; `/api/health` every ~200 ms only -
+no DB/OCR path exercised).
 
 ## Suite 6+9 - Web performance + accessibility (2026-12-13, Goal 4/7)
 
@@ -436,16 +437,16 @@ cleanly without Clerk dev credentials (HA-006 pattern).
 Scenario audit + shipped fixes (tests `tests/upload-safety.test.mjs`,
 20/20 with platform-safety/property-share suites):
 
-| Scenario                    | Before                  | Now (measured/shipped)                                                                              |
-| --------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------- |
-| HEIC photos                 | rejected                | allowlisted + ftyp magic; transcoded to JPEG at ingest strip                                        |
-| Password PDFs               | generic extract failure | 422 `PASSWORD_PROTECTED` with remedy (pdf.js PasswordException detected pre-upload; fixture-tested) |
-| Duplicates                  | re-stored + re-quota'd  | sha256 dedupe per user before quota/storage; returns existing report                                |
-| Non-lab documents           | silent empty report     | 422 `NOT_A_LAB_REPORT`, upload destroyed, quota released                                            |
-| Wrong-person report         | undetected              | printed-name vs profile mismatch flag + amber banner (conservative token-overlap)                   |
-| Pregnancy/pediatric/elderly | bare printed ranges     | sensitivity flags + banner (ranges still strictly printed, never invented)                          |
-| Sample before signup        | behind auth             | public `/sample` + landing CTA                                                                      |
-| Huge phone photos           | raw 15 MB wall          | client orientation bake + downscale to 2400 px before upload                                        |
+| Scenario                    | Before                  | Now (measured/shipped)                                                                                                                |
+| --------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| HEIC photos                 | rejected                | allowlisted + ftyp magic; transcoded to JPEG where libheif available, else coded 422 remedy (bundled sharp lacks libde265 - measured) |
+| Password PDFs               | generic extract failure | 422 `PASSWORD_PROTECTED` with remedy (pdf.js PasswordException detected pre-upload; fixture-tested)                                   |
+| Duplicates                  | re-stored + re-quota'd  | sha256 dedupe per user before quota/storage; returns existing report                                                                  |
+| Non-lab documents           | silent empty report     | 422 `NOT_A_LAB_REPORT`, upload destroyed, quota released                                                                              |
+| Wrong-person report         | undetected              | printed-name vs profile mismatch flag + amber banner (conservative token-overlap)                                                     |
+| Pregnancy/pediatric/elderly | bare printed ranges     | sensitivity flags + banner (ranges still strictly printed, never invented)                                                            |
+| Sample before signup        | behind auth             | public `/sample` + landing CTA                                                                                                        |
+| Huge phone photos           | raw 15 MB wall          | client orientation bake + downscale to 2400 px before upload                                                                          |
 
 Correction slice (same day): `PATCH .../labs/[labId]` re-normalizes
 from printed fields only (strict schema rejects client ranges -

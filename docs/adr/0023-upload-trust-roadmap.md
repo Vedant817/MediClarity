@@ -8,16 +8,16 @@
 
 Goal 5/7 scenario audit (2026-12-13) against shipped code:
 
-| Scenario                           | Before                     | This slice                                                        |
-| ---------------------------------- | -------------------------- | ----------------------------------------------------------------- |
-| HEIC photos                        | rejected (not allowlisted) | allowlisted + magic-checked, transcoded to JPEG at strip          |
-| Password PDFs                      | generic OCR failure        | explicit 422 `PASSWORD_PROTECTED` with remedy text                |
-| Duplicate uploads                  | re-stored/re-processed     | sha256 dedupe per user, returns existing report                   |
-| Non-lab documents                  | silent empty report stored | explicit 422 `NOT_A_LAB_REPORT`, upload destroyed, quota released |
-| Wrong-person reports               | undetected                 | printed-name vs profile mismatch flag + banner                    |
-| Pregnancy/pediatric/elderly ranges | printed ranges shown bare  | sensitivity flags + banner (ranges still strictly printed)        |
-| Sample before signup               | behind auth only           | public `/sample` + landing CTA                                    |
-| Client image prep                  | none                       | orientation bake + downscale to 2400px via canvas                 |
+| Scenario                           | Before                     | This slice                                                                                                                                                                                                                                                                              |
+| ---------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HEIC photos                        | rejected (not allowlisted) | allowlisted + magic-checked; transcoded to JPEG at strip **where the sharp build has libheif/libde265 — bundled builds don't (measured Clinical delta-goal5a F1), so decode failure surfaces as coded 422 `HEIC_DECODE_UNAVAILABLE` with a convert-to-JPG remedy, never an opaque 500** |
+| Password PDFs                      | generic OCR failure        | explicit 422 `PASSWORD_PROTECTED` with remedy text                                                                                                                                                                                                                                      |
+| Duplicate uploads                  | re-stored/re-processed     | sha256 dedupe per user, returns existing report                                                                                                                                                                                                                                         |
+| Non-lab documents                  | silent empty report stored | explicit 422 `NOT_A_LAB_REPORT`, upload destroyed, quota released                                                                                                                                                                                                                       |
+| Wrong-person reports               | undetected                 | printed-name vs profile mismatch flag + banner                                                                                                                                                                                                                                          |
+| Pregnancy/pediatric/elderly ranges | printed ranges shown bare  | sensitivity flags + banner (ranges still strictly printed)                                                                                                                                                                                                                              |
+| Sample before signup               | behind auth only           | public `/sample` + landing CTA                                                                                                                                                                                                                                                          |
+| Client image prep                  | none                       | orientation bake + downscale to 2400px via canvas                                                                                                                                                                                                                                       |
 
 ## Deferred (with triggers)
 
@@ -26,8 +26,9 @@ Goal 5/7 scenario audit (2026-12-13) against shipped code:
    upload failure telemetry shows aborts at scale; design as
    tus-like resumable endpoint reusing validateReportFile on the
    assembled file. Interim mitigations shipped: client downscale
-   (smaller payloads), duplicate detection (safe retry), async
-   processing with status polling already in place.
+   (smaller payloads), duplicate detection (safe retry). Note:
+   upload today is a single synchronous POST — there is no status
+   polling and no background-processing notify yet.
 2. **Extraction confidence + source-region highlight**: needs
    per-value provenance through the OCR/extraction pipeline
    (pdf.js text-item positions exist for born-digital; scanned/photo
@@ -54,9 +55,12 @@ Goal 5/7 scenario audit (2026-12-13) against shipped code:
 
 ## Trade-offs
 
-- HEIC transcode via sharp re-encode also strips metadata (shared
+- HEIC handling via sharp re-encode also strips metadata (shared
   path with EXIF strip) at the cost of one generation loss (q92) on
   phone photos; originals are never stored for images either way.
+  Where the deployment's sharp build lacks libde265, HEIC uploads
+  get the coded 422 remedy instead of conversion — full HEIC support
+  requires a libheif-enabled sharp build on the host.
 - Dedupe by exact byte hash: re-encoded copies of the same photo
   (client downscale) hash differently and are not deduped — accepted;
   perceptual hashing is a follow-up if duplicate complaints appear.
