@@ -353,9 +353,9 @@ dimensions preserved; fails closed on decode error).
 Tenant isolation (`tests/integration/tenant-isolation.test.mjs`, in
 CI integration job): cross-user report/FHIR/reminder-by-id all 404
 with no data leak and no mutation; list routes scoped per user;
-unauthenticated sweep over all 45 route files (44 matrix entries +
-health; 41 executed dynamically, 4 harness-import skips documented,
-static identity-safety test covers the rest) - none returns 200. Integration suite: 108 pass / 0 fail / 4 skipped.
+unauthenticated sweep over all 46 route files (45 matrix entries +
+health; 42 executed dynamically, 4 harness-import skips documented,
+static identity-safety test covers the rest) - none returns 200. Integration suite: 112 pass / 4 skipped (one pre-existing F-SU-12 timing flake intermittently fails locally and on CI rerun-green).
 
 `docs/security/ASVS-L2.md` carries the chapter checklist with
 evidence and owned gaps (PHI encryption at rest until HA-012,

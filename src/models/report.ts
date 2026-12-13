@@ -47,7 +47,7 @@ const ReportSchema = new Schema<IReport>(
     sourceLab: { type: String, trim: true, maxlength: 160 },
     sourceCountry: { type: String, trim: true, maxlength: 80 },
     reportDate: { type: Date, index: true },
-    fileHash: { type: String, sparse: true },
+    fileHash: { type: String, index: true },
     patientMismatch: { type: Boolean, default: false },
     sensitivityFlags: { type: [String], default: [] },
     visualizations: {
@@ -72,7 +72,14 @@ const ReportSchema = new Schema<IReport>(
 
 ReportSchema.index(
   { userId: 1, fileHash: 1 },
-  { unique: true, sparse: true, name: "fileHashIndex" },
+  {
+    unique: true,
+    name: "fileHashIndex",
+    // Partial: only string hashes are constrained. Legacy rows have no
+    // fileHash (null/absent) and must not collide (measured in CI:
+    // sparse unique indexed nulls and broke multi-report seeding).
+    partialFilterExpression: { fileHash: { $type: "string" } },
+  },
 );
 
 const Report =

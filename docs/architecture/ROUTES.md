@@ -49,6 +49,7 @@ Auto-generated skeleton from `src/app/api/**/route.ts` (45 routes). Edit careful
 | 43  | /src\app\api\voice\context\route.ts                 | POST            | NO            | —                                                                                           | yes | no         | ⚠ none        | no  | yes       |
 | 44  | /src\app\api\voice\session\route.ts                 | POST            | yes           | —                                                                                           | no  | no         | field         | no  | yes       |
 | 45  | /src\app\api\webhooks\stripe\route.ts               | POST            | NO            | models/subscription                                                                         | no  | no         | field         | no  | yes       |
+| 46  | /src\app\api\reports\[id]\labs\[labId]\route.ts     | PATCH, GET      | yes           | models/report, models/labResult, models/labCorrection                                       | yes | yes        | field         | yes | yes       |
 
 ## Legend
 

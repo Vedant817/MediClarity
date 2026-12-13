@@ -203,6 +203,13 @@ const UNAUTH_MATRIX = [
   ["reminders/unsubscribe", "src/app/api/reminders/unsubscribe/route.ts", "GET"],
   ["reports/[id]/fhir", "src/app/api/reports/[id]/fhir/route.ts", "GET", null, { id: FAKE_ID }],
   ["reports/[id]", "src/app/api/reports/[id]/route.ts", "GET", null, { id: FAKE_ID }],
+  [
+    "reports/[id]/labs/[labId]",
+    "src/app/api/reports/[id]/labs/[labId]/route.ts",
+    "PATCH",
+    { value: 1 },
+    { id: FAKE_ID, labId: FAKE_ID },
+  ],
   ["reports/getReports", "src/app/api/reports/getReports/route.ts", "POST", {}],
   ["reports/ingest", "src/app/api/reports/ingest/route.ts", "POST", {}],
   ["reports/save", "src/app/api/reports/save/route.ts", "POST", {}],
