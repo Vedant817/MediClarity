@@ -360,8 +360,9 @@ export default function SettingsPage() {
                 </SelectContent>
               </Select>
               <span className="mt-1 block font-normal text-brand-muted">
-                Older reports (and their files) are permanently deleted by the daily retention
-                sweep. This cannot be undone — export first if you need a copy.
+                {preferences.reportRetentionMonths === null
+                  ? "Reports are kept until you delete them or erase your account. Choosing a period above starts automatic deletion of older reports."
+                  : "Older reports (and their files) are permanently deleted by the daily retention sweep. This cannot be undone — export first if you need a copy."}
               </span>
             </label>
             <label className="flex items-start gap-3 text-sm font-medium md:col-span-2">

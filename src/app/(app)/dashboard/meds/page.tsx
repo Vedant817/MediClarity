@@ -39,6 +39,7 @@ export default function MedicationsPage() {
   const [medications, setMedications] = useState<Medication[]>([]);
   const [signals, setSignals] = useState<Signal[]>([]);
   const [paywalled, setPaywalled] = useState(false);
+  const [readOnly, setReadOnly] = useState(false);
   const [loadingMeds, setLoadingMeds] = useState(true);
   const [loadingSignals, setLoadingSignals] = useState(true);
   const [form, setForm] = useState({ name: "", dose: "", frequency: "" });
@@ -65,6 +66,19 @@ export default function MedicationsPage() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    // Downgrade read-only from the start (Clinical delta minor): free
+    // users see their record without editable controls or a failed
+    // mutation first.
+    fetch("/api/user-data")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (data?.plan === "free") setReadOnly(true);
+      })
+      .catch(() => null);
+  }, []);
+  const editingBlocked = paywalled || readOnly;
 
   async function addMedication(event: FormEvent) {
     event.preventDefault();
@@ -110,7 +124,7 @@ export default function MedicationsPage() {
           Confirm OCR-derived entries against the prescription or packaging.
         </p>
       </header>
-      {paywalled && (
+      {editingBlocked && (
         <section className="flex flex-col gap-3 border border-brand-teal/30 bg-brand-mint p-5 sm:flex-row sm:items-center">
           <Crown className="h-6 w-6 shrink-0 text-brand-teal" />
           <div className="flex-1">
@@ -127,7 +141,7 @@ export default function MedicationsPage() {
           </Button>
         </section>
       )}
-      {!paywalled && (
+      {!editingBlocked && (
         <form
           onSubmit={addMedication}
           className="grid gap-3 border border-brand-line bg-card p-5 shadow-sm md:grid-cols-[1fr_160px_1fr_auto]"
@@ -217,9 +231,11 @@ export default function MedicationsPage() {
                       </p>
                     ) : null}
                   </div>
-                  <Button variant="outline" onClick={() => toggleMedication(medication)}>
-                    {medication.status === "active" ? "Mark stopped" : "Mark active"}
-                  </Button>
+                  {!editingBlocked ? (
+                    <Button variant="outline" onClick={() => toggleMedication(medication)}>
+                      {medication.status === "active" ? "Mark stopped" : "Mark active"}
+                    </Button>
+                  ) : null}
                 </article>
               ))}
               {medications.length === 0 && (
