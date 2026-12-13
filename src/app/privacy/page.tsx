@@ -13,7 +13,7 @@ export default function PrivacyPage() {
           </p>
           <h1 className="mt-3 text-4xl font-semibold">How report data is handled</h1>
           <p className="mt-3 text-sm text-brand-muted">
-            Last updated 6 September 2026. Have qualified counsel review this notice for every
+            Last updated 13 December 2026. Have qualified counsel review this notice for every
             launch region before accepting customers.
           </p>
         </div>
@@ -28,13 +28,15 @@ export default function PrivacyPage() {
         <section className="space-y-3">
           <h2 className="text-xl font-semibold">Current processors</h2>
           <p>
-            The hosted application can send data to Clerk for authentication, Cloudinary for
-            document storage, Mistral for OCR, Groq for hosted open-weight generation, MongoDB for
-            persistence, Stripe for billing, and Cloudflare Workers AI for voice-agent inference,
-            speech recognition, and session processing. Spoken responses use the speech-synthesis
-            voice provided by the patient&apos;s browser or operating system. An Ollama deployment
-            can keep text generation within customer-controlled infrastructure, but the other
-            processors remain unless separately replaced.
+            The hosted application can send data to Clerk for authentication; document storage
+            (Cloudinary by default, or an S3-compatible store such as MinIO/S3 when configured);
+            Mistral for OCR; Groq for hosted open-weight generation when explicitly enabled (the
+            default keeps generation on a self-hosted model); MongoDB for persistence; Stripe and
+            Razorpay for payments; and Cloudflare Workers AI for voice-agent inference, speech
+            recognition, and session processing. Spoken responses use the speech-synthesis voice
+            provided by the patient&apos;s browser or operating system. An Ollama deployment can
+            keep text generation within customer-controlled infrastructure, but the other processors
+            remain unless separately replaced.
           </p>
         </section>
         <section className="space-y-3">
@@ -49,11 +51,42 @@ export default function PrivacyPage() {
           </p>
         </section>
         <section className="space-y-3">
+          <h2 className="text-xl font-semibold">Your rights and controls</h2>
+          <p>
+            In Settings → Privacy &amp; your data you can: review or withdraw optional consents
+            (current policy version 2026-12-13.v1; every grant and withdrawal is recorded with its
+            version and timestamped in a tamper-evident audit log); download a full machine-readable
+            export (JSON) of your reports, results, corrections, conversations, settings, consents
+            and access-log entries; choose how long reports are kept (indefinitely, or auto-deleted
+            after 3, 6, 12 or 24 months by a daily sweep); and permanently delete your account.
+          </p>
+          <p>
+            Account deletion removes your sign-in identity, every stored report file, results,
+            conversations, shares and settings. Access-log entries for your account are removed and
+            replaced by a single pseudonymous tombstone record (keyed by a one-way hash, not your
+            user id) so the fact — but not the identity — of the erasure stays provable. Exports and
+            deletions are themselves audit-logged.
+          </p>
+        </section>
+        <section className="space-y-3">
           <h2 className="text-xl font-semibold">Sharing and retention</h2>
           <p>
             Users can create revocable, expiring links. Access is logged. Database TTL removes
-            expired share grants, but source-report, voice-session, and account deletion workflows
-            must be configured in the production operating policy.
+            expired share grants and abandoned upload sessions (24 hours). Reports are kept until
+            you delete them, your retention period expires, or your account is deleted — whichever
+            comes first. Voice-session snapshots are removed when a call ends; completed voice turns
+            follow the same retention rules as your other data.
+          </p>
+        </section>
+        <section className="space-y-3">
+          <h2 className="text-xl font-semibold">How files and logs are protected</h2>
+          <p>
+            Report files are stored privately and served through short-lived signed URLs (the in-app
+            source view streams the file through your authenticated session). Application logs,
+            analytics events and error reports are designed to exclude health content — identifiers
+            in access logs are hashed. Transport is encrypted (TLS) everywhere; encryption at rest
+            is provided by the storage and database providers in the production configuration in use
+            (see the processor list above).
           </p>
         </section>
         <section className="space-y-3">

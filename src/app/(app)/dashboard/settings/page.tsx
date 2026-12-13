@@ -39,6 +39,29 @@ type Preferences = {
   labs: boolean;
   /** Suite 9: large-text (elderly/low-vision) scaling. */
   textSize: "standard" | "large";
+  /** Goal 6/7 DPDP: auto-delete reports older than this (null = keep). */
+  reportRetentionMonths: number | null;
+};
+
+type ConsentEntry = { kind: string; version: string; granted: boolean };
+
+const CONSENT_LABELS: Record<string, { label: string; hint: string }> = {
+  essential_processing: {
+    label: "Essential processing",
+    hint: "Account, uploads, reports and security logs needed to run MediClarity. Always on while your account exists.",
+  },
+  ai_processing: {
+    label: "AI explanation",
+    hint: "Sending report text to the configured AI provider (self-hosted by default) to explain your reports.",
+  },
+  analytics: {
+    label: "Anonymous analytics",
+    hint: "Usage events without health content, used to improve the product.",
+  },
+  marketing_email: {
+    label: "Product email",
+    hint: "Occasional product news by email. Never required, never sold.",
+  },
 };
 const defaults: Preferences = {
   locale: "en",
@@ -46,12 +69,17 @@ const defaults: Preferences = {
   dateFormat: "YYYY-MM-DD",
   labs: false,
   textSize: "standard",
+  reportRetentionMonths: null,
 };
 
 export default function SettingsPage() {
   const [preferences, setPreferences] = useState<Preferences>(defaults);
   const [status, setStatus] = useState("");
   const [signingOut, setSigningOut] = useState(false);
+  const [consents, setConsents] = useState<ConsentEntry[]>([]);
+  const [consentStatus, setConsentStatus] = useState("");
+  const [deleteConfirm, setDeleteConfirm] = useState("");
+  const [deleting, setDeleting] = useState(false);
   const [plan, setPlan] = useState<string | null>(null);
   const [quota, setQuota] = useState<{ used: number; limit: number | null } | null>(null);
   const { signOut } = useClerk();
@@ -62,6 +90,14 @@ export default function SettingsPage() {
       .then((data) => {
         if (data?.preferences) setPreferences(data.preferences);
       });
+  }, []);
+  useEffect(() => {
+    fetch("/api/account/consent")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (data?.consents) setConsents(data.consents);
+      })
+      .catch(() => null);
   }, []);
   useEffect(() => {
     fetch("/api/user-data")
@@ -82,6 +118,42 @@ export default function SettingsPage() {
     });
     if (response.ok) applyTextSizePreference(preferences.textSize);
     setStatus(response.ok ? "Preferences saved" : "Preferences could not be saved");
+  }
+
+  async function setConsent(kind: string, granted: boolean) {
+    setConsentStatus("Saving…");
+    const response = await fetch("/api/account/consent", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind, granted }),
+    });
+    if (response.ok) {
+      setConsents((prev) => {
+        const rest = prev.filter((c) => c.kind !== kind);
+        return [...rest, { kind, version: "2026-12-13.v1", granted }];
+      });
+      setConsentStatus(granted ? "Consent saved" : "Consent withdrawn");
+    } else {
+      setConsentStatus("Consent could not be saved — please try again");
+    }
+  }
+
+  async function deleteAccount() {
+    if (deleteConfirm !== "DELETE") return;
+    setDeleting(true);
+    const response = await fetch("/api/account", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ confirm: "DELETE" }),
+    });
+    if (response.ok) {
+      void signOut({ redirectUrl: "/login" });
+      return;
+    }
+    setDeleting(false);
+    setConsentStatus(
+      "Deletion could not start — nothing was deleted. Please retry or contact support.",
+    );
   }
 
   async function manageBilling() {
@@ -191,6 +263,37 @@ export default function SettingsPage() {
                 Applies across MediClarity after saving. Large makes all text bigger.
               </span>
             </label>
+            <label className="text-sm font-medium">
+              Keep my reports for
+              <Select
+                value={
+                  preferences.reportRetentionMonths === null
+                    ? "keep"
+                    : String(preferences.reportRetentionMonths)
+                }
+                onValueChange={(value) =>
+                  setPreferences({
+                    ...preferences,
+                    reportRetentionMonths: value === "keep" ? null : Number(value),
+                  })
+                }
+              >
+                <SelectTrigger className="mt-2 w-full" aria-label="Report retention">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="keep">Keep until I delete them</SelectItem>
+                  <SelectItem value="3">3 months</SelectItem>
+                  <SelectItem value="6">6 months</SelectItem>
+                  <SelectItem value="12">12 months</SelectItem>
+                  <SelectItem value="24">24 months</SelectItem>
+                </SelectContent>
+              </Select>
+              <span className="mt-1 block font-normal text-brand-muted">
+                Older reports (and their files) are permanently deleted by the daily retention
+                sweep. This cannot be undone — export first if you need a copy.
+              </span>
+            </label>
             <label className="flex items-start gap-3 text-sm font-medium md:col-span-2">
               <input
                 type="checkbox"
@@ -213,6 +316,82 @@ export default function SettingsPage() {
               <span className="text-sm text-brand-muted" aria-live="polite">
                 {status}
               </span>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Shield className="h-5 w-5 text-brand-teal" />
+              Privacy &amp; your data
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-5 text-sm">
+            <div className="space-y-3">
+              {Object.entries(CONSENT_LABELS).map(([kind, meta]) => {
+                const entry = consents.find((c) => c.kind === kind);
+                const locked = kind === "essential_processing";
+                return (
+                  <label key={kind} className="flex items-start gap-3 font-medium">
+                    <input
+                      type="checkbox"
+                      checked={locked ? true : (entry?.granted ?? false)}
+                      disabled={locked}
+                      onChange={(event) => void setConsent(kind, event.target.checked)}
+                      className="mt-1 h-4 w-4 accent-teal-700"
+                      aria-label={meta.label}
+                    />
+                    <span>
+                      {meta.label}
+                      <span className="mt-1 block font-normal text-brand-muted">
+                        {meta.hint}
+                        {entry ? ` Current policy version: ${entry.version}.` : ""}
+                      </span>
+                    </span>
+                  </label>
+                );
+              })}
+              <p className="text-brand-muted" aria-live="polite">
+                {consentStatus}
+              </p>
+            </div>
+            <div className="border-t border-brand-line pt-4">
+              <p className="font-medium">Download everything we hold about you</p>
+              <p className="mt-1 text-brand-muted">
+                A single JSON file with your reports, results, corrections, conversations, settings,
+                consents and access-log entries.
+              </p>
+              <Button
+                variant="outline"
+                className="mt-3"
+                onClick={() => window.location.assign("/api/account/export")}
+              >
+                Download my data (JSON)
+              </Button>
+            </div>
+            <div className="border-t border-rose-200 pt-4">
+              <p className="font-medium text-rose-700">Delete your account permanently</p>
+              <p className="mt-1 text-brand-muted">
+                Deletes your sign-in, every report file, results, conversations and settings. This
+                cannot be undone. Type DELETE to confirm.
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <input
+                  value={deleteConfirm}
+                  onChange={(event) => setDeleteConfirm(event.target.value)}
+                  placeholder="DELETE"
+                  aria-label="Type DELETE to confirm account deletion"
+                  className="w-40 rounded border border-input bg-transparent px-3 py-2"
+                />
+                <Button
+                  onClick={() => void deleteAccount()}
+                  disabled={deleteConfirm !== "DELETE" || deleting}
+                  className="bg-rose-600 font-semibold text-white hover:bg-rose-700"
+                >
+                  {deleting ? "Deleting…" : "Delete my account"}
+                </Button>
+              </div>
             </div>
           </CardContent>
         </Card>
