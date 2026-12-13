@@ -1,4 +1,4 @@
-# ADR-0023: Upload trust slice shipped; family profiles + numeric OCR confidence deferred
+# ADR-0023: Upload trust slice shipped; family profiles, numeric OCR confidence, perspective/crop, background notify, resumable onboarding deferred
 
 - Status: Accepted
 - Date: 2026-12-13
@@ -53,9 +53,27 @@ Goal 5/7 scenario audit (2026-12-13) against shipped code:
 4. **Family profiles**: needs a consent model (who may view whose
    reports, adult vs dependent, revocation) — a product/legal design
    decision, not just code. Trigger: post-launch family milestone.
-5. **Perspective correction**: needs client CV (corner detection);
+5. **Perspective correction + manual crop**: needs client CV (corner
+   detection) for perspective, and a crop UI for manual crop;
    measured photo_skew recall (full-set 0.42) bounds the benefit —
-   revisit if skew/photo targets become launch-blocking.
+   revisit if skew/photo targets become launch-blocking. What ships
+   today: orientation bake + downscale (prepare/stitch paths) and the
+   coded HEIC remedy (Trade-offs below) cover the common phone cases.
+6. **Background processing + notify-when-done**: ingest is a single
+   synchronous POST (in-page progress only, measured TTFV 13.4 s
+   unthrottled / 19.5 s Slow-4G on the synthetic staging path).
+   There is no async job or poller in `src`; notify needs the
+   Valkey/BullMQ job migration (target architecture §5.2, P3) plus a
+   delivery channel (verified email domain HA-009, or push). Trigger:
+   async ingest migration; until then the synchronous ceiling is the
+   honest behaviour (a notify promise without a job behind it would
+   be fiction).
+7. **Resumable onboarding**: first value needs no account state (the
+   public `/sample` report runs pre-signup), and signup itself is
+   Clerk-hosted (redirect-based; mid-signup state lives with Clerk,
+   not us). Post-signup, the resumable chunk upload already survives
+   refresh/tab-close/expiry (item 1). Trigger: a custom email-first
+   signup or multi-step profile completion we own end-to-end.
 
 ## Trade-offs
 
