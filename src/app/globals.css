@@ -54,6 +54,11 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
+/* Suite 9 large-text mode: root scaling (rem utilities follow). */
+:root[data-text-size="large"] {
+  font-size: 112.5%;
+}
+
 :root {
   --radius: 0.625rem;
   /* The brand palette, tuned for a warm, calm clinical surface. */

@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { VOICE_LANGUAGES, type PreferenceLocale } from "@/config/voice-languages";
+import { applyTextSizePreference } from "@/components/theme-provider";
 
 const languages = Object.fromEntries(
   VOICE_LANGUAGES.map((language) => [
@@ -36,12 +37,15 @@ type Preferences = {
   dateFormat: "YYYY-MM-DD" | "DD/MM/YYYY" | "MM/DD/YYYY";
   /** P6 T6.1: show the parked destinations in the sidebar. */
   labs: boolean;
+  /** Suite 9: large-text (elderly/low-vision) scaling. */
+  textSize: "standard" | "large";
 };
 const defaults: Preferences = {
   locale: "en",
   regionProfile: "GLOBAL",
   dateFormat: "YYYY-MM-DD",
   labs: false,
+  textSize: "standard",
 };
 
 export default function SettingsPage() {
@@ -76,6 +80,7 @@ export default function SettingsPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(preferences),
     });
+    if (response.ok) applyTextSizePreference(preferences.textSize);
     setStatus(response.ok ? "Preferences saved" : "Preferences could not be saved");
   }
 
@@ -165,6 +170,26 @@ export default function SettingsPage() {
                   ))}
                 </SelectContent>
               </Select>
+            </label>
+            <label className="text-sm font-medium">
+              Text size
+              <Select
+                value={preferences.textSize}
+                onValueChange={(value) =>
+                  setPreferences({ ...preferences, textSize: value as Preferences["textSize"] })
+                }
+              >
+                <SelectTrigger className="mt-2 w-full" aria-label="Text size">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="standard">Standard</SelectItem>
+                  <SelectItem value="large">Large (easier to read)</SelectItem>
+                </SelectContent>
+              </Select>
+              <span className="mt-1 block font-normal text-brand-muted">
+                Applies across MediClarity after saving. Large makes all text bigger.
+              </span>
             </label>
             <label className="flex items-start gap-3 text-sm font-medium md:col-span-2">
               <input

@@ -29,7 +29,8 @@ const FUNNEL_REQUIRED = [
 const PHI_KEY_PATTERN =
   /(summary|ocr|reportText|patientName|labValue|testName|diagnosis|condition|medicationName|doseMg|transcript|email)/i;
 
-/** Extract balanced-paren call segments for track(...) invocations. */
+/** Extract balanced-paren call segments, string-aware (parens inside
+ * quotes/templates don't count). Cap 6000 chars per segment. */
 function trackCallSegments(text) {
   const segments = [];
   let idx = 0;
@@ -38,9 +39,17 @@ function trackCallSegments(text) {
     if (start === -1) break;
     let depth = 0;
     let end = start;
-    for (; end < Math.min(text.length, start + 3000); end += 1) {
-      if (text[end] === "(") depth += 1;
-      else if (text[end] === ")") {
+    let quote = null;
+    for (; end < Math.min(text.length, start + 6000); end += 1) {
+      const ch = text[end];
+      if (quote) {
+        if (ch === "\\") end += 1;
+        else if (ch === quote) quote = null;
+        continue;
+      }
+      if (ch === '"' || ch === "'" || ch === "`") quote = ch;
+      else if (ch === "(") depth += 1;
+      else if (ch === ")") {
         depth -= 1;
         if (depth === 0) {
           end += 1;

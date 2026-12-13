@@ -36,6 +36,8 @@ const UserPreferenceSchema = new Schema(
      * routes are always reachable; this only controls navigation.
      */
     labs: { type: Boolean, default: false },
+    /** Suite 9: large-text (elderly/low-vision) root scaling preference. */
+    textSize: { type: String, enum: ["standard", "large"], default: "standard" },
   },
   { timestamps: true },
 );

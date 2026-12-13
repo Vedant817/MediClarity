@@ -42,7 +42,7 @@ conversion contains en_us but **not en_in**; Svarah is gated
 
 - Suite 4 headline: hosted Whisper is accurate on clean read English
   (WER ~0.05) and materially weaker on Hindi read speech (WER ~0.34,
-  CER 0.09) — Hindi voice UX must expect correction loops; medical
+  CER 0.12) — Hindi voice UX must expect correction loops; medical
   vocabulary in FLEURS is sparse (4 term occurrences), so the
   medical-term claim is thin by construction and labeled as such.
 - No credential was added to the repo; the bench reads GROQ_API_KEY

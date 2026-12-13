@@ -312,7 +312,7 @@ successful-attempt medians.
 | hi_in    | 15    | 0.3048   | 0.1197   | 408 ms         | 1/1 recognized |
 
 Hindi read-speech WER is materially worse than English (0.30 vs 0.05)
-while CER stays low (0.09) - word-boundary/tokenization errors dominate;
+while CER stays low (0.12) - word-boundary/tokenization errors dominate;
 Hindi voice UX needs correction loops. Medical vocabulary in FLEURS
 transcripts is sparse (4 term occurrences total), so the medical-term
 claim is thin by construction. Deferred (ADR-0022): Svarah, en_in,
@@ -328,7 +328,9 @@ exist in the analytics allowlist (signup_completed,
 report_upload_started/processed/failed, results_viewed, paywall_shown,
 checkout_started, subscription_started); 0 non-allowlisted literal
 call sites; 0 PHI-shaped properties at call sites or in
-`report_processed` spec. Gaps (recorded, not hidden): no
+`report_processed` spec. Four allowlisted events have no emission call site yet (`signup_completed`,
+`report_upload_started`, `results_viewed`, `subscription_started` -
+allowlisted is not emitted). Gaps (recorded, not hidden): no
 user-correction event exists (correction rate uninstrumented);
 time-to-first-value and upload success _rates_ need live transport
 timestamps (PostHog configured transport + production traffic) —

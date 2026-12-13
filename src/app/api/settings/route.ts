@@ -8,6 +8,7 @@ const preferenceSchema = z.object({
   regionProfile: z.enum(REGION_PROFILES),
   dateFormat: z.enum(["YYYY-MM-DD", "DD/MM/YYYY", "MM/DD/YYYY"]),
   labs: z.boolean().optional(),
+  textSize: z.enum(["standard", "large"]).optional(),
 });
 
 export async function GET() {
@@ -21,6 +22,7 @@ export async function GET() {
       regionProfile: "GLOBAL",
       dateFormat: "YYYY-MM-DD",
       labs: false,
+      textSize: "standard",
     },
   });
 }

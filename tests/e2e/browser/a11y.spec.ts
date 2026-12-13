@@ -77,11 +77,47 @@ test.describe("keyboard journey (landing)", () => {
   });
 });
 
+test.describe("large-text mode (Suite 9)", () => {
+  test.skip(!clerkAvailable, needsClerk);
+  test("landing stays axe-clean with no horizontal overflow at large text", async ({ page }) => {
+    await page.goto("/", { waitUntil: "networkidle" });
+    await page.evaluate(() => {
+      localStorage.setItem("mediclarity-text-size", "large");
+      document.documentElement.dataset.textSize = "large";
+    });
+    await page.reload({ waitUntil: "networkidle" });
+    const overflow = await page.evaluate(() => {
+      const el = document.scrollingElement;
+      return el ? el.scrollWidth - el.clientWidth : 0;
+    });
+    expect(overflow).toBeLessThanOrEqual(1);
+    await expectNoSeriousAxe(page, "/ large-text");
+  });
+});
+
 test.describe("signed-in dashboard", () => {
   test("has no serious/critical axe violations (WCAG 2.2 AA)", async ({ signedInPage: page }) => {
     test.skip(!signedInReady, signedInNeedsClerk);
     const response = await page.goto("/dashboard", { waitUntil: "networkidle" });
     expect(response?.status()).toBeLessThan(400);
     await expectNoSeriousAxe(page, "/dashboard");
+  });
+
+  test("large-text dashboard stays axe-clean with no horizontal overflow", async ({
+    signedInPage: page,
+  }) => {
+    test.skip(!signedInReady, signedInNeedsClerk);
+    await page.goto("/dashboard", { waitUntil: "networkidle" });
+    await page.evaluate(() => {
+      localStorage.setItem("mediclarity-text-size", "large");
+      document.documentElement.dataset.textSize = "large";
+    });
+    await page.reload({ waitUntil: "networkidle" });
+    const overflow = await page.evaluate(() => {
+      const el = document.scrollingElement;
+      return el ? el.scrollWidth - el.clientWidth : 0;
+    });
+    expect(overflow).toBeLessThanOrEqual(1);
+    await expectNoSeriousAxe(page, "/dashboard large-text");
   });
 });

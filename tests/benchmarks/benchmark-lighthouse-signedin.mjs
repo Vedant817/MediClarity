@@ -13,7 +13,7 @@ import { loadDotEnvIntoProcess } from "../../src/lib/dotenv.ts";
 loadDotEnvIntoProcess(".env");
 
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -165,11 +165,12 @@ if (!lhr) {
     base: BASE,
     route: "/dashboard (signed-in)",
     error: lhError,
-    inpProxyMaxMs: inpMaxMs,
+    inpProxyMs: inpMaxMs,
     offline,
   };
   console.log(`SIGNED-IN LIGHTHOUSE FAIL: ${lhError}`);
   if (OUT) writeFileSync(OUT, JSON.stringify(failed, null, 2));
+  rmSync(userDataDir, { recursive: true, force: true });
   process.exit(0);
 }
 const a = lhr.audits;
@@ -191,7 +192,9 @@ const results = {
     ttfbMs: num("server-response-time"),
     scriptBytes,
   },
-  inpProxyMaxMs: inpMaxMs,
+  finalUrl: lhr.finalDisplayedUrl ?? null,
+  finalUrlIsDashboard: String(lhr.finalDisplayedUrl ?? "").includes("/dashboard"),
+  inpProxyMs: inpMaxMs,
   inpProxyTarget: inpProbe.target,
   inpProxyMethod:
     "click -> double-rAF paint (lab proxy; PerformanceEventTiming emits nothing in headless shell, measured)",
@@ -201,3 +204,4 @@ console.log(
   `signed-in mobile: perf=${results.lighthouse.performanceScore} LCP=${results.lighthouse.lcpMs}ms CLS=${results.lighthouse.cls} JS=${scriptBytes}B INP-proxy=${inpMaxMs}ms offline=${JSON.stringify(offline)}`,
 );
 if (OUT) writeFileSync(OUT, JSON.stringify(results, null, 2));
+rmSync(userDataDir, { recursive: true, force: true });
