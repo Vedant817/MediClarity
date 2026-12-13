@@ -10,6 +10,16 @@ const unprotectedRoute = createRouteMatcher([
   "/pricing",
   "/privacy",
   "/terms",
+  "/disclaimer",
+  "/refund",
+  "/accuracy",
+  "/lab-tests(.*)",
+  "/api-docs",
+  "/status",
+  "/offline",
+  // Public component-state probe for the status page/monitors; booleans
+  // and provider names only, no user data (same posture as /api/health).
+  "/api/status",
   "/share(.*)",
   "/api/share/(.*)",
   "/api/v1(.*)",
