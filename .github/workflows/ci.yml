@@ -137,6 +137,7 @@ jobs:
       # live-OpenFDA brand bench stays manual (external-API availability).
       - run: node --experimental-strip-types scripts/benchmark-medications.mjs --ratchet
       - run: node --experimental-strip-types tests/benchmarks/benchmark-retrieval-qa.mjs --ratchet
+      - run: node --experimental-strip-types tests/benchmarks/benchmark-funnel.mjs --ratchet
 
   typecheck:
     name: typecheck

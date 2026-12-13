@@ -71,7 +71,10 @@ const MEDICAL = {
 function normalize(text, lang) {
   let t = String(text ?? "").toLowerCase();
   if (lang === "en") t = t.replace(/[^a-z0-9' ]+/g, " ");
-  else t = t.replace(/[\u200c\u200d]/g, "");
+  // Hindi: strip punctuation (incl. danda) but keep letters/marks/digits
+  // so word boundaries match the English treatment (Tech minor: danda
+  // removal previously only stripped ZWJ/ZWNJ).
+  else t = t.replace(/[^\p{L}\p{M}\p{N} ]+/gu, " ");
   return t.replace(/\s+/g, " ").trim();
 }
 
@@ -116,42 +119,47 @@ for (const lang of ["en_us", "hi_in"]) {
   let medTotal = 0;
   let medHit = 0;
   const latencies = [];
+  const failedClips = [];
   for (const item of meta) {
     const wavPath = join(CLIPS, item.file);
     if (!existsSync(wavPath)) continue;
-    const form = new FormData();
-    form.append("file", new Blob([readFileSync(wavPath)], { type: "audio/wav" }), item.file);
-    form.append("model", MODEL);
-    form.append("language", apiLang);
     let res;
     let ms = 0;
-    for (let attempt = 0; attempt < 4; attempt += 1) {
-      const attemptForm = new FormData();
-      attemptForm.append(
-        "file",
-        new Blob([readFileSync(wavPath)], { type: "audio/wav" }),
-        item.file,
-      );
-      attemptForm.append("model", MODEL);
-      attemptForm.append("language", apiLang);
-      const attemptStart = performance.now();
-      res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${apiKey}` },
-        body: attemptForm,
-        signal: AbortSignal.timeout(120000),
-      });
-      // Latency = successful attempt only; 429 backoff sleeps are
-      // free-tier pacing, recorded separately by the attempt count.
-      ms = Math.round(performance.now() - attemptStart);
-      if (res.status !== 429) break;
-      await new Promise((r) => setTimeout(r, 5000 * (attempt + 1)));
+    try {
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        const attemptForm = new FormData();
+        attemptForm.append(
+          "file",
+          new Blob([readFileSync(wavPath)], { type: "audio/wav" }),
+          item.file,
+        );
+        attemptForm.append("model", MODEL);
+        attemptForm.append("language", apiLang);
+        const attemptStart = performance.now();
+        res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${apiKey}` },
+          body: attemptForm,
+          signal: AbortSignal.timeout(120000),
+        });
+        // Latency = successful attempt only; 429 backoff sleeps are
+        // free-tier pacing, recorded separately by the attempt count.
+        ms = Math.round(performance.now() - attemptStart);
+        if (res.status !== 429) break;
+        await new Promise((r) => setTimeout(r, 5000 * (attempt + 1)));
+      }
+    } catch (err) {
+      failedClips.push({ file: item.file, error: String(err).slice(0, 120) });
+      console.log(`  ${item.file}: FETCH ERROR ${String(err).slice(0, 100)}`);
+      continue;
     }
-    latencies.push(ms);
     if (!res.ok) {
+      failedClips.push({ file: item.file, error: `HTTP ${res.status}` });
       console.log(`  ${item.file}: HTTP ${res.status} (${ms} ms)`);
       continue;
     }
+    // Latency median counts successful attempts only (Tech minor).
+    latencies.push(ms);
     const hyp = normalize((await res.json()).text ?? "", apiLang);
     const ref = normalize(item.transcript, apiLang);
     const refWords = ref.split(" ").filter(Boolean);
@@ -172,6 +180,7 @@ for (const lang of ["en_us", "hi_in"]) {
   latencies.sort((a, b) => a - b);
   results.langs[lang] = {
     clips,
+    failedClips,
     meanWER: clips ? Number((werSum / clips).toFixed(4)) : null,
     meanCER: clips ? Number((cerSum / clips).toFixed(4)) : null,
     medianLatencyMs: latencies.length ? latencies[Math.floor(latencies.length / 2)] : null,
@@ -185,12 +194,13 @@ for (const lang of ["en_us", "hi_in"]) {
 if (OUT) writeFileSync(OUT, JSON.stringify(results, null, 2));
 
 // Ceilings set from the creation run (2026-12-13); see BENCHMARKS Suite 4.
-const CEILINGS = { en_us: { wer: 0.35, cer: 0.25 }, hi_in: { wer: 0.6, cer: 0.45 } };
+const CEILINGS = { en_us: { wer: 0.15, cer: 0.08 }, hi_in: { wer: 0.5, cer: 0.25 } };
 if (RATCHET) {
   const failures = [];
   for (const [lang, ceil] of Object.entries(CEILINGS)) {
     const got = results.langs[lang];
-    if (!got || got.clips === 0) failures.push(`${lang}: no clips transcribed`);
+    if (!got || got.clips !== 15)
+      failures.push(lang + ": expected 15 clips, got " + (got?.clips ?? 0));
     else {
       if (got.meanWER > ceil.wer) failures.push(`${lang} WER ${got.meanWER} > ${ceil.wer}`);
       if (got.meanCER > ceil.cer) failures.push(`${lang} CER ${got.meanCER} > ${ceil.cer}`);

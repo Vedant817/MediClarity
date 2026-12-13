@@ -27,7 +27,32 @@ const FUNNEL_REQUIRED = [
 ];
 
 const PHI_KEY_PATTERN =
-  /(summary|ocr|reportText|patientName|labValue|testName|diagnosis|condition|medicationName|doseMg)/i;
+  /(summary|ocr|reportText|patientName|labValue|testName|diagnosis|condition|medicationName|doseMg|transcript|email)/i;
+
+/** Extract balanced-paren call segments for track(...) invocations. */
+function trackCallSegments(text) {
+  const segments = [];
+  let idx = 0;
+  while (true) {
+    const start = text.indexOf("track(", idx);
+    if (start === -1) break;
+    let depth = 0;
+    let end = start;
+    for (; end < Math.min(text.length, start + 3000); end += 1) {
+      if (text[end] === "(") depth += 1;
+      else if (text[end] === ")") {
+        depth -= 1;
+        if (depth === 0) {
+          end += 1;
+          break;
+        }
+      }
+    }
+    segments.push(text.slice(start, end));
+    idx = end;
+  }
+  return segments;
+}
 
 function walk(dir) {
   const out = [];
@@ -50,12 +75,13 @@ for (const e of FUNNEL_REQUIRED) {
 const callSites = [];
 for (const file of walk("src")) {
   const text = readFileSync(file, "utf8");
-  for (const m of text.matchAll(/track\(\s*"([a-z_]+)"/g)) {
+  for (const m of text.matchAll(/track\(\s*["']([a-z_]+)["']/g)) {
     callSites.push({ event: m[1], file });
     if (!(m[1] in EVENT_SPECS)) failures.push(`non-allowlisted event ${m[1]} at ${file}`);
   }
-  for (const m of text.matchAll(/track\([\s\S]{0,300}?\)/g)) {
-    if (PHI_KEY_PATTERN.test(m[0])) failures.push(`PHI-shaped property in track call at ${file}`);
+  for (const segment of trackCallSegments(text)) {
+    if (PHI_KEY_PATTERN.test(segment))
+      failures.push(`PHI-shaped property in track call at ${file}: ${segment.slice(0, 120)}`);
   }
 }
 
@@ -66,6 +92,14 @@ for (const key of processedProps) {
 }
 
 const gaps = [];
+const emitted = [...new Set(callSites.map((c) => c.event))];
+for (const e of FUNNEL_REQUIRED) {
+  if (!emitted.includes(e)) {
+    gaps.push(
+      `event ${e} is allowlisted but has no emission call site in src (allowlisted != emitted)`,
+    );
+  }
+}
 if (!("lab_corrected" in EVENT_SPECS) && !("result_corrected" in EVENT_SPECS)) {
   gaps.push("user-correction event absent from EVENT_SPECS (correction rate not instrumented)");
 }
@@ -75,7 +109,8 @@ gaps.push(
 
 const results = {
   ranAt: new Date().toISOString(),
-  funnelEventsPresent: present,
+  funnelEventsAllowlisted: present,
+  funnelEventsEmitted: [...new Set(callSites.map((c) => c.event))],
   funnelEventsRequired: FUNNEL_REQUIRED,
   literalCallSites: callSites.length,
   failures,

@@ -1,0 +1,203 @@
+// Suite 6 signed-in measurement (Goal 4/7): Lighthouse (mobile) against
+// the signed-in /dashboard via a real Clerk dev session (testing ticket,
+// same flow as tests/e2e/browser/clerk-auth.ts), plus a Playwright
+// interaction-timing INP proxy and an offline-reload probe. Hosted/local
+// prod server only - no model execution.
+//
+//   node --experimental-strip-types tests/benchmarks/benchmark-lighthouse-signedin.mjs [--out results.json]
+//
+// Requires: production server on BASE (default :3101) started with real
+// Clerk dev keys in .env. Skips loudly without usable keys (HA-006).
+
+import { loadDotEnvIntoProcess } from "../../src/lib/dotenv.ts";
+loadDotEnvIntoProcess(".env");
+
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { chromium } from "playwright";
+import { clerk, clerkSetup, setupClerkTestingToken } from "@clerk/testing/playwright";
+import { ensureE2eUser } from "../e2e/browser/clerk-user.ts";
+import { e2eUserEmail, clerkKeysStatus } from "../e2e/browser/e2e-env.ts";
+
+const args = process.argv.slice(2);
+const outIdx = args.indexOf("--out");
+const OUT = outIdx !== -1 ? args[outIdx + 1] : "";
+const BASE = process.env.LIGHTHOUSE_BASE_URL ?? "http://127.0.0.1:3101";
+
+if (!clerkKeysStatus().usable) {
+  const skipped = {
+    ranAt: new Date().toISOString(),
+    skipped: true,
+    reason:
+      "Clerk dev keys absent/unusable (HA-006); signed-in Lighthouse requires a real dev session.",
+  };
+  console.log(`SIGNED-IN LIGHTHOUSE SKIP: ${skipped.reason}`);
+  if (OUT) writeFileSync(OUT, JSON.stringify(skipped, null, 2));
+  process.exit(0);
+}
+
+const port = await new Promise((resolve) => {
+  const srv = createServer();
+  srv.listen(0, "127.0.0.1", () => {
+    const p = srv.address().port;
+    srv.close(() => resolve(p));
+  });
+});
+
+await clerkSetup();
+const userDataDir = mkdtempSync(join(tmpdir(), "lh-signedin-"));
+const context = await chromium.launchPersistentContext(userDataDir, {
+  headless: true,
+  args: [`--remote-debugging-port=${port}`, "--no-sandbox"],
+});
+const page = context.pages()[0] ?? (await context.newPage());
+await setupClerkTestingToken({ page });
+const emailAddress = process.env.E2E_CLERK_USER_EMAIL || e2eUserEmail();
+await ensureE2eUser(process.env.CLERK_SECRET_KEY, emailAddress);
+await page.goto(`${BASE}/login`, { waitUntil: "domcontentloaded", timeout: 60000 });
+await clerk.loaded({ page });
+await clerk.signIn({ page, emailAddress });
+await page.goto(`${BASE}/dashboard`, { waitUntil: "networkidle", timeout: 60000 });
+
+// INP proxy: PerformanceEventTiming emits nothing in headless shell
+// for synthetic clicks (measured 0 entries, trusted and untrusted), so
+// measure click -> double-rAF paint manually in-document. Labeled
+// proxy, not spec INP; field INP needs real users (F-SU-18).
+await page.setViewportSize({ width: 390, height: 844 });
+await page.waitForTimeout(500);
+const inpProbe = await page.evaluate(async () => {
+  const btn =
+    document.querySelector('button[aria-label*="menu" i]') ??
+    document.querySelector('button[aria-label*="open" i]') ??
+    document.querySelector("header button, nav button, main button");
+  if (!btn) return { ms: null, target: null };
+  const label = btn.getAttribute("aria-label") ?? btn.textContent?.trim().slice(0, 40) ?? "button";
+  const t0 = performance.now();
+  btn.click();
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  return { ms: Math.round(performance.now() - t0), target: label };
+});
+const inpMaxMs = inpProbe.ms;
+
+// Offline probe: go offline and reload - record whether an app shell /
+// error state renders instead of a browser error page.
+await context.setOffline(true);
+let offline = { reloaded: false, shellPresent: false, title: null };
+try {
+  await page.reload({ waitUntil: "domcontentloaded", timeout: 15000 });
+  offline.reloaded = true;
+  offline.title = await page.title().catch(() => null);
+  offline.shellPresent = await page
+    .locator("text=/MediClarity|sign in|dashboard/i")
+    .first()
+    .isVisible()
+    .catch(() => false);
+} catch {}
+await context.setOffline(false);
+await page.goto(`${BASE}/dashboard`, { waitUntil: "networkidle", timeout: 60000 });
+await context.close();
+
+// Phase 2: relaunch the SAME profile with plain Chrome for Lighthouse.
+// Connecting LH to a Playwright-owned browser fails (Target closed:
+// Playwright manages targets over its own CDP session). The profile
+// dir carries the Clerk session cookies from phase 1.
+import { existsSync, readdirSync } from "node:fs";
+function findChromeExe() {
+  const caches = [
+    join(process.env.LOCALAPPDATA ?? "", "ms-playwright"),
+    join(process.env.HOME ?? "", ".cache", "ms-playwright"),
+  ];
+  for (const cache of caches) {
+    try {
+      const dirs = readdirSync(cache)
+        .filter((d) => /^chromium-\d/.test(d))
+        .sort()
+        .reverse();
+      for (const dir of dirs) {
+        for (const rel of ["chrome-win/chrome.exe", "chrome-linux/chrome"]) {
+          const exe = join(cache, dir, rel);
+          if (existsSync(exe)) return exe;
+        }
+      }
+    } catch {}
+  }
+  return null;
+}
+const chromeExe = findChromeExe();
+const outFile = join(tmpdir(), "lighthouse-signedin.json");
+let lhr = null;
+let lhError = null;
+if (!chromeExe) {
+  lhError = "chrome executable not found in ms-playwright cache";
+} else {
+  // Fresh Chrome launch reusing the signed-in profile dir (cookies
+  // persist): CDP-connect to a Playwright-owned browser fails with
+  // Target-closed/NO_NAVSTART (measured), launch mode does not.
+  try {
+    const lhArgs = [
+      "-y",
+      "lighthouse@13.8.0",
+      `${BASE}/dashboard`,
+      "--only-categories=performance",
+      "--output=json",
+      `--output-path=${outFile}`,
+      "--quiet",
+      `--chrome-path=${chromeExe}`,
+      `--chrome-flags=--no-sandbox --disable-gpu --disable-dev-shm-usage --user-data-dir=${userDataDir}`,
+      "--form-factor=mobile",
+    ];
+    if (process.platform === "win32") {
+      execFileSync("cmd.exe", ["/c", "npx", ...lhArgs], { stdio: "inherit", timeout: 900000 });
+    } else {
+      execFileSync("npx", lhArgs, { stdio: "inherit", timeout: 900000 });
+    }
+    lhr = JSON.parse(readFileSync(outFile, "utf8"));
+  } catch (err) {
+    lhError = String(err).slice(0, 400);
+  }
+}
+if (!lhr) {
+  const failed = {
+    ranAt: new Date().toISOString(),
+    base: BASE,
+    route: "/dashboard (signed-in)",
+    error: lhError,
+    inpProxyMaxMs: inpMaxMs,
+    offline,
+  };
+  console.log(`SIGNED-IN LIGHTHOUSE FAIL: ${lhError}`);
+  if (OUT) writeFileSync(OUT, JSON.stringify(failed, null, 2));
+  process.exit(0);
+}
+const a = lhr.audits;
+const num = (id) =>
+  typeof a[id]?.numericValue === "number" ? Math.round(a[id].numericValue) : null;
+const scriptBytes = (a["network-requests"]?.details?.items ?? [])
+  .filter((i) => i.resourceType === "Script")
+  .reduce((sum, i) => sum + (i.transferSize ?? 0), 0);
+
+const results = {
+  ranAt: new Date().toISOString(),
+  base: BASE,
+  route: "/dashboard (signed-in, Clerk dev session)",
+  lighthouse: {
+    performanceScore: Math.round((lhr.categories.performance?.score ?? 0) * 100),
+    lcpMs: num("largest-contentful-paint"),
+    cls: a["cumulative-layout-shift"]?.numericValue ?? null,
+    tbtMs: num("total-blocking-time"),
+    ttfbMs: num("server-response-time"),
+    scriptBytes,
+  },
+  inpProxyMaxMs: inpMaxMs,
+  inpProxyTarget: inpProbe.target,
+  inpProxyMethod:
+    "click -> double-rAF paint (lab proxy; PerformanceEventTiming emits nothing in headless shell, measured)",
+  offline,
+};
+console.log(
+  `signed-in mobile: perf=${results.lighthouse.performanceScore} LCP=${results.lighthouse.lcpMs}ms CLS=${results.lighthouse.cls} JS=${scriptBytes}B INP-proxy=${inpMaxMs}ms offline=${JSON.stringify(offline)}`,
+);
+if (OUT) writeFileSync(OUT, JSON.stringify(results, null, 2));

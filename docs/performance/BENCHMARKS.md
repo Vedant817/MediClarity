@@ -308,10 +308,10 @@ successful-attempt medians.
 
 | Language | Clips | mean WER | mean CER | median latency | Medical terms  |
 | -------- | ----- | -------- | -------- | -------------- | -------------- |
-| en_us    | 15    | 0.051    | 0.028    | 363 ms         | 3/3 recognized |
-| hi_in    | 15    | 0.343    | 0.093    | 489 ms         | 1/1 recognized |
+| en_us    | 15    | 0.0512   | 0.0283   | 288 ms         | 3/3 recognized |
+| hi_in    | 15    | 0.3048   | 0.1197   | 408 ms         | 1/1 recognized |
 
-Hindi read-speech WER is materially worse than English (0.34 vs 0.05)
+Hindi read-speech WER is materially worse than English (0.30 vs 0.05)
 while CER stays low (0.09) - word-boundary/tokenization errors dominate;
 Hindi voice UX needs correction loops. Medical vocabulary in FLEURS
 transcripts is sparse (4 term occurrences total), so the medical-term
@@ -395,8 +395,10 @@ Slow-4G simulated throttling defaults; script
 | desktop | 70   | 2530 ms | 0.011 | 130 ms | 6 ms  | 143,234  |
 
 Targets (mobile perf >= 95, LCP < 2.0 s, INP < 200 ms, CLS < 0.1):
-**mobile perf and LCP missed** (93, ~2.5 s on localhost - CPU-bound; three local runs spanned perf 92-93 / LCP 2463-2575 ms, latest committed run in artifact; desktop perf 70 is also below the same 95 reference)
-render, so real-network LCP will differ); CLS met; lab INP unmeasured
+**mobile perf and LCP missed** (93, ~2.5 s on localhost - CPU-bound
+render, so real-network LCP will differ; earlier session runs spanned
+perf 92-93 / LCP 2463-2575 ms, only the latest is committed; desktop
+perf 70 is also below the same 95 reference). CLS met; lab INP unmeasured
 (no interaction in lab runs - field/Playwright INP lives in the
 signed-in spec: desktop 248 ms under contention, F-SU-18). CI ratchet
 (`web-perf` job) gates the landing JS budget (220 KB vs measured
@@ -404,10 +406,13 @@ signed-in spec: desktop 248 ms under contention, F-SU-18). CI ratchet
 (HA-006) the bench pre-check detects the middleware handshake
 redirect and skips loudly (exit 0, artifact reason recorded) -
 score targets are reported, not gated, because runner CPU variance
-makes them unstable tripwires. Signed-in Lighthouse is not
-run (Clerk session injection into Lighthouse needs a storage-state
-harness - recorded gap; signed-in vitals come from the Playwright
-spec). Offline/flaky-network behavior: not yet measured (gap).
+makes them unstable tripwires. Signed-in Lighthouse measured 2026-12-13 (`benchmark-lighthouse-signedin.mjs`,
+Clerk ticket session + profile-reuse launch): mobile perf 93, LCP 2201 ms,
+CLS 0.002, JS 506 KB (dashboard budget separate from landing). INP:
+PerformanceEventTiming emits nothing in headless shell (measured), so a
+double-rAF lab proxy reads 8 ms - labeled proxy, not spec INP; field
+INP remains F-SU-18. Offline probe: reload with network off fails to a
+browser error page (no app-shell/offline support - recorded gap).
 
 Accessibility (`tests/e2e/browser/a11y.spec.ts`, axe-core, WCAG 2.2 AA
 tags): signed-out `/`, `/privacy`, `/terms`, `/contact` plus signed-in

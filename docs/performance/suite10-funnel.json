@@ -1,6 +1,6 @@
 {
-  "ranAt": "2026-12-13T00:14:15.830Z",
-  "funnelEventsPresent": [
+  "ranAt": "2026-12-13T00:38:35.747Z",
+  "funnelEventsAllowlisted": [
     "signup_completed",
     "report_upload_started",
     "report_processed",
@@ -9,6 +9,14 @@
     "paywall_shown",
     "checkout_started",
     "subscription_started"
+  ],
+  "funnelEventsEmitted": [
+    "sample_report_viewed",
+    "checkout_started",
+    "paywall_shown",
+    "onboarding_goal_selected",
+    "report_processed",
+    "report_failed"
   ],
   "funnelEventsRequired": [
     "signup_completed",
@@ -23,6 +31,10 @@
   "literalCallSites": 7,
   "failures": [],
   "gaps": [
+    "event signup_completed is allowlisted but has no emission call site in src (allowlisted != emitted)",
+    "event report_upload_started is allowlisted but has no emission call site in src (allowlisted != emitted)",
+    "event results_viewed is allowlisted but has no emission call site in src (allowlisted != emitted)",
+    "event subscription_started is allowlisted but has no emission call site in src (allowlisted != emitted)",
     "user-correction event absent from EVENT_SPECS (correction rate not instrumented)",
     "time-to-first-value rate requires live transport timestamps (synthetic timing deferred to signed-in upload e2e)"
   ]

@@ -87,10 +87,10 @@ born-digital F1 < 0.99 or any invented value/range/code in normalization.
 
 ## Suite 4 voice (hosted STT) + Suite 10 funnel (Goal 4/7)
 
-Hosted Whisper WER on FLEURS test clips: English 0.051, Hindi 0.343
-(CER 0.028 / 0.093), median latency 363/489 ms; medical terms 4/4
-recognized (sparse in FLEURS). Local-voice comparison and TTS
-intelligibility deferred off-PC (ADR-0022). Funnel: allowlist covers
+Hosted Whisper WER on FLEURS test clips: English 0.0512, Hindi 0.3048
+(CER 0.0283 / 0.1197), median latency 288/408 ms; medical terms 4/4
+recognized (sparse in FLEURS). Local-voice comparison deferred off-PC;
+TTS intelligibility deferred for lack of a TTS credential (ADR-0022). Funnel: allowlist covers
 all 8 critical events with PHI-free properties; correction-rate and
 live conversion rates are recorded gaps (BENCHMARKS).
 

@@ -11,8 +11,9 @@ Svarah, a medical-term list, end-to-end/first-token latency, and TTS
 intelligibility via hosted APIs. ADR-0021 bars all local model
 execution on the developer PC (Ollama/Whisper/Piper/etc. installs are
 prohibited). Available hosted credentials on this machine: Groq API key
-only (no Cloudflare Workers AI token, no OpenAI/Deepgram/ElevenLabs
-keys). FLEURS data access: the current `google/fleurs` parquet
+(the only STT/TTS-relevant credential present; a Mistral key also
+exists for OCR paths). No Cloudflare Workers AI token, no
+OpenAI/Deepgram/ElevenLabs keys. FLEURS data access: the current `google/fleurs` parquet
 conversion contains en_us but **not en_in**; Svarah is gated
 (401 without an HF token, HA-014).
 
@@ -20,8 +21,8 @@ conversion contains en_us but **not en_in**; Svarah is gated
 
 1. **STT measured via Groq hosted Whisper** (`whisper-large-v3-turbo`):
    FLEURS test clips en_us (English stand-in, recorded substitution)
-   and hi_in, 15 clips each. Results: en WER 0.051 / CER 0.028,
-   hi WER 0.343 / CER 0.093, median latency 363/489 ms (successful
+   and hi_in, 15 clips each. Results: en WER 0.0512 / CER 0.0283,
+   hi WER 0.3048 / CER 0.1197, median latency 288/408 ms (successful
    attempts; free-tier 429s retried with backoff). Medical-term
    recognition on transcript tokens: en 3/3, hi 1/1 present.
 2. **Local STT/TTS comparisons are formally deferred off this PC**
