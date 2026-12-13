@@ -184,6 +184,13 @@ export default function TrendsPage() {
                   <CardDescription>
                     {series.points.length} result{series.points.length === 1 ? "" : "s"} in{" "}
                     {series.unit ?? "the lab's reported unit"}
+                    {series.unitConflict ? (
+                      <span className="mt-1 block font-medium text-amber-700">
+                        Printed units differ across your reports ({series.units.join(", ")}) —
+                        values are converted to {series.unit ?? "one unit"} for this chart. Each
+                        report keeps its original printed unit.
+                      </span>
+                    ) : null}
                   </CardDescription>
                 </div>
                 <Select value={series.key} onValueChange={setSelected}>

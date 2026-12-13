@@ -102,6 +102,7 @@ export async function PATCH(request: Request, context: Ctx) {
     });
     try {
       Object.assign(lab, normalized);
+      lab.confidence = "corrected";
       await lab.save();
     } catch (err) {
       await LabCorrection.deleteOne({ _id: correction._id }).catch(() => {});

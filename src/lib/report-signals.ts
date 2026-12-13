@@ -78,3 +78,26 @@ export function sensitivityFlagsFromText(
   else if (typeof age === "number" && age >= 65) flags.push("elderly_patient");
   return flags;
 }
+
+/**
+ * Same-report unit conflicts: rows sharing a canonical analyte whose
+ * printed units differ (e.g. glucose in mg/dL on one row, mmol/L on
+ * another). Returns index-aligned flags; display-only, values are
+ * still normalized by the curated table as before.
+ */
+export function detectUnitConflicts(
+  rows: Array<{ canonicalName: string; unit?: string | null }>,
+): boolean[] {
+  const unitsByName = new Map<string, Set<string>>();
+  for (const row of rows) {
+    const unit = (row.unit ?? "").trim().toLowerCase();
+    if (!unit) continue;
+    const set = unitsByName.get(row.canonicalName) ?? new Set<string>();
+    set.add(unit);
+    unitsByName.set(row.canonicalName, set);
+  }
+  const conflicted = new Set(
+    [...unitsByName].filter(([, units]) => units.size > 1).map(([name]) => name),
+  );
+  return rows.map((row) => conflicted.has(row.canonicalName));
+}

@@ -96,6 +96,7 @@ describe("lab corrections", () => {
 
     const stored = await LabResult.findById(lab._id).lean();
     assert.equal(stored.value, 13.1);
+    assert.equal(stored.confidence, "corrected");
     assert.equal(stored.refMin, 13.0);
     assert.equal(stored.refMax, 17.0);
     assert.equal(stored.flag, "normal");

@@ -45,6 +45,10 @@ export type TrendSeries = {
   label: string;
   /** The one unit every point of the series is stored in. */
   unit: string | null;
+  /** Distinct printed units across the series' points (originals). */
+  units: string[];
+  /** True when printed units differ within the series or a same-named series uses another unit. */
+  unitConflict: boolean;
   /** Oldest first. */
   points: TrendLab[];
 };
@@ -161,14 +165,35 @@ export function buildSeries(labs: TrendLab[]): TrendSeries[] {
   const series = [...groups].map(([key, points]) => {
     const ordered = orderPoints(points);
     const latest = ordered[ordered.length - 1];
+    const units = [
+      ...new Set(
+        ordered
+          .map((pt) => (pt.original?.unit ?? pt.unit ?? "").trim())
+          .filter((u) => u.length > 0),
+      ),
+    ].sort();
     return {
       key,
       name: latest.canonicalName,
       label: latest.canonicalName,
       unit: latest.ucumUnit ?? latest.unit ?? null,
+      units,
+      unitConflict: units.length > 1,
       points: ordered,
     };
   });
+  // Same canonical name split across series by unit = cross-report conflict.
+  const byName = new Map<string, typeof series>();
+  for (const item of series) {
+    const group = byName.get(item.name) ?? [];
+    group.push(item);
+    byName.set(item.name, group);
+  }
+  for (const group of byName.values()) {
+    if (group.length > 1) {
+      for (const item of group) item.unitConflict = true;
+    }
+  }
 
   // Two series can share a canonical name (glucose variants, legacy rows).
   // Qualify with the printed name, or the code when the printout is identical.

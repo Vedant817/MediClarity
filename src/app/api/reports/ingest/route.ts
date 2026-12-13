@@ -29,6 +29,7 @@ import {
   validateReportFile,
 } from "@/lib/upload-security";
 import {
+  detectUnitConflicts,
   extractPrintedPatientName,
   patientNameMismatch,
   sensitivityFlagsFromText,
@@ -358,12 +359,22 @@ export async function POST(request: Request) {
     );
     reportId = String(report._id);
 
+    const unitConflicts = detectUnitConflicts(
+      normalizedLabs.map((lab) => ({
+        canonicalName: lab.canonicalName,
+        unit: lab.original?.unit ?? lab.unit,
+      })),
+    );
     const savedLabs = normalizedLabs.length
       ? await LabResult.insertMany(
-          normalizedLabs.map((lab) => ({
+          normalizedLabs.map((lab, idx) => ({
             ...lab,
             userId,
             reportId: report._id,
+            // Per-value provenance (Goal 5/7): born-digital text layer is
+            // exact text; OCR-path values are model-read and labeled so.
+            confidence: textLayer?.usable ? "text" : "ocr",
+            unitConflict: unitConflicts[idx] ?? false,
             // Born-digital source location for tap-to-highlight (Goal 5/7);
             // absent on the OCR path - the UI shows an explicit
             // couldn't-locate state instead of guessing.

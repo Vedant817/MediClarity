@@ -34,13 +34,12 @@ Goal 5/7 scenario audit (2026-12-13) against shipped code:
    push notification yet - the async job + polling pattern from P3
    remains the notify path). Integration-tested lifecycle incl.
    cross-user 404s and incomplete-assembly 409.
-2. **Extraction confidence + source-region highlight**: needs
-   per-value provenance through the OCR/extraction pipeline
-   (pdf.js text-item positions exist for born-digital; scanned/photo
-   OCR returns no lab-row confidence today). Design: capture
-   pdf.js item transforms at extraction, store spans per lab row,
-   render highlight overlay in the report viewer. Trigger: viewer
-   milestone with position capture in `pdf-text-layer`.
+2. **Extraction confidence + source-region highlight** — span capture
+   and canvas overlay SHIPPED (2026-12-13); provenance tiers
+   (text/ocr/corrected) shipped same day. Remaining: numeric OCR
+   confidence scores (the production OCR path returns markdown/text
+   without per-value scores to propagate honestly). Trigger: an OCR
+   path that returns per-value confidence.
    Correction (item 3) shipped ahead of this because it needs no
    provenance plumbing.
 3. **One-tap correction with edit history** — SHIPPED (2026-12-13):

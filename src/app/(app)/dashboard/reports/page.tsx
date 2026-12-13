@@ -45,6 +45,8 @@ type Lab = {
   flagAsPrinted?: "normal" | "high" | "low" | null;
   flagDiscrepancy?: boolean;
   correctionCount?: number;
+  confidence?: "text" | "ocr" | "corrected";
+  unitConflict?: boolean;
   sourceSpan?: { page: number; x: number; y: number; w: number; h: number; quote: string } | null;
   flag: "normal" | "high" | "low" | "unknown";
   sourceLab?: string;
@@ -555,6 +557,20 @@ export default function ReportsPage() {
                                     canonicalValue={lab.canonicalValue}
                                   />
                                 </button>
+                                {lab.confidence ? (
+                                  <div className="mt-0.5 text-[10px] font-normal text-brand-muted">
+                                    {lab.confidence === "text"
+                                      ? "From PDF text"
+                                      : lab.confidence === "corrected"
+                                        ? "Corrected by you"
+                                        : "Read from photo/scan — verify"}
+                                  </div>
+                                ) : null}
+                                {lab.unitConflict ? (
+                                  <div className="mt-0.5 text-[10px] font-normal text-amber-700">
+                                    Units differ in this report — converted for trends
+                                  </div>
+                                ) : null}
                               </td>
                               <td className="px-4 py-2 font-mono text-brand-muted">
                                 {formatReferenceRange(

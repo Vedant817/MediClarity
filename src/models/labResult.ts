@@ -29,6 +29,8 @@ export interface ILabResult extends Document {
   flagDiscrepancy?: boolean;
   flag: "normal" | "high" | "low" | "unknown";
   sourceSpan?: { page: number; x: number; y: number; w: number; h: number; quote: string };
+  confidence?: "text" | "ocr" | "corrected";
+  unitConflict?: boolean;
   date: Date;
   source: string;
   sourceLab?: string;
@@ -86,6 +88,8 @@ const LabResultSchema = new Schema<ILabResult>(
     flagAsPrinted: { type: String, enum: ["normal", "high", "low"], required: false },
     flagDiscrepancy: Boolean,
     flag: { type: String, enum: ["normal", "high", "low", "unknown"], required: true, index: true },
+    confidence: { type: String, enum: ["text", "ocr", "corrected"] },
+    unitConflict: { type: Boolean, default: false },
     /** Born-digital source location (pdf.js items); absent when not locatable. */
     sourceSpan: {
       page: Number,

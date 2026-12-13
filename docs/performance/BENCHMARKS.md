@@ -473,9 +473,22 @@ warn level (error name/message only). Multi-photo stitching ships
 client-side (1600px target width, orientation baked, layout
 unit-tested in `tests/image-stitch.test.mjs`).
 
-Deferred with triggers (ADR-0023): per-value confidence values
-(span capture + highlight shipped; OCR path has no confidence),
-family profiles (consent model), perspective correction.
+Confidence + unit conflicts (same day): every ingested lab row now
+carries a provenance tier — `text` (born-digital text layer, exact),
+`ocr` (photo/scan model-read, labeled "verify" in the UI), `corrected`
+(user-verified via the correction endpoint) — shown per value in the
+report UI. Same-report duplicate analytes printed in different units
+are flagged at ingest (`unitConflict`); trend series list distinct
+printed units and flag cross-report unit differences with a conversion
+note (series already split by UCUM unit). Unit-tested in
+`tests/trend-units.test.mjs` + correction confidence assertion.
+Numeric OCR confidence remains deferred: the production OCR path
+returns markdown/text without per-value scores to propagate honestly.
+
+Deferred with triggers (ADR-0023): numeric OCR confidence scores
+(span capture + highlight + provenance tiers shipped; OCR path has no
+per-value scores), family profiles (consent model), perspective
+correction.
 Trends deltas, chronic reminders,
 doctor packet, expiring share links, and the critical-values banner
 already shipped in earlier goals and are re-verified by their suites.

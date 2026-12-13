@@ -95,8 +95,10 @@ as banners (printed ranges still never invented), public sample
 report before signup (time-to-first-value measured 13.4 s signed-in,
 mobile viewport), client-side orientation/downscale + multi-photo
 stitching for huge files. Value corrections ship with append-only history (printed ranges
-can never be.client-set). Deferred with owners in ADR-0023
-(resumable upload, confidence/source-highlight, family profiles).
+can never be client-set). Per-value provenance tiers (PDF text /
+photo scan / corrected by you) and unit-conflict flags shipped.
+Deferred with owners in ADR-0023 (numeric OCR confidence, family
+profiles).
 
 ## Suite 4 voice (hosted STT) + Suite 10 funnel (Goal 4/7)
 
