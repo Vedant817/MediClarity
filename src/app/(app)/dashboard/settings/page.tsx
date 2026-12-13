@@ -86,16 +86,24 @@ export default function SettingsPage() {
   const { signOut } = useClerk();
 
   const [consentLoadFailed, setConsentLoadFailed] = useState(false);
-  useEffect(() => {
-    fetch("/api/settings")
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data) => {
-        // Merge over defaults: legacy preference docs lack newer fields
-        // (e.g. reportRetentionMonths) and must not blank their controls.
-        if (data?.preferences) setPreferences({ ...defaults, ...data.preferences });
-      })
-      .catch(() => null);
+  const [settingsLoadFailed, setSettingsLoadFailed] = useState(false);
+  const loadSettings = useCallback(async () => {
+    try {
+      const response = await fetch("/api/settings");
+      if (!response.ok) throw new Error("settings load failed");
+      const data = await response.json();
+      // Merge over defaults: legacy preference docs lack newer fields
+      // (e.g. reportRetentionMonths) and must not blank their controls.
+      if (data?.preferences) setPreferences({ ...defaults, ...data.preferences });
+      setSettingsLoadFailed(false);
+    } catch {
+      // Never present unsaved defaults as the user's saved choices (QA2 M1).
+      setSettingsLoadFailed(true);
+    }
   }, []);
+  useEffect(() => {
+    void loadSettings();
+  }, [loadSettings]);
   const loadConsents = useCallback(async () => {
     try {
       const response = await fetch("/api/account/consent");
@@ -371,8 +379,31 @@ export default function SettingsPage() {
                 </span>
               </span>
             </label>
+            {settingsLoadFailed ? (
+              <div
+                className="rounded-md border border-brand-line bg-card p-3 text-brand-muted md:col-span-2"
+                role="alert"
+              >
+                <p>
+                  We couldn&apos;t load your saved settings. The values shown are defaults — saving
+                  now could overwrite your saved choices.
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-2"
+                  onClick={() => void loadSettings()}
+                >
+                  Try again
+                </Button>
+              </div>
+            ) : null}
             <div className="flex items-center gap-3 md:col-span-2">
-              <Button onClick={save} className="bg-brand-teal hover:bg-brand-teal-deep">
+              <Button
+                onClick={save}
+                disabled={settingsLoadFailed}
+                className="bg-brand-teal hover:bg-brand-teal-deep"
+              >
                 Save preferences
               </Button>
               <span className="text-sm text-brand-muted" aria-live="polite">

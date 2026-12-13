@@ -102,6 +102,10 @@ export async function deleteUserAccount(
   const sub = await Subscription.findOne({ userId })
     .select({ provider: 1, stripeSubscriptionId: 1, razorpaySubscriptionId: 1 })
     .lean();
+  const providerSubIds = {
+    stripe: sub?.stripeSubscriptionId ?? null,
+    razorpay: sub?.razorpaySubscriptionId ?? null,
+  };
   if (sub) {
     try {
       if (sub.provider === "stripe" && sub.stripeSubscriptionId) {
@@ -244,7 +248,10 @@ export async function deleteUserAccount(
     action: "account_deleted",
     resourceType: "account",
     resourceId: "erased",
-    metadata: { clerkDeleted, failures, storageFailures },
+    // Provider subscription ids are recorded so an operator can cancel
+    // manually at the provider if the automated cancel failed (the
+    // Subscription row itself is purged below, so retry cannot re-derive it).
+    metadata: { clerkDeleted, failures, storageFailures, providerSubIds },
   }).catch(() => {});
 
   return { clerkDeleted, storageFailures, deleted, failures };

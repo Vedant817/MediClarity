@@ -24,6 +24,30 @@ after(async () => {
   await mongod?.stop();
 });
 
+test("ingest with withdrawn ai_processing consent returns coded 403 before processing", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { setSession } = await import("./stubs/clerk-auth.mjs");
+  const { recordConsent } = await import("../../src/lib/consent.ts");
+  const { default: Report } = await import("../../src/models/report.ts");
+  await recordConsent("user_budget_gate", {
+    kind: "ai_processing",
+    granted: false,
+    source: "api",
+  });
+  setSession("user_budget_gate");
+  const { POST } = await import("../../src/app/api/reports/ingest/route.ts");
+  const bytes = await readFile(new URL("../fixtures/born-digital-spans.pdf", import.meta.url));
+  const form = new FormData();
+  form.append("file", new File([bytes], "report.pdf", { type: "application/pdf" }));
+  const res = await POST(
+    new Request("http://localhost/api/reports/ingest", { method: "POST", body: form }),
+  );
+  assert.equal(res.status, 403);
+  const body = await res.json();
+  assert.equal(body.code, "AI_CONSENT_WITHDRAWN");
+  assert.equal(await Report.countDocuments({ userId: "user_budget_gate" }), 0);
+});
+
 test("consumes up to the cap then refuses; other users unaffected", async () => {
   await consumeAiBudget("user_budget_a", 2);
   await consumeAiBudget("user_budget_a", 1);

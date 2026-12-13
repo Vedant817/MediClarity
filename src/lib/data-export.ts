@@ -54,7 +54,7 @@ export async function collectUserExport(userId: string) {
     auditLog: 5_000,
     invoices: 500,
   } as const;
-  const truncatedSections: string[] = truncated ? ["reports"] : [];
+  const truncatedSections: string[] = truncated ? ["reports", "labs"] : [];
   const capped = <T>(label: keyof typeof caps, rows: T[]): T[] => {
     if (rows.length > caps[label]) {
       truncatedSections.push(label);

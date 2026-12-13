@@ -256,8 +256,35 @@ export async function POST(request: Request) {
 
   // Per-user AI budget + consent gate (Goal 6/7): consumed BEFORE any
   // vendor processing (OCR/extraction/summary) so a withdrawal or an
-  // exhausted budget means the file truly was not processed.
-  await consumeAiBudget(userId, 2);
+  // exhausted budget means the file truly was not processed. Mapped
+  // here directly (outside the main try) with session cleanup, so the
+  // coded human responses stay reachable (QA2 Goal6 O1 regression).
+  try {
+    await consumeAiBudget(userId, 2);
+  } catch (error) {
+    await cleanupSession();
+    if (error instanceof AiConsentWithdrawnError) {
+      return Response.json(
+        {
+          error:
+            "AI processing is turned off in your privacy settings. Your file was not processed — turn AI processing back on in Settings to upload reports.",
+          code: error.code,
+        },
+        { status: 403 },
+      );
+    }
+    if (error instanceof AiBudgetExceededError) {
+      return Response.json(
+        {
+          error:
+            "You have reached this month's AI processing limit. Your earlier reports remain available.",
+          code: error.code,
+        },
+        { status: 429 },
+      );
+    }
+    throw error;
+  }
 
   let reservation: ReportQuotaReservation | null = null;
   let upload: CloudinaryUpload | null = null;
