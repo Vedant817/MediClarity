@@ -25,6 +25,8 @@ import Invoice from "@/models/invoice";
 import CreditLedger from "@/models/creditLedger";
 import ReportQuota from "@/models/reportQuota";
 import AiUsageCounter from "@/models/aiUsageCounter";
+import ApiJob from "@/models/apiJob";
+import FeedbackReport from "@/models/feedbackReport";
 import { appendAuditEvent } from "./audit-log.ts";
 
 export const EXPORT_REPORT_LIMIT = 1000;
@@ -53,6 +55,8 @@ export async function collectUserExport(userId: string) {
     consents: 1_000,
     auditLog: 5_000,
     invoices: 500,
+    apiJobs: 500,
+    feedbackReports: 500,
   } as const;
   const truncatedSections: string[] = truncated ? ["reports", "labs"] : [];
   const capped = <T>(label: keyof typeof caps, rows: T[]): T[] => {
@@ -81,6 +85,8 @@ export async function collectUserExport(userId: string) {
     creditLedger,
     reportQuotas,
     aiUsageCounters,
+    apiJobsRaw,
+    feedbackReportsRaw,
     auditEntriesRaw,
   ] = await Promise.all([
     LabResult.find({ userId, reportId: { $in: reportIds } })
@@ -122,6 +128,12 @@ export async function collectUserExport(userId: string) {
     CreditLedger.findOne({ userId }).lean(),
     ReportQuota.find({ userId }).lean(),
     AiUsageCounter.find({ userId }).lean(),
+    ApiJob.find({ userId })
+      .limit(caps.apiJobs + 1)
+      .lean(),
+    FeedbackReport.find({ userId })
+      .limit(caps.feedbackReports + 1)
+      .lean(),
     AuditLog.find({ scope: userId })
       .sort({ seq: 1 })
       .limit(caps.auditLog + 1)
@@ -138,6 +150,8 @@ export async function collectUserExport(userId: string) {
   const consents = capped("consents", consentsRaw);
   const auditEntries = capped("auditLog", auditEntriesRaw);
   const invoices = capped("invoices", invoicesRaw);
+  const apiJobs = capped("apiJobs", apiJobsRaw);
+  const feedbackReports = capped("feedbackReports", feedbackReportsRaw);
 
   await appendAuditEvent({
     scope: userId,
@@ -180,5 +194,7 @@ export async function collectUserExport(userId: string) {
     creditLedger: creditLedger ?? null,
     reportQuotas,
     aiUsageCounters,
+    apiJobs,
+    feedbackReports,
   };
 }

@@ -8,8 +8,14 @@ import Conversation, { IMessage } from "@/models/conversation";
 import { AIMessage, HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { auth } from "@clerk/nextjs/server";
 import { z } from "zod";
-import { getLLM, invokeWithRetry, isTransientLLMError, llmContentToText } from "@/lib/llm";
-import { consumeAiBudget } from "@/lib/ai-budget";
+import {
+  AiProviderKilledError,
+  getLLM,
+  invokeWithRetry,
+  isTransientLLMError,
+  llmContentToText,
+} from "@/lib/llm";
+import { AiBudgetExceededError, AiConsentWithdrawnError, consumeAiBudget } from "@/lib/ai-budget";
 import { getAvailability, getAvailabilityWindow } from "@/lib/availability";
 import { appointmentTypeIds } from "@/lib/data";
 import { clinicClock, formatSlotTimeLabel, upcomingAppointmentDates } from "@/lib/appointment-slot";
@@ -423,6 +429,24 @@ ${formattedSlots || "None"}
       },
     });
   } catch (error) {
+    if (error instanceof AiConsentWithdrawnError) {
+      return NextResponse.json(
+        { error: "AI processing is turned off in your privacy settings.", code: error.code },
+        { status: 403 },
+      );
+    }
+    if (error instanceof AiBudgetExceededError) {
+      return NextResponse.json(
+        { error: "You have reached this month's AI limit.", code: error.code },
+        { status: 429 },
+      );
+    }
+    if (error instanceof AiProviderKilledError) {
+      return NextResponse.json(
+        { error: "The scheduling assistant is temporarily unavailable.", code: error.code },
+        { status: 503 },
+      );
+    }
     logger.error({ err: error }, "Error in AI scheduler:");
     const transient = isTransientLLMError(error);
     return NextResponse.json(

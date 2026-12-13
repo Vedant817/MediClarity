@@ -148,6 +148,22 @@ export async function processApiJob(
   await connectDB();
   const job = await ApiJob.findById(jobId);
   if (!job || job.status !== "queued") return;
+  // Erasure/revocation guard (Final Tech HIGH-1): a job queued before the
+  // account was erased (or its key revoked) must never process or deliver.
+  const { isUserErased } = await import("./account-deletion.ts");
+  const { default: ApiKeyModel } = await import("@/models/apiKey");
+  const erased = await isUserErased(job.userId).catch(() => false);
+  const keyAlive = await ApiKeyModel.exists({ _id: job.apiKeyId, revokedAt: null }).catch(
+    () => false,
+  );
+  if (erased || !keyAlive) {
+    job.status = "failed";
+    job.errorCode = erased ? "USER_ERASED" : "API_KEY_REVOKED";
+    job.errorMessage = "Job owner or API key no longer exists; not processed.";
+    job.completedAt = new Date();
+    await job.save();
+    return;
+  }
   job.status = "processing";
   await job.save();
 

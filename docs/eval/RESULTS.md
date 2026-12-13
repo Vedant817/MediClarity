@@ -161,3 +161,31 @@ short disclaimer wording grades 12.3 under Flesch-Kincaid (13 syllables in 6 wor
 length, drives the score) and is ratcheted per-surface rather than
 rewritten for score; 15 of 20 surfaces remain above the Grade 8
 target. Full tables in BENCHMARKS.md.
+
+## Known limitations (final release audit, Goal 7/7)
+
+Targets below are honestly unmet at this release. They are recorded
+here (and mirrored on the public /accuracy page) rather than gated
+into passing thresholds:
+
+- OCR recall targets: scanned ≥0.96 and photos ≥0.93 are not met by any
+  single measured CPU engine (RapidOCR scanned 0.7125 on the frozen set;
+  per-type table above). Born-digital text-layer recall is 1.0.
+- Web performance: mobile Lighthouse 92-93 with LCP ~2.5 s on the
+  landing measurement (target ≥95 / <2.0 s missed); signed-in dashboard
+  93 / 2201 ms. Field INP remains unmeasured (F-SU-18).
+- Hindi speech recognition WER 0.3048 vs English 0.0512; en_in and
+  Indic-specific datasets are credential-gated (HA-014, ADR-0022).
+- Readability: 15 of 20 patient-facing surfaces remain above the
+  Grade 8 target (Suite 3 section above); mandated disclaimer wording
+  is ratcheted per-surface instead.
+- Offline: no PHI-bearing offline cache (ADR-0024 decision 7); the
+  service worker caches only the static shell.
+- Encryption at rest is provider-side and deployment-dependent
+  (ADR-0024 decision 6, HA-015 verification); field-level encryption
+  is deferred behind that trigger.
+- Hindi UI coverage is the landing hero and sample headings only;
+  the authenticated app UI remains English pending a full i18n
+  framework.
+- Async Lab API job processing runs in-process (`after()`); a durable
+  queue is the documented follow-up (ADR-0025).

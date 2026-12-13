@@ -72,13 +72,13 @@ export default function PrivacyPage() {
           </p>
           <p>
             Account deletion removes your sign-in identity, every stored report file, results,
-            conversations, shares, billing profile, invoices, credits and settings, and cancels any
-            paid subscription. Access-log entries for your account are removed and replaced by
-            pseudonymous tombstone records (keyed by a one-way hash, not your user id, including the
-            erased chain&apos;s head hash when deletion completes cleanly) so the fact — but not the
-            identity — of the erasure stays provable. If any part of a deletion fails, it is
-            reported to you and remains retryable by our operators; exports and deletions are
-            themselves audit-logged.
+            conversations, shares, billing profile, invoices, credits, API job results, feedback
+            messages and settings, and cancels any paid subscription. Access-log entries for your
+            account are removed and replaced by pseudonymous tombstone records (keyed by a one-way
+            hash, not your user id, including the erased chain&apos;s head hash when deletion
+            completes cleanly) so the fact — but not the identity — of the erasure stays provable.
+            If any part of a deletion fails, it is reported to you and remains retryable by our
+            operators; exports and deletions are themselves audit-logged.
           </p>
         </section>
         <section className="space-y-3">

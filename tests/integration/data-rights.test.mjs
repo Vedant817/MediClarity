@@ -91,6 +91,8 @@ describe("data export", () => {
     assert.equal(String(bundle.reports[0]._id), String(aliceReport._id));
     assert.equal(bundle.labs.length, 1);
     assert.equal(bundle.subscription.plan, "pro");
+    assert.ok(Array.isArray(bundle.apiJobs));
+    assert.ok(Array.isArray(bundle.feedbackReports));
     const serialized = JSON.stringify(bundle);
     assert.ok(!serialized.includes("secrethashvalue"), "share token hash must not export");
     assert.ok(!serialized.includes("cus_internal123"), "provider customer id must not export");
@@ -158,6 +160,23 @@ describe("data export", () => {
       tokens: 5,
       updatedAt: new Date(),
     });
+    // Goal-7 collections must not survive erasure either (Final Tech HIGH-1/2).
+    const { default: ApiJob } = await import("../../src/models/apiJob.ts");
+    const { default: FeedbackReport } = await import("../../src/models/feedbackReport.ts");
+    globalThis.__apiJobModel = ApiJob;
+    globalThis.__feedbackModel = FeedbackReport;
+    await ApiJob.create({
+      apiKeyId: apiKey._id,
+      userId: ALICE,
+      documentUrl: "https://example.com/r.pdf",
+      status: "completed",
+      result: { labs: [{ test: "Hemoglobin", value: 12.3 }] },
+    });
+    await FeedbackReport.create({
+      userId: ALICE,
+      category: "bug",
+      message: "the upload button spins forever",
+    });
 
     const { deleteUserAccount } = await import("../../src/lib/account-deletion.ts");
     const deletedClerk = [];
@@ -183,6 +202,8 @@ describe("data export", () => {
     assert.equal(await AiUsageCounter.countDocuments({ userId: ALICE }), 0);
     assert.equal(await ApiKey.countDocuments({ userId: ALICE }), 0);
     assert.equal(await ApiRateBucket.countDocuments({}), 0);
+    assert.equal(await globalThis.__apiJobModel.countDocuments({ userId: ALICE }), 0);
+    assert.equal(await globalThis.__feedbackModel.countDocuments({ userId: ALICE }), 0);
     assert.deepEqual(report.failures, []);
     // Bob untouched.
     assert.ok(await Report.findById(bobReport._id).lean());

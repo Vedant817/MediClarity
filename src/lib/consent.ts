@@ -73,10 +73,6 @@ export async function getConsentState(userId: string): Promise<ConsentStateEntry
 }
 
 /**
- * True only when the CURRENT policy version was granted for this kind.
- * A grant recorded under an older version does not carry forward.
- */
-/**
  * True only when the user explicitly WITHDREW a kind at the current
  * policy version (never-granted is not withdrawal: first-run flows that
  * predate capture still work until the user makes a choice).
@@ -87,6 +83,12 @@ export async function consentWithdrawn(userId: string, kind: ConsentKind): Promi
   return Boolean(record && !record.granted && record.version === CONSENT_POLICY_VERSION);
 }
 
+/**
+ * True only when the CURRENT policy version was granted for this kind.
+ * A grant recorded under an older version does not carry forward.
+ * (Exported for future opt-in surfaces; enforcement today keys on
+ * explicit withdrawal via consentWithdrawn.)
+ */
 export async function hasConsent(userId: string, kind: ConsentKind): Promise<boolean> {
   await connectDB();
   const record = await ConsentRecord.findOne({ userId, kind }).sort({ capturedAt: -1 }).lean();

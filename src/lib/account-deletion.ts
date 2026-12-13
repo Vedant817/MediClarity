@@ -38,6 +38,8 @@ import ReportQuota from "@/models/reportQuota";
 import AiUsageCounter from "@/models/aiUsageCounter";
 import ApiKey from "@/models/apiKey";
 import ApiRateBucket from "@/models/apiRateBucket";
+import ApiJob from "@/models/apiJob";
+import FeedbackReport from "@/models/feedbackReport";
 import { storage } from "./storage.ts";
 import { getStripe } from "./stripe.ts";
 import { cancelRazorpaySubscription } from "./billing/razorpay.ts";
@@ -212,6 +214,8 @@ export async function deleteUserAccount(
     wipe("labBrands", () => LabBrand.deleteMany({ userId }).exec()),
     wipe("subscriptions", () => Subscription.deleteMany({ userId }).exec()),
     wipe("preferences", () => UserPreference.deleteMany({ userId }).exec()),
+    wipe("apiJobs", () => ApiJob.deleteMany({ userId }).exec()),
+    wipe("feedbackReports", () => FeedbackReport.deleteMany({ userId }).exec()),
   ]);
   const deleted: Record<string, number> = Object.fromEntries(entries);
 
