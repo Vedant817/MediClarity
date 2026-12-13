@@ -67,10 +67,21 @@ export async function getEntitlements(userId: string): Promise<Entitlements> {
       currentPeriodEnd?: Date;
     }>();
 
-    if (!subscription?.plan || !ACCESS_STATUSES.has(subscription.status ?? "")) {
+    if (!subscription?.plan) {
       return { ...FREE_ENTITLEMENTS };
     }
-    if (subscription.currentPeriodEnd && subscription.currentPeriodEnd < new Date()) {
+    const periodEnd = subscription.currentPeriodEnd
+      ? new Date(subscription.currentPeriodEnd)
+      : null;
+    // Dunning grace (Goal 6/7): a past_due subscription keeps its paid
+    // entitlements until the already-paid period ends; past that it
+    // downgrades to free (data stays readable, never deleted).
+    const inPaidGrace =
+      subscription.status === "past_due" && periodEnd !== null && periodEnd >= new Date();
+    if (!ACCESS_STATUSES.has(subscription.status ?? "") && !inPaidGrace) {
+      return { ...FREE_ENTITLEMENTS };
+    }
+    if (periodEnd && periodEnd < new Date()) {
       return { ...FREE_ENTITLEMENTS };
     }
     return { ...ENTITLEMENTS[subscription.plan] };

@@ -1,6 +1,6 @@
 # Routes inventory (T0.10)
 
-Auto-generated skeleton from `src/app/api/**/route.ts` (54 routes). Edit carefully: this file's row count must equal the route count, verified by `scripts/agent/check-routes-coverage.mjs`.
+Auto-generated skeleton from `src/app/api/**/route.ts` (55 routes). Edit carefully: this file's row count must equal the route count, verified by `scripts/agent/check-routes-coverage.mjs`.
 
 | #   | URL                                                        | Methods         | In-route auth | Models imported                                                                                                                                                                                                                                                                       | Zod | Rate limit | Tenant filter | LLM | Try/Catch |
 | --- | ---------------------------------------------------------- | --------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- | ---------- | ------------- | --- | --------- |
@@ -59,6 +59,8 @@ Auto-generated skeleton from `src/app/api/**/route.ts` (54 routes). Edit careful
 | 53  | /src\app\api\account\export\route.ts                       | GET             | yes           | models/report, models/labResult, models/labCorrection, models/medication, models/educationCard, models/appointment, models/retestReminder, models/labBrand, models/subscription, models/vaultShare, models/conversation, models/consentRecord, models/userPreference, models/auditLog | no  | no         | field         | no  | no        |
 
 | 54 | /src\app\api\account\route.ts | DELETE | yes | models/report, models/labResult, models/labCorrection, models/medication, models/educationCard, models/appointment, models/retestReminder, models/labBrand, models/subscription, models/vaultShare, models/conversation, models/consentRecord, models/userPreference, models/uploadSession, models/auditLog | yes | no | field | no | yes |
+
+| 55 | /src\app\api\billing\invoices\route.ts | GET | yes | models/invoice, models/billingProfile | no | no | field | no | no |
 
 ## Legend
 

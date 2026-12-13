@@ -19,6 +19,18 @@ export type StripeEventDeps = {
     created: number;
   }) => Promise<string | null>;
   finish: (claimId: string, status: "processed" | "failed", error?: unknown) => Promise<void>;
+  /** Captures invoice snapshots for the user's invoice list (Goal 6/7). */
+  recordInvoice?: (input: {
+    userId: string;
+    providerInvoiceId: string;
+    number?: string;
+    status: string;
+    amountMinor: number;
+    currency: string;
+    hostedUrl?: string;
+    subscriptionId?: string;
+    issuedAt?: Date;
+  }) => Promise<unknown>;
   /** Grants a purchased credit pack (P6 T6.8). */
   grantCredits?: (input: {
     userId: string;
@@ -106,10 +118,12 @@ export async function handleStripeEvent(
       fallbackUserId = session.client_reference_id ?? null;
     } else if (event.type.startsWith("customer.subscription.")) {
       subscriptionId = (event.data.object as Stripe.Subscription).id;
-    } else if (event.type.startsWith("invoice.")) {
-      const invoice = event.data.object as Stripe.Invoice;
+    }
+    let invoiceToRecord: Stripe.Invoice | null = null;
+    if (event.type.startsWith("invoice.")) {
+      invoiceToRecord = event.data.object as Stripe.Invoice;
       subscriptionId = subscriptionIdOf(
-        (invoice as unknown as { subscription?: unknown }).subscription,
+        (invoiceToRecord as unknown as { subscription?: unknown }).subscription,
       );
     }
 
@@ -126,7 +140,21 @@ export async function handleStripeEvent(
           throw error;
         }
       }
-      await deps.apply(snapshotFromStripeSubscription(subscription, event.created, fallbackUserId));
+      const snapshot = snapshotFromStripeSubscription(subscription, event.created, fallbackUserId);
+      await deps.apply(snapshot);
+      if (invoiceToRecord && deps.recordInvoice) {
+        await deps.recordInvoice({
+          userId: snapshot.userId,
+          providerInvoiceId: invoiceToRecord.id,
+          number: invoiceToRecord.number ?? undefined,
+          status: invoiceToRecord.status ?? "unknown",
+          amountMinor: invoiceToRecord.amount_paid ?? invoiceToRecord.total ?? 0,
+          currency: invoiceToRecord.currency,
+          hostedUrl: invoiceToRecord.hosted_invoice_url ?? undefined,
+          subscriptionId: subscription.id,
+          issuedAt: invoiceToRecord.created ? new Date(invoiceToRecord.created * 1000) : undefined,
+        });
+      }
     }
 
     await deps.finish(claimId, "processed");

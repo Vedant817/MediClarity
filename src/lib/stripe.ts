@@ -2,6 +2,7 @@ import { serverEnv } from "./env.ts";
 import Stripe from "stripe";
 import type { BillingPlan } from "@/models/subscription";
 import { planPrices, PRODUCT_CATALOG } from "@/config/product";
+import { assertBillingTestMode } from "./billing/types.ts";
 
 let stripeClient: Stripe | null = null;
 const catalogValidations = new Map<string, Promise<void>>();
@@ -9,6 +10,7 @@ const catalogValidations = new Map<string, Promise<void>>();
 export function getStripe(): Stripe {
   const secretKey = serverEnv.STRIPE_SECRET_KEY;
   if (!secretKey) throw new Error("STRIPE_SECRET_KEY is not configured");
+  assertBillingTestMode(secretKey, "Stripe");
   stripeClient ??= new Stripe(secretKey, { typescript: true });
   return stripeClient;
 }

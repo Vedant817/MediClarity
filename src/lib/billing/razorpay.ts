@@ -11,7 +11,13 @@ import { getAppUrl } from "../app-url.ts";
 import { serverEnv } from "../env.ts";
 import type { SubscriptionSnapshot } from "../subscription-sync.ts";
 import type { BillingPlan } from "../../models/subscription.ts";
-import { ProviderUnsupported, type PaymentProvider, type ParsedWebhook } from "./types.ts";
+import {
+  assertBillingTestMode,
+  ProviderUnsupported,
+  type PaymentProvider,
+  type ParsedWebhook,
+  type RazorpayInvoiceEntity,
+} from "./types.ts";
 
 const API = "https://api.razorpay.com/v1";
 
@@ -19,6 +25,7 @@ function credentials(): { keyId: string; keySecret: string } {
   const keyId = serverEnv.RAZORPAY_KEY_ID;
   const keySecret = serverEnv.RAZORPAY_KEY_SECRET;
   if (!keyId || !keySecret) throw new ProviderUnsupported("Razorpay is not configured");
+  assertBillingTestMode(keyId, "Razorpay");
   return { keyId, keySecret };
 }
 
@@ -193,17 +200,20 @@ export const razorpayProvider: PaymentProvider = {
     const body = JSON.parse(rawBody) as {
       event?: string;
       created_at?: number;
-      payload?: { subscription?: { entity?: RazorpaySubscriptionEntity } };
+      payload?: {
+        subscription?: { entity?: RazorpaySubscriptionEntity };
+        invoice?: { entity?: RazorpayInvoiceEntity };
+      };
     };
     const type = String(body.event ?? "unknown");
     const entity = body.payload?.subscription?.entity;
-    if (!entity) return { kind: "ignored", eventId, type };
-    const snapshot = snapshotFromRazorpayEntity(
-      entity,
-      Number(body.created_at ?? Math.floor(Date.now() / 1000)),
-    );
-    if (!snapshot) return { kind: "ignored", eventId, type };
-    return { kind: "snapshot", eventId, type, snapshot };
+    const invoice = body.payload?.invoice?.entity;
+    const snapshot = entity
+      ? snapshotFromRazorpayEntity(entity, Number(body.created_at ?? Math.floor(Date.now() / 1000)))
+      : null;
+    if (snapshot) return { kind: "snapshot", eventId, type, snapshot, invoice };
+    if (invoice?.id) return { kind: "invoice", eventId, type, invoice };
+    return { kind: "ignored", eventId, type };
   },
 
   async getSubscription(subscriptionId) {

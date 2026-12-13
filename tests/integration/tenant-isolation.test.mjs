@@ -185,6 +185,7 @@ const UNAUTH_MATRIX = [
   ["billing/credits/verify", "src/app/api/billing/credits/verify/route.ts", "POST", {}],
   ["billing/portal", "src/app/api/billing/portal/route.ts", "POST", {}],
   ["billing/profile", "src/app/api/billing/profile/route.ts", "GET"],
+  ["billing/invoices", "src/app/api/billing/invoices/route.ts", "GET"],
   ["chat", "src/app/api/chat/route.ts", "POST", { messages: [] }],
   ["chatbot/chat", "src/app/api/chatbot/chat/route.ts", "POST", { message: "hi" }],
   ["chatbot/initialize-session", "src/app/api/chatbot/initialize-session/route.ts", "POST", {}],

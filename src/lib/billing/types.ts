@@ -32,8 +32,26 @@ export type PortalResult = {
   hosted: boolean;
 };
 
+export type RazorpayInvoiceEntity = {
+  id: string;
+  invoice_number?: string | null;
+  status?: string;
+  amount?: number;
+  currency?: string;
+  subscription_id?: string | null;
+  short_url?: string | null;
+  created_at?: number;
+};
+
 export type ParsedWebhook =
-  | { kind: "snapshot"; eventId: string; type: string; snapshot: SubscriptionSnapshot }
+  | {
+      kind: "snapshot";
+      eventId: string;
+      type: string;
+      snapshot: SubscriptionSnapshot;
+      invoice?: RazorpayInvoiceEntity;
+    }
+  | { kind: "invoice"; eventId: string; type: string; invoice: RazorpayInvoiceEntity }
   | { kind: "ignored"; eventId: string; type: string };
 
 export interface PaymentProvider {
@@ -44,6 +62,22 @@ export interface PaymentProvider {
   /** Verifies the signature and maps the event; throws on an invalid signature. */
   parseWebhook(rawBody: string, headers: Headers): Promise<ParsedWebhook>;
   getSubscription(subscriptionId: string): Promise<SubscriptionSnapshot | null>;
+}
+
+import { serverEnv } from "../env.ts";
+
+/**
+ * Test-mode enforcement (Goal 6/7): live provider keys are refused
+ * unless ALLOW_LIVE_BILLING=true is set by the operator (HA-010).
+ * Test keys (rzp_test_ / sk_test_) always pass.
+ */
+export function assertBillingTestMode(keyId: string, providerLabel: string): void {
+  const isLive = keyId.startsWith("rzp_live_") || keyId.startsWith("sk_live_");
+  if (isLive && serverEnv.ALLOW_LIVE_BILLING !== "true") {
+    throw new ProviderUnsupported(
+      `${providerLabel} live keys are disabled (test mode only until ALLOW_LIVE_BILLING=true)`,
+    );
+  }
 }
 
 export class ProviderUnsupported extends Error {

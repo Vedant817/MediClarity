@@ -174,6 +174,9 @@ const serverSchema = z
 
     // Billing providers (P6 T6.6): Razorpay serves INR/UPI. Missing keys make
     // that provider unavailable, never silently fall back to Stripe.
+    // Live billing keys are refused unless this is exactly "true"
+    // (HA-010: Vedant supplies live keys; test mode is the default).
+    ALLOW_LIVE_BILLING: optionalString,
     RAZORPAY_KEY_ID: optionalString,
     RAZORPAY_KEY_SECRET: optionalString,
     RAZORPAY_WEBHOOK_SECRET: optionalString,

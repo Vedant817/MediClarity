@@ -11,6 +11,9 @@ import connectDB from "@/lib/db";
 import { razorpayProvider } from "@/lib/billing/razorpay";
 import { applySubscriptionSnapshot } from "@/lib/subscription-sync";
 import { claimWebhookEventForRetry, finishWebhookEvent } from "@/lib/webhook-events";
+import { recordInvoice } from "@/lib/invoices";
+import Subscription from "@/models/subscription";
+import type { RazorpayInvoiceEntity } from "@/lib/billing/types";
 
 export const runtime = "nodejs";
 
@@ -42,7 +45,36 @@ export async function POST(request: Request) {
 
   try {
     await connectDB();
-    await applySubscriptionSnapshot(parsed.snapshot);
+    const recordRazorpayInvoice = async (invoice: RazorpayInvoiceEntity, userId: string) => {
+      await recordInvoice({
+        userId,
+        provider: "razorpay",
+        providerInvoiceId: invoice.id,
+        number: invoice.invoice_number ?? undefined,
+        status: invoice.status ?? "unknown",
+        amountMinor: invoice.amount ?? 0,
+        currency: invoice.currency ?? "INR",
+        hostedUrl: invoice.short_url ?? undefined,
+        subscriptionId: invoice.subscription_id ?? undefined,
+        issuedAt: invoice.created_at ? new Date(invoice.created_at * 1000) : undefined,
+      });
+    };
+    if (parsed.kind === "snapshot") {
+      await applySubscriptionSnapshot(parsed.snapshot);
+      if (parsed.invoice) {
+        await recordRazorpayInvoice(parsed.invoice, parsed.snapshot.userId);
+      }
+    } else {
+      // Invoice-only delivery: attribute via the Razorpay subscription id.
+      const sub = parsed.invoice.subscription_id
+        ? await Subscription.findOne({ razorpaySubscriptionId: parsed.invoice.subscription_id })
+            .select({ userId: 1 })
+            .lean()
+        : null;
+      if (sub?.userId) {
+        await recordRazorpayInvoice(parsed.invoice, sub.userId);
+      }
+    }
     await finishWebhookEvent(claimId, "processed");
     return NextResponse.json({ received: true });
   } catch (error) {
