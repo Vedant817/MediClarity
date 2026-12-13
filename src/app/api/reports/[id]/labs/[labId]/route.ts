@@ -27,7 +27,11 @@ const correctionSchema = z
 
 type Ctx = { params: Promise<{ id: string; labId: string }> };
 
+const OBJECT_ID = /^[0-9a-fA-F]{24}$/;
+
 async function ownedLab(userId: string, reportId: string, labId: string) {
+  // Malformed ids -> not found, never a Mongoose CastError 500 (Tech recheck2).
+  if (!OBJECT_ID.test(reportId) || !OBJECT_ID.test(labId)) return null;
   const report = await Report.findOne({ _id: reportId, userId }).select("_id").lean();
   if (!report) return null;
   return LabResult.findOne({ _id: labId, reportId, userId });
@@ -89,6 +93,32 @@ export async function PATCH(request: Request, context: Ctx) {
       },
       lab.date ?? new Date(),
     );
+    // Provenance preservation (Clinical recheck N8): re-normalization has
+    // no patient age/sex (not stored), so a multi-band row would lose its
+    // selected band and flag. Restore the printed band + flag provenance
+    // from the stored row, recomputing the flag against that printed band.
+    if (lab.bandLabel && !normalized.bandLabel && lab.refBands?.length) {
+      const band = lab.refBands.find((b) => b.label === lab.bandLabel);
+      if (band) {
+        normalized.bandLabel = band.label;
+        if (band.min !== undefined) normalized.refMin = band.min;
+        if (band.max !== undefined) normalized.refMax = band.max;
+        normalized.flag =
+          band.max !== undefined && normalized.value > band.max
+            ? "high"
+            : band.min !== undefined && normalized.value < band.min
+              ? "low"
+              : band.min !== undefined || band.max !== undefined
+                ? "normal"
+                : "unknown";
+      }
+    }
+    normalized.flagAsPrinted = lab.flagAsPrinted ?? normalized.flagAsPrinted;
+    normalized.flagDiscrepancy = lab.flagDiscrepancy ?? normalized.flagDiscrepancy;
+    // `original` is the row exactly as printed; corrections live in the
+    // current fields + LabCorrection history, not in the printed snapshot.
+    if (lab.original) normalized.original = lab.original;
+
     // History row first, lab mutation second, compensating delete on
     // failure: a failed save must never leave a mutated value with no
     // history, nor history for a value that never changed (Tech R5).

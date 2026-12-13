@@ -355,7 +355,7 @@ CI integration job): cross-user report/FHIR/reminder-by-id all 404
 with no data leak and no mutation; list routes scoped per user;
 unauthenticated sweep over all 49 route files (48 matrix entries +
 health; 45 executed dynamically, 4 harness-import skips documented,
-static identity-safety test covers the rest) - none returns 200. Integration suite: 112-113 pass / 4 skipped (one pre-existing F-SU-12 timing flake intermittently fails locally and on CI rerun-green).
+static identity-safety test covers the rest) - none returns 200. Integration suite: 121 pass / 4 skipped of 125 (CI-measured; one pre-existing F-SU-12 timing flake intermittently fails locally and on CI rerun-green).
 
 `docs/security/ASVS-L2.md` carries the chapter checklist with
 evidence and owned gaps (PHI encryption at rest until HA-012,
@@ -435,7 +435,7 @@ cleanly without Clerk dev credentials (HA-006 pattern).
 ## Goal 5/7 slice - Upload trust (2026-12-13)
 
 Scenario audit + shipped fixes (tests `tests/upload-safety.test.mjs`,
-20/20 with platform-safety/property-share suites):
+23/23 with platform-safety/property-share suites):
 
 | Scenario                    | Before                  | Now (measured/shipped)                                                                                                                |
 | --------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -463,8 +463,15 @@ chunks, resume status, complete-assemble byte-equality, cross-user
 
 Time-to-first-value (signed-in upload journey, mobile viewport,
 `tests/e2e/browser/ttfv.spec.ts`): synthetic born-digital PDF ->
-structured-result toast in **13.4 s** (budget 60 s; artifact
-`docs/performance/suite10-ttfv.json`). The bench exposed a latent
+structured-result toast in **13.4 s** unthrottled (budget 60 s; artifact
+`docs/performance/suite10-ttfv.json`) and **19.5 s** under a CDP
+Slow-4G profile (150 ms RTT, 1.6 Mbps down / 750 Kbps up, 4× CPU;
+unique variant fixture so no dedupe fast-path; artifact
+`docs/performance/suite10-ttfv-slow4g.json`). Both runs used a local
+dev server with the HOSTED Groq extraction path on the synthetic
+fixture (spec also accepts the duplicate fast-path toast) — this is
+a synthetic-staging measurement, not production-PHI latency: the
+production default is the local inference server. The bench exposed a latent
 bug: pdf.js's fake worker fails to resolve inside the Next server
 bundle, silently degrading every born-digital PDF to the OCR path
 in dev/prod - fixed by forcing the bare worker specifier

@@ -28,32 +28,56 @@ test("time-to-first-value: synthetic PDF upload surfaces structured results < 60
   test.skip(!hasGroq, "requires GROQ_API_KEY for hosted extraction (synthetic fixture only)");
 
   await page.setViewportSize({ width: 390, height: 844 });
+
+  // TTFV_THROTTLE=slow4g: Lighthouse Slow-4G profile (150 ms RTT,
+  // 1.6 Mbps down / 750 Kbps up, 4x CPU) via CDP, applied before
+  // navigation so page load is throttled too; the clock still starts
+  // at file selection, matching the unthrottled measurement.
+  const throttle = process.env.TTFV_THROTTLE === "slow4g" ? "slow4g" : "none";
+  if (throttle === "slow4g") {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Network.enable");
+    await cdp.send("Network.emulateNetworkConditions", {
+      offline: false,
+      latency: 150,
+      downloadThroughput: (1.6 * 1024 * 1024) / 8,
+      uploadThroughput: (750 * 1024) / 8,
+    });
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  }
+
   await page.goto("/dashboard/upload", { waitUntil: "networkidle" });
 
   const startedAt = Date.now();
-  await page.setInputFiles("#file-upload", "tests/fixtures/born-digital-spans.pdf");
+  await page.setInputFiles(
+    "#file-upload",
+    process.env.TTFV_FIXTURE ?? "tests/fixtures/born-digital-spans.pdf",
+  );
   await page.getByRole("button", { name: /upload report/i }).click();
 
   // First value = success toast with a structured-result count, or the
   // summary panel rendering labs. Poll both for up to 55 s.
   const deadline = Date.now() + 55_000;
   let firstValueMs: number | null = null;
+  let matchedPath: "structured" | "duplicate" | null = null;
   while (Date.now() < deadline) {
     // Duplicate fast-path (same fixture uploaded by an earlier run for
     // this persistent e2e user) also counts as first value delivered.
-    const toastVisible =
-      (await page
-        .locator("text=/structured lab result/")
-        .first()
-        .isVisible()
-        .catch(() => false)) ||
+    const structured = await page
+      .locator("text=/structured lab result/")
+      .first()
+      .isVisible()
+      .catch(() => false);
+    const duplicate =
+      !structured &&
       (await page
         .locator("text=/already in your account/i")
         .first()
         .isVisible()
         .catch(() => false));
-    if (toastVisible) {
+    if (structured || duplicate) {
       firstValueMs = Date.now() - startedAt;
+      matchedPath = structured ? "structured" : "duplicate";
       break;
     }
     await page.waitForTimeout(500);
@@ -65,8 +89,18 @@ test("time-to-first-value: synthetic PDF upload surfaces structured results < 60
   if (out) {
     writeFileSync(
       out,
-      JSON.stringify({ ranAt: new Date().toISOString(), firstValueMs, budgetMs: 60000 }, null, 2) +
-        "\n",
+      JSON.stringify(
+        {
+          ranAt: new Date().toISOString(),
+          firstValueMs,
+          budgetMs: 60000,
+          throttle,
+          matchedPath,
+          fixture: process.env.TTFV_FIXTURE ?? "tests/fixtures/born-digital-spans.pdf",
+        },
+        null,
+        2,
+      ) + "\n",
       "utf8",
     );
   }

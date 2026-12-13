@@ -39,6 +39,15 @@ test("buildSeries flags cross-series unit split for the same analyte", () => {
   assert.ok(series.every((s) => s.unitConflict));
 });
 
+test("same name + same unit but different qualifier (fasting vs post-meal) is not a unit conflict", () => {
+  const series = buildSeries([
+    lab({ id: "a", date: "2026-01-01", test: "Glucose, Fasting" }),
+    lab({ id: "b", date: "2026-02-01", test: "Glucose, Post-meal", value: 160 }),
+  ]);
+  assert.equal(series.length, 2);
+  assert.ok(series.every((s) => !s.unitConflict));
+});
+
 test("uniform units: no conflict flagged", () => {
   const series = buildSeries([
     lab({ id: "a", date: "2026-01-01" }),

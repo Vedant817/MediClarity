@@ -190,7 +190,11 @@ export function buildSeries(labs: TrendLab[]): TrendSeries[] {
     byName.set(item.name, group);
   }
   for (const group of byName.values()) {
-    if (group.length > 1) {
+    // Only a genuine unit difference counts: fasting vs post-meal glucose
+    // share a name and unit but are distinct series (different qualifier)
+    // and must not be flagged as a unit conflict (Clinical recheck2).
+    const distinctUnits = new Set(group.map((item) => item.unit ?? "unitless"));
+    if (group.length > 1 && distinctUnits.size > 1) {
       for (const item of group) item.unitConflict = true;
     }
   }

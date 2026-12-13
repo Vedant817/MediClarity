@@ -6,6 +6,9 @@ import { UploadChunk, UploadSession } from "@/models/uploadSession";
 export const UPLOAD_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 
 export async function assembleUploadSession(sessionId: string, userId: string) {
+  // Malformed ids must not reach Mongoose: a CastError here surfaced as
+  // an unhandled 500 at the ingest entry point (Tech recheck2 N6).
+  if (!/^[0-9a-fA-F]{24}$/.test(sessionId)) return null;
   const session = await UploadSession.findOne({ _id: sessionId, userId }).lean();
   if (!session) return null;
   if (session.expiresAt < new Date()) return null;

@@ -1,4 +1,4 @@
-# ADR-0023: Upload trust slice shipped; resumable upload, family profiles, source-highlight deferred
+# ADR-0023: Upload trust slice shipped; family profiles + numeric OCR confidence deferred
 
 - Status: Accepted
 - Date: 2026-12-13
@@ -49,7 +49,7 @@ Goal 5/7 scenario audit (2026-12-13) against shipped code:
    edit UI on the report page with edited-count badges. Integration
    tests cover owner/cross-user/unauthenticated/range-injection.
    Remaining in this item: none for v1; source-region highlight (item 2)
-   still pending.
+   shipped separately (span capture + canvas overlay).
 4. **Family profiles**: needs a consent model (who may view whose
    reports, adult vs dependent, revocation) — a product/legal design
    decision, not just code. Trigger: post-launch family milestone.

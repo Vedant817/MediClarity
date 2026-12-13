@@ -144,6 +144,21 @@ describe("resumable upload sessions", () => {
     assert.equal(res.status, 401);
   });
 
+  test("malformed uploadSessionId at ingest is 409, not 500 (Tech recheck2 N6)", async () => {
+    setSession(ALICE);
+    const { POST } = await import("../../src/app/api/reports/ingest/route.ts");
+    const res = await POST(
+      new Request("http://localhost/api/reports/ingest", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ uploadSessionId: "not-an-objectid" }),
+      }),
+    );
+    assert.equal(res.status, 409);
+    const body = await res.json();
+    assert.equal(body.code, "UPLOAD_SESSION_INCOMPLETE");
+  });
+
   test("assembled invalid file is rejected at complete (400)", async () => {
     // Declare the exact (invalid) payload size so assembly succeeds and
     // the failure comes from file validation, not size mismatch.

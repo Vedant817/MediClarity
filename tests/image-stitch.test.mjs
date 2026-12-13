@@ -34,3 +34,11 @@ test("small images are never upscaled beyond native width placement", () => {
 test("empty input throws", () => {
   assert.throws(() => computeStitchLayout([]), /At least one image/);
 });
+
+test("caps: too many photos and excessive total height throw actionable errors", () => {
+  assert.throws(
+    () => computeStitchLayout(Array.from({ length: 11 }, () => ({ width: 800, height: 1000 }))),
+    /up to 10 photos/,
+  );
+  assert.throws(() => computeStitchLayout([{ width: 800, height: 30000 }]), /too tall to stitch/);
+});

@@ -166,9 +166,18 @@ export default function UploadReportPage() {
         "Stitching works for photos — upload PDFs one at a time (multi-page PDFs are read in full).",
       );
     }
-    const bitmaps = await Promise.all(
-      selected.map((f) => createImageBitmap(f, { imageOrientation: "from-image" })),
-    );
+    let bitmaps: ImageBitmap[];
+    try {
+      bitmaps = await Promise.all(
+        selected.map((f) => createImageBitmap(f, { imageOrientation: "from-image" })),
+      );
+    } catch {
+      // Same remedy language as the single-photo HEIC path (server-side
+      // coded HEIC_DECODE_UNAVAILABLE): never surface a raw decode error.
+      throw new Error(
+        "One of these photos could not be read in this browser (iPhone HEIC photos often need conversion). Please convert it to JPG/PNG, or upload the photos one at a time.",
+      );
+    }
     try {
       const layout = computeStitchLayout(
         bitmaps.map((b) => ({ width: b.width, height: b.height })),

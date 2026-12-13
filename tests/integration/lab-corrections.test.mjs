@@ -145,6 +145,74 @@ describe("lab corrections", () => {
     assert.equal(await LabCorrection.countDocuments({ labResultId: lab._id }), 0);
   });
 
+  test("malformed ids are 404, not 500 (Tech recheck2)", async () => {
+    setSession(ALICE);
+    const { PATCH, GET } = await import("../../src/app/api/reports/[id]/labs/[labId]/route.ts");
+    const patched = await invoke(PATCH, {
+      method: "PATCH",
+      reportId: "not-an-objectid",
+      labId: "also-not-valid",
+      body: { value: 1 },
+    });
+    assert.equal(patched.status, 404);
+    const got = await invoke(GET, {
+      method: "GET",
+      reportId: "not-an-objectid",
+      labId: "also-not-valid",
+    });
+    assert.equal(got.status, 404);
+  });
+
+  test("multi-band correction preserves printed band, flag provenance and original (Clinical N8)", async () => {
+    const report = await Report.create({
+      userId: ALICE,
+      fileUrl: "https://example.invalid/banded.pdf",
+      summary: "s",
+      ocr: "Hemoglobin 14 g/dL",
+    });
+    const lab = await LabResult.create({
+      userId: ALICE,
+      reportId: report._id,
+      test: "Hemoglobin (Hb)",
+      canonicalName: "Hemoglobin",
+      value: 14,
+      unit: "g/dL",
+      refMin: 11.0,
+      refMax: 15.5,
+      refText: "Child: 11.0 - 15.5; Adult: 13.0 - 17.0",
+      refBands: [
+        { label: "Child", text: "11.0 - 15.5", min: 11.0, max: 15.5 },
+        { label: "Adult", text: "13.0 - 17.0", min: 13.0, max: 17.0 },
+      ],
+      bandLabel: "Child",
+      flag: "normal",
+      flagAsPrinted: "normal",
+      original: { test: "Hemoglobin (Hb)", value: 14, unit: "g/dL", refMin: 11.0, refMax: 15.5 },
+      referenceRangeSource: "lab_provided",
+      normalization: {
+        version: "v1",
+        aliasMatched: true,
+        unitConverted: false,
+        loincMapping: "none",
+      },
+    });
+    setSession(ALICE);
+    const { PATCH } = await import("../../src/app/api/reports/[id]/labs/[labId]/route.ts");
+    const res = await invoke(PATCH, {
+      method: "PATCH",
+      reportId: String(report._id),
+      labId: String(lab._id),
+      body: { value: 16 },
+    });
+    assert.equal(res.status, 200);
+    const stored = await LabResult.findById(lab._id).lean();
+    assert.equal(stored.value, 16);
+    assert.equal(stored.bandLabel, "Child");
+    assert.equal(stored.flag, "high"); // 16 > printed Child max 15.5
+    assert.equal(stored.flagAsPrinted, "normal");
+    assert.equal(stored.original.value, 14); // printed snapshot untouched
+  });
+
   test("unauthenticated correction is 401", async () => {
     const { report, lab } = await seed();
     setSession(null);
