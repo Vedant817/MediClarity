@@ -77,6 +77,21 @@ test.describe("keyboard journey (landing)", () => {
   });
 });
 
+test.describe("screen-reader proxy (aria snapshot, Suite 9)", () => {
+  test.skip(!clerkAvailable, needsClerk);
+  test("landing exposes landmarks, a heading, and named controls", async ({ page }) => {
+    await page.goto("/", { waitUntil: "networkidle" });
+    const snapshot = await page.locator("body").ariaSnapshot();
+    expect(snapshot).toMatch(/- banner:/);
+    expect(snapshot).toMatch(/- main:/);
+    expect(snapshot).toMatch(/- heading .*level=1/);
+    const unnamed = snapshot
+      .split("\n")
+      .filter((line) => /^\s*- (link|button)($|\s|\[)/.test(line) && !line.includes('"'));
+    expect(unnamed, `unnamed interactive elements:\n${unnamed.join("\n")}`).toHaveLength(0);
+  });
+});
+
 test.describe("large-text mode (Suite 9)", () => {
   test.skip(!clerkAvailable, needsClerk);
   test("landing stays axe-clean with no horizontal overflow at large text", async ({ page }) => {
@@ -101,6 +116,20 @@ test.describe("signed-in dashboard", () => {
     const response = await page.goto("/dashboard", { waitUntil: "networkidle" });
     expect(response?.status()).toBeLessThan(400);
     await expectNoSeriousAxe(page, "/dashboard");
+  });
+
+  test("dashboard exposes main landmark and named controls (aria snapshot)", async ({
+    signedInPage: page,
+  }) => {
+    test.skip(!signedInReady, signedInNeedsClerk);
+    await page.goto("/dashboard", { waitUntil: "networkidle" });
+    const snapshot = await page.locator("body").ariaSnapshot();
+    expect(snapshot).toMatch(/- main:/);
+    expect(snapshot).toMatch(/- heading .*level=1/);
+    const unnamed = snapshot
+      .split("\n")
+      .filter((line) => /^\s*- (link|button)($|\s|\[)/.test(line) && !line.includes('"'));
+    expect(unnamed, `unnamed interactive elements:\n${unnamed.join("\n")}`).toHaveLength(0);
   });
 
   test("large-text dashboard stays axe-clean with no horizontal overflow", async ({
