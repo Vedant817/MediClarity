@@ -56,9 +56,17 @@ type Report = {
   summary: string;
   summaryDegraded?: boolean;
   summaryDegradationReason?: string;
+  patientMismatch?: boolean;
+  sensitivityFlags?: string[];
   createdAt: string;
   labs?: Lab[];
   education?: EducationCard[];
+};
+
+const SENSITIVITY_LABELS: Record<string, string> = {
+  pregnancy_mentioned: "pregnancy",
+  pediatric_patient: "children",
+  elderly_patient: "older adults",
 };
 
 export default function ReportsPage() {
@@ -288,6 +296,29 @@ export default function ReportsPage() {
                 View Full Report Here
               </a>
               <CriticalValuesBanner labs={selectedReport.labs ?? []} />
+              {selectedReport.patientMismatch ? (
+                <div
+                  role="status"
+                  className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+                >
+                  This report appears to be for a different person — the name printed on it
+                  doesn&apos;t match your profile name. Please check it isn&apos;t someone
+                  else&apos;s report before sharing it.
+                </div>
+              ) : null}
+              {selectedReport.sensitivityFlags && selectedReport.sensitivityFlags.length > 0 ? (
+                <div
+                  role="status"
+                  className="rounded-md border border-brand-teal/30 bg-brand-mint px-4 py-3 text-sm text-brand-pine"
+                >
+                  Reference ranges can differ for{" "}
+                  {selectedReport.sensitivityFlags
+                    .map((f) => SENSITIVITY_LABELS[f] ?? f)
+                    .join(", ")}
+                  . The ranges shown here are exactly as printed on your report — discuss them with
+                  your doctor in your full context.
+                </div>
+              ) : null}
               <Tabs
                 value={dialogTab}
                 onValueChange={setDialogTab}

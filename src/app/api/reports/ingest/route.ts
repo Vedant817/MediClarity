@@ -1,6 +1,7 @@
+import { createHash } from "node:crypto";
 import { after } from "next/server";
 import { logger } from "@/lib/logger";
-import { auth } from "@clerk/nextjs/server";
+import { auth, currentUser } from "@clerk/nextjs/server";
 import { z } from "zod";
 import { storage as uploader } from "@/lib/storage";
 import connectDB from "@/lib/db";
@@ -26,6 +27,11 @@ import {
   stripImageMetadata,
   validateReportFile,
 } from "@/lib/upload-security";
+import {
+  extractPrintedPatientName,
+  patientNameMismatch,
+  sensitivityFlagsFromText,
+} from "@/lib/report-signals";
 import EducationCard from "@/models/educationCard";
 import LabResult from "@/models/labResult";
 import Medication from "@/models/medication";
@@ -68,11 +74,19 @@ async function uploadReport(file: File, bytes: Uint8Array): Promise<CloudinaryUp
   const storedBytes = file.type.startsWith("image/")
     ? await stripImageMetadata(bytes, file.type)
     : bytes;
-  const dataUri = `data:${file.type};base64,${Buffer.from(storedBytes).toString("base64")}`;
+  // HEIC/HEIF are transcoded to JPEG by the strip re-encode: relabel so
+  // downstream OCR/consumers see the actual stored format.
+  const storedMime =
+    file.type === "image/heic" || file.type === "image/heif" ? "image/jpeg" : file.type;
+  const storedName =
+    storedMime === "image/jpeg"
+      ? safeUploadFileName(file.name).replace(/\.(heic|heif)$/i, ".jpg")
+      : safeUploadFileName(file.name);
+  const dataUri = `data:${storedMime};base64,${Buffer.from(storedBytes).toString("base64")}`;
   const result = await uploader.upload(dataUri, {
     invalidate: true,
     resource_type: "auto",
-    filename_override: safeUploadFileName(file.name),
+    filename_override: storedName,
     folder: "med_insight",
     use_filename: true,
   });
@@ -137,6 +151,33 @@ export async function POST(request: Request) {
     );
   }
 
+  // Password-protected PDFs: fail fast with a remedy before quota or
+  // storage (OCR cannot open them either).
+  const preLayer = file.type === "application/pdf" ? await extractPdfTextLayer(bytes) : null;
+  if (preLayer?.passwordProtected) {
+    return Response.json(
+      {
+        error:
+          "This PDF is password-protected. Remove the password (save an unlocked copy) and upload again.",
+        code: "PASSWORD_PROTECTED",
+      },
+      { status: 422 },
+    );
+  }
+
+  // Duplicate detection (Goal 5/7): same bytes already in this account
+  // returns the existing report instead of re-storing/re-processing.
+  const fileHash = createHash("sha256").update(bytes).digest("hex");
+  await connectDB();
+  const existingReport = await Report.findOne({ userId, fileHash }).select("_id").lean();
+  if (existingReport) {
+    return Response.json({
+      duplicate: true,
+      reportId: String(existingReport._id),
+      message: "This report is already in your account.",
+    });
+  }
+
   let reservation: ReportQuotaReservation | null = null;
   let upload: CloudinaryUpload | null = null;
   let reportId: string | null = null;
@@ -160,7 +201,7 @@ export async function POST(request: Request) {
     // A born-digital PDF already carries its text: read it in-house and skip
     // the vision OCR vendor. Scans and photos have no usable layer and keep
     // the OCR path.
-    const textLayer = file.type === "application/pdf" ? await extractPdfTextLayer(bytes) : null;
+    const textLayer = preLayer;
     let fullText: string;
     if (textLayer?.usable) {
       fullText = textLayer.text;
@@ -204,6 +245,22 @@ export async function POST(request: Request) {
       { "pipeline.step": "normalize", "labs.count": extractedLabs.length },
       () => normalizeLabs(extractedLabs, reportDate ?? new Date()),
     );
+    // Non-lab documents (prescriptions, bills, discharge summaries):
+    // say so plainly instead of storing an empty report. The stored
+    // upload is destroyed; quota release happens in the catch path
+    // convention below via committed=false handling - return directly
+    // after destroying the upload.
+    if (normalizedLabs.length === 0) {
+      await Promise.allSettled([destroyUpload(upload), releaseReportQuota(reservation)]);
+      return Response.json(
+        {
+          error:
+            "We couldn't find lab results in this document. Upload a lab report (PDF or photo) - prescriptions, bills and discharge summaries aren't supported yet.",
+          code: "NOT_A_LAB_REPORT",
+        },
+        { status: 422 },
+      );
+    }
     // Gap F: a provider failure degrades to the deterministic template with
     // a persisted, user-visible flag - it must never silently look like a
     // successful model summary, and must not block the whole ingest.
@@ -226,6 +283,16 @@ export async function POST(request: Request) {
       );
     }
     const uploadUrl = upload.secure_url;
+    // Trust signals (Goal 5/7): wrong-person warning + sensitivity flags.
+    const printedName = extractPrintedPatientName(fullText);
+    const profileUser = await currentUser().catch(() => null);
+    const profileName =
+      [profileUser?.firstName, profileUser?.lastName].filter(Boolean).join(" ") || null;
+    const mismatch = patientNameMismatch(printedName, profileName);
+    const sensitivityFlags = sensitivityFlagsFromText(
+      fullText,
+      extractedLabs.map((l) => l.patientAge),
+    );
     const report = await withSpan(
       "ingest.persist",
       { "pipeline.step": "persist", "labs.count": normalizedLabs.length },
@@ -241,6 +308,9 @@ export async function POST(request: Request) {
           sourceLab: metadata.data.sourceLab,
           sourceCountry: metadata.data.sourceCountry,
           reportDate,
+          fileHash,
+          patientMismatch: mismatch,
+          sensitivityFlags,
         }),
     );
     reportId = String(report._id);

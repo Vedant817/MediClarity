@@ -1,7 +1,7 @@
 "use client";
 import { useState, ChangeEvent, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { Upload, File, CheckCircle, AlertCircle } from "lucide-react";
+import { Upload, File as FileIcon, CheckCircle, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -48,6 +48,44 @@ export default function UploadReportPage() {
   const [reportDate, setReportDate] = useState("");
   const [quotaExhausted, setQuotaExhausted] = useState(false);
 
+  // Client-side prep (Goal 5/7): bake EXIF orientation and downscale
+  // huge phone photos before the 15 MB server cap. Perspective/crop
+  // correction is deferred (ADR-0023) - the server OCR path handles
+  // skew as measured in MediClarity-IN. Any failure falls back to the
+  // original file (server still validates + strips metadata).
+  async function prepareImageForUpload(original: File): Promise<File> {
+    if (!original.type.startsWith("image/") || typeof createImageBitmap !== "function") {
+      return original;
+    }
+    try {
+      const bitmap = await createImageBitmap(original, { imageOrientation: "from-image" });
+      const maxDim = 2400;
+      const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+      if (scale >= 1 && original.size <= 8 * 1024 * 1024) {
+        bitmap.close();
+        return original;
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        bitmap.close();
+        return original;
+      }
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close();
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, "image/jpeg", 0.92),
+      );
+      if (!blob) return original;
+      const name = original.name.replace(/\.(heic|heif|png|webp)$/i, ".jpg");
+      return new File([blob], name || "report.jpg", { type: "image/jpeg" });
+    } catch {
+      return original;
+    }
+  }
+
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files) return;
     const selectedFile = e.target.files[0];
@@ -76,8 +114,9 @@ export default function UploadReportPage() {
       setUploadStatus(null);
       setQuotaExhausted(false);
 
+      const preparedFile = await prepareImageForUpload(file);
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", preparedFile);
       if (sourceLab.trim()) formData.append("sourceLab", sourceLab.trim());
       if (sourceCountry.trim()) formData.append("sourceCountry", sourceCountry.trim());
       if (reportDate) formData.append("reportDate", reportDate);
@@ -99,6 +138,13 @@ export default function UploadReportPage() {
       }
 
       const data = await response.json();
+      if (data.duplicate) {
+        setUploadStatus("success");
+        toast.info("Already in your account", {
+          description: "This exact file was uploaded before — no new copy was created.",
+        });
+        return;
+      }
       if (!data.report?.fileUrl || !data.report?.summary || !data.report?.ocr) {
         throw new Error("The server returned an incomplete report");
       }
@@ -202,7 +248,7 @@ export default function UploadReportPage() {
                 type="file"
                 className="hidden"
                 onChange={handleFileChange}
-                accept="application/pdf,image/jpeg,image/png,image/webp"
+                accept="application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif"
               />
               <label htmlFor="file-upload" className="cursor-pointer">
                 <div className="flex flex-col items-center justify-center space-y-2">
@@ -246,7 +292,7 @@ export default function UploadReportPage() {
 
             {file && (
               <div className="flex items-center space-x-2 rounded-md bg-brand-paper p-3">
-                <File className="h-5 w-5 text-brand-teal" />
+                <FileIcon className="h-5 w-5 text-brand-teal" />
                 <span className="flex-1 truncate text-sm">{file.name}</span>
                 {uploadStatus === "success" && <CheckCircle className="h-5 w-5 text-green-500" />}
                 {uploadStatus === "error" && <AlertCircle className="h-5 w-5 text-red-500" />}

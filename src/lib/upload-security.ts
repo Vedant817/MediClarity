@@ -3,7 +3,16 @@ import { serverEnv } from "./env.ts";
 export const MAX_REPORT_BYTES = 15 * 1024 * 1024;
 export const MAX_UPLOAD_BODY_BYTES = MAX_REPORT_BYTES + 1024 * 1024;
 
-const allowedMimeTypes = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp"]);
+const allowedMimeTypes = new Set([
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  // iPhone photos default to HEIC; accepted and transcoded to JPEG by
+  // stripImageMetadata before storage (Goal 5/7 upload edge cases).
+  "image/heic",
+  "image/heif",
+]);
 
 function hasPrefix(bytes: Uint8Array, prefix: number[]): boolean {
   return prefix.every((value, index) => bytes[index] === value);
@@ -26,6 +35,14 @@ function hasValidMagicBytes(bytes: Uint8Array, mimeType: string): boolean {
       bytes[9] === 0x45 &&
       bytes[10] === 0x42 &&
       bytes[11] === 0x50
+    );
+  }
+  if (mimeType === "image/heic" || mimeType === "image/heif") {
+    // ISO-BMFF: size(4) "ftyp" brand(4). HEIC-family brands + mif1.
+    const brand = String.fromCharCode(...bytes.slice(8, 12));
+    return (
+      hasPrefix(bytes.slice(4, 8), [0x66, 0x74, 0x79, 0x70]) &&
+      ["heic", "heix", "heim", "heis", "hevm", "hevs", "mif1", "mif2", "msf1"].includes(brand)
     );
   }
   return false;

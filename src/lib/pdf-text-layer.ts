@@ -14,6 +14,8 @@
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
 export type TextLayerResult = {
+  /** True when pdf.js refused the document as password-protected. */
+  passwordProtected?: boolean;
   text: string;
   pages: number;
   charsPerPage: number;
@@ -61,8 +63,13 @@ export async function extractPdfTextLayer(
       charsPerPage,
       usable: charsPerPage >= (options.minCharsPerPage ?? MIN_CHARS_PER_PAGE),
     };
-  } catch {
-    // Encrypted, malformed or unsupported: the OCR path handles it.
+  } catch (err) {
+    // Encrypted, malformed or unsupported: the OCR path handles it -
+    // except password-protected PDFs, which OCR cannot open either and
+    // which need an explicit user-facing remedy (Goal 5/7 upload UX).
+    if (err instanceof Error && err.name === "PasswordException") {
+      return { ...empty, passwordProtected: true };
+    }
     return empty;
   } finally {
     await task.destroy().catch(() => {});

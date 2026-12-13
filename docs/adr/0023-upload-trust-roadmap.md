@@ -1,0 +1,58 @@
+# ADR-0023: Upload trust slice shipped; resumable upload, family profiles, source-highlight deferred
+
+- Status: Accepted
+- Date: 2026-12-13
+- Phase/Task: Goal 5/7 (Core UX, Upload, Extraction Trust)
+
+## Context
+
+Goal 5/7 scenario audit (2026-12-13) against shipped code:
+
+| Scenario                           | Before                     | This slice                                                        |
+| ---------------------------------- | -------------------------- | ----------------------------------------------------------------- |
+| HEIC photos                        | rejected (not allowlisted) | allowlisted + magic-checked, transcoded to JPEG at strip          |
+| Password PDFs                      | generic OCR failure        | explicit 422 `PASSWORD_PROTECTED` with remedy text                |
+| Duplicate uploads                  | re-stored/re-processed     | sha256 dedupe per user, returns existing report                   |
+| Non-lab documents                  | silent empty report stored | explicit 422 `NOT_A_LAB_REPORT`, upload destroyed, quota released |
+| Wrong-person reports               | undetected                 | printed-name vs profile mismatch flag + banner                    |
+| Pregnancy/pediatric/elderly ranges | printed ranges shown bare  | sensitivity flags + banner (ranges still strictly printed)        |
+| Sample before signup               | behind auth only           | public `/sample` + landing CTA                                    |
+| Client image prep                  | none                       | orientation bake + downscale to 2400px via canvas                 |
+
+## Deferred (with triggers)
+
+1. **Resumable/chunked upload** (flaky-network continuation):
+   needs a server chunk store + session protocol. Trigger: mobile
+   upload failure telemetry shows aborts at scale; design as
+   tus-like resumable endpoint reusing validateReportFile on the
+   assembled file. Interim mitigations shipped: client downscale
+   (smaller payloads), duplicate detection (safe retry), async
+   processing with status polling already in place.
+2. **Extraction confidence + source-region highlight**: needs
+   per-value provenance through the OCR/extraction pipeline
+   (pdf.js text-item positions exist for born-digital; scanned/photo
+   OCR returns no lab-row confidence today). Design: capture
+   pdf.js item transforms at extraction, store spans per lab row,
+   render highlight overlay in the report viewer. Trigger: viewer
+   milestone with position capture in `pdf-text-layer`.
+3. **One-tap correction with edit history**: needs a labs PATCH
+   endpoint + append-only correction log + minimal edit UI on the
+   report page. Trigger: extraction-trust milestone (with #2).
+4. **Family profiles**: needs a consent model (who may view whose
+   reports, adult vs dependent, revocation) — a product/legal design
+   decision, not just code. Trigger: post-launch family milestone.
+5. **Perspective correction**: needs client CV (corner detection);
+   measured photo_skew recall (full-set 0.42) bounds the benefit —
+   revisit if skew/photo targets become launch-blocking.
+
+## Trade-offs
+
+- HEIC transcode via sharp re-encode also strips metadata (shared
+  path with EXIF strip) at the cost of one generation loss (q92) on
+  phone photos; originals are never stored for images either way.
+- Dedupe by exact byte hash: re-encoded copies of the same photo
+  (client downscale) hash differently and are not deduped — accepted;
+  perceptual hashing is a follow-up if duplicate complaints appear.
+- Wrong-person flag is conservative (shared name token = no flag):
+  false negatives (same first name, different person) are accepted
+  over false alarms on family-shared names.

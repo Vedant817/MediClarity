@@ -69,10 +69,12 @@ export async function POST(req: NextRequest) {
         { status: 400 },
       );
     }
-    const mimeType = file.type;
+    let mimeType = file.type;
     // Strip EXIF/GPS before storage (Suite 8 F4): this legacy route
     // previously stored raw bytes, bypassing the ingest strip.
-    if (mimeType.startsWith("image/")) {
+    // HEIC/HEIF transcode to JPEG in the strip re-encode: relabel.
+    if (mimeType === "image/heic" || mimeType === "image/heif") mimeType = "image/jpeg";
+    if (file.type.startsWith("image/")) {
       try {
         fileBytes = await stripImageMetadata(fileBytes, mimeType);
       } catch (error) {

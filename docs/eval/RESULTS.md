@@ -85,6 +85,16 @@ Torch CPU wheel comes from the extra index pinned in requirements-ml.txt.
 CI ratchet (`medi-in` job): regenerates the set and fails on
 born-digital F1 < 0.99 or any invented value/range/code in normalization.
 
+## Goal 5/7 upload trust slice
+
+HEIC accepted + transcoded, password PDFs get an explicit remedy,
+duplicates deduped by content hash, non-lab documents rejected
+cleanly, wrong-person and pregnancy/pediatric/elderly flags surface
+as banners (printed ranges still never invented), public sample
+report before signup, client-side orientation/downscale for huge
+photos. Deferred with owners in ADR-0023 (resumable upload,
+confidence/source-highlight, correction history, family profiles).
+
 ## Suite 4 voice (hosted STT) + Suite 10 funnel (Goal 4/7)
 
 Hosted Whisper WER on FLEURS test clips: English 0.0512, Hindi 0.3048

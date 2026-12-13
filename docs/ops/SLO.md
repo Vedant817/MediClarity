@@ -158,9 +158,9 @@ Fault injection (all fail loud, bounded, never silent-success):
 
 Capacity honesty: localhost numbers exclude network transfer and
 shared-tenancy effects; concurrency beyond 20 and signed-in HTTP load
-against a deployed instance are **unmeasured**. Shortened soak
-(5 min, `/api/health` every ~200 ms): 1,382 requests, **0 errors**,
-per-minute p95 stable at 7–9 ms (no drift; tail bucket flushed).
-The full 1-hour soak is a manual bench run (`--soak-seconds 3600`). Free-tier production
+against a deployed instance are **unmeasured**. Full 1-hour soak
+(2026-12-13, `suite7-load-1h.json`; `/api/health` every ~200 ms):
+16,644 requests, **0 errors**, per-minute p95 stable at 5–10 ms
+(no drift; tail bucket flushed). Free-tier production
 capacity (hosting/Mongo limits) remains unproven until a deployed
 instance exists — these SLOs must not be read as production guarantees.

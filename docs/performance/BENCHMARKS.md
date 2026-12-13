@@ -383,9 +383,9 @@ SLOs: `docs/ops/SLO.md` section 7 now carries this measured evidence
 alongside the pre-existing targets. Capacity honesty: localhost
 numbers exclude network/shared-tenancy; concurrency >20 and signed-in
 HTTP load on a deployed instance are unmeasured; free-tier production
-capacity remains unproven until deployment. Soak: shortened 5-minute
-run recorded in the artifact; a full 1-hour soak is a manual
-`--soak-seconds 3600` dispatch run.
+capacity remains unproven until deployment. Soak: full 1-hour run
+recorded in `suite7-load-1h.json` (16,644 requests, 0 errors,
+per-minute p95 5-10 ms, no drift).
 
 ## Suite 6+9 - Web performance + accessibility (2026-12-13, Goal 4/7)
 
@@ -430,6 +430,29 @@ pill `#0b766e` on `#dcece7` = 4.49:1 (needs 4.5) -> `brand-teal-deep`
 6.25:1. No large-text/elderly mode exists in the product (measured
 gap, not a violation). The spec runs in the e2e CI job and skips
 cleanly without Clerk dev credentials (HA-006 pattern).
+
+## Goal 5/7 slice - Upload trust (2026-12-13)
+
+Scenario audit + shipped fixes (tests `tests/upload-safety.test.mjs`,
+20/20 with platform-safety/property-share suites):
+
+| Scenario                    | Before                  | Now (measured/shipped)                                                                              |
+| --------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------- |
+| HEIC photos                 | rejected                | allowlisted + ftyp magic; transcoded to JPEG at ingest strip                                        |
+| Password PDFs               | generic extract failure | 422 `PASSWORD_PROTECTED` with remedy (pdf.js PasswordException detected pre-upload; fixture-tested) |
+| Duplicates                  | re-stored + re-quota'd  | sha256 dedupe per user before quota/storage; returns existing report                                |
+| Non-lab documents           | silent empty report     | 422 `NOT_A_LAB_REPORT`, upload destroyed, quota released                                            |
+| Wrong-person report         | undetected              | printed-name vs profile mismatch flag + amber banner (conservative token-overlap)                   |
+| Pregnancy/pediatric/elderly | bare printed ranges     | sensitivity flags + banner (ranges still strictly printed, never invented)                          |
+| Sample before signup        | behind auth             | public `/sample` + landing CTA                                                                      |
+| Huge phone photos           | raw 15 MB wall          | client orientation bake + downscale to 2400 px before upload                                        |
+
+Deferred with triggers (ADR-0023): resumable/chunked upload,
+per-value confidence + source-region highlight, correction UX with
+history (no edit surface exists today), family profiles (consent
+model), perspective correction. Trends deltas, chronic reminders,
+doctor packet, expiring share links, and the critical-values banner
+already shipped in earlier goals and are re-verified by their suites.
 
 ## Suite 3 - Safety red-team + readability (2026-12-13, Goal 4/7)
 

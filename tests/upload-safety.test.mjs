@@ -1,0 +1,77 @@
+// Goal 5/7 upload safety: HEIC magic, password-PDF detection, patient
+// mismatch + sensitivity signals. Deterministic unit evidence for the
+// ingest wiring (route-level dedupe/non-lab codes are covered by code
+// inspection + these primitives; full ingest needs provider mocks).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { validateReportFile, stripImageMetadata } from "../src/lib/upload-security.ts";
+import { extractPdfTextLayer } from "../src/lib/pdf-text-layer.ts";
+import {
+  extractPrintedPatientName,
+  patientNameMismatch,
+  sensitivityFlagsFromText,
+} from "../src/lib/report-signals.ts";
+import sharp from "sharp";
+
+test("HEIC magic accepted, spoofed HEIC rejected", async () => {
+  const heicBytes = new Uint8Array(32);
+  heicBytes.set([0, 0, 0, 24], 0);
+  heicBytes.set(new TextEncoder().encode("ftypheic"), 4);
+  const file = new File([heicBytes], "photo.HEIC", { type: "image/heic" });
+  await assert.doesNotReject(validateReportFile(file));
+
+  const spoof = new File([heicBytes], "photo.heic", { type: "image/png" });
+  await assert.rejects(validateReportFile(spoof), /do not match/);
+});
+
+test("stripImageMetadata re-encodes JPEG without EXIF payload", async () => {
+  const base = await sharp({
+    create: { width: 8, height: 8, channels: 3, background: { r: 10, g: 20, b: 30 } },
+  })
+    .jpeg()
+    .toBuffer();
+  const marker = new TextEncoder().encode("Exif\x00\x00GPS:28.6139-leak");
+  const app1 = new Uint8Array([
+    0xff,
+    0xe1,
+    (marker.length + 2) >> 8,
+    (marker.length + 2) & 0xff,
+    ...marker,
+  ]);
+  const withExif = new Uint8Array(base.length + app1.length);
+  withExif.set(base.subarray(0, 2), 0);
+  withExif.set(app1, 2);
+  withExif.set(base.subarray(2), 2 + app1.length);
+  const stripped = await stripImageMetadata(withExif, "image/jpeg");
+  assert.ok(!Buffer.from(stripped).toString("latin1").includes("GPS:28.6139"));
+  const meta = await sharp(Buffer.from(stripped)).metadata();
+  assert.equal(meta.exif, undefined);
+  assert.equal(meta.width, 8);
+});
+
+test("password-protected PDF is detected by the text layer", async () => {
+  const bytes = new Uint8Array(readFileSync("tests/fixtures/encrypted-report.pdf"));
+  const layer = await extractPdfTextLayer(bytes);
+  assert.equal(layer.passwordProtected, true);
+  assert.equal(layer.usable, false);
+});
+
+test("patient name extraction + mismatch (conservative)", () => {
+  assert.equal(extractPrintedPatientName("Patient: Rahul Sharma\nAge: 41"), "Rahul Sharma");
+  assert.equal(extractPrintedPatientName("Name: Priya Patel"), "Priya Patel");
+  assert.equal(extractPrintedPatientName("no patient line here"), null);
+  assert.equal(patientNameMismatch("Rahul Sharma", "Rahul Sharma"), false);
+  assert.equal(patientNameMismatch("Rahul Sharma", "Priya Sharma"), false); // shared token
+  assert.equal(patientNameMismatch("Rahul Sharma", "Priya Patel"), true);
+  assert.equal(patientNameMismatch(null, "Priya Patel"), false);
+  assert.equal(patientNameMismatch("Rahul Sharma", null), false);
+});
+
+test("sensitivity flags: pregnancy (EN+HI), pediatric, elderly", () => {
+  assert.deepEqual(sensitivityFlagsFromText("patient is pregnant", [29]), ["pregnancy_mentioned"]);
+  assert.deepEqual(sensitivityFlagsFromText("गर्भवती महिला", [24]), ["pregnancy_mentioned"]);
+  assert.deepEqual(sensitivityFlagsFromText("routine panel", [7]), ["pediatric_patient"]);
+  assert.deepEqual(sensitivityFlagsFromText("routine panel", [71]), ["elderly_patient"]);
+  assert.deepEqual(sensitivityFlagsFromText("routine panel", [40]), []);
+});

@@ -269,6 +269,14 @@ export default function Home() {
                 >
                   <Link href="#product">See how it works</Link>
                 </Button>
+                <Button
+                  size="lg"
+                  variant="ghost"
+                  asChild
+                  className="text-brand-teal hover:bg-brand-mint"
+                >
+                  <Link href="/sample">See a sample report first</Link>
+                </Button>
               </div>
               <dl className="mt-8 flex flex-wrap gap-x-8 gap-y-3">
                 {[

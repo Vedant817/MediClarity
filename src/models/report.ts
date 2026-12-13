@@ -24,6 +24,12 @@ export interface IReport extends Document {
   sourceLab?: string;
   sourceCountry?: string;
   reportDate?: Date;
+  /** sha256 of validated upload bytes; duplicate detection key (Goal 5/7). */
+  fileHash?: string;
+  /** Printed patient name shares no token with the account profile name. */
+  patientMismatch?: boolean;
+  /** pregnancy_mentioned | pediatric_patient | elderly_patient (display flags only). */
+  sensitivityFlags?: string[];
   visualizations: IReportVisualization[];
   createdAt: Date;
   updatedAt: Date;
@@ -41,6 +47,9 @@ const ReportSchema = new Schema<IReport>(
     sourceLab: { type: String, trim: true, maxlength: 160 },
     sourceCountry: { type: String, trim: true, maxlength: 80 },
     reportDate: { type: Date, index: true },
+    fileHash: { type: String, index: true, sparse: true },
+    patientMismatch: { type: Boolean, default: false },
+    sensitivityFlags: { type: [String], default: [] },
     visualizations: {
       type: [
         {

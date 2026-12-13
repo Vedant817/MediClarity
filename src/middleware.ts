@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 
 const unprotectedRoute = createRouteMatcher([
   "/",
+  "/sample",
   "/login(.*)",
   "/signup(.*)",
   "/contact",
