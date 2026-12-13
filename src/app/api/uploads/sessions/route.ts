@@ -1,0 +1,56 @@
+import { logger } from "@/lib/logger";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import connectDB from "@/lib/db";
+import { auth } from "@clerk/nextjs/server";
+import { MAX_REPORT_BYTES } from "@/lib/upload-security";
+import { UploadSession } from "@/models/uploadSession";
+import { UPLOAD_SESSION_TTL_MS } from "@/lib/upload-session";
+
+export const runtime = "nodejs";
+
+const createSchema = z.object({
+  filename: z.string().trim().min(1).max(260),
+  mimeType: z.string().trim().min(1).max(80),
+  size: z.number().int().min(1).max(MAX_REPORT_BYTES),
+  chunkSize: z
+    .number()
+    .int()
+    .min(64 * 1024)
+    .max(2 * 1024 * 1024)
+    .optional(),
+});
+
+export async function POST(request: Request) {
+  try {
+    const { userId } = await auth();
+    if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const parsed = createSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Invalid upload session", details: parsed.error.flatten() },
+        { status: 400 },
+      );
+    }
+    const chunkSize = parsed.data.chunkSize ?? 1024 * 1024;
+    const chunkCount = Math.ceil(parsed.data.size / chunkSize);
+    await connectDB();
+    const session = await UploadSession.create({
+      userId,
+      filename: parsed.data.filename,
+      mimeType: parsed.data.mimeType,
+      totalSize: parsed.data.size,
+      chunkSize,
+      chunkCount,
+      received: [],
+      expiresAt: new Date(Date.now() + UPLOAD_SESSION_TTL_MS),
+    });
+    return NextResponse.json(
+      { sessionId: String(session._id), chunkCount, chunkSize },
+      { status: 201 },
+    );
+  } catch (err) {
+    logger.error({ err });
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+  }
+}

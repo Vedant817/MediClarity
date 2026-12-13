@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useAuth, useUser } from "@clerk/nextjs";
 import { toast } from "sonner";
@@ -45,6 +45,7 @@ type Lab = {
   flagAsPrinted?: "normal" | "high" | "low" | null;
   flagDiscrepancy?: boolean;
   correctionCount?: number;
+  sourceSpan?: { page: number; x: number; y: number; w: number; h: number; quote: string } | null;
   flag: "normal" | "high" | "low" | "unknown";
   sourceLab?: string;
   source?: string | null;
@@ -72,6 +73,106 @@ const SENSITIVITY_LABELS: Record<string, string> = {
   elderly_patient: "older adults",
 };
 
+/**
+ * Tap-to-highlight source panel (Goal 5/7 extraction trust): renders
+ * the born-digital PDF page holding the value and overlays the stored
+ * span. Falls back to the exact source quote when the PDF cannot be
+ * rendered in-browser (CORS/parse), and says so plainly.
+ */
+function SourcePanel({ lab, fileUrl }: { lab: Lab; fileUrl: string }) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [renderError, setRenderError] = useState<string | null>(null);
+  const [pagePoints, setPagePoints] = useState<{ w: number; h: number } | null>(null);
+  const span = lab.sourceSpan ?? null;
+
+  useEffect(() => {
+    if (!span) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        type PdfViewport = { width: number; height: number };
+        type PdfPage = {
+          getViewport(a: { scale: number }): PdfViewport;
+          render(a: { canvasContext: CanvasRenderingContext2D; viewport: PdfViewport }): {
+            promise: Promise<void>;
+          };
+        };
+        type PdfDoc = { getPage(n: number): Promise<PdfPage>; destroy(): Promise<void> };
+        type PdfJs = {
+          GlobalWorkerOptions: { workerSrc: string };
+          getDocument(a: { url: string }): { promise: Promise<PdfDoc> };
+        };
+        const pdfjs = (await import("pdfjs-dist/legacy/build/pdf.mjs")) as unknown as PdfJs;
+        pdfjs.GlobalWorkerOptions.workerSrc = new URL(
+          "pdfjs-dist/legacy/build/pdf.worker.mjs",
+          import.meta.url,
+        ).href;
+        const doc = await pdfjs.getDocument({ url: fileUrl }).promise;
+        const page = await doc.getPage(span.page);
+        const viewport1 = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: 2 });
+        const canvas = canvasRef.current;
+        if (!canvas || cancelled) return;
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw new Error("canvas unavailable");
+        await page.render({ canvasContext: ctx, viewport }).promise;
+        if (!cancelled) setPagePoints({ w: viewport1.width, h: viewport1.height });
+        await doc.destroy();
+      } catch {
+        if (!cancelled)
+          setRenderError(
+            "The PDF page could not be rendered here — the exact source text is shown below.",
+          );
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [span, fileUrl]);
+
+  if (!span) {
+    return (
+      <div
+        className="mt-3 rounded-md border border-brand-line bg-card p-3 text-sm text-brand-muted"
+        role="status"
+      >
+        We couldn&apos;t locate this value in the uploaded file, so there is no source highlight to
+        show. The value came from OCR text extraction — please verify it against your report using
+        “View Full Report Here” above.
+      </div>
+    );
+  }
+  return (
+    <div className="mt-3 rounded-md border border-brand-line bg-card p-3" role="status">
+      <p className="text-xs font-semibold uppercase tracking-wide text-brand-teal">
+        Source · page {span.page}
+      </p>
+      <p className="mt-1 text-sm text-brand-pine">“{span.quote}”</p>
+      {renderError ? (
+        <p className="mt-2 text-xs text-brand-muted">{renderError}</p>
+      ) : (
+        <div className="relative mt-2 max-h-96 overflow-auto border border-brand-line">
+          <canvas ref={canvasRef} className="block h-auto w-full" />
+          {pagePoints ? (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute rounded-sm bg-amber-300/50 outline outline-2 outline-amber-500"
+              style={{
+                left: `${(span.x / pagePoints.w) * 100}%`,
+                top: `${(span.y / pagePoints.h) * 100}%`,
+                width: `${(span.w / pagePoints.w) * 100}%`,
+                height: `${(span.h / pagePoints.h) * 100}%`,
+              }}
+            />
+          ) : null}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function ReportsPage() {
   const [reports, setReports] = useState<Report[]>([]);
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
@@ -85,6 +186,7 @@ export default function ReportsPage() {
   const [paywall, setPaywall] = useState<GatedFeature | null>(null);
   const [plan, setPlan] = useState<string | null>(null);
   const [editingLabId, setEditingLabId] = useState<string | null>(null);
+  const [sourceLabId, setSourceLabId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<{ value: string; unit: string }>({
     value: "",
     unit: "",
@@ -437,13 +539,22 @@ export default function ReportsPage() {
                                 {lab.canonicalName || lab.test}
                               </td>
                               <td className="px-4 py-2">
-                                <LabValue
-                                  value={lab.value}
-                                  unit={lab.unit}
-                                  original={lab.original}
-                                  ucumUnit={lab.ucumUnit}
-                                  canonicalValue={lab.canonicalValue}
-                                />
+                                <button
+                                  type="button"
+                                  className="text-left underline decoration-dotted underline-offset-2 hover:text-brand-teal"
+                                  title="Show source in the report"
+                                  onClick={() =>
+                                    setSourceLabId((cur) => (cur === lab._id ? null : lab._id))
+                                  }
+                                >
+                                  <LabValue
+                                    value={lab.value}
+                                    unit={lab.unit}
+                                    original={lab.original}
+                                    ucumUnit={lab.ucumUnit}
+                                    canonicalValue={lab.canonicalValue}
+                                  />
+                                </button>
                               </td>
                               <td className="px-4 py-2 font-mono text-brand-muted">
                                 {formatReferenceRange(
@@ -529,6 +640,12 @@ export default function ReportsPage() {
                           ))}
                         </tbody>
                       </table>
+                      {sourceLabId && selectedReport.labs?.some((l) => l._id === sourceLabId) ? (
+                        <SourcePanel
+                          lab={selectedReport.labs!.find((l) => l._id === sourceLabId)!}
+                          fileUrl={selectedReport.fileUrl}
+                        />
+                      ) : null}
                     </div>
                   )}
                   {(() => {

@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { getReportQuota, quotaExceededResponse } from "@/lib/report-quota";
 import {
+  HeicDecodeUnavailableError,
   MAX_UPLOAD_BODY_BYTES,
   safeUploadFileName,
   stripImageMetadata,
@@ -72,17 +73,22 @@ export async function POST(req: NextRequest) {
     let mimeType = file.type;
     // Strip EXIF/GPS before storage (Suite 8 F4): this legacy route
     // previously stored raw bytes, bypassing the ingest strip.
-    // HEIC/HEIF transcode to JPEG in the strip re-encode: relabel.
-    if (mimeType === "image/heic" || mimeType === "image/heif") mimeType = "image/jpeg";
+    // IMPORTANT (Tech recheck R1): strip with the ORIGINAL mime so the
+    // coded HEIC-decode path fires; relabel to JPEG only afterwards
+    // for the data URI (the re-encode output is JPEG for HEIC input).
     if (file.type.startsWith("image/")) {
       try {
-        fileBytes = await stripImageMetadata(fileBytes, mimeType);
+        fileBytes = await stripImageMetadata(fileBytes, file.type);
       } catch (error) {
+        if (error instanceof HeicDecodeUnavailableError) {
+          return NextResponse.json({ message: error.message, code: error.code }, { status: 422 });
+        }
         return NextResponse.json(
           { message: error instanceof Error ? error.message : "Invalid report file" },
           { status: 400 },
         );
       }
+      if (mimeType === "image/heic" || mimeType === "image/heif") mimeType = "image/jpeg";
     }
     const encoding = "base64";
     const base64Data = Buffer.from(fileBytes).toString("base64");

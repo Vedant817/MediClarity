@@ -28,6 +28,7 @@ export interface ILabResult extends Document {
   /** P4 T4.5: the printed flag disagrees with the computed one. */
   flagDiscrepancy?: boolean;
   flag: "normal" | "high" | "low" | "unknown";
+  sourceSpan?: { page: number; x: number; y: number; w: number; h: number; quote: string };
   date: Date;
   source: string;
   sourceLab?: string;
@@ -85,6 +86,16 @@ const LabResultSchema = new Schema<ILabResult>(
     flagAsPrinted: { type: String, enum: ["normal", "high", "low"], required: false },
     flagDiscrepancy: Boolean,
     flag: { type: String, enum: ["normal", "high", "low", "unknown"], required: true, index: true },
+    /** Born-digital source location (pdf.js items); absent when not locatable. */
+    sourceSpan: {
+      page: Number,
+      x: Number,
+      y: Number,
+      w: Number,
+      h: Number,
+      quote: String,
+      _id: false,
+    },
     date: { type: Date, required: true, default: Date.now, index: true },
     source: { type: String, required: true, default: "ocr" },
     sourceLab: String,

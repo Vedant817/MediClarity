@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { validateReportFile, stripImageMetadata } from "../src/lib/upload-security.ts";
-import { extractPdfTextLayer } from "../src/lib/pdf-text-layer.ts";
+import { extractPdfTextLayer, findSourceSpan } from "../src/lib/pdf-text-layer.ts";
 import {
   extractPrintedPatientName,
   patientNameMismatch,
@@ -67,6 +67,19 @@ test("stripImageMetadata re-encodes JPEG without EXIF payload", async () => {
   assert.equal(meta.width, 8);
 });
 
+test("born-digital spans locate printed name + value", async () => {
+  const bytes = new Uint8Array(readFileSync("tests/fixtures/born-digital-spans.pdf"));
+  const layer = await extractPdfTextLayer(bytes);
+  assert.ok(layer.items.length > 0, "positioned items captured");
+  const span = findSourceSpan(layer.items, "Hemoglobin (Hb)", 12.3);
+  assert.ok(span, "span found");
+  assert.equal(span.page, 1);
+  assert.match(span.quote, /Hemoglobin/);
+  assert.ok(span.w > 0 && span.h > 0);
+  assert.equal(findSourceSpan(layer.items, "Hemoglobin (Hb)", 999), null);
+  assert.equal(findSourceSpan(layer.items, "No Such Analyte", 12.3), null);
+});
+
 test("password-protected PDF is detected by the text layer", async () => {
   const bytes = new Uint8Array(readFileSync("tests/fixtures/encrypted-report.pdf"));
   const layer = await extractPdfTextLayer(bytes);
@@ -86,6 +99,8 @@ test("patient name extraction + mismatch (conservative)", () => {
   assert.equal(patientNameMismatch("Rahul Sharma", "Priya Sharma"), false); // shared token
   assert.equal(patientNameMismatch("Rahul Sharma", "Priya Patel"), true);
   assert.equal(patientNameMismatch("Li Wei", "Li Wang"), false); // 2-letter token counts
+  assert.equal(patientNameMismatch("Rahul Kumar", "Vikram Kumar"), false); // Kumar is a surname, not honorific
+  assert.equal(extractPrintedPatientName("Patient:\nAge: 41 Sex: M"), null); // next-line label, not a name
   assert.equal(patientNameMismatch(null, "Priya Patel"), false);
   assert.equal(patientNameMismatch("Rahul Sharma", null), false);
 });
@@ -113,4 +128,9 @@ test("sensitivity flags: pregnancy (EN+HI), pediatric, elderly", () => {
   assert.deepEqual(sensitivityFlagsFromText("routine panel", [40]), []);
   // Inconsistent extracted ages must not raise both flags.
   assert.deepEqual(sensitivityFlagsFromText("routine panel", [7, 71]), ["pediatric_patient"]);
+  assert.deepEqual(sensitivityFlagsFromText("routine panel", [71, 7]), ["pediatric_patient"]);
+  assert.deepEqual(sensitivityFlagsFromText("not pregnant; wife is pregnant", [30]), [
+    "pregnancy_mentioned",
+  ]);
+  assert.deepEqual(sensitivityFlagsFromText("pregnancy ruled out", [30]), []);
 });

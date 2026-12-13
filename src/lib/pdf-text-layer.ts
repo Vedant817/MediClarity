@@ -13,6 +13,16 @@
 
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
+/** One positioned text item (scale-1 viewport points, origin top-left). */
+export type TextSpanItem = {
+  str: string;
+  page: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+};
+
 export type TextLayerResult = {
   /** True when pdf.js refused the document as password-protected. */
   passwordProtected?: boolean;
@@ -21,7 +31,77 @@ export type TextLayerResult = {
   charsPerPage: number;
   /** True when the layer is substantial enough to replace OCR. */
   usable: boolean;
+  /** Positioned items for source-region lookup (born-digital only). */
+  items: TextSpanItem[];
 };
+
+export type SourceSpan = {
+  page: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  quote: string;
+};
+
+function spanNumbers(text: string): number[] {
+  return (text.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+}
+
+/**
+ * Locate a lab row's printed name + value among positioned text items.
+ * Anchor = item sequence containing the printed name; value token must
+ * appear in the following same-page window (rows are left-to-right).
+ * Returns null when nothing matches - the UI then shows an explicit
+ * "couldn't locate in source" state instead of guessing.
+ */
+export function findSourceSpan(
+  items: TextSpanItem[],
+  printedName: string,
+  value: number,
+): SourceSpan | null {
+  const nameLower = printedName.toLowerCase();
+  for (let i = 0; i < items.length; i += 1) {
+    const anchor = items[i];
+    let joined = anchor.str;
+    let last = anchor;
+    for (
+      let j = i + 1;
+      j < Math.min(items.length, i + 3) && items[j].page === anchor.page;
+      j += 1
+    ) {
+      joined += ` ${items[j].str}`;
+      last = items[j];
+      if (joined.toLowerCase().includes(nameLower)) break;
+    }
+    if (!joined.toLowerCase().includes(nameLower)) continue;
+    // Value window: next same-page items after the anchor sequence.
+    const windowItems: TextSpanItem[] = [];
+    for (let j = i; j < Math.min(items.length, i + 8) && items[j].page === anchor.page; j += 1) {
+      windowItems.push(items[j]);
+    }
+    const valueItem = windowItems.find((it) =>
+      spanNumbers(it.str).some(
+        (n) => Math.abs(n - value) <= Math.max(0.05, Math.abs(value) * 0.01),
+      ),
+    );
+    if (!valueItem) continue;
+    return {
+      page: anchor.page,
+      x: anchor.x,
+      y: anchor.y,
+      w: Math.max(last.w, valueItem.x + valueItem.w - anchor.x),
+      h: Math.max(anchor.h, valueItem.h),
+      quote: windowItems
+        .map((it) => it.str)
+        .join(" ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 200),
+    };
+  }
+  return null;
+}
 
 /** A page with fewer characters than this is probably a scan with a stub layer. */
 export const MIN_CHARS_PER_PAGE = 120;
@@ -31,7 +111,7 @@ export async function extractPdfTextLayer(
   bytes: Uint8Array,
   options: { maxPages?: number; minCharsPerPage?: number } = {},
 ): Promise<TextLayerResult> {
-  const empty: TextLayerResult = { text: "", pages: 0, charsPerPage: 0, usable: false };
+  const empty: TextLayerResult = { text: "", pages: 0, charsPerPage: 0, usable: false, items: [] };
   if (!(bytes instanceof Uint8Array) || bytes.byteLength === 0) return empty;
 
   const task = getDocument({
@@ -45,15 +125,31 @@ export async function extractPdfTextLayer(
     const document = await task.promise;
     const pages = Math.min(document.numPages, options.maxPages ?? MAX_PAGES);
     const parts: string[] = [];
+    const items: TextSpanItem[] = [];
     for (let pageNumber = 1; pageNumber <= pages; pageNumber += 1) {
       const page = await document.getPage(pageNumber);
       const content = await page.getTextContent();
+      const viewport = page.getViewport({ scale: 1 });
+      for (const item of content.items) {
+        if (!("str" in item) || !item.str) continue;
+        const [vx, vy] = viewport.convertToViewportPoint(item.transform[4], item.transform[5]);
+        items.push({
+          str: item.str,
+          page: pageNumber,
+          x: vx,
+          y: vy,
+          w: item.width,
+          h: item.height || Math.abs(item.transform[3]) || 10,
+        });
+        if (items.length >= 5000) break;
+      }
       const text = content.items
         .map((item) => ("str" in item ? item.str : ""))
         .join(" ")
         .replace(/[ \t]+/g, " ")
         .trim();
       if (text) parts.push(text);
+      if (items.length >= 5000) break;
     }
     const text = parts.join("\n\n").trim();
     const charsPerPage = pages > 0 ? text.length / pages : 0;
@@ -62,6 +158,7 @@ export async function extractPdfTextLayer(
       pages,
       charsPerPage,
       usable: charsPerPage >= (options.minCharsPerPage ?? MIN_CHARS_PER_PAGE),
+      items,
     };
   } catch (err) {
     // Encrypted, malformed or unsupported: the OCR path handles it -

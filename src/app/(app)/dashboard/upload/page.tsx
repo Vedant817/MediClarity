@@ -86,6 +86,71 @@ export default function UploadReportPage() {
     }
   }
 
+  // Resumable chunked upload (Goal 5/7): session persists in
+  // localStorage keyed by file fingerprint, so a refresh/flaky network
+  // resumes from already-received chunks. Returns the session id to
+  // ingest from, or null to fall back to the direct multipart upload.
+  async function uploadViaChunks(
+    prepared: File,
+    onProgress: (pct: number) => void,
+  ): Promise<string | null> {
+    try {
+      const fingerprint = `${prepared.name}:${prepared.size}:${prepared.lastModified}`;
+      const storageKey = `mediclarity-upload-session:${fingerprint}`;
+      let sessionId = localStorage.getItem(storageKey);
+      let chunkSize = 1024 * 1024;
+      let chunkCount = Math.ceil(prepared.size / chunkSize);
+      let received = new Set<number>();
+      if (sessionId) {
+        const statusRes = await fetch(`/api/uploads/sessions/${sessionId}`);
+        if (statusRes.ok) {
+          const status = await statusRes.json();
+          received = new Set<number>(status.received ?? []);
+          chunkCount = status.chunkCount;
+        } else {
+          sessionId = null;
+          localStorage.removeItem(storageKey);
+        }
+      }
+      if (!sessionId) {
+        const createRes = await fetch("/api/uploads/sessions", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            filename: prepared.name,
+            mimeType: prepared.type,
+            size: prepared.size,
+            chunkSize,
+          }),
+        });
+        if (!createRes.ok) return null;
+        const created = await createRes.json();
+        sessionId = created.sessionId;
+        chunkCount = created.chunkCount;
+        chunkSize = created.chunkSize;
+        localStorage.setItem(storageKey, sessionId!);
+      }
+      for (let i = 0; i < chunkCount; i += 1) {
+        if (received.has(i)) continue;
+        const slice = prepared.slice(i * chunkSize, Math.min((i + 1) * chunkSize, prepared.size));
+        const putRes = await fetch(`/api/uploads/sessions/${sessionId}/chunks/${i}`, {
+          method: "PUT",
+          headers: { "content-type": "application/octet-stream" },
+          body: slice,
+        });
+        if (!putRes.ok) return null;
+        received.add(i);
+        onProgress(Math.round(((i + 1) / chunkCount) * 100));
+      }
+      const completeRes = await fetch(`/api/uploads/sessions/${sessionId}`, { method: "POST" });
+      if (!completeRes.ok) return null;
+      localStorage.removeItem(storageKey);
+      return sessionId;
+    } catch {
+      return null;
+    }
+  }
+
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files) return;
     const selectedFile = e.target.files[0];
@@ -115,17 +180,33 @@ export default function UploadReportPage() {
       setQuotaExhausted(false);
 
       const preparedFile = await prepareImageForUpload(file);
-      const formData = new FormData();
-      formData.append("file", preparedFile);
-      if (sourceLab.trim()) formData.append("sourceLab", sourceLab.trim());
-      if (sourceCountry.trim()) formData.append("sourceCountry", sourceCountry.trim());
-      if (reportDate) formData.append("reportDate", reportDate);
-
       setStatusMessage("Uploading, reading, and structuring your report…");
-      const response = await fetch("/api/reports/ingest", {
-        method: "POST",
-        body: formData,
-      });
+      const sessionId = await uploadViaChunks(preparedFile, (pct) =>
+        setStatusMessage(`Uploading… ${pct}%`),
+      );
+      let response: Response;
+      if (sessionId) {
+        response = await fetch("/api/reports/ingest", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            uploadSessionId: sessionId,
+            ...(sourceLab.trim() ? { sourceLab: sourceLab.trim() } : {}),
+            ...(sourceCountry.trim() ? { sourceCountry: sourceCountry.trim() } : {}),
+            ...(reportDate ? { reportDate } : {}),
+          }),
+        });
+      } else {
+        const formData = new FormData();
+        formData.append("file", preparedFile);
+        if (sourceLab.trim()) formData.append("sourceLab", sourceLab.trim());
+        if (sourceCountry.trim()) formData.append("sourceCountry", sourceCountry.trim());
+        if (reportDate) formData.append("reportDate", reportDate);
+        response = await fetch("/api/reports/ingest", {
+          method: "POST",
+          body: formData,
+        });
+      }
 
       if (!response.ok) {
         const failure = await response.json().catch(() => ({}));

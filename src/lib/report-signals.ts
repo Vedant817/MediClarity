@@ -5,8 +5,8 @@ const NAME_PATTERNS = [
   // Patient-labeled only: a bare "Name:" label hijacks lab/clinic names
   // (Tech F3). Newline after the colon is allowed (OCR line breaks);
   // name tokens themselves stay on one line.
-  /\bpatient(?:\s+name)?\s*[:\-]\s*([A-Z][a-zA-Z.'\-]+(?:[ \t]+[A-Z][a-zA-Z.'\-]+){0,3})/i,
-  /\bname\s+of\s+(?:the\s+)?patient\s*[:\-]\s*([A-Z][a-zA-Z.'\-]+(?:[ \t]+[A-Z][a-zA-Z.'\-]+){0,3})/i,
+  /\bpatient(?:\s+name)?\s*[:\-]\s*(?!(?:age|sex|gender|date|name|patient|lab|report|by)(?![a-zA-Z]))([A-Z][a-zA-Z.'\-]+(?:[ \t]+[A-Z][a-zA-Z.'\-]+){0,3})/i,
+  /\bname\s+of\s+(?:the\s+)?patient\s*[:\-]\s*(?!(?:age|sex|gender|date|name|patient|lab|report|by)(?![a-zA-Z]))([A-Z][a-zA-Z.'\-]+(?:[ \t]+[A-Z][a-zA-Z.'\-]+){0,3})/i,
 ];
 
 /** Best-effort patient name printed on the document (first match). */
@@ -19,7 +19,7 @@ export function extractPrintedPatientName(text: string): string | null {
   return null;
 }
 
-const HONORIFICS = new Set(["dr", "mr", "mrs", "ms", "miss", "shri", "kumari", "kumar"]);
+const HONORIFICS = new Set(["dr", "mr", "mrs", "ms", "miss", "shri", "kumari"]);
 function nameTokens(name: string): Set<string> {
   return new Set(
     name
@@ -30,7 +30,7 @@ function nameTokens(name: string): Set<string> {
 }
 
 /**
- * True when both names are known and share no token of length >= 3
+ * True when both names are known and share no token of length >= 2 (honorifics excluded)
  * (initials/nicknames make this conservative: only flag when there is
  * no plausible overlap at all).
  */
@@ -61,14 +61,19 @@ export function sensitivityFlagsFromText(
   patientAges: Array<number | null | undefined>,
 ): string[] {
   const flags: string[] = [];
-  const NEGATED_PREGNANCY =
-    /\b(not pregnant|no pregnancy|pregnancy test negative|non-?pregnant)\b/i;
-  if (PREGNANCY_TERMS.some((p) => p.test(text)) && !NEGATED_PREGNANCY.test(text)) {
-    flags.push("pregnancy_mentioned");
-  }
-  // Single age: per-lab patientAge repeats the same patient; inconsistent
-  // extractions (e.g. [7, 71]) must not raise both flags.
-  const age = patientAges.find((a) => typeof a === "number" && Number.isFinite(a));
+  // Strip negated clauses first so a positive elsewhere still flags
+  // ("not pregnant; wife is pregnant" -> flag) while pure negations
+  // ("pregnancy test negative", "Pregnancy: No") do not.
+  const cleaned = text.replace(
+    /\b(?:not pregnant|no pregnancy|pregnancy test negative|non-?pregnant|pregnancy ruled out|pregnancy\s*:\s*no)\b[^.;]*/gi,
+    " ",
+  );
+  if (PREGNANCY_TERMS.some((p) => p.test(cleaned))) flags.push("pregnancy_mentioned");
+  // Single age (minimum wins): per-lab patientAge repeats the same
+  // patient; inconsistent extractions must not raise both flags, and
+  // order must not matter ([71, 7] and [7, 71] both -> pediatric).
+  const ages = patientAges.filter((a): a is number => typeof a === "number" && Number.isFinite(a));
+  const age = ages.length ? Math.min(...ages) : undefined;
   if (typeof age === "number" && age >= 0 && age < 18) flags.push("pediatric_patient");
   else if (typeof age === "number" && age >= 65) flags.push("elderly_patient");
   return flags;

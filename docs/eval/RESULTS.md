@@ -110,7 +110,7 @@ live conversion rates are recorded gaps (BENCHMARKS).
 
 Malicious uploads rejected or inert (zip, oversized, MIME spoof,
 polyglot/JS PDFs); EXIF/GPS stripped before storage. Tenant-isolation
-matrix over all 46 API routes green in CI. ASVS L2 checklist with
+matrix over all 49 API routes green in CI. ASVS L2 checklist with
 owned gaps in `docs/security/ASVS-L2.md`. Semgrep first run: 3
 informational findings, triaged.
 

@@ -1,0 +1,79 @@
+import { logger } from "@/lib/logger";
+import { NextResponse } from "next/server";
+import connectDB from "@/lib/db";
+import { auth } from "@clerk/nextjs/server";
+import { assembleUploadSession } from "@/lib/upload-session";
+import { validateReportFile } from "@/lib/upload-security";
+import { UploadSession } from "@/models/uploadSession";
+
+export const runtime = "nodejs";
+
+type Ctx = { params: Promise<{ id: string }> };
+
+export async function GET(_req: Request, context: Ctx) {
+  try {
+    const { userId } = await auth();
+    if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    await connectDB();
+    const { id } = await context.params;
+    const session = await UploadSession.findOne({ _id: id, userId }).lean();
+    if (!session || session.expiresAt < new Date()) {
+      return NextResponse.json({ error: "Upload session not found or expired" }, { status: 404 });
+    }
+    return NextResponse.json({
+      sessionId: String(session._id),
+      received: session.received,
+      chunkCount: session.chunkCount,
+      complete: session.received.length >= session.chunkCount,
+    });
+  } catch (err) {
+    logger.error({ err });
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+  }
+}
+
+export async function POST(_req: Request, context: Ctx) {
+  try {
+    const { userId } = await auth();
+    if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    await connectDB();
+    const { id } = await context.params;
+    const assembled = await assembleUploadSession(id, userId);
+    if (!assembled) {
+      const session = await UploadSession.findOne({ _id: id, userId }).lean();
+      if (!session)
+        return NextResponse.json({ error: "Upload session not found" }, { status: 404 });
+      const missing = Array.from({ length: session.chunkCount }, (_, i) => i).filter(
+        (i) => !session.received.includes(i),
+      );
+      return NextResponse.json(
+        { error: "Upload is incomplete", code: "UPLOAD_INCOMPLETE", missing },
+        { status: 409 },
+      );
+    }
+    // Validate the assembled bytes exactly like a direct upload.
+    try {
+      await validateReportFile(
+        new File([assembled.bytes], assembled.session.filename, {
+          type: assembled.session.mimeType,
+        }),
+      );
+    } catch (err) {
+      return NextResponse.json(
+        {
+          error: err instanceof Error ? err.message : "Invalid assembled file",
+          code: "INVALID_FILE",
+        },
+        { status: 400 },
+      );
+    }
+    await UploadSession.updateOne(
+      { _id: assembled.session._id, userId },
+      { $set: { completedHash: assembled.fileHash } },
+    );
+    return NextResponse.json({ fileHash: assembled.fileHash, size: assembled.bytes.byteLength });
+  } catch (err) {
+    logger.error({ err });
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+  }
+}

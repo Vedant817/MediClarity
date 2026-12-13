@@ -8,7 +8,7 @@ import connectDB from "@/lib/db";
 import { extractStructuredLabs } from "@/lib/lab-extraction";
 import { normalizeLabs } from "@/lib/labs";
 import { runOcrFromImageUrl, runOcrFromPdfUrl } from "@/lib/ocr";
-import { extractPdfTextLayer } from "@/lib/pdf-text-layer";
+import { extractPdfTextLayer, findSourceSpan } from "@/lib/pdf-text-layer";
 import { extractReportEnrichment } from "@/lib/report-enrichment";
 import {
   releaseReportQuota,
@@ -33,6 +33,8 @@ import {
   patientNameMismatch,
   sensitivityFlagsFromText,
 } from "@/lib/report-signals";
+import { assembleUploadSession } from "@/lib/upload-session";
+import { UploadChunk, UploadSession } from "@/models/uploadSession";
 import EducationCard from "@/models/educationCard";
 import LabResult from "@/models/labResult";
 import Medication from "@/models/medication";
@@ -118,22 +120,58 @@ export async function POST(request: Request) {
     return Response.json({ error: "Report upload is limited to 15 MB" }, { status: 413 });
   }
 
-  let formData: FormData;
-  try {
-    formData = await request.formData();
-  } catch {
-    return Response.json({ error: "A multipart report upload is required" }, { status: 400 });
+  // Resumable-upload branch (Goal 5/7): a completed chunk session
+  // assembles into the same File the multipart path would carry.
+  let file: File | null = null;
+  let sessionId: string | null = null;
+  let metadataSource: Record<string, unknown> = {};
+  const contentType = request.headers.get("content-type") ?? "";
+  if (contentType.includes("application/json")) {
+    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    if (typeof body?.uploadSessionId !== "string" || !body.uploadSessionId) {
+      return Response.json({ error: "uploadSessionId is required" }, { status: 400 });
+    }
+    sessionId = body.uploadSessionId;
+    metadataSource = body;
+    await connectDB();
+    const assembled = await assembleUploadSession(sessionId, userId);
+    if (!assembled) {
+      return Response.json(
+        {
+          error:
+            "This upload session is incomplete or expired. Please select the file again to resume the upload.",
+          code: "UPLOAD_SESSION_INCOMPLETE",
+        },
+        { status: 409 },
+      );
+    }
+    file = new File([assembled.bytes], assembled.session.filename, {
+      type: assembled.session.mimeType,
+    });
+  } else {
+    let formData: FormData;
+    try {
+      formData = await request.formData();
+    } catch {
+      return Response.json({ error: "A multipart report upload is required" }, { status: 400 });
+    }
+    const formFile = formData.get("file");
+    if (formFile instanceof File) file = formFile;
+    metadataSource = {
+      sourceLab: optionalFormString(formData, "sourceLab"),
+      sourceCountry: optionalFormString(formData, "sourceCountry"),
+      reportDate: optionalFormString(formData, "reportDate"),
+    };
   }
-
-  const file = formData.get("file");
   if (!(file instanceof File)) {
     return Response.json({ error: "No report file was provided" }, { status: 400 });
   }
-
+  const cleanMeta = (v: unknown) =>
+    typeof v === "string" && v.trim() ? v.trim() : typeof v === "string" ? undefined : undefined;
   const metadata = metadataSchema.safeParse({
-    sourceLab: optionalFormString(formData, "sourceLab"),
-    sourceCountry: optionalFormString(formData, "sourceCountry"),
-    reportDate: optionalFormString(formData, "reportDate"),
+    sourceLab: cleanMeta(metadataSource.sourceLab),
+    sourceCountry: cleanMeta(metadataSource.sourceCountry),
+    reportDate: cleanMeta(metadataSource.reportDate),
   });
   if (!metadata.success) {
     return Response.json(
@@ -172,6 +210,12 @@ export async function POST(request: Request) {
   await connectDB();
   const existingReport = await Report.findOne({ userId, fileHash }).select("_id").lean();
   if (existingReport) {
+    if (sessionId) {
+      await Promise.allSettled([
+        UploadChunk.deleteMany({ sessionId, userId }),
+        UploadSession.deleteOne({ _id: sessionId, userId }),
+      ]);
+    }
     return Response.json({
       duplicate: true,
       reportId: String(existingReport._id),
@@ -316,7 +360,21 @@ export async function POST(request: Request) {
 
     const savedLabs = normalizedLabs.length
       ? await LabResult.insertMany(
-          normalizedLabs.map((lab) => ({ ...lab, userId, reportId: report._id })),
+          normalizedLabs.map((lab) => ({
+            ...lab,
+            userId,
+            reportId: report._id,
+            // Born-digital source location for tap-to-highlight (Goal 5/7);
+            // absent on the OCR path - the UI shows an explicit
+            // couldn't-locate state instead of guessing.
+            sourceSpan: textLayer?.usable
+              ? (findSourceSpan(
+                  textLayer.items,
+                  lab.original?.test ?? lab.test,
+                  lab.original?.value ?? lab.value,
+                ) ?? undefined)
+              : undefined,
+          })),
         )
       : [];
     await appendAuditEvent({
@@ -333,6 +391,12 @@ export async function POST(request: Request) {
     }
 
     committed = true;
+    if (sessionId) {
+      await Promise.allSettled([
+        UploadChunk.deleteMany({ sessionId, userId }),
+        UploadSession.deleteOne({ _id: sessionId, userId }),
+      ]);
+    }
     const enrichmentEntitlements = reservation.entitlements;
     after(async () => {
       if (!shouldRunEnrichment(enrichmentEntitlements)) return;

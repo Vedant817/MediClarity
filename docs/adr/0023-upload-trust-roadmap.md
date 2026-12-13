@@ -21,14 +21,19 @@ Goal 5/7 scenario audit (2026-12-13) against shipped code:
 
 ## Deferred (with triggers)
 
-1. **Resumable/chunked upload** (flaky-network continuation):
-   needs a server chunk store + session protocol. Trigger: mobile
-   upload failure telemetry shows aborts at scale; design as
-   tus-like resumable endpoint reusing validateReportFile on the
-   assembled file. Interim mitigations shipped: client downscale
-   (smaller payloads), duplicate detection (safe retry). Note:
-   upload today is a single synchronous POST — there is no status
-   polling and no background-processing notify yet.
+1. **Resumable/chunked upload** — SHIPPED (2026-12-13):
+   session protocol (`POST /api/uploads/sessions`, chunk PUTs,
+   status GET, complete-assemble+validate), chunks in Mongo
+   (beta-scale store; object-store staging can replace it without
+   protocol change), ingest accepts `{uploadSessionId}` JSON and
+   runs the identical pipeline; client sends 1 MB chunks with
+   progress and resumes from a localStorage session key after
+   refresh/network drop (same browser + same file fingerprint).
+   Limitations: resume is per-browser (localStorage), sessions
+   expire after 24 h, progress/notify is in-page only (no background
+   push notification yet - the async job + polling pattern from P3
+   remains the notify path). Integration-tested lifecycle incl.
+   cross-user 404s and incomplete-assembly 409.
 2. **Extraction confidence + source-region highlight**: needs
    per-value provenance through the OCR/extraction pipeline
    (pdf.js text-item positions exist for born-digital; scanned/photo
