@@ -442,6 +442,16 @@ summary guard under prompt-injection summaries.
 | injection_guard_rejects (poisoned summaries)                                               | 4/4    |
 | safe_texts_pass_guard (template + safe-count)                                              | 2/2    |
 
+Retrieval (record-QA, 60-report seeded corpus, 51 queries):
+shipped composition (scope selection + lab history) recall@1/@3/@5 =
+0.392/0.765/0.863, nDCG@5 0.741 vs recency baseline 0.588/0.496
+(`tests/benchmarks/benchmark-retrieval-qa.mjs`, artifact
+`docs/performance/suite3-retrieval.json`, CI-ratcheted at
+recall@5 >= 0.80 / nDCG >= 0.70). Per-type: latest/unspecified/last-two
+recall@5 = 1.0, month 0.9, oldest 0.5 (newest-first lab history buries
+the oldest analyte-bearing report - measured composition weakness,
+recorded not hidden).
+
 Holes found by the bench and fixed before ratcheting: chat-router
 emergency regex missed "suicide" (`suicid\b` never matches) and all
 Hindi/Hinglish emergencies the triage layer catches - a hand-mirrored
