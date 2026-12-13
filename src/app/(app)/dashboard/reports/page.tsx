@@ -314,8 +314,14 @@ export default function ReportsPage() {
       labs: (selectedReport.labs ?? []).map((lab) => ({
         canonicalName: lab.canonicalName ?? null,
         test: lab.test,
-        value: lab.original?.value ?? lab.value,
-        unit: lab.original?.unit ?? lab.unit ?? null,
+        value:
+          (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected"
+            ? lab.value
+            : (lab.original?.value ?? lab.value),
+        unit:
+          (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected"
+            ? (lab.unit ?? null)
+            : (lab.original?.unit ?? lab.unit ?? null),
         refMin: lab.original?.refMin ?? lab.refMin ?? null,
         refMax: lab.original?.refMax ?? lab.refMax ?? null,
         flag: lab.flag,
@@ -336,11 +342,19 @@ export default function ReportsPage() {
           sourceLab?: string | null;
           source?: string | null;
           original?: { value?: number; unit?: string | null } | null;
+          confidence?: string | null;
+          correctionCount?: number | null;
         }) => ({
           canonicalName: lab.canonicalName ?? null,
           test: lab.test,
-          value: lab.original?.value ?? lab.value,
-          unit: lab.original?.unit ?? lab.unit ?? null,
+          value:
+            (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected"
+              ? lab.value
+              : (lab.original?.value ?? lab.value),
+          unit:
+            (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected"
+              ? (lab.unit ?? null)
+              : (lab.original?.unit ?? lab.unit ?? null),
           refMin: lab.refMin ?? null,
           refMax: lab.refMax ?? null,
           flag: lab.flag,
@@ -422,8 +436,16 @@ export default function ReportsPage() {
               {reports.map((report, index) => (
                 <div
                   key={report._id}
+                  role="button"
+                  tabIndex={0}
                   className="cursor-pointer"
                   onClick={() => void openReport(report)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      void openReport(report);
+                    }
+                  }}
                 >
                   <Card className="transition-all hover:shadow-md">
                     <CardHeader className="pb-2">
@@ -718,7 +740,7 @@ export default function ReportsPage() {
                       {sourceLabId && selectedReport.labs?.some((l) => l._id === sourceLabId) ? (
                         <SourcePanel
                           lab={selectedReport.labs!.find((l) => l._id === sourceLabId)!}
-                          fileUrl={selectedReport.fileUrl}
+                          fileUrl={`/api/reports/${selectedReport._id}/file`}
                         />
                       ) : null}
                     </div>

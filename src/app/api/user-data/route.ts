@@ -5,6 +5,7 @@ import Report from "@/models/report";
 import Appointment from "@/models/appointment";
 import { auth } from "@clerk/nextjs/server";
 import LabResult from "@/models/labResult";
+import LabCorrection from "@/models/labCorrection";
 import Medication from "@/models/medication";
 import { getReportQuota } from "@/lib/report-quota";
 import { isFeatureEnabled } from "@/lib/features";
@@ -75,6 +76,21 @@ export async function GET() {
       getReportQuota(userId),
     ]);
 
+    const abnormalCounts = await LabCorrection.aggregate([
+      {
+        $match: {
+          userId,
+          labResultId: { $in: latestAbnormalLabs.map((l) => l._id) },
+        },
+      },
+      { $group: { _id: "$labResultId", count: { $sum: 1 } } },
+    ]);
+    const abnormalCountByLab = new Map(abnormalCounts.map((c) => [String(c._id), c.count]));
+    const latestAbnormalLabsWithCounts = latestAbnormalLabs.map((lab) => ({
+      ...lab,
+      correctionCount: abnormalCountByLab.get(String(lab._id)) ?? 0,
+    }));
+
     const countOf = (status: string) =>
       appointmentCounts.find((entry) => entry._id === status)?.count ?? 0;
     const totalAppointments = appointmentCounts.reduce((sum, entry) => sum + entry.count, 0);
@@ -89,7 +105,7 @@ export async function GET() {
         upcomingAppointments: upcomingAppointments.length,
         completedAppointments: countOf("attended") + countOf("completed"),
       },
-      latestAbnormalLabs,
+      latestAbnormalLabs: latestAbnormalLabsWithCounts,
       activeMedicationCount,
       plan: quota.entitlements.plan,
       reportQuota: { used: quota.used, limit: quota.limit },

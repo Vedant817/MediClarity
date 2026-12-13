@@ -107,6 +107,10 @@ export type NormalizedLab = {
     aliasMatched: boolean;
     unitConverted: boolean;
     conversion?: string;
+    /** Exact ingest conversion factor (persisted so repeat corrections
+     *  never re-derive it from value/original, which drifts after the
+     *  first correction - Clinical delta MAJOR). */
+    conversionFactor?: number;
     /**
      * `curated_v1` is the table-driven coding pass and the only value that can
      * accompany a `loinc`. `none` means no standard code was claimed.
@@ -301,6 +305,7 @@ export function normalizeLab(lab: ExtractedLab, fallbackDate = new Date()): Norm
       aliasMatched: Boolean(mapping.analyte),
       unitConverted: shouldConvert,
       conversion: conversion ? `${conversion.from} to ${conversion.to}` : undefined,
+      conversionFactor: shouldConvert ? factor : undefined,
       loincMapping: coding.loincMapping,
       mappingMethod: mapping.method,
     },

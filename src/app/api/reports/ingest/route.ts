@@ -167,6 +167,17 @@ export async function POST(request: Request) {
   if (!(file instanceof File)) {
     return Response.json({ error: "No report file was provided" }, { status: 400 });
   }
+  // Terminal-outcome session cleanup (F-SU-30 + Tech delta M1): the
+  // metadata/validation/password returns below happen BEFORE the main
+  // try/finally, so they must clean up explicitly or a resumable
+  // session's bytes orphan until TTL on those paths too.
+  const cleanupSession = async () => {
+    if (!sessionId) return;
+    await Promise.allSettled([
+      UploadChunk.deleteMany({ sessionId, userId }),
+      UploadSession.deleteOne({ _id: sessionId, userId }),
+    ]);
+  };
   const cleanMeta = (v: unknown) =>
     typeof v === "string" && v.trim() ? v.trim() : typeof v === "string" ? undefined : undefined;
   const metadata = metadataSchema.safeParse({
@@ -175,6 +186,7 @@ export async function POST(request: Request) {
     reportDate: cleanMeta(metadataSource.reportDate),
   });
   if (!metadata.success) {
+    await cleanupSession();
     return Response.json(
       { error: "Invalid report metadata", details: metadata.error.flatten() },
       { status: 400 },
@@ -185,6 +197,7 @@ export async function POST(request: Request) {
   try {
     bytes = await validateReportFile(file);
   } catch (error) {
+    await cleanupSession();
     return Response.json(
       { error: error instanceof Error ? error.message : "Invalid report file" },
       { status: 400 },
@@ -195,6 +208,7 @@ export async function POST(request: Request) {
   // storage (OCR cannot open them either).
   const preLayer = file.type === "application/pdf" ? await extractPdfTextLayer(bytes) : null;
   if (preLayer?.passwordProtected) {
+    await cleanupSession();
     return Response.json(
       {
         error:
@@ -347,6 +361,7 @@ export async function POST(request: Request) {
         Report.create({
           userId,
           fileUrl: uploadUrl,
+          storageId: upload?.public_id,
           summary: guarded.summary,
           summaryDegraded: summarized.degraded,
           summaryDegradationReason: summarized.degraded ? summarized.reason : undefined,
@@ -483,6 +498,7 @@ export async function POST(request: Request) {
       if (winner) {
         return Response.json({
           duplicate: true,
+          id: String(winner._id),
           reportId: String(winner._id),
           message: "This report is already in your account.",
         });
@@ -505,16 +521,12 @@ export async function POST(request: Request) {
         ]);
       }
       await Promise.allSettled([destroyUpload(upload), releaseReportQuota(reservation)]);
-      // Resumable-session cleanup (F-SU-30): every non-committed outcome is
-      // terminal for this session (400/402/422/500, dedupe race) and the
-      // client already dropped its resume key at complete time - delete the
-      // staged bytes now instead of orphaning them until the 24h TTL.
-      if (sessionId) {
-        await Promise.allSettled([
-          UploadChunk.deleteMany({ sessionId, userId }),
-          UploadSession.deleteOne({ _id: sessionId, userId }),
-        ]);
-      }
+      // Resumable-session cleanup (F-SU-30): every non-committed outcome
+      // inside the try is terminal for this session (402/422/500, dedupe
+      // race) and the client already dropped its resume key at complete
+      // time - delete staged bytes now instead of orphaning until TTL.
+      // Pre-try terminal returns clean up via cleanupSession() above.
+      await cleanupSession();
     }
   }
 }

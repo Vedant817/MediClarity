@@ -37,6 +37,9 @@ export async function POST(request: Request) {
     await connectDB();
     // Per-user staged-bytes cap (F-SU-30): without it an authenticated user
     // could park unlimited 15 MB blobs for 24h before any quota check.
+    // Soft cap: check-then-create is non-atomic, so concurrent creates can
+    // exceed it slightly - bounded by the 24h TTL and per-session size cap
+    // (Tech delta M2, accepted).
     const active = await UploadSession.find({
       userId,
       expiresAt: { $gt: new Date() },

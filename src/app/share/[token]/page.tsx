@@ -93,6 +93,8 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
                       flagAsPrinted?: "normal" | "high" | "low" | null;
                       flagDiscrepancy?: boolean;
                       referenceRangeSource?: string;
+                      confidence?: string;
+                      correctionCount?: number;
                       flag: "normal" | "high" | "low" | "unknown";
                     },
                     index: number,
@@ -108,7 +110,8 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
                           original={lab.original}
                           ucumUnit={lab.ucumUnit}
                           canonicalValue={lab.canonicalValue}
-                          confidence={(lab as { confidence?: string }).confidence}
+                          confidence={lab.confidence}
+                          correctionCount={lab.correctionCount}
                         />
                       </td>
                       <td className="px-5 py-3 font-mono text-brand-muted">

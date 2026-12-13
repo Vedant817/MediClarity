@@ -56,6 +56,8 @@ export type VisualizeLab = {
   unit?: string;
   ucumUnit?: string | null;
   canonicalValue?: number | null;
+  confidence?: string | null;
+  correctionCount?: number | null;
   original?: { value: number; unit?: string | null } | null;
   refMin?: number;
   refMax?: number;
@@ -216,6 +218,8 @@ export default function ReportVisualize({
                         original={lab.original}
                         ucumUnit={lab.ucumUnit}
                         canonicalValue={lab.canonicalValue}
+                        confidence={lab.confidence}
+                        correctionCount={lab.correctionCount}
                       />{" "}
                       · {lab.refMin ?? "—"}–{lab.refMax ?? "—"} ·{" "}
                       <strong className={lab.flag === "high" ? "text-rose-700" : "text-amber-700"}>

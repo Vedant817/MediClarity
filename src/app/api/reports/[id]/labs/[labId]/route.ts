@@ -85,8 +85,28 @@ export async function PATCH(request: Request, context: Ctx) {
     // entries back via the ingest-applied factor (stored/original).
     const printedUnit = lab.original?.unit ?? lab.unit ?? null;
     const storedUnit = lab.unit ?? null;
+    // Persisted ingest factor (Clinical delta MAJOR): deriving it as
+    // value/original drifts after the first correction, because value
+    // changes while original is immutable. Legacy rows without the
+    // persisted factor recompute it deterministically from the printed
+    // original through the same curated conversion.
     const storedFactor =
-      lab.normalization?.unitConverted && lab.original?.value ? lab.value / lab.original.value : 1;
+      lab.normalization?.conversionFactor ??
+      (lab.normalization?.unitConverted && lab.original?.value
+        ? (() => {
+            const probe = normalizeLab({
+              test: lab.original.test,
+              value: lab.original.value,
+              unit: lab.original.unit ?? null,
+              refMin: lab.original.refMin ?? null,
+              refMax: lab.original.refMax ?? null,
+              flag: null,
+            });
+            return probe.normalization.unitConverted && lab.original.value
+              ? probe.value / lab.original.value
+              : 1;
+          })()
+        : 1);
     const enteredUnit = parsed.data.unit ?? storedUnit;
     const unitRebased =
       parsed.data.unit !== undefined &&

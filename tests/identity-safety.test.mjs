@@ -25,6 +25,7 @@ test("no route trusts a client-supplied userId (N6 / P2.L)", () => {
     //   voice/context         worker service secret
     //   share/[token]         signed share capability
     //   reminders/sweep       shared-secret cron, acts across users
+    //   cron/retention        shared-secret cron, acts across users
     //   reminders/unsubscribe signed unsubscribe token, no session by design
     //   health                liveness/provider-readiness probe, no user data
     const forceOpen = [
@@ -34,6 +35,7 @@ test("no route trusts a client-supplied userId (N6 / P2.L)", () => {
       "voice/context",
       "share/[token]",
       "reminders/sweep",
+      "cron/retention",
       "reminders/unsubscribe",
       "/api/health/",
     ].some((path) => normalized.includes(path));

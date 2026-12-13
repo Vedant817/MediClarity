@@ -5,6 +5,7 @@ import { auth } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import LabResult from "@/models/labResult";
+import LabCorrection from "@/models/labCorrection";
 import { getEntitlements } from "@/lib/entitlements";
 import { mappingProvenance } from "@/lib/loinc";
 import { seriesKeyOf } from "@/lib/trend-series";
@@ -29,6 +30,11 @@ export async function GET(request: NextRequest) {
       : 500;
     const query = canonicalName ? { userId, canonicalName } : { userId };
     const documents = await LabResult.find(query).sort({ date: -1 }).limit(limit).lean();
+    const correctionCounts = await LabCorrection.aggregate([
+      { $match: { userId, labResultId: { $in: documents.map((d) => d._id) } } },
+      { $group: { _id: "$labResultId", count: { $sum: 1 } } },
+    ]);
+    const countByLab = new Map(correctionCounts.map((c) => [String(c._id), c.count]));
 
     const labs = documents.map((lab) => ({
       id: String(lab._id),
@@ -40,6 +46,7 @@ export async function GET(request: NextRequest) {
       ucumUnit: lab.ucumUnit ?? null,
       canonicalValue: lab.canonicalValue ?? null,
       confidence: lab.confidence ?? null,
+      correctionCount: countByLab.get(String(lab._id)) ?? 0,
       refMin: lab.refMin ?? null,
       refMax: lab.refMax ?? null,
       refText: lab.refText ?? null,

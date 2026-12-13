@@ -398,6 +398,25 @@ describe("lab corrections", () => {
     assert.equal(stored.bandLabel, "Adult");
     assert.equal(stored.flag, "high");
     assert.ok(stored.refMax < 10, `refMax ${stored.refMax} scaled`);
+
+    // Second correction on the same converted row (Clinical delta MAJOR):
+    // the factor must come from the persisted ingest factor, not
+    // value/original (which drifted to 6.7/100 after the first edit and
+    // would mis-store 6.8 as ~5.63).
+    const second = await invoke(PATCH, {
+      method: "PATCH",
+      reportId: String(report._id),
+      labId: String(lab._id),
+      body: { value: 6.8 },
+    });
+    assert.equal(second.status, 200);
+    const stored2 = await LabResult.findById(lab._id).lean();
+    assert.ok(Math.abs(stored2.value - 6.8) < 0.001, `second value ${stored2.value}`);
+    assert.equal(stored2.flag, "high");
+    assert.ok(
+      Math.abs(stored2.refMax - 110 * 0.0554994394556615) < 0.01,
+      `second refMax ${stored2.refMax}`,
+    );
   });
 
   test("optimistic concurrency: stale copy save rejects (F-SU-30)", async () => {

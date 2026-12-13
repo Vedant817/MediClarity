@@ -158,6 +158,7 @@ const serverSchema = z
     RESEND_API_KEY: optionalString,
     EMAIL_FROM: optionalString,
     REMINDER_SECRET: optionalString,
+    RETENTION_SECRET: optionalString,
 
     // Storage provider (P6): Cloudinary stays the default; a self-hosted
     // S3-compatible store is selected explicitly.
@@ -197,7 +198,8 @@ const serverSchema = z
         | "AUDIT_HASH_SECRET"
         | "VOICE_CAPABILITY_SECRET"
         | "VOICE_SERVICE_SECRET"
-        | "REMINDER_SECRET",
+        | "REMINDER_SECRET"
+        | "RETENTION_SECRET",
     ) => {
       const secret = value[key];
       if (secret && Buffer.byteLength(secret, "utf8") < 32) {
@@ -213,6 +215,7 @@ const serverSchema = z
     requireLength("VOICE_CAPABILITY_SECRET");
     requireLength("VOICE_SERVICE_SECRET");
     requireLength("REMINDER_SECRET");
+    requireLength("RETENTION_SECRET");
 
     if (isProduction && value.ALLOW_DEVELOPMENT_FIXTURES) {
       ctx.addIssue({

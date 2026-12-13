@@ -736,6 +736,8 @@ export default function OrganCompare(props: OrganCompareProps) {
                               original={lab.original}
                               ucumUnit={lab.ucumUnit}
                               canonicalValue={lab.canonicalValue}
+                              confidence={lab.confidence}
+                              correctionCount={lab.correctionCount}
                             />{" "}
                             · {lab.flag}
                           </td>

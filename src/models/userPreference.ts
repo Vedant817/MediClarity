@@ -36,6 +36,12 @@ const UserPreferenceSchema = new Schema(
      * routes are always reachable; this only controls navigation.
      */
     labs: { type: Boolean, default: false },
+    /**
+     * Goal 6/7 DPDP retention: auto-delete reports older than this many
+     * months (by report date). Null (default) = keep until the user
+     * deletes them or erases the account.
+     */
+    reportRetentionMonths: { type: Number, default: null },
     /** Suite 9: large-text (elderly/low-vision) root scaling preference. */
     textSize: { type: String, enum: ["standard", "large"], default: "standard" },
   },

@@ -145,6 +145,8 @@ export type DrivingLab = {
   original?: { value: number; unit?: string | null } | null;
   ucumUnit?: string | null;
   canonicalValue?: number | null;
+  confidence?: string | null;
+  correctionCount?: number | null;
 };
 
 /** Deterministic prompts patients can take to a clinician; no diagnosis generation. */

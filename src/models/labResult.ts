@@ -51,6 +51,8 @@ export interface ILabResult extends Document {
     aliasMatched: boolean;
     unitConverted: boolean;
     conversion?: string;
+    /** Ingest conversion factor persisted for repeat corrections. */
+    conversionFactor?: number;
     /**
      * `curated_table` (pre-T4.2 coding) and `candidate_alias_map` (pre-P4)
      * are retired values, kept only so rows written before the table-driven
@@ -137,6 +139,7 @@ const LabResultSchema = new Schema<ILabResult>(
       aliasMatched: { type: Boolean, required: true },
       unitConverted: { type: Boolean, required: true },
       conversion: String,
+      conversionFactor: Number,
       loincMapping: {
         type: String,
         // `curated_table` and `candidate_alias_map` are retired values; rows

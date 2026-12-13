@@ -46,6 +46,8 @@ export type StorageProvider = {
   readonly name: "cloudinary" | "s3";
   upload(dataUri: string, options?: StorageUploadOptions): Promise<StoredFile>;
   destroy(publicId: string, options?: Record<string, unknown>): Promise<{ result: string }>;
+  /** Fresh short-lived read URL for a stored object ("" = caller falls back). */
+  signedReadUrl(publicId: string): Promise<string>;
 };
 
 function s3Client(): { client: S3Client; bucket: string; region: string } {
@@ -158,6 +160,12 @@ const s3Provider: StorageProvider = {
     await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: publicId }));
     return { result: "ok" };
   },
+  async signedReadUrl(publicId) {
+    const { client, bucket } = s3Client();
+    return getSignedUrl(client, new GetObjectCommand({ Bucket: bucket, Key: publicId }), {
+      expiresIn: 300,
+    });
+  },
 };
 
 const cloudinaryProvider: StorageProvider = {
@@ -165,6 +173,12 @@ const cloudinaryProvider: StorageProvider = {
   upload: (dataUri, options) => cloudinaryUploader.upload(dataUri, options),
   destroy: (publicId, options) =>
     cloudinaryUploader.destroy(publicId, options as never) as Promise<{ result: string }>,
+  // Cloudinary objects here were uploaded unsigned; delivery stays via the
+  // stored secure_url (fetched server-side by the proxy route, so browser
+  // CORS never applies). Returning "" signals that fallback.
+  async signedReadUrl() {
+    return "";
+  },
 };
 
 /** The configured provider. Read per call, so a test can select one. */
@@ -178,4 +192,8 @@ export const storage = {
     storageProvider().upload(dataUri, options),
   destroy: (publicId: string, options?: Record<string, unknown>) =>
     storageProvider().destroy(publicId, options),
+  signedReadUrl: (publicId: string) =>
+    storageProvider()
+      .signedReadUrl(publicId)
+      .catch(() => ""),
 };

@@ -1,0 +1,121 @@
+// DPDP retention purge (Goal 6/7): deletes reports past the user's own
+// configured retention window (UserPreference.reportRetentionMonths, by
+// report date). Storage objects are destroyed best-effort (failures are
+// counted and logged, never silently ignored); DB rows are removed for
+// the report and everything scoped to it. Every purge writes an audit
+// event in the owner's chain. Bounded per run for cron safety.
+import connectDB from "./db.ts";
+import Report from "@/models/report";
+import LabResult from "@/models/labResult";
+import LabCorrection from "@/models/labCorrection";
+import Medication from "@/models/medication";
+import EducationCard from "@/models/educationCard";
+import VaultShare from "@/models/vaultShare";
+import UserPreference from "@/models/userPreference";
+import { storage } from "./storage.ts";
+import { appendAuditEvent } from "./audit-log.ts";
+import { logger } from "./logger.ts";
+
+/**
+ * Best-effort storage reference from a legacy stored fileUrl (rows written
+ * before storageId persistence). Cloudinary: /image|raw/upload/v<n>/<id>.<ext>.
+ * S3 path-style presigned URLs: /<bucket>/<key>.
+ */
+export function parseStorageRef(
+  fileUrl: string,
+): { publicId: string; resourceType?: string } | null {
+  try {
+    const url = new URL(fileUrl);
+    const parts = url.pathname.split("/").filter(Boolean);
+    const uploadIdx = parts.indexOf("upload");
+    if (uploadIdx >= 0) {
+      const resourceType = parts[uploadIdx - 1];
+      let rest = parts.slice(uploadIdx + 1);
+      if (/^v\d+$/.test(rest[0] ?? "")) rest = rest.slice(1);
+      const joined = rest.join("/").replace(/\.[a-zA-Z0-9]+$/, "");
+      return joined ? { publicId: joined, resourceType } : null;
+    }
+    // Path-style S3: first segment is the bucket, the rest is the key.
+    if (parts.length >= 2) {
+      return { publicId: parts.slice(1).join("/") };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function subtractMonths(date: Date, months: number): Date {
+  const d = new Date(date);
+  d.setMonth(d.getMonth() - months);
+  return d;
+}
+
+export async function purgeExpiredReports(
+  options: {
+    now?: Date;
+    batchLimit?: number;
+  } = {},
+): Promise<{ users: number; reportsDeleted: number; storageFailures: number }> {
+  await connectDB();
+  const now = options.now ?? new Date();
+  const limit = options.batchLimit ?? 500;
+  const prefs = await UserPreference.find({
+    reportRetentionMonths: { $ne: null, $exists: true },
+  })
+    .select({ userId: 1, reportRetentionMonths: 1 })
+    .lean();
+
+  let reportsDeleted = 0;
+  let storageFailures = 0;
+  for (const pref of prefs) {
+    if (reportsDeleted >= limit) break;
+    const months = pref.reportRetentionMonths;
+    if (!months || months < 1) continue;
+    const cutoff = subtractMonths(now, months);
+    const expired = await Report.find({
+      userId: pref.userId,
+      $or: [{ reportDate: { $lt: cutoff } }, { reportDate: null, createdAt: { $lt: cutoff } }],
+    })
+      .select({ _id: 1, fileUrl: 1, storageId: 1 })
+      .limit(limit - reportsDeleted)
+      .lean();
+    for (const report of expired) {
+      const ref = report.storageId
+        ? { publicId: report.storageId }
+        : parseStorageRef(report.fileUrl);
+      if (ref) {
+        try {
+          await storage.destroy(
+            ref.publicId,
+            ref.resourceType ? { resource_type: ref.resourceType } : undefined,
+          );
+        } catch (err) {
+          storageFailures += 1;
+          logger.warn(
+            { errName: err instanceof Error ? err.name : "unknown", reportId: String(report._id) },
+            "retention purge: storage destroy failed (DB purge continues)",
+          );
+        }
+      }
+      await Promise.allSettled([
+        LabResult.deleteMany({ reportId: report._id, userId: pref.userId }),
+        LabCorrection.deleteMany({ reportId: report._id, userId: pref.userId }),
+        Medication.deleteMany({ reportId: report._id, userId: pref.userId }),
+        EducationCard.deleteMany({ reportId: report._id, userId: pref.userId }),
+        VaultShare.deleteMany({ reportId: report._id }),
+      ]);
+      await Report.deleteOne({ _id: report._id, userId: pref.userId });
+      await appendAuditEvent({
+        scope: pref.userId,
+        action: "retention_purge",
+        actorId: pref.userId,
+        resourceType: "report",
+        resourceId: String(report._id),
+        metadata: { retentionMonths: months },
+      }).catch(() => {});
+      reportsDeleted += 1;
+    }
+  }
+  return { users: prefs.length, reportsDeleted, storageFailures };
+}

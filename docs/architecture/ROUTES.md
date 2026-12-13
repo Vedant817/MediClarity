@@ -1,6 +1,6 @@
 # Routes inventory (T0.10)
 
-Auto-generated skeleton from `src/app/api/**/route.ts` (49 routes). Edit carefully: this file's row count must equal the route count, verified by `scripts/agent/check-routes-coverage.mjs`.
+Auto-generated skeleton from `src/app/api/**/route.ts` (52 routes). Edit carefully: this file's row count must equal the route count, verified by `scripts/agent/check-routes-coverage.mjs`.
 
 | #   | URL                                                        | Methods         | In-route auth | Models imported                                                                             | Zod | Rate limit | Tenant filter | LLM | Try/Catch |
 | --- | ---------------------------------------------------------- | --------------- | ------------- | ------------------------------------------------------------------------------------------- | --- | ---------- | ------------- | --- | --------- |
@@ -53,9 +53,12 @@ Auto-generated skeleton from `src/app/api/**/route.ts` (49 routes). Edit careful
 | 47  | /src\app\api\uploads\sessions\route.ts                     | POST            | yes           | models/uploadSession                                                                        | yes | no         | field         | yes | yes       |
 | 48  | /src\app\api\uploads\sessions\[id]\route.ts                | GET, POST       | yes           | models/uploadSession, models/uploadChunk                                                    | yes | yes        | field         | yes | yes       |
 | 49  | /src\app\api\uploads\sessions\[id]\chunks\[index]\route.ts | PUT             | yes           | models/uploadSession, models/uploadChunk                                                    | yes | yes        | field         | yes | yes       |
+| 50  | /src\app\api\account\consent\route.ts                      | GET, POST       | yes           | models/consentRecord                                                                        | yes | no         | field         | no  | no        |
+| 51  | /src\app\api\cron\retention\route.ts                       | POST            | secret        | —                                                                                           | no  | no         | —             | no  | no        |
+| 52  | /src\app\api\reports\[id]\file\route.ts                    | GET             | yes           | models/report                                                                               | no  | no         | field         | no  | no        |
 
 ## Legend
 
-- **In-route auth**: `auth()` (Clerk) or `requireUser`/`requireAdmin` server-side. Routes without it are protected only by middleware except `/api/webhooks/stripe` and `/api/webhooks/razorpay` (signatures), `/api/v1/structure` (API key), `/api/voice/context` (app token), `/api/share/[token]` (share token), `/api/reminders/sweep` (`x-reminder-secret`, fail-closed 503 without config), and `/api/reminders/unsubscribe` (signed token).
+- **In-route auth**: `auth()` (Clerk) or `requireUser`/`requireAdmin` server-side. Routes without it are protected only by middleware except `/api/webhooks/stripe` and `/api/webhooks/razorpay` (signatures), `/api/v1/structure` (API key), `/api/voice/context` (app token), `/api/share/[token]` (share token), `/api/reminders/sweep` (`x-reminder-secret`, fail-closed 503 without config), `/api/cron/retention` (`x-retention-secret`, fail-closed 503 without config), and `/api/reminders/unsubscribe` (signed token).
 - **Tenant filter**: a route that does not reference userId/orgId has no visible tenant assertion in source; these must be verified per-route.
 - **Try/Catch**: missing means unhandled rejections become 500s.

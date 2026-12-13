@@ -9,6 +9,7 @@ const preferenceSchema = z.object({
   dateFormat: z.enum(["YYYY-MM-DD", "DD/MM/YYYY", "MM/DD/YYYY"]),
   labs: z.boolean().optional(),
   textSize: z.enum(["standard", "large"]).optional(),
+  reportRetentionMonths: z.number().int().min(1).max(120).nullable().optional(),
 });
 
 export async function GET() {
@@ -23,6 +24,7 @@ export async function GET() {
       dateFormat: "YYYY-MM-DD",
       labs: false,
       textSize: "standard",
+      reportRetentionMonths: null,
     },
   });
 }

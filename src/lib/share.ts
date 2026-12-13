@@ -6,6 +6,7 @@ import { isValidShareToken } from "@/lib/share-token";
 import { type AuditAction } from "@/models/auditLog";
 import { appendAuditEvent } from "@/lib/audit-log";
 import LabResult, { type ILabResult } from "@/models/labResult";
+import LabCorrection from "@/models/labCorrection";
 import { resolvePublicVisualizations } from "@/lib/anatomy/share-visualize";
 import LabBrand from "@/models/labBrand";
 import Report from "@/models/report";
@@ -52,7 +53,6 @@ export async function readPublicShare(token: string) {
     // purpose: the page shows the values exactly as the lab printed them.
     LabResult.find({ reportId: share.reportId })
       .select({
-        _id: 0,
         canonicalName: 1,
         test: 1,
         value: 1,
@@ -92,7 +92,18 @@ export async function readPublicShare(token: string) {
       flag: lab.flag,
     })),
   );
-  return { share, report, labs, brand, visualizations };
+  const correctionCounts = await LabCorrection.aggregate([
+    { $match: { reportId: share.reportId } },
+    { $group: { _id: "$labResultId", count: { $sum: 1 } } },
+  ]);
+  const countByLab = new Map(correctionCounts.map((c) => [String(c._id), c.count]));
+  // _id is selected only to attach correction counts; it is stripped
+  // here so internal row ids never leave this function (share design).
+  const labsWithCounts = labs.map((lab) => {
+    const { _id, ...rest } = lab;
+    return { ...rest, correctionCount: countByLab.get(String(_id)) ?? 0 };
+  });
+  return { share, report, labs: labsWithCounts, brand, visualizations };
 }
 
 export async function writeAuditLog(input: {
