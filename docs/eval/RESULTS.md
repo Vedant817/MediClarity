@@ -91,7 +91,7 @@ Hosted Whisper WER on FLEURS test clips: English 0.0512, Hindi 0.3048
 (CER 0.0283 / 0.1197), median latency 288/408 ms; medical terms 4/4
 recognized (sparse in FLEURS). Local-voice comparison deferred off-PC;
 TTS intelligibility deferred for lack of a TTS credential (ADR-0022). Funnel: allowlist covers
-all 8 critical events with PHI-free properties; correction-rate and
+all 8 critical events (4 not yet emitted) with PHI-free properties; correction-rate and
 live conversion rates are recorded gaps (BENCHMARKS).
 
 ## Suite 8 security (Goal 4/7)
@@ -118,7 +118,7 @@ Lighthouse (production build, localhost): mobile perf 92-93, LCP
 budget ratchet. Accessibility: axe-core WCAG 2.2 AA over signed-out
 routes + dashboard - 0 serious/critical after fixing one contrast
 defect (4.49:1 -> 6.25:1); keyboard journey passes. Details and gaps
-(signed-in Lighthouse, offline behavior, large-text mode) in
+(offline behavior; field INP) in
 BENCHMARKS.md.
 
 ## Suite 5 medications (Goal 4/7)

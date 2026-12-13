@@ -188,7 +188,7 @@ number to trust.
 **Attribution and floor.** The two framework chunks are 340 kB raw (React +
 Next runtime) and must execute before anything hydrates, so a 100x cut is
 impossible. With Clerk gone from public pages, what remains is the framework
-floor. Dashboard interaction measured signed-in 2026-12-11 (dev server): LCP 3.4-13.3 s across runs (dev-compile + Clerk handshake dominated), CLS 0.17 stable, INP unavailable headless - production-build re-measure is an active task (Signed-in Web Vitals below).
+floor. Dashboard interaction measured signed-in 2026-12-11 (dev server): LCP 3.4-13.3 s across runs (dev-compile + Clerk handshake dominated), CLS 0.17 stable, INP unavailable headless - production-build re-measure now done - see signed-in Lighthouse row below (2026-12-13).
 
 ## Route bundles
 
@@ -311,7 +311,10 @@ successful-attempt medians.
 | en_us    | 15    | 0.0512   | 0.0283   | 288 ms         | 3/3 recognized |
 | hi_in    | 15    | 0.3048   | 0.1197   | 408 ms         | 1/1 recognized |
 
-Hindi read-speech WER is materially worse than English (0.30 vs 0.05)
+Hindi read-speech WER is materially worse than English (0.30 vs 0.05;
+two hosted runs: 0.343 pre-normalization-fix and 0.3048 after - the
+delta confounds the danda fix with ordinary run variance, single-run
+aggregates only, no per-clip hypotheses stored)
 while CER stays low (0.12) - word-boundary/tokenization errors dominate;
 Hindi voice UX needs correction loops. Medical vocabulary in FLEURS
 transcripts is sparse (4 term occurrences total), so the medical-term
@@ -409,8 +412,10 @@ signed-in spec: desktop 248 ms under contention, F-SU-18). CI ratchet
 redirect and skips loudly (exit 0, artifact reason recorded) -
 score targets are reported, not gated, because runner CPU variance
 makes them unstable tripwires. Signed-in Lighthouse measured 2026-12-13 (`benchmark-lighthouse-signedin.mjs`,
-Clerk ticket session + profile-reuse launch): mobile perf 93, LCP 2201 ms,
-CLS 0.002, JS 506 KB (dashboard budget separate from landing). INP:
+artifact `docs/performance/suite6-lighthouse-signedin.json`, Lighthouse 13.8.0
+via npx, production build, Clerk ticket session + profile-reuse launch,
+single run): mobile perf 93, LCP 2201 ms, CLS 0.002, JS 506 KB (no
+dashboard JS budget gate defined; the 220 KB budget covers landing only). INP:
 PerformanceEventTiming emits nothing in headless shell (measured), so a
 double-rAF lab proxy reads 8 ms - labeled proxy, not spec INP; field
 INP remains F-SU-18. Offline probe: reload with network off fails to a
@@ -590,7 +595,7 @@ with logs in ADR-0020. CORD not attempted this round (same deferral).
 
 | Metric                                            | Value                                                                  | Caveat                                                                                                                                                                                                 |
 | ------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| LCP (signed-in /dashboard)                        | 3.4-13.3 s across runs                                                 | dev compile + Clerk handshake dominated; production-build re-measure required for a citable baseline                                                                                                   |
+| LCP (signed-in /dashboard)                        | 3.4-13.3 s across runs                                                 | dev compile + Clerk handshake dominated; superseded 2026-12-13: production-build signed-in Lighthouse measured (perf 93, LCP 2201 ms - see Suite 6+9 section)                                          |
 | CLS                                               | 0.17 (stable, all runs)                                                | above the 0.1 'good' threshold - layout shift to investigate on production build                                                                                                                       |
 | INP (desktop, production build, headed)           | 248 ms (15 event entries)                                              | measured 2026-12-11 under CPU contention from a parallel local-model bench - treat as an upper bound; clean re-measure + mobile INP (still null in emulation) remain the Goal 3/7 field task (F-SU-18) |
 | Mobile 390px, Slow-4G + 4x CPU (scratch run, QA1) | LCP 9.2 s, CLS 0.48, 12 long tasks (2.5 s total)                       | dev server + localhost caveats; mobile CLS is a tracked product defect (F-SU-14), production-build hunt required                                                                                       |
