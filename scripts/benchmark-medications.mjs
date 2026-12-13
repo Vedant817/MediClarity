@@ -35,24 +35,42 @@ const scenario = fc.record({
   distractor: fc.boolean(),
 });
 
-const scenarios = fc
-  .sample(fc.array(scenario, { minLength: 50, maxLength: 50 }), 1)[0]
-  .map((item, position) => {
-    const base = BASE_NAMES[item.index];
-    const other = BASE_NAMES[(item.otherIndex + item.index + 1) % BASE_NAMES.length];
-    // The *mentioned* drug carries the decoration: a label says
-    // "ATORVASTATIN" while the record says "Atorvastatin calcium".
-    const medications = [
-      { id: `a${position}`, name: base },
-      { id: `b${position}`, name: `${other}${item.decoration}` },
-    ];
-    // The distractor contains the drug name only inside a longer word
-    // ("Iron" inside "Environmental").
-    const label = item.distractor
-      ? `Environmental exposure notes for this product.`
-      : `${other.toUpperCase()} HYDROCHLORIDE may interact with this product.`;
-    return { medications, labels: new Map([[`a${position}`, label]]) };
-  });
+// Deterministic generation (seeded PRNG): CI ratchet failures must be
+// reproducible run-to-run, which fc.sample's random seed cannot promise
+// (Tech recheck R3). Same parameter spaces as the fc.record above.
+function mulberry32(seed) {
+  return function () {
+    seed |= 0;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rng = mulberry32(20261213);
+void scenario;
+const rawScenarios = Array.from({ length: 50 }, () => ({
+  index: Math.floor(rng() * BASE_NAMES.length),
+  otherIndex: Math.floor(rng() * BASE_NAMES.length),
+  decoration: DECORATIONS[Math.floor(rng() * DECORATIONS.length)],
+  distractor: rng() < 0.5,
+}));
+const scenarios = rawScenarios.map((item, position) => {
+  const base = BASE_NAMES[item.index];
+  const other = BASE_NAMES[(item.otherIndex + item.index + 1) % BASE_NAMES.length];
+  // The *mentioned* drug carries the decoration: a label says
+  // "ATORVASTATIN" while the record says "Atorvastatin calcium".
+  const medications = [
+    { id: `a${position}`, name: base },
+    { id: `b${position}`, name: `${other}${item.decoration}` },
+  ];
+  // The distractor contains the drug name only inside a longer word
+  // ("Iron" inside "Environmental").
+  const label = item.distractor
+    ? `Environmental exposure notes for this product.`
+    : `${other.toUpperCase()} HYDROCHLORIDE may interact with this product.`;
+  return { medications, labels: new Map([[`a${position}`, label]]) };
+});
 
 let naivePlanted = 0;
 let normalizedPlanted = 0;

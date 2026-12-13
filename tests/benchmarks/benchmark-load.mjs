@@ -151,14 +151,16 @@ const faults = {};
 {
   // Mongo unreachable via the SHIPPED connectDB wrapper (env pointed at
   // a refused port before any src import): must fail loud, never hang
-  // or silently succeed. Bound = shipped driver default (~30 s cap by
-  // bench timeout in outcome reporting; measured actual below).
+  // or silently succeed. Bound = shipped driver default (~30 s server
+  // selection); there is no bench-side race here - a hang would take
+  // the whole bench down loudly rather than pass.
   const t0 = performance.now();
   let outcome = "timeout";
   try {
     const { default: connectDB } = await import("../../src/lib/db.ts");
     await connectDB();
     outcome = "connected";
+    const mongoose = (await import("mongoose")).default;
     await mongoose.disconnect();
   } catch (err) {
     outcome = `threw: ${String(err).slice(0, 120)}`;

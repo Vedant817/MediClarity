@@ -152,9 +152,9 @@ Fault injection (all fail loud, bounded, never silent-success):
 
 | Fault                      | Behavior                                   | Bound  |
 | -------------------------- | ------------------------------------------ | ------ |
-| AI provider unreachable    | health = degraded + `provider_unreachable` | 19 ms  |
+| AI provider unreachable    | health = degraded + `provider_unreachable` | 8 ms   |
 | MongoDB connection refused | shipped connectDB throws                   | 30.4 s |
-| S3 storage refused         | upload throws ECONNREFUSED                 | 0.55 s |
+| S3 storage refused         | upload throws ECONNREFUSED                 | 373 ms |
 
 Capacity honesty: localhost numbers exclude network transfer and
 shared-tenancy effects; concurrency beyond 20 and signed-in HTTP load

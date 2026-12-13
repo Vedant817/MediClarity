@@ -331,8 +331,8 @@ for settings/reminders/user-data/meds/getReports/entitlements,
 
 Fault injection (deterministic, all fail loud within bound):
 AI provider unreachable -> health degraded + `provider_unreachable`
-in 19 ms; MongoDB refused -> connect throws in 3.4 s; S3 storage
-refused -> upload throws in 0.55 s. No silent success paths.
+in 8 ms; MongoDB refused -> shipped connectDB throws in 30.4 s; S3 storage
+refused -> upload throws in 373 ms. No silent success paths.
 
 SLOs: `docs/ops/SLO.md` section 7 now carries this measured evidence
 alongside the pre-existing targets. Capacity honesty: localhost
