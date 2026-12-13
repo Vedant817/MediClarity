@@ -254,6 +254,11 @@ export async function POST(request: Request) {
     });
   }
 
+  // Per-user AI budget + consent gate (Goal 6/7): consumed BEFORE any
+  // vendor processing (OCR/extraction/summary) so a withdrawal or an
+  // exhausted budget means the file truly was not processed.
+  await consumeAiBudget(userId, 2);
+
   let reservation: ReportQuotaReservation | null = null;
   let upload: CloudinaryUpload | null = null;
   let reportId: string | null = null;
@@ -299,9 +304,7 @@ export async function POST(request: Request) {
     }
 
     const analysisText = fullText.slice(0, 200_000);
-    // Per-user AI cost cap (Goal 6/7): extract + summary = 2 units,
-    // consumed before either provider call (fail-closed).
-    await consumeAiBudget(userId, 2);
+    // (Budget already consumed pre-OCR below; see gate after dedupe.)
     // Start the summary round-trip BEFORE extraction so it overlaps
     // instead of serializing after it on the CPU-Ollama default path
     // (QA2 F2). The no-op catch marks it handled until settled below.

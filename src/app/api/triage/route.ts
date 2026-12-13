@@ -1,7 +1,7 @@
 import { logger } from "@/lib/logger";
 import { auth } from "@clerk/nextjs/server";
-import { getLLM } from "@/lib/llm";
-import { consumeAiBudget } from "@/lib/ai-budget";
+import { AiProviderKilledError, getLLM } from "@/lib/llm";
+import { AiBudgetExceededError, AiConsentWithdrawnError, consumeAiBudget } from "@/lib/ai-budget";
 import { rateLimit } from "@/lib/rate-limit";
 import {
   applyDeterministicSafetyRules,
@@ -76,6 +76,29 @@ The disclaimer must state that this is information only, not medical advice or d
     const parsed = triageResultSchema.parse(jsonObject(responseText(result.content)));
     return Response.json(applyDeterministicSafetyRules(input.data, parsed));
   } catch (error) {
+    if (error instanceof AiConsentWithdrawnError) {
+      return Response.json(
+        { error: "AI processing is turned off in your privacy settings.", code: error.code },
+        { status: 403 },
+      );
+    }
+    if (error instanceof AiBudgetExceededError) {
+      return Response.json(
+        { error: "You have reached this month's AI limit.", code: error.code },
+        { status: 429 },
+      );
+    }
+    if (error instanceof AiProviderKilledError) {
+      return Response.json(
+        {
+          status: "unavailable",
+          error: `Care direction is temporarily unavailable. If symptoms are severe, sudden, or worsening, contact ${EMERGENCY_NUMBER_INDIA} or your local emergency number now.`,
+          disclaimer: "No clinical assessment was generated.",
+          code: error.code,
+        },
+        { status: 503 },
+      );
+    }
     logger.error({ err: error }, "Triage generation failed");
     return Response.json(
       {

@@ -3,8 +3,8 @@ import { auth } from "@clerk/nextjs/server";
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { NextRequest, NextResponse } from "next/server";
 import { aiDisclaimer } from "@/lib/disclaimers";
-import { getLLM, llmContentToText } from "@/lib/llm";
-import { consumeAiBudget } from "@/lib/ai-budget";
+import { AiProviderKilledError, getLLM, llmContentToText } from "@/lib/llm";
+import { AiBudgetExceededError, AiConsentWithdrawnError, consumeAiBudget } from "@/lib/ai-budget";
 
 export const runtime = "nodejs";
 
@@ -55,6 +55,24 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ translatedText }, { status: 200 });
   } catch (error) {
+    if (error instanceof AiConsentWithdrawnError) {
+      return NextResponse.json(
+        { error: "AI processing is turned off in your privacy settings.", code: error.code },
+        { status: 403 },
+      );
+    }
+    if (error instanceof AiBudgetExceededError) {
+      return NextResponse.json(
+        { error: "You have reached this month's AI limit.", code: error.code },
+        { status: 429 },
+      );
+    }
+    if (error instanceof AiProviderKilledError) {
+      return NextResponse.json(
+        { error: "AI translation is temporarily unavailable.", code: error.code },
+        { status: 503 },
+      );
+    }
     logger.error({ err: error }, "Translation Error:");
     return NextResponse.json({ error: "Failed to translate" }, { status: 500 });
   }

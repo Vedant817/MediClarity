@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import BillingDetailsCard from "@/components/BillingDetailsCard";
 import CreditsCard from "@/components/CreditsCard";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -164,13 +165,57 @@ export default function SettingsPage() {
       body: JSON.stringify({ confirm: "DELETE" }),
     });
     if (response.ok) {
+      const data = await response.json().catch(() => ({}));
+      const failures = Array.isArray(data.failures) ? data.failures : [];
+      if (failures.length > 0 || data.accountDeleted === false) {
+        setConsentStatus(
+          "Your account sign-in was deleted, but some data could not be removed yet. Our operators have a record and will finish the deletion — please contact support if you need confirmation.",
+        );
+        setDeleting(false);
+        setTimeout(() => void signOut({ redirectUrl: "/login" }), 4000);
+        return;
+      }
       void signOut({ redirectUrl: "/login" });
       return;
     }
     setDeleting(false);
     setConsentStatus(
-      "Deletion could not start — nothing was deleted. Please retry or contact support.",
+      "Deletion could not complete. Retrying is safe — if it persists, contact support.",
     );
+  }
+
+  const [feedbackCategory, setFeedbackCategory] = useState<"bug" | "feedback" | "other">("bug");
+  const [feedbackMessage, setFeedbackMessage] = useState("");
+  const [feedbackPage, setFeedbackPage] = useState("");
+  const [feedbackStatus, setFeedbackStatus] = useState("");
+  const [sendingFeedback, setSendingFeedback] = useState(false);
+
+  async function submitFeedback() {
+    setSendingFeedback(true);
+    setFeedbackStatus("Sending…");
+    try {
+      const response = await fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          category: feedbackCategory,
+          message: feedbackMessage.trim(),
+          page: feedbackPage.trim() || undefined,
+        }),
+      });
+      if (response.ok) {
+        setFeedbackMessage("");
+        setFeedbackStatus("Thanks — we received your feedback.");
+      } else if (response.status === 429) {
+        setFeedbackStatus("Too many messages sent. Please wait a moment and try again.");
+      } else {
+        setFeedbackStatus("We couldn't send that. Please try again.");
+      }
+    } catch {
+      setFeedbackStatus("We couldn't send that. Please check your connection and try again.");
+    } finally {
+      setSendingFeedback(false);
+    }
   }
 
   async function manageBilling() {
@@ -372,7 +417,7 @@ export default function SettingsPage() {
                   <label key={kind} className="flex items-start gap-3 font-medium">
                     <input
                       type="checkbox"
-                      checked={locked ? true : (entry?.granted ?? false)}
+                      checked={locked ? true : (entry?.granted ?? true)}
                       disabled={locked}
                       onChange={(event) => void setConsent(kind, event.target.checked)}
                       className="mt-1 h-4 w-4 accent-teal-700"
@@ -382,7 +427,11 @@ export default function SettingsPage() {
                       {meta.label}
                       <span className="mt-1 block font-normal text-brand-muted">
                         {meta.hint}
-                        {entry ? ` Current policy version: ${entry.version}.` : ""}
+                        {entry
+                          ? ` Current policy version: ${entry.version}.`
+                          : locked
+                            ? ""
+                            : " Currently on by default — turn off to withdraw."}
                       </span>
                     </span>
                   </label>
@@ -393,13 +442,12 @@ export default function SettingsPage() {
               </p>
             </div>
             <div className="border-t border-brand-line pt-4">
-              <p className="font-medium">
-                Download everything we hold about you (except API-key hashes)
-              </p>
+              <p className="font-medium">Download your data (JSON)</p>
               <p className="mt-1 text-brand-muted">
                 A single JSON file with your reports (up to 1,000 per export), results, corrections,
-                conversations, medications, billing profile, invoices, settings, consents and
-                access-log entries.
+                conversations, medications, billing profile, invoices, credits, settings, consents
+                and access-log entries. API-key hashes, share-token hashes and provider customer ids
+                are never exported.
               </p>
               <Button
                 variant="outline"
@@ -512,6 +560,59 @@ export default function SettingsPage() {
             <Button variant="outline" onClick={manageBilling}>
               Manage billing
             </Button>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Send feedback or report a bug</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm">
+            <p className="text-brand-muted">
+              Please don&apos;t include lab values or health details in your message — we only need
+              to know what went wrong.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-[180px_1fr]">
+              <Select
+                value={feedbackCategory}
+                onValueChange={(value) => setFeedbackCategory(value as typeof feedbackCategory)}
+              >
+                <SelectTrigger aria-label="Feedback type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="bug">Something is broken</SelectItem>
+                  <SelectItem value="feedback">Feedback</SelectItem>
+                  <SelectItem value="other">Other</SelectItem>
+                </SelectContent>
+              </Select>
+              <Input
+                value={feedbackPage}
+                onChange={(event) => setFeedbackPage(event.target.value)}
+                placeholder="Page where it happened (optional)"
+                aria-label="Page where it happened"
+              />
+            </div>
+            <textarea
+              value={feedbackMessage}
+              onChange={(event) => setFeedbackMessage(event.target.value)}
+              placeholder="What happened? What did you expect?"
+              aria-label="Your message"
+              rows={4}
+              className="w-full rounded border border-input bg-transparent px-3 py-2"
+            />
+            <div className="flex items-center gap-3">
+              <Button
+                onClick={() => void submitFeedback()}
+                disabled={feedbackMessage.trim().length < 10 || sendingFeedback}
+                className="bg-brand-teal hover:bg-brand-teal-deep"
+              >
+                {sendingFeedback ? "Sending…" : "Send feedback"}
+              </Button>
+              <span className="text-brand-muted" aria-live="polite">
+                {feedbackStatus}
+              </span>
+            </div>
           </CardContent>
         </Card>
 

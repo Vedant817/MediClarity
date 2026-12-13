@@ -311,8 +311,21 @@ function endpoint(): string | undefined {
  * boot path can log it without guessing.
  */
 export async function initTelemetry(): Promise<{ started: boolean; reason?: string }> {
-  const baseUrl = endpoint()?.replace(/\/+$/, "");
-  if (!baseUrl) return { started: false, reason: "OTEL_EXPORTER_OTLP_ENDPOINT is not set" };
+  // Self-hosted Langfuse (Goal 7/7) speaks OTLP traces at
+  // <host>/api/public/otel/v1/traces with Basic auth (public:secret).
+  // All spans still pass the sanitizing exporter below first, so the
+  // zero-PHI attribute policy is identical on every backend.
+  const langfuseHost = serverEnv.LANGFUSE_HOST?.replace(/\/+$/, "");
+  const langfuseAuth =
+    langfuseHost && serverEnv.LANGFUSE_PUBLIC_KEY && serverEnv.LANGFUSE_SECRET_KEY
+      ? `Basic ${Buffer.from(`${serverEnv.LANGFUSE_PUBLIC_KEY}:${serverEnv.LANGFUSE_SECRET_KEY}`).toString("base64")}`
+      : undefined;
+  const genericBase = endpoint()?.replace(/\/+$/, "");
+  const baseUrl =
+    genericBase ?? (langfuseHost && langfuseAuth ? `${langfuseHost}/api/public/otel` : undefined);
+  if (!baseUrl) {
+    return { started: false, reason: "OTEL_EXPORTER_OTLP_ENDPOINT is not set" };
+  }
   if (sdk) return { started: true, reason: "already started" };
 
   const [
@@ -333,7 +346,10 @@ export async function initTelemetry(): Promise<{ started: boolean; reason?: stri
     import("@opentelemetry/instrumentation-undici"),
   ]);
 
-  const traceExporter = new OTLPTraceExporter({ url: `${baseUrl}/v1/traces` });
+  const traceExporter = new OTLPTraceExporter({
+    url: `${baseUrl}/v1/traces`,
+    ...(langfuseAuth && !genericBase ? { headers: { Authorization: langfuseAuth } } : {}),
+  });
   const metricExporter = new OTLPMetricExporter({ url: `${baseUrl}/v1/metrics` });
 
   // Auto-instrumentation (http/undici/mongodb) produces spans and metrics whose
@@ -356,11 +372,14 @@ export async function initTelemetry(): Promise<{ started: boolean; reason?: stri
 
   const nodeSdk = new NodeSDK({
     traceExporter: sanitizingTraceExporter as never,
-    metricReaders: [
-      new PeriodicExportingMetricReader({
-        exporter: sanitizingMetricExporter as never,
-      }),
-    ],
+    // Langfuse accepts traces only; metrics go to the generic OTLP endpoint.
+    metricReaders: genericBase
+      ? [
+          new PeriodicExportingMetricReader({
+            exporter: sanitizingMetricExporter as never,
+          }),
+        ]
+      : [],
     instrumentations: [
       new HttpInstrumentation(),
       new MongoDBInstrumentation(),

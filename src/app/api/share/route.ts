@@ -6,6 +6,7 @@ import { auth } from "@clerk/nextjs/server";
 import { z } from "zod";
 import connectDB from "@/lib/db";
 import { getEntitlements } from "@/lib/entitlements";
+import { consumeAiBudget } from "@/lib/ai-budget";
 import { createShareToken, writeAuditLog } from "@/lib/share";
 import Report from "@/models/report";
 import VaultShare from "@/models/vaultShare";
@@ -70,7 +71,13 @@ export async function POST(request: Request) {
           labs.map((lab) => ({ canonicalName: lab.canonicalName, test: lab.test, flag: lab.flag })),
           text,
         ),
-        refine: () => refineOrgansWithLLM(text),
+        // Budget+consent gated like /api/visualize (Tech recheck F-SU-43):
+        // without this the refine LLM call bypasses both the monthly cap
+        // and ai_processing consent on every uncached share.
+        refine: async () => {
+          await consumeAiBudget(userId, 1);
+          return refineOrgansWithLLM(text);
+        },
       });
       if (suggestions.length > 0) {
         await Report.updateOne(

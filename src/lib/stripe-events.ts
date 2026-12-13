@@ -136,6 +136,15 @@ export async function handleStripeEvent(
         // is then the authoritative last state.
         if (event.type === "customer.subscription.deleted") {
           subscription = event.data.object as Stripe.Subscription;
+        } else if (
+          invoiceToRecord &&
+          ((error as { statusCode?: number })?.statusCode === 404 ||
+            (error as { code?: string })?.code === "resource_missing")
+        ) {
+          // Subscription already gone at Stripe (deleted/erased account):
+          // acknowledge the invoice instead of retrying forever (m-7).
+          await deps.finish(claimId, "processed");
+          return "processed";
         } else {
           throw error;
         }

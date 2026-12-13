@@ -76,8 +76,18 @@ export async function POST(request: Request) {
       } else {
         // Subscription not seen yet (out-of-order delivery): fail so the
         // provider retries after the subscription event lands, instead
-        // of silently dropping the invoice as "processed" (m-7).
-        throw new Error("Razorpay invoice subscription not yet known");
+        // of silently dropping the invoice as "processed" (m-7). Events
+        // older than 7 days can never resolve (erased subscription) and
+        // are acknowledged to bound the poison pill.
+        const ageMs = parsed.invoice.created_at ? Date.now() - parsed.invoice.created_at * 1000 : 0;
+        if (ageMs > 7 * 86400000) {
+          logger.warn(
+            { invoiceId: parsed.invoice.id },
+            "Razorpay invoice for unknown subscription dropped after retry window",
+          );
+        } else {
+          throw new Error("Razorpay invoice subscription not yet known");
+        }
       }
     }
     await finishWebhookEvent(claimId, "processed");

@@ -49,10 +49,10 @@ export default function PrivacyPage() {
             microphone audio is transcribed and relevant account health records are supplied to the
             voice assistant as a bounded snapshot stored in the session&apos;s Cloudflare Durable
             Object. That snapshot and completed conversation turns remain in the Durable Object
-            until the session retention policy removes them — account deletion in the main app does
-            not reach into Durable Objects, so voice-session data is retained for the session
-            store&apos;s retention window even after account deletion. Raw microphone audio is not
-            intentionally stored by MediClarity application code.
+            until the session store&apos;s retention policy removes them (operator-configured; if
+            none is configured they may persist indefinitely) — account deletion in the main app
+            does not reach into Durable Objects, so voice-session data can outlive account deletion.
+            Raw microphone audio is not intentionally stored by MediClarity application code.
           </p>
         </section>
         <section className="space-y-3">
@@ -64,19 +64,21 @@ export default function PrivacyPage() {
             consent stops new AI processing of your documents; withdrawing analytics consent stops
             usage events. Download a machine-readable export (JSON) of your reports (up to 1,000 per
             export — contact us for larger archives), results, corrections, conversations,
-            medications, billing profile, invoices, settings, consents and access-log entries
-            (API-key hashes are never exported); choose how long reports are kept (indefinitely, or
-            auto-deleted after 3, 6, 12 or 24 months by the retention sweep); and permanently delete
-            your account. Deletion also cancels any paid subscription with the payment provider.
+            medications, billing profile, invoices, credits, settings, consents and access-log
+            entries (API-key hashes are never exported); choose how long reports are kept
+            (indefinitely, or auto-deleted after 3, 6, 12 or 24 months by the retention sweep); and
+            permanently delete your account. Deletion also cancels any paid subscription with the
+            payment provider.
           </p>
           <p>
             Account deletion removes your sign-in identity, every stored report file, results,
             conversations, shares, billing profile, invoices, credits and settings, and cancels any
             paid subscription. Access-log entries for your account are removed and replaced by
             pseudonymous tombstone records (keyed by a one-way hash, not your user id, including the
-            erased chain&apos;s head hash) so the fact — but not the identity — of the erasure stays
-            provable. If any part of a deletion fails, it is reported to you and remains retryable
-            by our operators; exports and deletions are themselves audit-logged.
+            erased chain&apos;s head hash when deletion completes cleanly) so the fact — but not the
+            identity — of the erasure stays provable. If any part of a deletion fails, it is
+            reported to you and remains retryable by our operators; exports and deletions are
+            themselves audit-logged.
           </p>
         </section>
         <section className="space-y-3">
@@ -98,7 +100,7 @@ export default function PrivacyPage() {
             exclude health content — identifiers in access logs are hashed. Transport is encrypted
             (TLS) everywhere. Encryption at rest depends on the production storage/database
             configuration in use: provider-side encryption must be enabled and verified by the
-            operator (see “Current processors” above).
+            operator.
           </p>
         </section>
         <section className="space-y-3">

@@ -38,14 +38,21 @@ export async function DELETE(request: Request) {
   }
   try {
     const report = await deleteUserAccount(userId);
-    return NextResponse.json({ ...report, accountDeleted: true });
+    return NextResponse.json({
+      ...report,
+      accountDeleted: report.failures.length === 0 && report.storageFailures === 0,
+    });
   } catch (err) {
     logger.error(
       { errName: err instanceof Error ? err.name : "unknown" },
       "account deletion failed before purge",
     );
     return NextResponse.json(
-      { error: "Account deletion could not start — nothing was deleted. Please retry." },
+      {
+        error:
+          "Account deletion could not complete. Retrying is safe — if it persists, contact support.",
+        code: "DELETION_INCOMPLETE",
+      },
       { status: 502 },
     );
   }

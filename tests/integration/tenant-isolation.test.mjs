@@ -5,7 +5,8 @@
 //     session or its own capability credential. Public-by-design
 //     exceptions assert their capability failure instead (bad token /
 //     bad signature / missing secret), never a silent 200-with-data.
-//     Sole exception: /api/health liveness (no user data by design).
+//     Exceptions: /api/health liveness and /api/status component booleans
+//     (no user data by design).
 //  2. Cross-user: Bob's session can never read or mutate Alice's
 //     resources by id, and list routes return only Bob's rows.
 //
@@ -251,6 +252,9 @@ const UNAUTH_MATRIX = [
   ["cron/retention", "src/app/api/cron/retention/route.ts", "POST", {}],
   ["reports/[id]/file", "src/app/api/reports/[id]/file/route.ts", "GET", null, { id: FAKE_ID }],
   ["visualize", "src/app/api/visualize/route.ts", "POST", {}],
+  ["feedback", "src/app/api/feedback/route.ts", "POST", {}],
+  ["admin/overview", "src/app/api/admin/overview/route.ts", "GET"],
+  ["admin/feedback", "src/app/api/admin/feedback/route.ts", "GET"],
   ["webhooks/razorpay", "src/app/api/webhooks/razorpay/route.ts", "POST", {}],
   ["webhooks/stripe", "src/app/api/webhooks/stripe/route.ts", "POST", {}],
 ];
@@ -287,6 +291,17 @@ describe("unauthenticated sweep (no route returns data without identity/capabili
       );
     });
   }
+
+  test("status probe is a public 200 exception carrying no user data or config values", async () => {
+    setSession(null);
+    const { GET } = await import("../../src/app/api/status/route.ts");
+    const res = await invoke(GET, { url: "/api/status" });
+    assert.equal(res.status, 200);
+    const text = await res.text();
+    assert.ok(!text.includes(ALICE_MARKER));
+    const body = JSON.parse(text);
+    assert.equal(typeof body.checks.database, "boolean");
+  });
 
   test("health liveness is the sole 200 exception and carries no user data", async () => {
     setSession(null);

@@ -14,7 +14,6 @@
 // idempotent (404 = already gone) and this lib can be re-run by an
 // operator (scripts/account/erase-user.mjs) without a live session.
 import { createHmac } from "node:crypto";
-import { clerkClient } from "@clerk/nextjs/server";
 import connectDB from "./db.ts";
 import { serverEnv } from "./env.ts";
 import Report from "@/models/report";
@@ -54,6 +53,10 @@ export type DeletionReport = {
 };
 
 async function defaultDeleteClerkUser(userId: string): Promise<void> {
+  // Dynamic import: bare-Node operator scripts (erase-user.mjs) inject
+  // their own REST deleter and must not need the Clerk SDK's bundler-style
+  // subpath resolution to load this module (SysDesign recheck M-3).
+  const { clerkClient } = await import("@clerk/nextjs/server");
   const client = await clerkClient();
   await client.users.deleteUser(userId);
 }

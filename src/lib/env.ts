@@ -71,6 +71,12 @@ const serverSchema = z
     LOG_LEVEL: z.enum(["trace", "debug", "info", "warn", "error", "fatal", "silent"]).optional(),
     // Opt-in tracing: without it the OTel SDK is never started.
     OTEL_EXPORTER_OTLP_ENDPOINT: optionalString,
+    // Self-hosted Langfuse (Goal 7/7): OTLP traces to
+    // <LANGFUSE_HOST>/api/public/otel/v1/traces with Basic auth.
+    ADMIN_USER_IDS: optionalString,
+    LANGFUSE_HOST: optionalString,
+    LANGFUSE_PUBLIC_KEY: optionalString,
+    LANGFUSE_SECRET_KEY: optionalString,
     // Product analytics is server-side capture only; no key means no events.
     POSTHOG_API_KEY: optionalString,
     POSTHOG_HOST: optionalString,

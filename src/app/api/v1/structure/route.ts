@@ -6,7 +6,7 @@ import { aiDisclaimer, ensureDisclaimer } from "@/lib/disclaimers";
 import { labToFhirObservation } from "@/lib/fhir";
 import { extractStructuredLabs, llmMessageText } from "@/lib/lab-extraction";
 import { getLLM } from "@/lib/llm";
-import { AiBudgetExceededError, consumeAiBudget } from "@/lib/ai-budget";
+import { AiBudgetExceededError, AiConsentWithdrawnError, consumeAiBudget } from "@/lib/ai-budget";
 import { normalizeLabs } from "@/lib/labs";
 import { runOcrFromBytes } from "@/lib/ocr";
 import { safeFetchDocument } from "@/lib/safe-fetch";
@@ -67,6 +67,12 @@ export async function POST(request: Request) {
       return Response.json(
         { error: "Monthly AI limit reached for this API key's owner", code: error.code },
         { status: 429 },
+      );
+    }
+    if (error instanceof AiConsentWithdrawnError) {
+      return Response.json(
+        { error: "AI processing consent withdrawn for this API key's owner", code: error.code },
+        { status: 403 },
       );
     }
     throw error;

@@ -1,6 +1,6 @@
 # Routes inventory (T0.10)
 
-Auto-generated skeleton from `src/app/api/**/route.ts` (55 routes). Edit carefully: this file's row count must equal the route count, verified by `scripts/agent/check-routes-coverage.mjs`.
+Auto-generated skeleton from `src/app/api/**/route.ts` (59 routes). Edit carefully: this file's row count must equal the route count, verified by `scripts/agent/check-routes-coverage.mjs`.
 
 | #   | URL                                                        | Methods         | In-route auth | Models imported                                                                                                                                                                                                                                                                       | Zod | Rate limit | Tenant filter | LLM | Try/Catch |
 | --- | ---------------------------------------------------------- | --------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- | ---------- | ------------- | --- | --------- |
@@ -61,6 +61,11 @@ Auto-generated skeleton from `src/app/api/**/route.ts` (55 routes). Edit careful
 | 54 | /src\app\api\account\route.ts | DELETE | yes | models/report, models/labResult, models/labCorrection, models/medication, models/educationCard, models/appointment, models/retestReminder, models/labBrand, models/subscription, models/vaultShare, models/conversation, models/consentRecord, models/userPreference, models/uploadSession, models/auditLog | yes | no | field | no | yes |
 
 | 55 | /src\app\api\billing\invoices\route.ts | GET | yes | models/invoice, models/billingProfile | no | no | field | no | no |
+
+| 56 | /src\app\api\status\route.ts | GET | public | — | no | no | — | no | no |
+| 57 | /src\app\api\feedback\route.ts | POST | yes | models/feedbackReport | yes | no | field | no | no |
+| 58 | /src\app\api\admin\overview\route.ts | GET | admin | models/report, models/uploadSession, models/processedWebhookEvent, models/feedbackReport, models/userPreference | no | no | field | no | no |
+| 59 | /src\app\api\admin\feedback\route.ts | GET | admin | models/feedbackReport | no | no | field | no | no |
 
 ## Legend
 
