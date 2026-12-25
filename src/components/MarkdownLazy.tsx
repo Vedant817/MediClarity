@@ -4,12 +4,12 @@
 // remark-gfm (~42kB gz) only load when content actually renders, instead
 // of weighing every visitor's first load. Falls back to plain pre-wrapped
 // text while the chunk loads (AI summaries read fine unstyled briefly).
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, memo } from "react";
 import { cn } from "@/lib/utils";
 
 const MarkdownImpl = lazy(() => import("@/components/Markdown"));
 
-export default function MarkdownLazy({
+export default memo(function MarkdownLazy({
   children,
   className,
 }: {
@@ -27,4 +27,4 @@ export default function MarkdownLazy({
       <MarkdownImpl className={className}>{children}</MarkdownImpl>
     </Suspense>
   );
-}
+});

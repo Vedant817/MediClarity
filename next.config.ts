@@ -59,6 +59,14 @@ const nextConfig: NextConfig = {
       type: "asset/resource",
       generator: { filename: "static/media/[name].[hash][ext]" },
     });
+    // jspdf lazily requires html2canvas/canvg only inside its unused
+    // html()/svg() APIs (doctor packet uses text APIs only; verified in
+    // src). Aliasing them empty drops ~93kB gz from the lazy packet chunk.
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      canvg: false,
+      html2canvas: false,
+    };
     return config;
   },
   // P5 T5.3: the OTel SDK must load as a real Node package (it reads the

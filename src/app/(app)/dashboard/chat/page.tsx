@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import React, { memo, useState, useRef, useEffect, useCallback } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,29 @@ type Message = {
   /** What the server grounded this answer in (no ids, no values). */
   sources?: Array<{ type: string; label: string; date?: string | null }>;
 };
+
+const ChatBubble = memo(function ChatBubble({ msg }: { msg: Message }) {
+  return (
+    <div
+      className={clsx(
+        "px-4 py-3 rounded-lg shadow-sm",
+        msg.role === "user"
+          ? "ml-auto max-w-md md:max-w-lg bg-brand-mint text-brand-pine whitespace-pre-wrap"
+          : "mr-auto max-w-2xl lg:max-w-3xl w-full bg-brand-paper border border-brand-line text-brand-pine",
+      )}
+    >
+      <MarkdownLazy>{msg.content}</MarkdownLazy>
+      {msg.role === "assistant" && (msg.sources?.length ?? 0) > 0 && (
+        <p className="mt-2 border-t border-brand-line pt-2 text-xs text-brand-muted">
+          From your record:{" "}
+          {(msg.sources ?? [])
+            .map((source) => (source.date ? `${source.label} (${source.date})` : source.label))
+            .join(" · ")}
+        </p>
+      )}
+    </div>
+  );
+});
 
 const AIChatPage = () => {
   const { user } = useUser();
@@ -223,27 +246,7 @@ const AIChatPage = () => {
             )}
 
             {messages.map((msg, index) => (
-              <div
-                key={index}
-                className={clsx(
-                  "px-4 py-3 rounded-lg shadow-sm",
-                  msg.role === "user"
-                    ? "ml-auto max-w-md md:max-w-lg bg-brand-mint text-brand-pine whitespace-pre-wrap"
-                    : "mr-auto max-w-2xl lg:max-w-3xl w-full bg-brand-paper border border-brand-line text-brand-pine",
-                )}
-              >
-                <MarkdownLazy>{msg.content}</MarkdownLazy>
-                {msg.role === "assistant" && (msg.sources?.length ?? 0) > 0 && (
-                  <p className="mt-2 border-t border-brand-line pt-2 text-xs text-brand-muted">
-                    From your record:{" "}
-                    {(msg.sources ?? [])
-                      .map((source) =>
-                        source.date ? `${source.label} (${source.date})` : source.label,
-                      )
-                      .join(" · ")}
-                  </p>
-                )}
-              </div>
+              <ChatBubble key={index} msg={msg} />
             ))}
 
             {isThinking && (
