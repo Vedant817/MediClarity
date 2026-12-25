@@ -1070,3 +1070,26 @@ floor (103 kB), landing LCP under simulated Slow-4G (deployment
 topology, HA-012), ADR-0026 accepted limitations (OCR recall,
 Hindi WER — external models/corpora), standalone typecheck and
 lint gates (relocated/duplicated, never removed).
+
+### Native select replaces Radix Select on settings/trends (2026-12-25)
+
+Chunk 8875 (radix-select, 53 KB raw / 18.3 KB gz) sat in the settings
+(149 kB) and trends (150 kB) First Load manifests for six simple
+value pickers. Replaced with a native <select> component
+(src/components/ui/native-select.tsx) mirroring the Radix trigger's
+brand styling (border-brand-line, h-10, chevron, focus ring) — zero
+library JS, platform accessibility, identical aria-labels.
+
+Measured First Load JS: settings 149 -> 121 kB, trends 150 -> 122 kB
+(manifest entries 10->7 and 11->8; chunk 8875 gone from both). Voice
+keeps Radix Select inside its already-lazy chunk. Verified signed-in:
+all five locale-pack selects + feedback select present by label,
+Text size change works (selectOption), trends page shows the
+free-plan paywall correctly (select code path identical, typecheck
+
+- build clean). Screenshot: settings selects visually identical.
+
+Escalations filed in docs/agent/HUMAN_ACTIONS.md as HA-016 (money):
+VLM/GPU budget for ADR-0026 OCR targets + production CDN/edge
+decision for landing field LCP (HA-014 HF token cross-referenced,
+still open and blocking dataset/Svarah benches).

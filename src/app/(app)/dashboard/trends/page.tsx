@@ -15,13 +15,7 @@ import PaywallCard from "@/components/PaywallCard";
 import AiDisclaimer from "@/components/AiDisclaimer";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { NativeSelect } from "@/components/ui/native-select";
 import {
   buildSeries,
   bundleRows,
@@ -194,18 +188,17 @@ export default function TrendsPage() {
                     ) : null}
                   </CardDescription>
                 </div>
-                <Select value={series.key} onValueChange={setSelected}>
-                  <SelectTrigger className="w-full md:w-80" aria-label="Lab test">
-                    <SelectValue placeholder="Choose a test" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {allSeries.map((item) => (
-                      <SelectItem key={item.key} value={item.key}>
-                        {item.label} ({item.unit ?? "unitless"})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <NativeSelect
+                  value={series.key}
+                  onValueChange={setSelected}
+                  ariaLabel="Lab test"
+                  className="w-full md:w-80"
+                  placeholder="Choose a test"
+                  options={allSeries.map((item) => ({
+                    value: item.key,
+                    label: item.label + " (" + (item.unit ?? "unitless") + ")",
+                  }))}
+                />
               </CardHeader>
               <CardContent>
                 <TrendChart

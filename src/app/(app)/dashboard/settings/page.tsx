@@ -9,13 +9,7 @@ import BillingDetailsCard from "@/components/BillingDetailsCard";
 import CreditsCard from "@/components/CreditsCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { NativeSelect } from "@/components/ui/native-select";
 import { VOICE_LANGUAGES, type PreferenceLocale } from "@/config/voice-languages";
 import { applyTextSizePreference } from "@/components/theme-provider";
 
@@ -251,47 +245,34 @@ export default function SettingsPage() {
           <CardContent className="grid gap-4 md:grid-cols-2">
             <label className="text-sm font-medium">
               Language
-              <Select
+              <NativeSelect
                 value={preferences.locale}
                 onValueChange={(value) =>
                   setPreferences({ ...preferences, locale: value as Preferences["locale"] })
                 }
-              >
-                <SelectTrigger className="mt-2 w-full" aria-label="Language">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.entries(languages).map(([value, label]) => (
-                    <SelectItem key={value} value={value}>
-                      {label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                ariaLabel="Language"
+                className="mt-2 w-full"
+                options={Object.entries(languages).map(([value, label]) => ({ value, label }))}
+              />
             </label>
             <label className="text-sm font-medium">
               Date display
-              <Select
+              <NativeSelect
                 value={preferences.dateFormat}
                 onValueChange={(value) =>
                   setPreferences({ ...preferences, dateFormat: value as Preferences["dateFormat"] })
                 }
-              >
-                <SelectTrigger className="mt-2 w-full" aria-label="Date display">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {["YYYY-MM-DD", "DD/MM/YYYY", "MM/DD/YYYY"].map((value) => (
-                    <SelectItem key={value} value={value}>
-                      {value}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                ariaLabel="Date display"
+                className="mt-2 w-full"
+                options={["YYYY-MM-DD", "DD/MM/YYYY", "MM/DD/YYYY"].map((value) => ({
+                  value,
+                  label: value,
+                }))}
+              />
             </label>
             <label className="text-sm font-medium md:col-span-2">
               Deployment requirements profile
-              <Select
+              <NativeSelect
                 value={preferences.regionProfile}
                 onValueChange={(value) =>
                   setPreferences({
@@ -299,42 +280,32 @@ export default function SettingsPage() {
                     regionProfile: value as Preferences["regionProfile"],
                   })
                 }
-              >
-                <SelectTrigger className="mt-2 w-full" aria-label="Deployment requirements profile">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.entries(regions).map(([value, label]) => (
-                    <SelectItem key={value} value={value}>
-                      {label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                ariaLabel="Deployment requirements profile"
+                className="mt-2 w-full"
+                options={Object.entries(regions).map(([value, label]) => ({ value, label }))}
+              />
             </label>
             <label className="text-sm font-medium">
               Text size
-              <Select
+              <NativeSelect
                 value={preferences.textSize}
                 onValueChange={(value) =>
                   setPreferences({ ...preferences, textSize: value as Preferences["textSize"] })
                 }
-              >
-                <SelectTrigger className="mt-2 w-full" aria-label="Text size">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="standard">Standard</SelectItem>
-                  <SelectItem value="large">Large (easier to read)</SelectItem>
-                </SelectContent>
-              </Select>
+                ariaLabel="Text size"
+                className="mt-2 w-full"
+                options={[
+                  { value: "standard", label: "Standard" },
+                  { value: "large", label: "Large (easier to read)" },
+                ]}
+              />
               <span className="mt-1 block font-normal text-brand-muted">
                 Applies across MediClarity after saving. Large makes all text bigger.
               </span>
             </label>
             <label className="text-sm font-medium">
               Keep my reports for
-              <Select
+              <NativeSelect
                 value={
                   preferences.reportRetentionMonths === null
                     ? "keep"
@@ -346,18 +317,16 @@ export default function SettingsPage() {
                     reportRetentionMonths: value === "keep" ? null : Number(value),
                   })
                 }
-              >
-                <SelectTrigger className="mt-2 w-full" aria-label="Report retention">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="keep">Keep until I delete them</SelectItem>
-                  <SelectItem value="3">3 months</SelectItem>
-                  <SelectItem value="6">6 months</SelectItem>
-                  <SelectItem value="12">12 months</SelectItem>
-                  <SelectItem value="24">24 months</SelectItem>
-                </SelectContent>
-              </Select>
+                ariaLabel="Report retention"
+                className="mt-2 w-full"
+                options={[
+                  { value: "keep", label: "Keep until I delete them" },
+                  { value: "3", label: "3 months" },
+                  { value: "6", label: "6 months" },
+                  { value: "12", label: "12 months" },
+                  { value: "24", label: "24 months" },
+                ]}
+              />
               <span className="mt-1 block font-normal text-brand-muted">
                 {preferences.reportRetentionMonths === null
                   ? "Reports are kept until you delete them or erase your account. Choosing a period above starts automatic deletion of older reports."
@@ -604,19 +573,16 @@ export default function SettingsPage() {
               to know what went wrong.
             </p>
             <div className="grid gap-3 sm:grid-cols-[180px_1fr]">
-              <Select
+              <NativeSelect
                 value={feedbackCategory}
                 onValueChange={(value) => setFeedbackCategory(value as typeof feedbackCategory)}
-              >
-                <SelectTrigger aria-label="Feedback type">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="bug">Something is broken</SelectItem>
-                  <SelectItem value="feedback">Feedback</SelectItem>
-                  <SelectItem value="other">Other</SelectItem>
-                </SelectContent>
-              </Select>
+                ariaLabel="Feedback type"
+                options={[
+                  { value: "bug", label: "Something is broken" },
+                  { value: "feedback", label: "Feedback" },
+                  { value: "other", label: "Other" },
+                ]}
+              />
               <Input
                 value={feedbackPage}
                 onChange={(event) => setFeedbackPage(event.target.value)}
