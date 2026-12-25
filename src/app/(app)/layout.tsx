@@ -12,23 +12,28 @@
 //
 // The layout is a Server Component (no "use client"), which is what makes the
 // server-side session available here at all.
+//
+// ADR-0028: no ClerkProvider here anymore. Identity for display comes
+// from the server session (requireUser) + the profile snapshot cookie
+// (getServerIdentity), handed to client pages via SessionIdentityProvider
+// — signed-in pages no longer download ClerkJS (~212KB measured).
+// ClerkProvider remains scoped to (auth) layouts, where the sign-in UI
+// itself needs it. Public pages never had it.
 import type { ReactNode } from "react";
-import { ClerkProvider } from "@clerk/nextjs";
-import { requireUser } from "@/lib/page-auth";
+import { requireUser, getServerIdentity } from "@/lib/page-auth";
 import { Toaster } from "@/components/ui/sonner";
-import FirstNameCookie from "@/components/FirstNameCookie";
+import { SessionIdentityProvider, ProfileSnapshotRefresher } from "@/components/SessionIdentity";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   // Redirects to sign-in when there is no session, so a client page never even
   // mounts for an anonymous visitor.
-  await requireUser("/dashboard");
-  // The provider is scoped here (and to (auth)) instead of the root layout:
-  // public pages do not pay for Clerk's client bundle.
+  const { userId } = await requireUser("/dashboard");
+  const identity = await getServerIdentity(userId);
   return (
-    <ClerkProvider>
+    <SessionIdentityProvider identity={identity}>
       {children}
-      <FirstNameCookie />
+      <ProfileSnapshotRefresher needed={!identity.profileSnapshotPresent} />
       <Toaster />
-    </ClerkProvider>
+    </SessionIdentityProvider>
   );
 }

@@ -33,7 +33,22 @@ fixed, and shipped.
    reaches webpack parity on shared-chunk deduplication (re-trial is
    cheap: `npx next build --turbopack` + FLJS table comparison), or
    CI build minutes become the binding constraint.
-2. **Signed-in script transfer is ClerkJS-dominated (measured).**
+2. **Implemented 2026-12-25 (same day, directive): ClerkJS removed
+   from (app) routes.** Server identity (auth() userId + httpOnly
+   profile-snapshot cookie refreshed by POST
+   /api/account/profile-snapshot) feeds a SessionIdentity context
+   replacing ClerkProvider/useUser/useAuth/useClerk on all signed-in
+   pages; sign-out is a server action (Backend-API session revoke +
+   cookie deletion). Measured after: signed-in Lighthouse script
+   transfer 509.3KB -> 155.9KB (-69%), perf 87-96 -> 100, TBT
+   245-538ms -> 53ms, TTFB -> 170ms, LCP 769-969ms -> 768ms, CLS ~0.
+   First Load JS also fell on Clerk-consuming routes (chat 147->118kB,
+   reports 228->198kB, appointments 196->167kB). Signed-in browser
+   verification: dashboard greeting/profile fields from snapshot,
+   real sign-out flow ends the session (dashboard redirects to
+   /login). ClerkProvider remains only in (auth) layouts.
+
+3. **Signed-in script transfer is ClerkJS-dominated (measured).**
    Resource-timing breakdown on signed-in /dashboard: Clerk CDN
    scripts transfer 212 KB (ui-common 119 KB, vendor 47 KB, framework
    43 KB in one run) of Lighthouse's 509 KB script total; the app's
@@ -46,7 +61,7 @@ fixed, and shipped.
    fixtures drive ClerkJS). Trigger: a signed-in script-transfer
    budget (e.g. LH ratchet <400 KB) or perf-score floor the current
    stack misses.
-3. **Dashboard TTFB: `currentUser()` removed from the render path
+4. **Dashboard TTFB: `currentUser()` removed from the render path
    (shipped 2026-12-25).** The RSC dashboard called Clerk Backend API
    `currentUser()` (measured median 348 ms, range 339–363 ms over
    REST) in parallel with its DB queries, dominating responseStart

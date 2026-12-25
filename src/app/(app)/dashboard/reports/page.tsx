@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { useAuth, useUser } from "@clerk/nextjs";
+import { useSessionIdentity } from "@/components/SessionIdentity";
 import { toast } from "sonner";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -181,8 +181,7 @@ function SourcePanel({ lab, fileUrl }: { lab: Lab; fileUrl: string }) {
 export default function ReportsPage() {
   const [reports, setReports] = useState<Report[]>([]);
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
-  const { userId } = useAuth();
-  const { user } = useUser();
+  const { userId, user } = useSessionIdentity();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [shareEmail, setShareEmail] = useState("");

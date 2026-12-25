@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
 import { createAppointment, rescheduleAppointment } from "@/actions/appointment";
 import { BookingData, Doctor } from "@/types";
-import { useUser } from "@clerk/nextjs";
+import { useSessionIdentity } from "@/components/SessionIdentity";
 import { useRouter } from "next/navigation";
 import { formatSlotTimeLabel } from "@/lib/appointment-slot";
 import {
@@ -42,7 +42,7 @@ function cleanAssistantText(content: string): string {
 
 export default function ConversationalScheduler() {
   const router = useRouter();
-  const { user } = useUser();
+  const { user } = useSessionIdentity();
   const [messages, setMessages] = useState<
     { id: string; role: "user" | "assistant" | "system"; content: string }[]
   >([]);

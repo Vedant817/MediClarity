@@ -249,6 +249,7 @@ const UNAUTH_MATRIX = [
   ["account/consent", "src/app/api/account/consent/route.ts", "GET"],
   ["account/export", "src/app/api/account/export/route.ts", "GET"],
   ["account", "src/app/api/account/route.ts", "DELETE", {}],
+  ["account/profile-snapshot", "src/app/api/account/profile-snapshot/route.ts", "POST"],
   ["cron/retention", "src/app/api/cron/retention/route.ts", "POST", {}],
   ["reports/[id]/file", "src/app/api/reports/[id]/file/route.ts", "GET", null, { id: FAKE_ID }],
   ["visualize", "src/app/api/visualize/route.ts", "POST", {}],

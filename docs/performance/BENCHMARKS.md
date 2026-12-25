@@ -874,3 +874,23 @@ Dashboard TTFB fix shipped: currentUser() Backend API measured
 first-name (FirstNameCookie + RSC cookie read): warm responseStart
 106-114 ms. Greeting name appears from second visit; identity stays
 auth()-derived.
+
+### ClerkJS removed from (app) routes (2026-12-25, ADR-0028 implemented)
+
+Signed-in Lighthouse (fixed bench, mobile, prod build) before -> after:
+perf 87-96 -> 100; LCP 769-969 ms -> 768 ms; CLS 0 -> 0.0008; TBT
+245-538 ms -> 53 ms; TTFB 505-1568 ms -> 170 ms; script transfer
+509,356 B -> 155,911 B (-69%). First Load JS deltas from the same
+refactor (on top of cn merger): chat 147->118 kB, reports 228->198 kB,
+appointments 196->167 kB, dashboard 115 kB unchanged (already RSC),
+landing 115 kB unchanged (never carried Clerk).
+
+Mechanism: (app) layout resolves identity server-side (auth() +
+mc_profile snapshot cookie, 7-day httpOnly, refreshed off-path by
+POST /api/account/profile-snapshot) into SessionIdentity context;
+useUser/useAuth consumers swapped mechanically; sign-out is a server
+action (session revoke + cookie purge). Verified signed-in:
+dashboard greeting + profile email/phone/member-since from snapshot,
+reports/chat/settings loads, real sign-out -> /login -> dashboard
+redirects to /login. Unit 677 pass (+6 snapshot codec, +4 cn corpus
+earlier), integration 166 pass (incl. snapshot route + tenant matrix).

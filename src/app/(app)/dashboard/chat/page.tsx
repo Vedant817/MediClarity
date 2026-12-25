@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Send, LoaderCircle, PlusCircle } from "lucide-react";
 import { v4 as uuidv4 } from "uuid";
 import clsx from "clsx";
-import { useUser } from "@clerk/nextjs";
+import { useSessionIdentity } from "@/components/SessionIdentity";
 import MarkdownLazy from "@/components/MarkdownLazy";
 
 type Message = {
@@ -41,7 +41,7 @@ const ChatBubble = memo(function ChatBubble({ msg }: { msg: Message }) {
 });
 
 const AIChatPage = () => {
-  const { user } = useUser();
+  const { user } = useSessionIdentity();
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [isThinking, setIsThinking] = useState(false);

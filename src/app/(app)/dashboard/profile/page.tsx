@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useUser } from "@clerk/nextjs";
+import { useSessionIdentity } from "@/components/SessionIdentity";
 import {
   Activity,
   ArrowRight,
@@ -94,7 +94,7 @@ function SectionLink({ href, children }: { href: string; children: React.ReactNo
 }
 
 export default function ProfilePage() {
-  const { user, isLoaded, isSignedIn } = useUser();
+  const { user, isLoaded, isSignedIn } = useSessionIdentity();
   const [data, setData] = useState<ProfileData | null>(null);
 
   useEffect(() => {

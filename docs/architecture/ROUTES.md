@@ -1,6 +1,6 @@
 # Routes inventory (T0.10)
 
-Auto-generated skeleton from `src/app/api/**/route.ts` (62 routes). Edit carefully: this file's row count must equal the route count, verified by `scripts/agent/check-routes-coverage.mjs`.
+Auto-generated skeleton from `src/app/api/**/route.ts` (63 routes). Edit carefully: this file's row count must equal the route count, verified by `scripts/agent/check-routes-coverage.mjs`.
 
 | #   | URL                                                        | Methods         | In-route auth | Models imported                                                                                                                                                                                                                                                                       | Zod | Rate limit | Tenant filter | LLM | Try/Catch |
 | --- | ---------------------------------------------------------- | --------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- | ---------- | ------------- | --- | --------- |
@@ -76,3 +76,5 @@ Auto-generated skeleton from `src/app/api/**/route.ts` (62 routes). Edit careful
 - **In-route auth**: `auth()` (Clerk) or `requireUser`/`requireAdmin` server-side. Routes without it are protected only by middleware except `/api/webhooks/stripe` and `/api/webhooks/razorpay` (signatures), `/api/v1/structure` (API key), `/api/voice/context` (app token), `/api/share/[token]` (share token), `/api/reminders/sweep` (`x-reminder-secret`, fail-closed 503 without config), `/api/cron/retention` (`x-retention-secret`, fail-closed 503 without config), and `/api/reminders/unsubscribe` (signed token).
 - **Tenant filter**: a route that does not reference userId/orgId has no visible tenant assertion in source; these must be verified per-route.
 - **Try/Catch**: missing means unhandled rejections become 500s.
+  | 63 | /srcpppiccount\profile-snapshot
+  oute.ts | POST | yes | — | no | no | — | no | no |

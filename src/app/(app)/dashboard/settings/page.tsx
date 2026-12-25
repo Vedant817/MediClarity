@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useClerk } from "@clerk/nextjs";
+import { signOutAction } from "@/actions/sign-out";
 import { CreditCard, Crown, Globe, LogOut, Shield } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import BillingDetailsCard from "@/components/BillingDetailsCard";
@@ -83,7 +83,6 @@ export default function SettingsPage() {
   const [deleting, setDeleting] = useState(false);
   const [plan, setPlan] = useState<string | null>(null);
   const [quota, setQuota] = useState<{ used: number; limit: number | null } | null>(null);
-  const { signOut } = useClerk();
 
   const [consentLoadFailed, setConsentLoadFailed] = useState(false);
   const [settingsLoadFailed, setSettingsLoadFailed] = useState(false);
@@ -180,10 +179,10 @@ export default function SettingsPage() {
           "Your account sign-in was deleted, but some data could not be removed yet. Our operators have a record and will finish the deletion — please contact support if you need confirmation.",
         );
         setDeleting(false);
-        setTimeout(() => void signOut({ redirectUrl: "/login" }), 4000);
+        setTimeout(() => void signOutAction(), 4000);
         return;
       }
-      void signOut({ redirectUrl: "/login" });
+      void signOutAction();
       return;
     }
     setDeleting(false);
@@ -662,7 +661,7 @@ export default function SettingsPage() {
             <Button
               onClick={() => {
                 setSigningOut(true);
-                void signOut({ redirectUrl: "/login" });
+                void signOutAction();
               }}
               disabled={signingOut}
               className="bg-rose-600 font-semibold text-white hover:bg-rose-700"

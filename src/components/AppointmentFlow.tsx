@@ -1,5 +1,5 @@
 "use client";
-import { useUser } from "@clerk/nextjs";
+import { useSessionIdentity } from "@/components/SessionIdentity";
 import { useEffect, useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import { toast } from "sonner";
@@ -22,7 +22,7 @@ type Provider = {
 };
 
 export default function EnhancedAppointmentFlow({ providers }: { providers: Provider[] }) {
-  const { user } = useUser();
+  const { user } = useSessionIdentity();
   const [state, formAction] = useFormState(createAppointment, null);
   const {
     activeStep,

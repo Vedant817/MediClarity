@@ -16,8 +16,14 @@
 // Defending in depth matters here: if the middleware is ever misconfigured, this
 // still refuses. If this helper is ever forgotten on a page, the middleware is
 // still there. Neither layer is trusted alone.
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
+import {
+  parseProfileSnapshot,
+  PROFILE_COOKIE_NAME,
+  type ProfileSnapshot,
+} from "./profile-snapshot.ts";
 
 /** Where an anonymous visitor is sent, preserving where they were going. */
 function signInPath(returnTo: string): string {
@@ -47,3 +53,44 @@ export async function requireUser(returnTo: string): Promise<PageIdentity> {
  * The signed-in user, or null. For pages that render differently when signed in
  * but must still be public. Never use this to gate data access in an API route.
  */
+export async function optionalUserId(): Promise<string | null> {
+  const { userId } = await auth();
+  return userId ?? null;
+}
+
+export type ServerIdentity = {
+  userId: string;
+  firstName: string | null;
+  fullName: string | null;
+  imageUrl: string | null;
+  primaryEmail: string | null;
+  primaryPhone: string | null;
+  createdAt: string | null;
+  profileSnapshotPresent: boolean;
+};
+
+const EMPTY_PROFILE: ProfileSnapshot = {
+  firstName: null,
+  fullName: null,
+  imageUrl: null,
+  primaryEmail: null,
+  primaryPhone: null,
+  createdAt: null,
+};
+
+/**
+ * Display identity for signed-in surfaces (ADR-0028): userId from the
+ * server session (auth()), profile fields from the httpOnly snapshot
+ * cookie (written by POST /api/account/profile-snapshot). No Clerk
+ * Backend API call on the render path. Call only after requireUser —
+ * the cookie is display data and is never an authorisation input.
+ */
+export async function getServerIdentity(userId: string): Promise<ServerIdentity> {
+  const store = await cookies();
+  const profile = parseProfileSnapshot(store.get(PROFILE_COOKIE_NAME)?.value);
+  return {
+    userId,
+    ...(profile ?? EMPTY_PROFILE),
+    profileSnapshotPresent: profile !== null,
+  };
+}

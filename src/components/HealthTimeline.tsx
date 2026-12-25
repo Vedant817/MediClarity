@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Calendar, Clock, Stethoscope } from "lucide-react";
 import { toast } from "sonner";
-import { useUser } from "@clerk/nextjs";
+import { useSessionIdentity } from "@/components/SessionIdentity";
 import {
   cancelAppointment,
   getAppointments,
@@ -95,7 +95,7 @@ function TimelineSkeleton() {
 export default function HealthTimeline() {
   const [loading, setLoading] = useState(true);
   const [appointments, setAppointments] = useState<TimelineEvent[]>([]);
-  const { user } = useUser();
+  const { user } = useSessionIdentity();
   const [rescheduleEvent, setRescheduleEvent] = useState<TimelineEvent | null>(null);
   const [rescheduleDate, setRescheduleDate] = useState("");
   const [rescheduleTime, setRescheduleTime] = useState("");
