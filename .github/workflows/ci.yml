@@ -200,6 +200,16 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --legacy-peer-deps
+      # Playwright browser cache (Goal 7 perf): e2e:install measured
+      # 27-31s per job downloading Chromium; browsers restore from cache
+      # keyed on the lockfile (Playwright version), system libs still
+      # come from --with-deps on every run.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
       - run: npm run e2e:install
       # Signed-in specs run when Clerk test-mode secrets exist (HA-006,
       # CI part); without them they skip cleanly. Names must match what
@@ -231,6 +241,16 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --legacy-peer-deps
+      # Playwright browser cache (Goal 7 perf): e2e:install measured
+      # 27-31s per job downloading Chromium; browsers restore from cache
+      # keyed on the lockfile (Playwright version), system libs still
+      # come from --with-deps on every run.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
       - run: npm run e2e:install
       # chrome-launcher cannot start Playwright's chromium build on the
       # runner (measured twice); Puppeteer's headless-shell build is the
@@ -241,6 +261,17 @@ jobs:
           CHROME=$(find .cache/puppeteer -name 'chrome-headless-shell' -type f | head -1)
           echo "CHROME_PATH=$CHROME" >> $GITHUB_ENV
           echo "chrome: $CHROME"; "$CHROME" --version || true
+      # Next build cache (Goal 7 perf): measured build steps were 54-78s
+      # cold per job; .next/cache restore typically halves that. Keyed on
+      # lockfile + config with prefix fallback, so stale entries degrade
+      # to a partial restore, never a wrong build (Next validates hashes).
+      - uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json') }}-${{ hashFiles('next.config.ts') }}
+          restore-keys: |
+            ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json') }}-
+            ${{ runner.os }}-nextjs-
       - run: npm run build
         env:
           # Format-valid dummies (same as the build job): prerender only.
@@ -315,6 +346,17 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --legacy-peer-deps
+      # Next build cache (Goal 7 perf): measured build steps were 54-78s
+      # cold per job; .next/cache restore typically halves that. Keyed on
+      # lockfile + config with prefix fallback, so stale entries degrade
+      # to a partial restore, never a wrong build (Next validates hashes).
+      - uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json') }}-${{ hashFiles('next.config.ts') }}
+          restore-keys: |
+            ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json') }}-
+            ${{ runner.os }}-nextjs-
       - run: npm run build
 
   audit:
