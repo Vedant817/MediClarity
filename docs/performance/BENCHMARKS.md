@@ -840,3 +840,15 @@ superseded. In-page observer vitals (previous section) remain consistent:
 server-rendered dashboard paints LCP in ~0.45-0.94 s with zero shift.
 Script bytes are ClerkJS-dominated; dashboard First Load JS is 119 kB
 by build accounting (LH transfer includes Clerk frontend assets).
+
+### cn() mini-merger shipped (2026-12-25, ADR-0027 revisit)
+
+`src/lib/cn-merge.ts` replaces tailwind-merge in `cn()`, proven byte-
+identical to twMerge (3.7.3 oracle) on the full extracted corpus
+(`tests/cn-merge-corpus.test.mjs`): every class string in src/**/*.tsx
+alone + every (ui base × override) pair + token-coverage gate.
+First Load JS: landing 119->115 kB, dashboard 119->115, appointments
+200->196, chat 151->147, reports 232->228, share 146->141; chunk 4909
+(7.6 kB gz) eliminated from all routes. Signed-in computed-style probe
+identical to twMerge baseline (brand Button bg rgb(11,118,110) wins,
+Badge padding 12px/4px). Unit suite 671 pass (was 667; +4 corpus tests).

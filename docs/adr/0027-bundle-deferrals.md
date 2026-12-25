@@ -56,6 +56,22 @@ fragile wins against a zero-regression bar.
    equality test against twMerge (auto-extended from `src/` class
    literals) plus signed-in computed-style e2e assertions, and
    re-verify with this sprint's probe method.
+
+   **Update 2026-12-25 (same day): trigger met by directive, implemented.**
+   `src/lib/cn-merge.ts` is a group-aware merger (modifier-aware parsing,
+   oracle-probed conflict relations incl. font-size→leading) proven
+   byte-identical to twMerge on the full extracted corpus — every
+   class string in `src/**/*.tsx` alone plus every (ui cn/cva base ×
+   className override) pair — by `tests/cn-merge-corpus.test.mjs`
+   (twMerge kept as devDependency oracle; new unmodelled utilities fail
+   the suite). Shipped measurement: chunk 4909 eliminated; First Load
+   landing 119→115 kB, dashboard 119→115, appointments 200→196,
+   chat 151→147, reports 232→228, share 146→141 (the classifier costs
+   ~3 kB gz of the 7–8 kB experiment delta). Signed-in computed styles
+   re-verified identical (brand overrides, badge padding) and dashboard
+   screenshot unchanged. The clsx-only variant remains rejected for the
+   stylesheet-ordering fragility above.
+
 2. **Clerk scoping: already satisfied on public routes; `(app)`
    ClerkProvider stays.** Landing and other public pages ship no
    Clerk JS. Inside `(app)`, every page/sidebar consumes
