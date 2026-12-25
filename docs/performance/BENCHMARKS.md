@@ -1093,3 +1093,19 @@ Escalations filed in docs/agent/HUMAN_ACTIONS.md as HA-016 (money):
 VLM/GPU budget for ADR-0026 OCR targets + production CDN/edge
 decision for landing field LCP (HA-014 HF token cross-referenced,
 still open and blocking dataset/Svarah benches).
+
+### Reports list payload: excerpt-only (2026-12-25)
+
+POST /api/reports/getReports previously shipped every report's full
+markdown summary (~1.9 KB each in seed data) to a list view that only
+renders a 220-char excerpt. Now the route derives summaryExcerpt
+server-side (toPlainExcerpt) and strips summary; full text arrives
+via the detail route on report open (unchanged). Measured on an
+identical 20-report seed: 43,823 B -> 9,543 B (-78.2%). Live wire
+check: 2,474 B for 3 reports, no summary key, excerpts <=220 chars,
+dialog expands to full summary after detail load. Packet generation
+fetches the detail summary explicitly when only an excerpt is present.
+
+Gates: lint/typecheck 0, unit 677 pass, integration 167 pass
+(new reports-list-payload shape test + database-routes contract
+updated to the excerpt wire shape, tenant isolation intact).

@@ -74,7 +74,10 @@ describe("GET reports route handler", () => {
     assert.equal(response.status, 200);
     assert.equal(body.reports.length, 2, "another user's report must not be returned");
     for (const entry of body.reports) {
-      assert.doesNotMatch(entry.summary, /another patient/);
+      // List payloads carry excerpts, not full summaries (2026-12-25).
+      assert.equal(entry.summary, undefined);
+      assert.equal(typeof entry.summaryExcerpt, "string");
+      assert.doesNotMatch(entry.summaryExcerpt, /another patient/);
     }
     // Newest first.
     assert.equal(new Date(body.reports[0].createdAt).toISOString(), "2026-01-02T00:00:00.000Z");

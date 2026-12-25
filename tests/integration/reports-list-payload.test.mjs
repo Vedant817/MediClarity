@@ -1,0 +1,55 @@
+// Reports LIST payload carries excerpts, not full summaries (measured
+// -78% bytes on a 20-report seed, 2026-12-25). Full text stays on the
+// detail route. This pins the wire shape so a future field addition
+// cannot silently re-bloat the list response.
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import { MongoMemoryServer } from "mongodb-memory-server";
+import mongoose from "mongoose";
+import { setSession } from "./stubs/clerk-auth.mjs";
+
+const USER = "user_list_payload";
+let mongod, connectDB, Report;
+
+before(async () => {
+  mongod = await MongoMemoryServer.create();
+  process.env.MONGO_URI = mongod.getUri("mediclarity_list_payload");
+  ({ default: connectDB } = await import("../../src/lib/db.ts"));
+  ({ default: Report } = await import("../../src/models/report.ts"));
+  await connectDB();
+  setSession(USER);
+  const summary = "**Hemoglobin** is 12.8 g/dL (printed range 13-17). ".repeat(30);
+  await Report.insertMany(
+    Array.from({ length: 3 }, (_, i) => ({
+      userId: USER,
+      fileUrl: `https://example.invalid/${i}.pdf`,
+      summary,
+      ocr: "x".repeat(4000),
+      createdAt: new Date(Date.now() - i * 86400000),
+    })),
+  );
+});
+
+after(async () => {
+  await mongoose.disconnect().catch(() => {});
+  await mongod?.stop();
+});
+
+test("list response has summaryExcerpt and no full summary", async () => {
+  const { POST } = await import("../../src/app/api/reports/getReports/route.ts");
+  const res = await POST();
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.reports.length, 3);
+  for (const report of body.reports) {
+    assert.equal("summary" in report, false, "full summary must not cross in list payloads");
+    assert.equal(typeof report.summaryExcerpt, "string");
+    assert.ok(report.summaryExcerpt.length <= 220);
+    assert.match(report.summaryExcerpt, /Hemoglobin/);
+    // List fields the page needs are still present.
+    assert.ok(report._id);
+    assert.ok(report.fileUrl);
+    assert.ok(report.createdAt);
+    assert.equal("ocr" in report, false, "OCR text never belonged in list payloads");
+  }
+});

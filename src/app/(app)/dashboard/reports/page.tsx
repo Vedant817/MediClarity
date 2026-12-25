@@ -65,7 +65,10 @@ type EducationCard = { _id: string; title: string; summary: string };
 type Report = {
   _id: string;
   fileUrl: string;
-  summary: string;
+  // Full markdown summary (detail route only); list rows carry
+  // summaryExcerpt instead (server-derived, ~220 chars).
+  summary?: string;
+  summaryExcerpt?: string;
   summaryDegraded?: boolean;
   summaryDegradationReason?: string;
   patientMismatch?: boolean;
@@ -308,10 +311,19 @@ export default function ReportsPage() {
       .then((data) => data?.labs ?? [])
       .catch(() => []);
     const pdf = new jsPDF({ unit: "pt", format: "a4" });
+    // Packet needs the FULL summary; list rows carry only an excerpt,
+    // so fetch the detail first if it has not landed yet.
+    let packetSummary = selectedReport.summary;
+    if (!packetSummary) {
+      const detail = await fetch(`/api/reports/${encodeURIComponent(selectedReport._id)}`)
+        .then((response) => (response.ok ? response.json() : null))
+        .catch(() => null);
+      packetSummary = detail?.report?.summary ?? selectedReport.summaryExcerpt ?? "";
+    }
     buildDoctorPacket(pdf, {
       createdAt: selectedReport.createdAt,
       patientName: user?.fullName ?? null,
-      summary: selectedReport.summary,
+      summary: packetSummary ?? "",
       summaryDegraded: selectedReport.summaryDegraded ?? false,
       labs: (selectedReport.labs ?? []).map((lab) => ({
         canonicalName: lab.canonicalName ?? null,
@@ -458,7 +470,7 @@ export default function ReportsPage() {
                     </CardHeader>
                     <CardContent className="pb-2">
                       <div className="text-sm text-muted-foreground line-clamp-2">
-                        {toPlainExcerpt(report.summary)}
+                        {report.summaryExcerpt ?? toPlainExcerpt(report.summary ?? "")}
                       </div>
                     </CardContent>
                     <CardFooter className="text-xs text-muted-foreground pt-0 flex items-center">
@@ -558,7 +570,9 @@ export default function ReportsPage() {
                     </p>
                   )}
                   <div className="text-sm leading-7 text-brand-pine">
-                    <MarkdownLazy>{selectedReport.summary}</MarkdownLazy>
+                    <MarkdownLazy>
+                      {selectedReport.summary ?? selectedReport.summaryExcerpt ?? ""}
+                    </MarkdownLazy>
                   </div>
                   {selectedReport.education && selectedReport.education.length > 0 && (
                     <div className="mt-4 grid gap-2 md:grid-cols-3">
@@ -794,7 +808,7 @@ export default function ReportsPage() {
                 <TabsContent value="visual" className="min-h-0 flex-1 overflow-y-auto pr-1">
                   <ReportVisualize
                     reportId={selectedReport._id}
-                    summary={selectedReport.summary}
+                    summary={selectedReport.summary ?? selectedReport.summaryExcerpt ?? ""}
                     labs={selectedReport.labs ?? []}
                   />
                 </TabsContent>
