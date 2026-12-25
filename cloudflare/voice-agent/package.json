@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@cloudflare/voice": "0.5.0",
-    "agents": "0.28.0",
+    "agents": "0.28.1",
     "ai": "7.0.90",
     "workers-ai-provider": "4.0.0"
   },
