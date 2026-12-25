@@ -44,6 +44,12 @@ const baseHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  experimental: {
+    // lucide-react's barrel module slows webpack resolution/parsing in
+    // the compile phase; direct per-icon imports cut both (measured
+    // 2026-12-25 build-profile trial; FLJS verified non-regressing).
+    optimizePackageImports: ["lucide-react"],
+  },
   // This repository sits below another checkout with its own lockfile. Pin the
   // tracing boundary so production bundles cannot accidentally include parent
   // workspace files.

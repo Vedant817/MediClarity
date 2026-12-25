@@ -924,3 +924,29 @@ Remaining dominant term is simulated network RTT serialization
 not application code; critical-CSS inlining was analyzed and not taken
 (FOUC/CLS risk for ~165 ms simulated insight value). Landing First
 Load JS unchanged at 115 kB (shared 103 kB framework runtime floor).
+
+### Webpack cold-build profile + optimizePackageImports (2026-12-25)
+
+Timestamped cold builds (rm -rf .next each, this machine). Baseline
+phase split (88 s total): compile 35.2 s, lint+types 17 s, page-data
+collection 7 s, static generation 5 s, finalize ~3 s, build traces
+16 s. Standalone warm lint = 22 s, warm typecheck = 8 s (in-build
+phases overlap caches; build-time lint/type gates left untouched).
+
+Trials (cold, timestamped phases):
+
+- optimizePackageImports ["lucide-react"]: compile 31.6 / 35.6 / 27.2 s
+  (3 runs, mean 31.5 s vs 35.2 s baseline n=1), totals 76/79/66 s.
+  Directionally positive, noise-overlapping (same-config compile
+  variance 27-36 s); First Load JS byte-identical on all routes
+  (landing 115 kB, dashboard 115 kB, shared 103 kB); 37 lucide SVGs
+  render verified in browser. SHIPPED.
+- webpackMemoryOptimizations stacked: compile 32.0 s — no added win.
+  Not shipped.
+- outputFileTracingExcludes **/*.map stacked: traces 17 s vs 14-16 s —
+  no win (analysis dominates over copy). Not shipped.
+
+Gate-preserving by construction: build-time lint and typecheck remain
+enabled; no test or CI gate removed. Remaining cold-build floor is
+webpack compile + nft tracing on external packages, both inherent to
+the current toolchain (Turbopack rejected in ADR-0028 on bundle size).
