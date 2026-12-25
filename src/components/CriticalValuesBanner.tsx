@@ -1,31 +1,32 @@
-// No "use client": pure render over deterministic selection logic, so the
-// public share page (RSC) keeps critical-values data server-side instead
-// of shipping it to every anonymous viewer (perf audit item 6). Client
-// pages importing this component still bundle it on their side.
+// Pure render over SERVER-computed selection items (ADR-0028
+// addendum): callers (report detail route, public share RSC page)
+// run the deterministic selection server-side and pass
+// {directive, level} items here. The classifier chain (critical
+// values -> analyte table + zod, ~26KB gz) therefore never enters
+// client bundles — previously it shipped inside the reports page
+// chunk via this component. This file only renders what it is
+// given; the escalation rule and selection logic live server-side
+// in the critical banner/value modules, both tested directly.
+import { isCriticalLevel, type CriticalLevel } from "@/lib/critical-level";
 
-// P4 — critical-value banner for a single report.
-//
-// A separate component rather than a block inside the reports page: the reports
-// page is already large, and a patient-safety surface deserves its own file that
-// can be read in one screen and reused by the share page and the doctor packet.
-//
-// The escalation rule lives in the deterministic classifier and the selection
-// logic lives in `@/lib/critical-banner`, both tested directly. This file only
-// renders what they return.
-import { isCriticalLevel, selectCriticalLabs, type CriticalLabLike } from "@/lib/critical-banner";
+export type CriticalBannerItem = {
+  /** Database id for keying; null on the public share page (positional key). */
+  _id?: string | null;
+  directive: string;
+  level: CriticalLevel;
+};
 
-export default function CriticalValuesBanner({ labs }: { labs: CriticalLabLike[] }) {
-  const rows = selectCriticalLabs(labs);
-  if (rows.length === 0) return null;
+export default function CriticalValuesBanner({ items }: { items: CriticalBannerItem[] }) {
+  if (items.length === 0) return null;
 
-  const critical = rows.filter((row) => isCriticalLevel(row.level));
-  const advisories = rows.filter((row) => !isCriticalLevel(row.level));
+  const critical = items.filter((row) => isCriticalLevel(row.level));
+  const advisories = items.filter((row) => !isCriticalLevel(row.level));
 
   return (
     <div aria-live="assertive" className="mb-3 space-y-2">
-      {critical.map(({ lab, directive }, index) => (
+      {critical.map(({ _id, directive }, index) => (
         <p
-          key={lab._id != null ? String(lab._id) : `critical-${index}`}
+          key={_id != null ? _id : `critical-${index}`}
           role="alert"
           className="border-2 border-red-400 bg-red-50 p-3 text-sm font-semibold text-red-900"
         >
@@ -40,8 +41,8 @@ export default function CriticalValuesBanner({ labs }: { labs: CriticalLabLike[]
               : `${advisories.length} values need a clinician's check`}
           </p>
           <ul className="mt-1 list-disc pl-5 text-sm text-amber-950">
-            {advisories.map(({ lab, directive }, index) => (
-              <li key={lab._id != null ? String(lab._id) : `advisory-${index}`}>{directive}</li>
+            {advisories.map(({ _id, directive }, index) => (
+              <li key={_id != null ? _id : `advisory-${index}`}>{directive}</li>
             ))}
           </ul>
         </div>

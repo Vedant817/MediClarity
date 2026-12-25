@@ -7,6 +7,7 @@ import { readPublicShare, writeAuditLog } from "@/lib/share";
 import { toCaptionExcerpt } from "@/lib/summary-excerpt";
 import ShareVisualize from "@/components/anatomy/ShareVisualize";
 import CriticalValuesBanner from "@/components/CriticalValuesBanner";
+import { selectCriticalLabs } from "@/lib/critical-banner";
 import LabValue from "@/components/LabValue";
 import { formatReferenceRange } from "@/lib/range-display";
 import AiDisclaimer from "@/components/AiDisclaimer";
@@ -172,16 +173,18 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
         </section>
 
         <CriticalValuesBanner
-          labs={data.labs.map((lab) => ({
-            // Only what the banner renders, crossing the server/client boundary.
-            // No internal id either: the recipient has no use for a database id,
-            // and the banner falls back to a positional key.
-            test: lab.test,
-            canonicalName: lab.canonicalName,
-            value: lab.value,
-            unit: lab.unit,
-            labMarkedCritical: lab.labMarkedCritical,
-          }))}
+          items={selectCriticalLabs(
+            data.labs.map((lab) => ({
+              // Only what selection reads, crossing the server/client boundary.
+              // No internal id either: the recipient has no use for a database id,
+              // and the banner falls back to a positional key.
+              test: lab.test,
+              canonicalName: lab.canonicalName,
+              value: lab.value,
+              unit: lab.unit,
+              labMarkedCritical: lab.labMarkedCritical,
+            })),
+          ).map(({ directive, level }) => ({ _id: null, directive, level }))}
         />
 
         <AiDisclaimer

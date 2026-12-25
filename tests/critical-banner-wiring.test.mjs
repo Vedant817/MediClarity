@@ -24,22 +24,29 @@ const reportsPage = read("src/app/(app)/dashboard/reports/page.tsx");
 const sharePage = read("src/app/share/[token]/page.tsx");
 const shareLib = read("src/lib/share.ts");
 const packet = read("src/lib/doctor-packet.ts");
+const detailRoute = read("src/app/api/reports/[id]/route.ts");
 
 test("banner delegates escalation copy to the deterministic classifier", () => {
   // The banner renders; the classifier decides. The decision path is asserted
   // end-to-end in tests/critical-banner-selection.test.mjs — this is the wiring.
-  assert.match(banner, /import \{[^}]*selectCriticalLabs[^}]*\} from "@\/lib\/critical-banner"/s);
-  assert.match(banner, /selectCriticalLabs\(labs\)/);
+  // Selection is computed SERVER-side (detail route + share RSC page);
+  // the client component must not import the classifier chain at all.
+  assert.doesNotMatch(banner, /selectCriticalLabs/);
+  assert.doesNotMatch(banner, /critical-values/);
+  assert.match(banner, /import \{[^}]*isCriticalLevel[^}]*\} from "@\/lib\/critical-level"/s);
   // The red/amber partition must come from the shared predicate, so a new
   // non-critical level (a specimen advisory) lands in the advisory list rather
   // than being rendered as an emergency or dropped.
   assert.match(banner, /isCriticalLevel/);
-  assert.match(banner, /rows\.filter\(\(row\) => isCriticalLevel\(row\.level\)\)/);
+  assert.match(banner, /items\.filter\(\(row\) => isCriticalLevel\(row\.level\)\)/);
   // Thresholds must not be written at the call sites: only the classifier may
   // compare a value against a number.
   assert.doesNotMatch(banner, /(?:value|lab\.value)\s*[<>]=?\s*\d/);
   assert.doesNotMatch(selectLib, /(?:value|lab\.value)\s*[<>]=?\s*\d/);
-  assert.match(selectLib, /import \{\s*criticalValueDecision,\s*toFiniteNumber,/);
+  assert.match(
+    selectLib,
+    /import \{ criticalValueDecision, toFiniteNumber \} from "\.\/critical-values\.ts"/,
+  );
   assert.match(
     selectLib,
     /criticalValueDecision\(name, value, lab\.unit \?\? null, \{[\s\S]*?labMarkedCritical: lab\.labMarkedCritical === true,[\s\S]*?\}\)/,
@@ -51,7 +58,13 @@ test("reports page renders the banner above the tabs, not inside one", () => {
     reportsPage,
     /import CriticalValuesBanner from "@\/components\/CriticalValuesBanner"/,
   );
-  assert.match(reportsPage, /<CriticalValuesBanner labs=\{selectedReport\.labs \?\? \[\]\} \/>/);
+  assert.match(
+    reportsPage,
+    /<CriticalValuesBanner items=\{selectedReport\.criticalLabs \?\? \[\]\} \/>/,
+  );
+  // The detail route computes the selection server-side from the same labs.
+  assert.match(detailRoute, /import \{ selectCriticalLabs \} from "@\/lib\/critical-banner"/);
+  assert.match(detailRoute, /criticalLabs = selectCriticalLabs\(labsWithCounts\)/);
 
   // The dialog opens on the Summary tab, so a banner inside the Labs tab is
   // invisible to a patient who never switches tabs. Assert it renders before
@@ -68,8 +81,9 @@ test("share page renders the banner and narrows what crosses to the client", () 
   assert.match(sharePage, /import CriticalValuesBanner from "@\/components\/CriticalValuesBanner"/);
   // The share page is public: the prop must be a mapped, narrow object rather
   // than the raw lab documents (which carry the owner's userId and internals).
-  assert.match(sharePage, /<CriticalValuesBanner\s+labs=\{data\.labs\.map\(/);
-  assert.doesNotMatch(sharePage, /<CriticalValuesBanner labs=\{data\.labs\} \/>/);
+  assert.match(sharePage, /<CriticalValuesBanner\s+items=\{selectCriticalLabs\(/);
+  assert.match(sharePage, /data\.labs\.map\(/);
+  assert.doesNotMatch(sharePage, /<CriticalValuesBanner labs=/);
 });
 
 test("the share query projects the fields the recipient may see", () => {

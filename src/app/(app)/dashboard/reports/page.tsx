@@ -11,6 +11,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import MarkdownLazy from "@/components/MarkdownLazy";
 import { toPlainExcerpt } from "@/lib/summary-excerpt";
 import CriticalValuesBanner from "@/components/CriticalValuesBanner";
+import type { CriticalLevel } from "@/lib/critical-level";
 import { formatReferenceRange } from "@/lib/range-display";
 import { deriveValues } from "@/lib/derived-values";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -73,6 +74,8 @@ type Report = {
   createdAt: string;
   labs?: Lab[];
   education?: EducationCard[];
+  // Server-computed critical selection (detail route, ADR-0028 addendum).
+  criticalLabs?: Array<{ _id: string | null; directive: string; level: CriticalLevel }>;
 };
 
 const SENSITIVITY_LABELS: Record<string, string> = {
@@ -503,7 +506,7 @@ export default function ReportsPage() {
               >
                 View Full Report Here
               </a>
-              <CriticalValuesBanner labs={selectedReport.labs ?? []} />
+              <CriticalValuesBanner items={selectedReport.criticalLabs ?? []} />
               {selectedReport.patientMismatch ? (
                 <div
                   role="status"

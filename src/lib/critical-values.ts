@@ -43,13 +43,10 @@ import { EMERGENCY_NUMBER_INDIA } from "./emergency-number.ts";
 import { analytesWithCriticalBounds, getAnalyteByLocalCode } from "./analyte-table.ts";
 import { mapPrintedName } from "./analyte-mapper.ts";
 
-export type CriticalLevel =
-  | "critical-low"
-  | "critical-high"
-  | "critical-marked"
-  | "unit-unreadable"
-  | "specimen-advisory"
-  | "none";
+// CriticalLevel lives in ./critical-level.ts (leaf, client-safe);
+// re-exported here so existing importers keep working.
+import type { CriticalLevel } from "./critical-level.ts";
+export type { CriticalLevel } from "./critical-level.ts";
 
 /**
  * Coerce a stored value to a finite number, or `null`.

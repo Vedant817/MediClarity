@@ -971,3 +971,31 @@ rounding, shared unchanged 103 kB). Landing LH after: 94 / LCP
 no regression; html class empty, body bg identical
 rgb(250,247,240), Geist loaded, dashboard screenshot identical.
 Dependency count -1.
+
+### Route bundle splits: reports + voice (2026-12-25)
+
+Manifest-level profiling (app-build-manifest + per-chunk marker scans)
+of the largest eager routes found: reports FLJS 198 kB included a
+25.8 kB gz chunk (5829) holding the zod/analyte-table classifier chain,
+pulled in client-side via CriticalValuesBanner -> critical-banner ->
+critical-values -> analyte-table; voice FLJS 159 kB included the
+PatientVoiceAgent + @cloudflare/voice chunk graph eagerly.
+
+Shipped splits:
+
+- Critical banner selection now runs SERVER-side: detail route and
+  share RSC page compute items via selectCriticalLabs; the client
+  component renders {directive, level} items only (new leaf
+  critical-level.ts for the type/predicate). Single implementation,
+  no logic duplication; wiring test updated to pin the new shape.
+  Reports FLJS 198 -> 157 kB (page chunk 26.7 -> 10.9 kB too, as the
+  classifier tree-shook the page graph).
+- Voice page lazy-loads PatientVoiceAgent via next/dynamic ssr:false
+  with a full-height loading shell. Voice FLJS 159 -> 105 kB.
+- Settings/trends Select radix chunk (18.3 kB gz) analyzed and NOT
+  split: the selects are above-fold primary controls there.
+
+Verified signed-in: detail API returns criticalLabs array, report
+dialog opens with banner area intact, voice agent mounts fully
+(IDLE state screenshot). Critical-values/selection/wiring suites
+61/61; unit 677 pass; integration 166 pass.

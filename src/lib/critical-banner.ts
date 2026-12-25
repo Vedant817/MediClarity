@@ -4,7 +4,11 @@
 // and cannot run in the plain-node test suite, and "does the banner show the
 // right rows" is the part that actually protects a patient. The component keeps
 // only presentation.
-import { criticalValueDecision, toFiniteNumber, type CriticalLevel } from "./critical-values.ts";
+import { criticalValueDecision, toFiniteNumber } from "./critical-values.ts";
+import { isCriticalLevel, type CriticalLevel } from "./critical-level.ts";
+
+export { isCriticalLevel };
+export type { CriticalLevel };
 
 /** Structural minimum: the callers pass different shapes (JSON vs lean docs). */
 export type CriticalLabLike = {
@@ -26,11 +30,6 @@ export type CriticalLab = {
    */
   level: CriticalLevel;
 };
-
-/** True for a level that means an emergency directive, not a check-this notice. */
-export function isCriticalLevel(level: CriticalLevel): boolean {
-  return level === "critical-low" || level === "critical-high" || level === "critical-marked";
-}
 
 /**
  * The rows that must carry copy, in input order.

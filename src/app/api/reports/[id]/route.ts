@@ -6,6 +6,7 @@ import { auth } from "@clerk/nextjs/server";
 import LabCorrection from "@/models/labCorrection";
 import LabResult from "@/models/labResult";
 import EducationCard from "@/models/educationCard";
+import { selectCriticalLabs } from "@/lib/critical-banner";
 
 export async function GET(_req: Request, context: { params: Promise<{ id: string }> }) {
   try {
@@ -77,7 +78,18 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
       ...lab,
       correctionCount: countByLab.get(String(lab._id)) ?? 0,
     }));
-    return NextResponse.json({ report: { ...report, labs: labsWithCounts, education } });
+    // Critical-banner selection runs SERVER-side (ADR-0028 addendum):
+    // the client banner component renders these items only, so the
+    // classifier chain (analyte table + zod) stays out of the reports
+    // client bundle (~26KB gz measured in chunk 5829).
+    const criticalLabs = selectCriticalLabs(labsWithCounts).map(({ lab, directive, level }) => ({
+      _id: lab._id != null ? String(lab._id) : null,
+      directive,
+      level,
+    }));
+    return NextResponse.json({
+      report: { ...report, labs: labsWithCounts, education, criticalLabs },
+    });
   } catch (err) {
     logger.error({ err });
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
