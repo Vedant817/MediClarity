@@ -17,14 +17,55 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
 
     await connectDB();
     const params = await context.params;
-    const report = await Report.findOne({ _id: params.id, userId }).select({ ocr: 0 }).lean();
+    // Projected reads (Goal 7 perf): the reports page is the only consumer
+    // and uses a fixed field subset; shipping full docs (normalization
+    // internals, LOINC review state, visualizations, storage ids) on every
+    // report open was pure payload waste. Field list mirrors the page's
+    // Lab/Report types plus range-display/critical-banner helper needs.
+    const report = await Report.findOne({ _id: params.id, userId })
+      .select({
+        fileUrl: 1,
+        summary: 1,
+        summaryDegraded: 1,
+        summaryDegradationReason: 1,
+        patientMismatch: 1,
+        sensitivityFlags: 1,
+        createdAt: 1,
+      })
+      .lean();
 
     if (!report) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
     const [labs, education] = await Promise.all([
-      LabResult.find({ reportId: report._id, userId }).sort({ date: -1, canonicalName: 1 }).lean(),
+      LabResult.find({ reportId: report._id, userId })
+        .select({
+          test: 1,
+          canonicalName: 1,
+          value: 1,
+          unit: 1,
+          ucumUnit: 1,
+          canonicalValue: 1,
+          refMin: 1,
+          refMax: 1,
+          refText: 1,
+          referenceRangeSource: 1,
+          bandLabel: 1,
+          flagAsPrinted: 1,
+          flagDiscrepancy: 1,
+          flag: 1,
+          confidence: 1,
+          unitConflict: 1,
+          sourceSpan: 1,
+          date: 1,
+          source: 1,
+          sourceLab: 1,
+          labMarkedCritical: 1,
+          original: 1,
+        })
+        .sort({ date: -1, canonicalName: 1 })
+        .lean(),
       EducationCard.find({ reportId: report._id, userId }).sort({ createdAt: 1 }).lean(),
     ]);
     const correctionCounts = await LabCorrection.aggregate([

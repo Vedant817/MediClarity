@@ -19,6 +19,8 @@ export async function POST() {
         summary: 1,
         summaryDegraded: 1,
         summaryDegradationReason: 1,
+        patientMismatch: 1,
+        sensitivityFlags: 1,
         createdAt: 1,
         updatedAt: 1,
         labResults: 1,
