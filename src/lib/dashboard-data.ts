@@ -1,0 +1,164 @@
+// Shared dashboard payload (Goal 7 perf): the exact queries behind
+// GET /api/user-data, extracted so the dashboard page can fetch them
+// server-side during RSC render instead of a client waterfall.
+import connectDB from "./db.ts";
+import Report from "@/models/report";
+import Appointment from "@/models/appointment";
+import LabResult from "@/models/labResult";
+import LabCorrection from "@/models/labCorrection";
+import Medication from "@/models/medication";
+import { getReportQuota } from "./report-quota.ts";
+import { isFeatureEnabled } from "./features.ts";
+
+export type DashboardPayload = {
+  recentReports: Array<{ _id: string; summary: string; createdAt: string }>;
+  upcomingAppointments: Array<{
+    _id: string;
+    providerId: string;
+    date: string;
+    time?: string;
+    reason: string;
+    status: string;
+  }>;
+  metrics: {
+    totalReports: number;
+    totalAppointments: number;
+    activeAppointments: number;
+    upcomingAppointments: number;
+    completedAppointments: number;
+  };
+  latestAbnormalLabs: Array<{
+    _id: string;
+    canonicalName: string;
+    value: number;
+    unit?: string;
+    ucumUnit?: string;
+    canonicalValue?: number;
+    confidence?: string;
+    correctionCount: number;
+    original?: { value: number; unit?: string };
+    flag: "high" | "low";
+    date: string;
+  }>;
+  activeMedicationCount: number;
+  plan: "free" | "pro" | "lab";
+  reportQuota: { used: number; limit: number | null };
+};
+
+type UserAppointment = {
+  _id: string;
+  status: string;
+  date: string;
+  time?: string;
+  reason: string;
+  providerId: string;
+};
+
+type AppointmentCount = { _id: string; count: number };
+
+export async function getDashboardData(userId: string): Promise<DashboardPayload> {
+  await connectDB();
+  const today = new Date().toISOString().split("T")[0];
+
+  // Bounded reads only: the dashboard shows five upcoming visits and the
+  // counts, never the whole appointment history (which grows forever).
+  const [
+    recentReports,
+    upcomingAppointments,
+    appointmentCounts,
+    totalReports,
+    latestAbnormalLabs,
+    activeMedicationCount,
+    quota,
+  ] = await Promise.all([
+    Report.find({ userId })
+      .select({ summary: 1, createdAt: 1 })
+      .sort({ createdAt: -1 })
+      .limit(5)
+      .lean(),
+    Appointment.find({ patientId: userId, status: "scheduled", date: { $gte: today } })
+      .select({ status: 1, date: 1, time: 1, reason: 1, providerId: 1 })
+      .sort({ date: 1 })
+      .limit(5)
+      .lean<UserAppointment[]>(),
+    Appointment.aggregate<AppointmentCount>([
+      { $match: { patientId: userId } },
+      { $group: { _id: "$status", count: { $sum: 1 } } },
+    ]),
+    Report.countDocuments({ userId }),
+    LabResult.find({ userId, flag: { $in: ["high", "low"] } })
+      .select({
+        canonicalName: 1,
+        value: 1,
+        unit: 1,
+        ucumUnit: 1,
+        canonicalValue: 1,
+        confidence: 1,
+        original: 1,
+        flag: 1,
+        date: 1,
+      })
+      .sort({ date: -1 })
+      .limit(3)
+      .lean(),
+    isFeatureEnabled("medications")
+      ? Medication.countDocuments({ userId, status: "active" })
+      : Promise.resolve(0),
+    getReportQuota(userId),
+  ]);
+
+  const abnormalCounts = await LabCorrection.aggregate([
+    {
+      $match: {
+        userId,
+        labResultId: { $in: latestAbnormalLabs.map((l) => l._id) },
+      },
+    },
+    { $group: { _id: "$labResultId", count: { $sum: 1 } } },
+  ]);
+  const abnormalCountByLab = new Map(abnormalCounts.map((c) => [String(c._id), c.count]));
+  const latestAbnormalLabsWithCounts = latestAbnormalLabs.map((lab) => ({
+    _id: String(lab._id),
+    canonicalName: lab.canonicalName,
+    value: lab.value,
+    unit: lab.unit,
+    ucumUnit: lab.ucumUnit,
+    canonicalValue: lab.canonicalValue,
+    confidence: lab.confidence,
+    correctionCount: abnormalCountByLab.get(String(lab._id)) ?? 0,
+    original: lab.original,
+    flag: lab.flag as "high" | "low",
+    date: new Date(lab.date).toISOString(),
+  }));
+
+  const countOf = (status: string) =>
+    appointmentCounts.find((entry) => entry._id === status)?.count ?? 0;
+  const totalAppointments = appointmentCounts.reduce((sum, entry) => sum + entry.count, 0);
+
+  return {
+    recentReports: recentReports.map((r) => ({
+      _id: String(r._id),
+      summary: r.summary,
+      createdAt: new Date(r.createdAt).toISOString(),
+    })),
+    upcomingAppointments: upcomingAppointments.map((a) => ({
+      _id: String(a._id),
+      providerId: a.providerId,
+      date: a.date,
+      time: a.time,
+      reason: a.reason,
+      status: a.status,
+    })),
+    metrics: {
+      totalReports,
+      totalAppointments,
+      activeAppointments: countOf("scheduled"),
+      upcomingAppointments: upcomingAppointments.length,
+      completedAppointments: countOf("attended") + countOf("completed"),
+    },
+    latestAbnormalLabs: latestAbnormalLabsWithCounts,
+    activeMedicationCount,
+    plan: quota.entitlements.plan,
+    reportQuota: { used: quota.used, limit: quota.limit },
+  };
+}
