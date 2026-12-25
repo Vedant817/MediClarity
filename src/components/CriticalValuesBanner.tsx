@@ -1,4 +1,7 @@
-"use client";
+// No "use client": pure render over deterministic selection logic, so the
+// public share page (RSC) keeps critical-values data server-side instead
+// of shipping it to every anonymous viewer (perf audit item 6). Client
+// pages importing this component still bundle it on their side.
 
 // P4 — critical-value banner for a single report.
 //
