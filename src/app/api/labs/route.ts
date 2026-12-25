@@ -29,7 +29,42 @@ export async function GET(request: NextRequest) {
       ? Math.min(Math.max(Math.trunc(requestedLimit), 1), 500)
       : 500;
     const query = canonicalName ? { userId, canonicalName } : { userId };
-    const documents = await LabResult.find(query).sort({ date: -1 }).limit(limit).lean();
+    // DB-side projection (Goal 7 perf): output mapping below is unchanged;
+    // this only stops hauling unused stored fields (sourceSpan, refBands,
+    // unitConflict, userId, updatedAt) from Mongo on every trends load.
+    const documents = await LabResult.find(query)
+      .select({
+        reportId: 1,
+        test: 1,
+        canonicalName: 1,
+        value: 1,
+        unit: 1,
+        ucumUnit: 1,
+        canonicalValue: 1,
+        confidence: 1,
+        refMin: 1,
+        refMax: 1,
+        refText: 1,
+        bandLabel: 1,
+        flagAsPrinted: 1,
+        flagDiscrepancy: 1,
+        flag: 1,
+        date: 1,
+        createdAt: 1,
+        source: 1,
+        sourceLab: 1,
+        sourceCountry: 1,
+        loinc: 1,
+        loincReview: 1,
+        localCode: 1,
+        codingProvenance: 1,
+        original: 1,
+        referenceRangeSource: 1,
+        normalization: 1,
+      })
+      .sort({ date: -1 })
+      .limit(limit)
+      .lean();
     const correctionCounts = await LabCorrection.aggregate([
       { $match: { userId, labResultId: { $in: documents.map((d) => d._id) } } },
       { $group: { _id: "$labResultId", count: { $sum: 1 } } },
