@@ -950,3 +950,24 @@ Gate-preserving by construction: build-time lint and typecheck remain
 enabled; no test or CI gate removed. Remaining cold-build floor is
 webpack compile + nft tracing on external packages, both inherent to
 the current toolchain (Turbopack rejected in ADR-0028 on bundle size).
+
+### Shared-JS floor composition + next-themes removal (2026-12-25)
+
+Chunk-level composition of landing First Load (115 kB): react-dom chunk
+53.0 kB gz, react+Next runtime chunk 45.2 kB gz — framework floor
+~98 kB gz of the 115 kB total is irreducible within React/Next.
+App-attributable remainder: root layout chunk 3.0 kB gz, page chunk
+4.5 kB gz, shared UI chunk 3.7 kB gz, router chunk 3.3 kB gz.
+
+The root layout chunk carried next-themes for a theme that cannot
+change (forced light, no toggle UI existed; only sonner's useTheme
+consumed it). Removed: theme-provider.tsx now only applies the
+large-text preference; sonner toasts are hardcoded light (matching
+the forced-light app); next-themes uninstalled. Measured: layout
+chunk 9 KB/3.0 kB gz -> 6 KB/2.2 kB gz; effective landing script
+total 116.1 -> 115.5 kB gz (First Load JS unchanged at 115 kB
+rounding, shared unchanged 103 kB). Landing LH after: 94 / LCP
+2443 ms / CLS 0 / TBT 4 ms (baseline 94 / 2476 ms / 0 / 16-34 ms) —
+no regression; html class empty, body bg identical
+rgb(250,247,240), Geist loaded, dashboard screenshot identical.
+Dependency count -1.

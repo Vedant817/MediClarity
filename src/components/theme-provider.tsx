@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { ThemeProvider as NextThemesProvider } from "next-themes";
 
 export const TEXT_SIZE_STORAGE_KEY = "mediclarity-text-size";
 
@@ -21,14 +20,20 @@ export function applyTextSizePreference(value: string | null | undefined) {
   }
 }
 
-export function ThemeProvider({
-  children,
-  ...props
-}: React.ComponentProps<typeof NextThemesProvider>) {
+/**
+ * App theme shell. The product is forced-light (no theme toggle exists
+ * anywhere; the previous next-themes wiring used defaultTheme="light"
+ * with enableSystem={false}), so this no longer wraps next-themes —
+ * it only applies the persisted large-text preference on mount. The
+ * `dark:` Tailwind variant keys off a `.dark` class that is never set,
+ * exactly as before. Removing next-themes took it out of the root
+ * layout chunk on every route (shared-floor audit, 2026-12-25).
+ */
+export function ThemeProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     try {
       applyTextSizePreference(localStorage.getItem(TEXT_SIZE_STORAGE_KEY));
     } catch {}
   }, []);
-  return <NextThemesProvider {...props}>{children}</NextThemesProvider>;
+  return <>{children}</>;
 }

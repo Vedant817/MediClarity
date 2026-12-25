@@ -1,10 +1,11 @@
 "use client";
 
-import { useTheme } from "next-themes";
 import { Toaster as Sonner, ToasterProps } from "sonner";
 
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = "system" } = useTheme();
+  // App is forced-light (no theme toggle; see theme-provider.tsx), so
+  // toasts render light unconditionally instead of via next-themes.
+  const theme = "light";
 
   return (
     <Sonner
