@@ -49,6 +49,12 @@ const nextConfig: NextConfig = {
     // the compile phase; direct per-icon imports cut both (measured
     // 2026-12-25 build-profile trial; FLJS verified non-regressing).
     optimizePackageImports: ["lucide-react"],
+    // Compile server+edge in parallel and collect build traces in
+    // parallel with compilation (build-profile trial 2026-12-25:
+    // traces phase measured 13-17s serial; see BENCHMARKS).
+    parallelServerCompiles: true,
+    parallelServerBuildTraces: true,
+    webpackBuildWorker: true,
   },
   // This repository sits below another checkout with its own lockfile. Pin the
   // tracing boundary so production bundles cannot accidentally include parent

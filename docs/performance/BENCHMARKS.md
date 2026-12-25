@@ -1016,3 +1016,23 @@ the .dark variable block deleted (forced-light app; nothing sets
 Landing LH after (2 runs): 94 / LCP 2460+2492 ms / CLS 0 / TBT 7-8 ms
 vs baseline 94 / 2476 ms / 0 — no regression. Gates: lint/typecheck
 0, unit 677 pass, integration 166 pass.
+
+### Parallel build traces/compiles shipped (2026-12-25)
+
+Cold-build phase profile after optimizePackageImports: totals
+76/79/66 s with a serial 13-16 s "Collecting build traces" tail
+(nft analysis of the server graph; traced output is only 20 MB /
+469 files, so excludes cannot shrink the analysis — trialled
+**/*.map excludes measured no win).
+
+Shipped: experimental.parallelServerCompiles +
+parallelServerBuildTraces + webpackBuildWorker. Three cold runs:
+63/64/66 s (mean 64.3 s vs 88 s original baseline, 73.7 s with
+optimizePackageImports alone); the serial traces tail drops to
+~0 s because collection overlaps compilation (compile self-report
+36-37 s). First Load JS identical on every route (landing 115 kB,
+shared 103 kB, reports 157 kB). Build-time lint (3-5 s) and
+typecheck (12-14 s, diagnostic-toggle measured) left enabled —
+pre-commit already runs lint-staged + full typecheck, so the
+remaining phase floor is framework-inherent. CI build step is the
+memory-limit canary for the parallel flags (watch the build job).
