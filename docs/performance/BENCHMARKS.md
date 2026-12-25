@@ -772,10 +772,14 @@ integration 163 pass / 0 fail, build 0, hosted CI + CodeQL green per batch.
 CI (GitHub-hosted, Batch F vs Batch C run step timings): build steps measured
 78 s (build job) and 54 s (web-perf) cold, Playwright installs 27-31 s.
 actions/cache added for .next/cache (build, web-perf) and
-~/.cache/ms-playwright (e2e, web-perf); first run verified green
-(cache-save), hit savings measured on the following run - see PROGRESS
-session 14 closing entry. Total CI wall clock remains dominated by the
-medi-in ratchet (~3m37s), deliberately untouched for benchmark integrity.
+~/.cache/ms-playwright (e2e, web-perf). Verified across two runs:
+cache-save run green, then cache-hit run build steps fell
+78s -> 54s (build job) and 54s -> 42s (web-perf); job totals
+112s -> 95s and 121s -> 113s. Playwright install barely moved
+(27s -> 24s e2e): --with-deps apt dominates, browser download was
+the smaller half. Total CI wall clock remains dominated by the
+medi-in ratchet (3m37s / 4m05s across the two runs - CPU variance),
+deliberately untouched for benchmark integrity.
 
 Honest limits: no project-wide 100x exists - the 666x figure is one hot-path
 cache on repeat calls. Frontend audits' remaining items were risk-gated:
