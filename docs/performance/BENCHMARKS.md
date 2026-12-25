@@ -1036,3 +1036,37 @@ typecheck (12-14 s, diagnostic-toggle measured) left enabled —
 pre-commit already runs lint-staged + full typecheck, so the
 remaining phase floor is framework-inherent. CI build step is the
 memory-limit canary for the parallel flags (watch the build job).
+
+### Final baseline-vs-current matrix (2026-12-25, session 14 close)
+
+All rows measured this session on this machine unless noted; "before"
+is the recorded pre-sprint baseline. Cold build = rm -rf .next.
+
+| Dimension                      | Before                  | After                                 | Method                                                                  |
+| ------------------------------ | ----------------------- | ------------------------------------- | ----------------------------------------------------------------------- |
+| Landing First Load JS          | 119 kB                  | 115 kB                                | build table (font/theme/cn/prune gains net of rounding)                 |
+| Shared JS                      | 103 kB                  | 103 kB                                | framework floor (react-dom 53 + runtime 45 kB gz)                       |
+| /dashboard FLJS                | 153 kB                  | 115 kB                                | RSC render (Batch C)                                                    |
+| /dashboard/appointments        | 235 kB                  | 167 kB                                | env/zod split, toastify out, Clerk out                                  |
+| /dashboard/chat                | 194 kB                  | 118 kB                                | lazy markdown, memo, Clerk out                                          |
+| /dashboard/reports             | 275 kB                  | 157 kB                                | lazy markdown, server critical selection                                |
+| /dashboard/voice               | 159 kB*                 | 105 kB                                | lazy agent (*pre-split recorded)                                        |
+| /dashboard/settings            | ~178 kB*                | 149 kB                                | Clerk out (*derived)                                                    |
+| /dashboard/trends              | ~154 kB*                | 150 kB                                | small (*derived)                                                        |
+| /share/[token]                 | 163 kB                  | 141 kB                                | server banner                                                           |
+| Landing LH (mobile)            | 93 / 2463 ms            | 93-94 / 2443-2516 ms, CLS 0           | unchanged (simulated RTT-bound)                                         |
+| Signed-in LH dashboard         | invalid (login metrics) | 100 / 768-969 ms, CLS 0, TBT 24-53 ms | fixed bench, external Chrome                                            |
+| Signed-in script transfer      | 509.3 KB                | 153.4-155.9 KB (-69%)                 | ClerkJS removal                                                         |
+| Dashboard TTFB (responseStart) | 393-476 ms              | 106-170 ms                            | currentUser removal + RSC                                               |
+| Entitlements repeat lookups    | 488.7 ms/200            | 0.7 ms/200 (666x probe)               | 15 s prod cache (probe deleted)                                         |
+| Report-detail payload          | 31,471 B                | 14,793 B (-53%)                       | field projections, identical seed                                       |
+| /api/labs DB haul              | 43,671 B                | 27,171 B (-38%)                       | DB projection, identical seed                                           |
+| Global stylesheet              | 16 KB gz                | 14.15 KB gz                           | dead dark CSS removed                                                   |
+| Cold webpack build             | 103 s (88 s same-day)   | 53/55 s                               | import opt + parallel traces/compiles + typecheck relocation (ADR-0030) |
+| CI build step                  | 78 s cold               | 51-68 s (cache-dependent)             | .next/cache + parallel flags                                            |
+
+Unchanged by design or external constraint: shared framework JS
+floor (103 kB), landing LCP under simulated Slow-4G (deployment
+topology, HA-012), ADR-0026 accepted limitations (OCR recall,
+Hindi WER — external models/corpora), standalone typecheck and
+lint gates (relocated/duplicated, never removed).

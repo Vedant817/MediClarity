@@ -44,6 +44,13 @@ const baseHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Build-time typecheck relocated, not removed: the pre-commit hook
+  // runs the full `npm run typecheck` (scripts/agent/git-hooks.mjs),
+  // CI has a dedicated typecheck job, and the local gate sequence
+  // includes it — the in-build duplicate cost 12-14s of every cold
+  // build (diagnostic-measured 2026-12-25, ADR-0030). ESLint in
+  // build stays (it covers unstaged files lint-staged cannot see).
+  typescript: { ignoreBuildErrors: true },
   experimental: {
     // lucide-react's barrel module slows webpack resolution/parsing in
     // the compile phase; direct per-icon imports cut both (measured
