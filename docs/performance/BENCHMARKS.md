@@ -790,3 +790,38 @@ The Gemini tests/CI audit delegate never returned (stuck running across
 multiple polls); CI targets were instead taken from gh step timings.
 Signed-in browser visual/LCP re-measurement of the RSC dashboard was not
 re-run this sprint (build + integration evidence; identical markup tree).
+
+## 100x sprint addendum - signed-in vitals, landing LH, twMerge experiment (2026-12-25)
+
+Signed-in dashboard visual QA (Batch C RSC, previously UNVERIFIED): signed-in
+browser run against the production build — dashboard desktop + 390px mobile,
+reports, settings all 200 with correct headings; server-rendered data visible
+(3 reports, quota banner, abnormal labs, information-only notice, first name
+from server session). No skeleton/loading state.
+
+In-page vitals (PerformanceObserver injected pre-navigation, live Clerk
+session, prod build, localhost, unthrottled): desktop LCP 624 ms / CLS 0 /
+0 long tasks (load event 653 ms); mobile 390px LCP 448 ms / CLS 0.0021 /
+0 long tasks. Recorded pre-RSC comparisons (same in-page method family):
+prod mobile LCP 3084 ms / CLS 0.47; dev-server runs 3.4-13.3 s. RSC removed
+the skeleton-swap shift and the client fetch waterfall.
+
+Harness defect found: `benchmark-lighthouse-signedin.mjs` phase 2 relaunches
+Chrome and loses the Clerk session cookie, so Lighthouse lands on /login.
+Its Goal-6 "dashboard" row (93 / LCP 2201 ms) shares the exact CLS float
+(0.002115199727036219) with two independent login-page runs and is login-page
+metrics. Three repair attempts measured (CDP-connect: Target closed,
+as the bench itself warns; persistent-cookie profile: still login — JWT
+expiry window). Signed-in LH numbers are invalid until the bench is fixed;
+in-page observers above are the valid instrument. See ADR-0027.
+
+Landing Lighthouse (mobile, prod, system Chrome 159): perf 89 / LCP 2507 ms /
+CLS 0 / TBT 240 ms / script transfer 140,364 B vs recorded Goal-4
+93 / 2463 ms / 0 / 143,234 B — unchanged within variance; no sprint regression.
+
+tailwind-merge experiment (measured, reverted — ADR-0027): clsx-only `cn()`
+drops First Load JS 7-8 kB on every route (landing 119->112, dashboard
+119->111, appointments 200->192, chat 151->143, reports 232->225, share
+146->138) and computed styles were identical on tested override surfaces,
+but correctness then depends on Tailwind stylesheet ordering, not class
+order. Deferred behind a corpus-tested group-aware merger trigger.
