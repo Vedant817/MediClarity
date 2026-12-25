@@ -999,3 +999,20 @@ Verified signed-in: detail API returns criticalLabs array, report
 dialog opens with banner area intact, voice agent mounts fully
 (IDLE state screenshot). Critical-values/selection/wiring suites
 61/61; unit 677 pass; integration 166 pass.
+
+### Render-blocking CSS: composition measured, critical-CSS deferred (ADR-0029)
+
+Built stylesheet: 75 KB raw / 14.6 KB gz (utilities 61 KB, at-rules
+~13 KB, base/root 3 KB, dark-mode rules 3 KB raw / 0.58 KB gz from
+11 dark: usages + a dead .dark variable block). LH render-blocking
+insight: 165 ms wasted of 2476 ms LCP — inside the harness's own
+±370 ms simulated-TTFB variance — so critical-CSS inlining is
+ADR-deferred (FOUC/CLS + subset-sync risk for a sub-noise prize;
+production CSS is immutably cached).
+
+Shipped instead: all dark: tokens stripped from ui primitives and
+the .dark variable block deleted (forced-light app; nothing sets
+.dark). Stylesheet 72 KB raw / 14.15 KB gz, zero .dark occurrences.
+Landing LH after (2 runs): 94 / LCP 2460+2492 ms / CLS 0 / TBT 7-8 ms
+vs baseline 94 / 2476 ms / 0 — no regression. Gates: lint/typecheck
+0, unit 677 pass, integration 166 pass.
