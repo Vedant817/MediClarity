@@ -19,6 +19,7 @@ import { AiBudgetExceededError, AiConsentWithdrawnError, consumeAiBudget } from 
 import { getAvailability, getAvailabilityWindow } from "@/lib/availability";
 import { appointmentTypeIds } from "@/lib/data";
 import { clinicClock, formatSlotTimeLabel, upcomingAppointmentDates } from "@/lib/appointment-slot";
+import { configuredClinicTimeZone } from "@/lib/clinic-timezone.server";
 import {
   boundedSchedulerMessages,
   canonicalizeSchedulerResponse,
@@ -122,7 +123,7 @@ export async function POST(req: NextRequest) {
       }>
     >();
 
-  const clock = clinicClock();
+  const clock = clinicClock(new Date(), configuredClinicTimeZone());
   const upcomingDates = upcomingAppointmentDates(14, new Date(), clock.timeZone);
   const currentDate = clock.date;
   const providerAvailability = await Promise.all(

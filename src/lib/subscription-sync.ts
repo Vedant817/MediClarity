@@ -6,6 +6,7 @@
 // discarded. Upserts are keyed on userId, so replaying the same event is
 // harmless on top of the webhook event claim.
 
+import { invalidateEntitlements } from "./entitlements.ts";
 import Subscription, { type BillingPlan } from "@/models/subscription";
 
 export type BillingProvider = "stripe" | "razorpay";
@@ -60,7 +61,10 @@ export async function applySubscriptionSnapshot(
     },
     { $set: providerFields(snapshot), $max: { lastEventCreated: snapshot.eventCreated } },
   );
-  if (result.matchedCount > 0) return "applied";
+  if (result.matchedCount > 0) {
+    invalidateEntitlements(snapshot.userId);
+    return "applied";
+  }
 
   // No document matched: either a newer event already won, or this is the
   // first subscription for the user.
@@ -71,6 +75,7 @@ export async function applySubscriptionSnapshot(
       ...providerFields(snapshot),
       lastEventCreated: snapshot.eventCreated,
     });
+    invalidateEntitlements(snapshot.userId);
     return "applied";
   } catch (error) {
     // A concurrent writer created the row first; it carries a newer or equal

@@ -48,6 +48,9 @@ describe("dunning grace", () => {
       { userId: ALICE },
       { $set: { currentPeriodEnd: new Date(Date.now() - 86400000) } },
     );
+    // Direct DB writes bypass webhook invalidation; mimic sync's hook.
+    const { invalidateEntitlements } = await import("../../src/lib/entitlements.ts");
+    invalidateEntitlements(ALICE);
     const downgraded = await getEntitlements(ALICE);
     assert.equal(downgraded.plan, "free");
     assert.equal(downgraded.trends, false);

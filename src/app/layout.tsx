@@ -5,7 +5,6 @@ import "./globals.css";
 import Script from "next/script";
 import { ThemeProvider } from "@/components/theme-provider";
 import { serverEnv } from "@/lib/env";
-import { Toaster } from "@/components/ui/sonner";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -15,6 +14,9 @@ const geistSans = Geist({
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  // Mono only styles small labels; preloading it competes with the LCP
+  // text font on throttled connections (frontend audit item 5).
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -46,7 +48,6 @@ export default function RootLayout({
             {`try{var v=localStorage.getItem("mediclarity-text-size");if(v==="large"){document.documentElement.dataset.textSize="large"}}catch(e){}`}
           </Script>
           {children}
-          <Toaster />
         </ThemeProvider>
       </body>
     </html>

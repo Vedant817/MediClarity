@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Braces, CalendarIcon, Copy, Download, FileText, Share2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import Markdown from "@/components/Markdown";
+import MarkdownLazy from "@/components/MarkdownLazy";
 import { toPlainExcerpt } from "@/lib/summary-excerpt";
 import CriticalValuesBanner from "@/components/CriticalValuesBanner";
 import { formatReferenceRange } from "@/lib/range-display";
@@ -556,7 +556,7 @@ export default function ReportsPage() {
                     </p>
                   )}
                   <div className="text-sm leading-7 text-brand-pine">
-                    <Markdown>{selectedReport.summary}</Markdown>
+                    <MarkdownLazy>{selectedReport.summary}</MarkdownLazy>
                   </div>
                   {selectedReport.education && selectedReport.education.length > 0 && (
                     <div className="mt-4 grid gap-2 md:grid-cols-3">

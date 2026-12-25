@@ -89,6 +89,7 @@ const SidebarNavLink = ({
   return (
     <Link
       href={href}
+      prefetch={false}
       aria-current={active ? "page" : undefined}
       className="block rounded-md focus-visible:outline-2 focus-visible:outline-brand-teal"
     >
@@ -137,6 +138,7 @@ const MobileNavLink = ({
   return (
     <Link
       href={href}
+      prefetch={false}
       aria-label={label}
       aria-current={active ? "page" : undefined}
       className="block min-w-0 focus-visible:outline-2 focus-visible:outline-brand-teal"

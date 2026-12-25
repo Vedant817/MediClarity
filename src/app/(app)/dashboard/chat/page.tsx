@@ -8,7 +8,7 @@ import { Send, LoaderCircle, PlusCircle } from "lucide-react";
 import { v4 as uuidv4 } from "uuid";
 import clsx from "clsx";
 import { useUser } from "@clerk/nextjs";
-import Markdown from "@/components/Markdown";
+import MarkdownLazy from "@/components/MarkdownLazy";
 
 type Message = {
   role: "user" | "assistant";
@@ -232,7 +232,7 @@ const AIChatPage = () => {
                     : "mr-auto max-w-2xl lg:max-w-3xl w-full bg-brand-paper border border-brand-line text-brand-pine",
                 )}
               >
-                <Markdown>{msg.content}</Markdown>
+                <MarkdownLazy>{msg.content}</MarkdownLazy>
                 {msg.role === "assistant" && (msg.sources?.length ?? 0) > 0 && (
                   <p className="mt-2 border-t border-brand-line pt-2 text-xs text-brand-muted">
                     From your record:{" "}

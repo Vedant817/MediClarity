@@ -6,8 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Calendar, Clock, Stethoscope } from "lucide-react";
-import { toast, ToastContainer } from "react-toastify";
-import "react-toastify/dist/ReactToastify.css";
+import { toast } from "sonner";
 import { useUser } from "@clerk/nextjs";
 import {
   cancelAppointment,
@@ -273,7 +272,7 @@ export default function HealthTimeline() {
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">Your Appointments</h1>
       </div>
-      <ToastContainer />
+
       {loading ? (
         <TimelineSkeleton />
       ) : (

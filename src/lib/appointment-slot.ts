@@ -1,4 +1,3 @@
-import { serverEnv } from "./env.ts";
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 // Formatter construction is expensive and these run per appointment slot.
@@ -35,7 +34,7 @@ function timeFormatter(timeZone: string): Intl.DateTimeFormat {
 
 export function appointmentDateInTimeZone(
   value: Date = new Date(),
-  timeZone = serverEnv.APPOINTMENT_TIME_ZONE?.trim() || "Asia/Kolkata",
+  timeZone = DEFAULT_CLINIC_TIME_ZONE,
 ): string {
   const parts = dateFormatter(timeZone).formatToParts(value);
   const part = (type: Intl.DateTimeFormatPartTypes) =>
@@ -43,8 +42,16 @@ export function appointmentDateInTimeZone(
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
+/**
+ * Clinic timezone default. This module is imported by client components,
+ * so it must stay free of server env parsing (which drags zod into
+ * client bundles). Server callers that need the configured timezone use
+ * configuredClinicTimeZone() from clinic-timezone.server.ts.
+ */
+export const DEFAULT_CLINIC_TIME_ZONE = "Asia/Kolkata";
+
 export function clinicTimeZone(): string {
-  return serverEnv.APPOINTMENT_TIME_ZONE?.trim() || "Asia/Kolkata";
+  return DEFAULT_CLINIC_TIME_ZONE;
 }
 
 export function appointmentTimeInTimeZone(
