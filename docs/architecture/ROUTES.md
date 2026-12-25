@@ -59,6 +59,7 @@ Auto-generated skeleton from `src/app/api/**/route.ts` (63 routes). Edit careful
 | 53  | /src\app\api\account\export\route.ts                       | GET             | yes           | models/report, models/labResult, models/labCorrection, models/medication, models/educationCard, models/appointment, models/retestReminder, models/labBrand, models/subscription, models/vaultShare, models/conversation, models/consentRecord, models/userPreference, models/auditLog | no  | no         | field         | no  | no        |
 
 | 54 | /src\app\api\account\route.ts | DELETE | yes | models/report, models/labResult, models/labCorrection, models/medication, models/educationCard, models/appointment, models/retestReminder, models/labBrand, models/subscription, models/vaultShare, models/conversation, models/consentRecord, models/userPreference, models/uploadSession, models/auditLog | yes | no | field | no | yes |
+| 63 | /\src\app\api\account\profile-snapshot\route.ts | POST | yes | — | no | no | — | no | no |
 
 | 55 | /src\app\api\billing\invoices\route.ts | GET | yes | models/invoice, models/billingProfile | no | no | field | no | no |
 
@@ -76,5 +77,4 @@ Auto-generated skeleton from `src/app/api/**/route.ts` (63 routes). Edit careful
 - **In-route auth**: `auth()` (Clerk) or `requireUser`/`requireAdmin` server-side. Routes without it are protected only by middleware except `/api/webhooks/stripe` and `/api/webhooks/razorpay` (signatures), `/api/v1/structure` (API key), `/api/voice/context` (app token), `/api/share/[token]` (share token), `/api/reminders/sweep` (`x-reminder-secret`, fail-closed 503 without config), `/api/cron/retention` (`x-retention-secret`, fail-closed 503 without config), and `/api/reminders/unsubscribe` (signed token).
 - **Tenant filter**: a route that does not reference userId/orgId has no visible tenant assertion in source; these must be verified per-route.
 - **Try/Catch**: missing means unhandled rejections become 500s.
-  | 63 | /srcpppiccount\profile-snapshot
   oute.ts | POST | yes | — | no | no | — | no | no |
