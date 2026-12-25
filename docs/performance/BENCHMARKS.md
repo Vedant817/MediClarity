@@ -1128,3 +1128,38 @@ initial load; pages importing toast() still carry the lib core
 upload 134). Verified signed-in: Schedule-tab flow step 2 shows
 Physician + Available time native selects; Edit->Save in reports
 renders the "Correction saved" toast through the lazy Toaster.
+
+### Unbuilt-work audit (2026-12-26)
+
+Full inventory against playbook + PROGRESS + FINDINGS + ADRs.
+Already-built items the stale (session-8) ledger still called TODO
+were verified in code and reconciled in PROGRESS (eval harness +
+CI ratchets, /accuracy, retention/erasure, resumable upload +
+dedupe, tenant-isolation suite, Lab API/OpenAPI/webhooks, load +
+fault-injection + backup suites, FHIR validation property suite
+in CI) — task flips carry the session gauntlet verdicts in their
+Verifiers cells; check-ledger + routes checks green.
+
+Shipped fixes from the audit:
+
+- F-CI-07: timeout-minutes added to the 8 ci.yml jobs that lacked
+  them (lint/typecheck/audit/format 10, test/integration/coverage
+  15, build 20), sized ~10x measured durations (27-112 s).
+- F-SU-13: worker audit 8 vulnerabilities (1 critical, 5 high,
+  1 moderate, 1 low) -> 1 high residual. agents 0.28.0 -> 0.28.1
+  (clears the @modelcontextprotocol/* cluster) + one audit-fix
+  pass; remaining undici high needs a force/major bump via
+  miniflare/ai-sdk parents and is not on the Workers runtime path.
+  Voice typecheck 0 + tests 43/43 after local ci install.
+- F-SU-27 closed (422 UPLOAD_SIZE_MISMATCH + SHA-256 fingerprint
+  already shipped); stitch OCR eval split out as F-SU-51 OPEN.
+- F-SU-18 desktop INP re-measured with trusted CDP clicks:
+  event-timing entries now emit but pin at the 16 ms headless
+  floor with null values — headed/field measurement still required.
+
+Still genuinely unbuilt and blocked (HUMAN_ACTIONS): HA-016
+(VLM/GPU budget, CDN decision), HA-014 (HF token), HA-001/003/
+004/005/006/007/008/009/010/011/012/015. Deferred-by-ADR code work
+(field-level encryption ADR-0024, durable queue ADR-0025, family
+profiles + perspective correction ADR-0023, full Hindi UI
+ADR-0026) stays deferred behind its recorded triggers.
