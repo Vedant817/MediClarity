@@ -21,7 +21,7 @@
 // itself needs it. Public pages never had it.
 import type { ReactNode } from "react";
 import { requireUser, getServerIdentity } from "@/lib/page-auth";
-import { Toaster } from "@/components/ui/sonner";
+import AppToaster from "@/components/AppToaster";
 import { SessionIdentityProvider, ProfileSnapshotRefresher } from "@/components/SessionIdentity";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
@@ -33,7 +33,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <SessionIdentityProvider identity={identity}>
       {children}
       <ProfileSnapshotRefresher needed={!identity.profileSnapshotPresent} />
-      <Toaster />
+      <AppToaster />
     </SessionIdentityProvider>
   );
 }

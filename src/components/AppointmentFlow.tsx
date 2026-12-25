@@ -7,13 +7,7 @@ import { appointmentTypes } from "@/lib/data";
 import { appointmentDateInTimeZone } from "@/lib/appointment-slot";
 import { createAppointment } from "@/actions/appointment";
 import { useAppointmentStore } from "@/store/appointment";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { NativeSelect } from "@/components/ui/native-select";
 
 type Provider = {
   id: string;
@@ -126,45 +120,38 @@ export default function EnhancedAppointmentFlow({ providers }: { providers: Prov
           </div>
           <div>
             <label className="block text-sm font-medium mb-1">Physician</label>
-            <Select value={selectedProvider || undefined} onValueChange={setSelectedProvider}>
-              <SelectTrigger aria-label="Physician" className="w-full">
-                <SelectValue placeholder="Select a physician" />
-              </SelectTrigger>
-              <SelectContent>
-                {providers.map((provider) => (
-                  <SelectItem key={provider.id} value={provider.id}>
-                    {provider.name} — {provider.specialty}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <NativeSelect
+              value={selectedProvider || ""}
+              onValueChange={setSelectedProvider}
+              ariaLabel="Physician"
+              className="w-full"
+              placeholder="Select a physician"
+              options={providers.map((provider) => ({
+                value: provider.id,
+                label: provider.name + " — " + provider.specialty,
+              }))}
+            />
           </div>
           <div>
             <label className="block text-sm font-medium mb-1">Available time</label>
-            <Select
-              value={selectedTime || undefined}
+            <NativeSelect
+              value={selectedTime || ""}
               onValueChange={setSelectedTime}
               disabled={!selectedProvider || !selectedDate || availabilityLoading}
-            >
-              <SelectTrigger aria-label="Available time" className="w-full">
-                <SelectValue
-                  placeholder={
-                    availabilityLoading
-                      ? "Loading availability…"
-                      : availableTimes.length
-                        ? "Select a time"
-                        : "No configured slots"
-                  }
-                />
-              </SelectTrigger>
-              <SelectContent>
-                {availableTimes.map((slot) => (
-                  <SelectItem key={slot.value} value={slot.value}>
-                    {slot.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              ariaLabel="Available time"
+              className="w-full"
+              placeholder={
+                availabilityLoading
+                  ? "Loading availability…"
+                  : availableTimes.length
+                    ? "Select a time"
+                    : "No configured slots"
+              }
+              options={availableTimes.map((slot) => ({
+                value: slot.value,
+                label: slot.label,
+              }))}
+            />
           </div>
         </div>
       ),

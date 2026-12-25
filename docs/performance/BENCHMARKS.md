@@ -1109,3 +1109,22 @@ fetches the detail summary explicitly when only an excerpt is present.
 Gates: lint/typecheck 0, unit 677 pass, integration 167 pass
 (new reports-list-payload shape test + database-routes contract
 updated to the excerpt wire shape, tenant isolation intact).
+
+### Appointments native selects + lazy Toaster (2026-12-25)
+
+Appointments was the largest remaining eager route (167 kB) carrying
+the radix-select chunk (8875, 18.3 KB gz) for three pickers
+(HealthTimeline reschedule-time, AppointmentFlow physician + time).
+All three now use NativeSelect (id passthrough for the reschedule
+label; controlled "" + disabled placeholder option replaces Radix's
+undefined-value placeholder mode). Appointments FLJS 167 -> 148 kB;
+chunk 8875 gone from its manifest.
+
+The sonner Toaster (lib chunk 8720, 9.1 KB gz) now mounts lazily via
+AppToaster (next/dynamic ssr:false) in the (app) layout: routes that
+never call toast() no longer fetch the Toaster UI chunk during
+initial load; pages importing toast() still carry the lib core
+(8720) in their manifests, so their FLJS is unchanged (reports 157,
+upload 134). Verified signed-in: Schedule-tab flow step 2 shows
+Physician + Available time native selects; Edit->Save in reports
+renders the "Correction saved" toast through the lazy Toaster.

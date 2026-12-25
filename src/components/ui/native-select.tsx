@@ -20,6 +20,7 @@ export function NativeSelect({
   className,
   placeholder,
   disabled,
+  id,
 }: {
   value: string;
   onValueChange: (value: string) => void;
@@ -28,10 +29,12 @@ export function NativeSelect({
   className?: string;
   placeholder?: string;
   disabled?: boolean;
+  id?: string;
 }) {
   return (
     <div className={cn("relative", className)}>
       <select
+        id={id}
         aria-label={ariaLabel}
         value={value}
         disabled={disabled}

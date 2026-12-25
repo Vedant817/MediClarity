@@ -24,13 +24,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { NativeSelect } from "@/components/ui/native-select";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -424,30 +418,25 @@ export default function HealthTimeline() {
               <label className="mb-1 block text-sm font-medium" htmlFor="reschedule-time">
                 Available time
               </label>
-              <Select
-                value={rescheduleTime || undefined}
+              <NativeSelect
+                id="reschedule-time"
+                value={rescheduleTime || ""}
                 onValueChange={setRescheduleTime}
                 disabled={!rescheduleDate || rescheduleLoading}
-              >
-                <SelectTrigger id="reschedule-time" className="w-full">
-                  <SelectValue
-                    placeholder={
-                      rescheduleLoading
-                        ? "Loading availability…"
-                        : rescheduleTimes.length
-                          ? "Select a time"
-                          : "No open slots on this date"
-                    }
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  {rescheduleTimes.map((slot) => (
-                    <SelectItem key={slot.value} value={slot.value}>
-                      {slot.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                ariaLabel="Available time"
+                className="w-full"
+                placeholder={
+                  rescheduleLoading
+                    ? "Loading availability…"
+                    : rescheduleTimes.length
+                      ? "Select a time"
+                      : "No open slots on this date"
+                }
+                options={rescheduleTimes.map((slot) => ({
+                  value: slot.value,
+                  label: slot.label,
+                }))}
+              />
               {rescheduleHint ? (
                 <p className="mt-1 text-xs text-amber-800">{rescheduleHint}</p>
               ) : null}
