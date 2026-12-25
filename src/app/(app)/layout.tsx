@@ -16,6 +16,7 @@ import type { ReactNode } from "react";
 import { ClerkProvider } from "@clerk/nextjs";
 import { requireUser } from "@/lib/page-auth";
 import { Toaster } from "@/components/ui/sonner";
+import FirstNameCookie from "@/components/FirstNameCookie";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   // Redirects to sign-in when there is no session, so a client page never even
@@ -26,6 +27,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   return (
     <ClerkProvider>
       {children}
+      <FirstNameCookie />
       <Toaster />
     </ClerkProvider>
   );

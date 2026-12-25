@@ -852,3 +852,25 @@ First Load JS: landing 119->115 kB, dashboard 119->115, appointments
 (7.6 kB gz) eliminated from all routes. Signed-in computed-style probe
 identical to twMerge baseline (brand Button bg rgb(11,118,110) wins,
 Badge padding 12px/4px). Unit suite 671 pass (was 667; +4 corpus tests).
+
+### Turbopack trial + Clerk costs (2026-12-25, ADR-0028)
+
+Turbopack production build measured and REJECTED (reverted, zero diff):
+cold build 42 s vs webpack 78 s (compile 12.5 s vs 31.6 s), but First
+Load JS regressed on every route — landing 115->132 kB, dashboard
+115->192 kB, reports 228->336 kB, shared 103->138 kB; top chunk
+1275 KB vs 496 KB. Turbopack also has no .mjs asset type (pdf.js
+worker ?url/asset approaches fail; workerPort pattern builds under
+both bundlers but cannot offset chunking regression).
+
+Signed-in script transfer breakdown (Resource Timing, live session):
+Clerk CDN scripts 212 KB transfer (ui-common 119 KB, vendor 47 KB,
+framework 43 KB) of Lighthouse's ~509 KB total; app First Load 115 kB.
+Removing ClerkJS from (app) pages is the measured next lever
+(MED-HIGH auth refactor, deferred per ADR-0028).
+
+Dashboard TTFB fix shipped: currentUser() Backend API measured
+348 ms median dominated responseStart (393-476 ms). After cookie
+first-name (FirstNameCookie + RSC cookie read): warm responseStart
+106-114 ms. Greeting name appears from second visit; identity stays
+auth()-derived.
