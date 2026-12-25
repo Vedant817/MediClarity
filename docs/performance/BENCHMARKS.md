@@ -894,3 +894,33 @@ dashboard greeting + profile email/phone/member-since from snapshot,
 reports/chat/settings loads, real sign-out -> /login -> dashboard
 redirects to /login. Unit 677 pass (+6 snapshot codec, +4 cn corpus
 earlier), integration 166 pass (incl. snapshot route + tenant matrix).
+
+### Landing LCP trace + Geist preload (2026-12-25)
+
+Fresh landing Lighthouse trace (mobile, system Chrome, localhost prod):
+perf 94, LCP 2476 ms (= FCP; hero paragraph is the LCP element), CLS 0,
+TBT 34 ms, simulated TTFB 559-937 ms across runs (simulation variance
+dominates). lcp-breakdown subparts: timeToFirstByte (simulated Slow-4G
+RTT chain) + elementRenderDelay ~171 ms; the single render-blocking
+stylesheet (16 KB) carries a 165 ms wastedMs insight; unused JS/CSS = 0;
+bootup 318 ms. Fonts (Geist Sans latin 29 KB + Mono latin 23 KB) were
+discovered only after the stylesheet — next/font emitted NO preload
+links despite preload defaulting on (verified in served HTML).
+
+Shipped: Geist Sans latin + latin-ext self-hosted at stable paths
+(public/fonts/, OFL license included, unicode-range verbatim from the
+next/font output) with @font-face in globals.css and a ReactDOM
+preload() link for the latin subset in the root layout head. Geist
+Mono remains on next/font (preload off, deliberate). After: LH perf 94,
+LCP 2476/2516 ms (two runs) vs 2476 ms before — unchanged within
+simulation variance — CLS 0 preserved, TBT 16 ms. With
+font-display:swap the hero paints in fallback immediately, so preload
+advances webfont arrival without moving LCP in this harness; it also
+removes the build-time Google Fonts fetch for Sans. Screenshot +
+document.fonts.check confirm Geist renders identically.
+
+Remaining dominant term is simulated network RTT serialization
+(HTML -> CSS -> font), i.e. deployment topology (CDN/edge, HA-012),
+not application code; critical-CSS inlining was analyzed and not taken
+(FOUC/CLS risk for ~165 ms simulated insight value). Landing First
+Load JS unchanged at 115 kB (shared 103 kB framework runtime floor).
