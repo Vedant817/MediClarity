@@ -8,11 +8,21 @@
 //
 // Requires: production server on BASE (default :3101) started with real
 // Clerk dev keys in .env. Skips loudly without usable keys (HA-006).
+//
+// Method (revised 2026-12-25): Chrome is spawned EXTERNALLY (own process,
+// profile, debug port); Playwright signs in over CDP, disconnects, and
+// Lighthouse connects to the same live browser. The previous relaunch
+// method loses the Clerk session cookie between processes (LH lands on
+// /login - measured repeatedly; the Goal-6 row this replaced was
+// login-page metrics), and CDP-connect to a Playwright-owned browser
+// fails Page.navigate Target-closed (also measured). PW_CHROME_EXE
+// overrides the browser binary (Playwright cache auto-detected).
 
 import { loadDotEnvIntoProcess } from "../../src/lib/dotenv.ts";
 loadDotEnvIntoProcess(".env");
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -49,10 +59,52 @@ const port = await new Promise((resolve) => {
 
 await clerkSetup();
 const userDataDir = mkdtempSync(join(tmpdir(), "lh-signedin-"));
-const context = await chromium.launchPersistentContext(userDataDir, {
-  headless: true,
-  args: [`--remote-debugging-port=${port}`, "--no-sandbox"],
-});
+const chromeExeEarly = findChromeExe();
+if (!chromeExeEarly) {
+  const failed = {
+    ranAt: new Date().toISOString(),
+    base: BASE,
+    route: "/dashboard (signed-in)",
+    error: "no Chrome/Chromium executable found (PW_CHROME_EXE unset, no Playwright cache)",
+  };
+  console.log(`SIGNED-IN LIGHTHOUSE FAIL: ${failed.error}`);
+  if (OUT) writeFileSync(OUT, JSON.stringify(failed, null, 2));
+  rmSync(userDataDir, { recursive: true, force: true });
+  process.exit(0);
+}
+const chrome = spawn(
+  chromeExeEarly,
+  [
+    `--remote-debugging-port=${port}`,
+    `--user-data-dir=${userDataDir}`,
+    "--headless=new",
+    "--disable-gpu",
+    "--no-sandbox",
+    "about:blank",
+  ],
+  { stdio: "ignore" },
+);
+// Kill the external Chrome and wait for exit before removing its profile;
+// on Windows the profile lock outlives kill() by a beat (EPERM measured),
+// so wait for the exit event, then let rmSync retry transient locks.
+async function cleanupProfile() {
+  chrome.kill();
+  await Promise.race([
+    once(chrome, "exit").catch(() => {}),
+    new Promise((r) => setTimeout(r, 3000)),
+  ]);
+  rmSync(userDataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 250 });
+}
+for (let i = 0; i < 40; i++) {
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}/json/version`);
+    if (r.ok) break;
+  } catch {}
+  await new Promise((r) => setTimeout(r, 500));
+  if (i === 39) throw new Error("Chrome CDP endpoint never came up");
+}
+const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+const context = browser.contexts()[0];
 const page = context.pages()[0] ?? (await context.newPage());
 await setupClerkTestingToken({ page });
 const emailAddress = process.env.E2E_CLERK_USER_EMAIL || e2eUserEmail();
@@ -98,14 +150,16 @@ try {
 } catch {}
 await context.setOffline(false);
 await page.goto(`${BASE}/dashboard`, { waitUntil: "networkidle", timeout: 60000 });
-await context.close();
 
-// Phase 2: relaunch the SAME profile with plain Chrome for Lighthouse.
-// Connecting LH to a Playwright-owned browser fails (Target closed:
-// Playwright manages targets over its own CDP session). The profile
-// dir carries the Clerk session cookies from phase 1.
+// Disconnect Playwright only; the external Chrome keeps running with
+// the live Clerk session for phase 2.
+await browser.close().catch(() => {});
+
+// Phase 2: Lighthouse connects to the SAME external Chrome over CDP
+// (--port), so the session cookie is live during its navigation.
 import { existsSync, readdirSync } from "node:fs";
 function findChromeExe() {
+  if (process.env.PW_CHROME_EXE) return process.env.PW_CHROME_EXE;
   const caches = [
     join(process.env.LOCALAPPDATA ?? "", "ms-playwright"),
     join(process.env.HOME ?? "", ".cache", "ms-playwright"),
@@ -145,8 +199,7 @@ if (!chromeExe) {
       "--output=json",
       `--output-path=${outFile}`,
       "--quiet",
-      `--chrome-path=${chromeExe}`,
-      `--chrome-flags=--no-sandbox --disable-gpu --disable-dev-shm-usage --user-data-dir=${userDataDir}`,
+      `--port=${port}`,
       "--form-factor=mobile",
     ];
     if (process.platform === "win32") {
@@ -170,7 +223,7 @@ if (!lhr) {
   };
   console.log(`SIGNED-IN LIGHTHOUSE FAIL: ${lhError}`);
   if (OUT) writeFileSync(OUT, JSON.stringify(failed, null, 2));
-  rmSync(userDataDir, { recursive: true, force: true });
+  await cleanupProfile();
   process.exit(0);
 }
 const a = lhr.audits;
@@ -204,4 +257,4 @@ console.log(
   `signed-in mobile: perf=${results.lighthouse.performanceScore} LCP=${results.lighthouse.lcpMs}ms CLS=${results.lighthouse.cls} JS=${scriptBytes}B INP-proxy=${inpMaxMs}ms offline=${JSON.stringify(offline)}`,
 );
 if (OUT) writeFileSync(OUT, JSON.stringify(results, null, 2));
-rmSync(userDataDir, { recursive: true, force: true });
+await cleanupProfile();

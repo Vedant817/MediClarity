@@ -1,21 +1,23 @@
 {
-  "ranAt": "2026-12-13T00:44:11.184Z",
+  "ranAt": "2026-12-25T15:17:18.638Z",
   "base": "http://127.0.0.1:3101",
   "route": "/dashboard (signed-in, Clerk dev session)",
   "lighthouse": {
-    "performanceScore": 93,
-    "lcpMs": 2201,
-    "cls": 0.002115199727036219,
-    "tbtMs": 211,
-    "ttfbMs": 15,
-    "scriptBytes": 506122
+    "performanceScore": 96,
+    "lcpMs": 942,
+    "cls": 0,
+    "tbtMs": 245,
+    "ttfbMs": 524,
+    "scriptBytes": 509356
   },
-  "inpProxyMaxMs": 8,
-  "inpProxyTarget": "Understand one reportExplain a lab repor",
+  "finalUrl": "http://127.0.0.1:3101/dashboard",
+  "finalUrlIsDashboard": true,
+  "inpProxyMs": null,
+  "inpProxyTarget": null,
   "inpProxyMethod": "click -> double-rAF paint (lab proxy; PerformanceEventTiming emits nothing in headless shell, measured)",
   "offline": {
-    "reloaded": false,
-    "shellPresent": false,
-    "title": null
+    "reloaded": true,
+    "shellPresent": true,
+    "title": "MediClarity - Lab PDFs to Comparable Health Data"
   }
 }

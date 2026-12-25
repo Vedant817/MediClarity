@@ -825,3 +825,18 @@ drops First Load JS 7-8 kB on every route (landing 119->112, dashboard
 146->138) and computed styles were identical on tested override surfaces,
 but correctness then depends on Tailwind stylesheet ordering, not class
 order. Deferred behind a corpus-tested group-aware merger trigger.
+
+### Signed-in Lighthouse harness fixed (2026-12-25, supersedes Goal-6 row)
+
+`benchmark-lighthouse-signedin.mjs` now spawns Chrome externally, signs in
+over CDP, disconnects Playwright, and connects Lighthouse to the same live
+browser (`--port`). Valid signed-in /dashboard runs (mobile form factor,
+prod build, localhost): perf 87-96 across five runs, LCP 769-969 ms,
+CLS 0 (every run), TBT 245-538 ms, TTFB 505-1568 ms, script transfer
+~509.2-509.4 KB. Representative run: 96 / 942 ms / CLS 0 / TBT 245 ms.
+The Goal-6 row (93 / 2201 ms) was login-page metrics (session lost on
+relaunch; identical CLS float across independent login runs) and is
+superseded. In-page observer vitals (previous section) remain consistent:
+server-rendered dashboard paints LCP in ~0.45-0.94 s with zero shift.
+Script bytes are ClerkJS-dominated; dashboard First Load JS is 119 kB
+by build accounting (LH transfer includes Clerk frontend assets).
