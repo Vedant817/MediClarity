@@ -742,3 +742,47 @@ regression tripwire beyond ~0.15 noise, not a claim that smaller drifts
 are caught. The aspirational targets (scanned >= 0.96, photos >= 0.93,
 p95 <= 10 s on CPU) remain unmet and are not converted into passing gates
 by these floors.
+
+## 100x optimization sprint - before/after (2026-12-25, post-v1.0.0)
+
+Measured on this machine (Windows leader) unless stated. Baselines recorded
+2026-12-25 before Batch A; "after" from a cold production build
+(`rm -rf .next`, 103s) plus in-memory-Mongo probes for API payloads.
+No metric regressed: lint 0 errors, typecheck 0, unit 667 pass,
+integration 163 pass / 0 fail, build 0, hosted CI + CodeQL green per batch.
+
+| Metric                                  | Before                    | After                            | Delta                                                                    |
+| --------------------------------------- | ------------------------- | -------------------------------- | ------------------------------------------------------------------------ |
+| Landing First Load JS                   | 119 kB                    | 119 kB                           | unchanged (font-preload fix is network contention, not bytes)            |
+| /dashboard First Load JS                | 153 kB                    | 119 kB                           | -22% (RSC: payload fetched server-side, no client waterfall/skeleton)    |
+| /dashboard/appointments First Load JS   | 235 kB                    | 200 kB                           | -15% (route JS 27.7 -> 8.73 kB: zod/env split + toastify removal)        |
+| /dashboard/chat First Load JS           | 194 kB                    | 151 kB                           | -22% (react-markdown/remark-gfm lazy)                                    |
+| /dashboard/reports First Load JS        | 275 kB                    | 232 kB                           | -16% (lazy markdown)                                                     |
+| /share/[token] First Load JS            | 163 kB                    | 146 kB                           | -10% (critical banner server-rendered; thresholds off anonymous clients) |
+| Shared First Load JS                    | 103 kB                    | 103 kB                           | unchanged                                                                |
+| .next/static total                      | 5.9 MB                    | 5.5 MB                           | -7% (one dependency, react-toastify, deleted entirely)                   |
+| Entitlements repeat lookups (200 calls) | 488.7 ms                  | 0.7 ms                           | 666x (15s prod cache, webhook-invalidated; probe, deleted after)         |
+| Report-detail payload (30-lab seed)     | 31,471 B                  | 14,793 B                         | -53% (field projections; identical data)                                 |
+| /api/labs DB->app haul (50-lab seed)    | 43,671 B                  | 27,171 B                         | -38% (DB projection; response shape unchanged)                           |
+| Chat keystroke renders                  | all bubbles re-render     | settled bubbles memo-skipped     | qualitative (memo); no timing claim                                      |
+| jspdf lazy chunk                        | canvg+html2canvas bundled | aliased empty (unused APIs only) | core alone 102 kB gz measured in chunk                                   |
+| Cold typecheck (no tsbuildinfo)         | ~25 s                     | 20 s                             | within machine variance; no claim                                        |
+| Cold production build                   | 103 s                     | 103 s                            | unchanged locally; CI gains via .next/cache (see below)                  |
+
+CI (GitHub-hosted, Batch F vs Batch C run step timings): build steps measured
+78 s (build job) and 54 s (web-perf) cold, Playwright installs 27-31 s.
+actions/cache added for .next/cache (build, web-perf) and
+~/.cache/ms-playwright (e2e, web-perf); first run verified green
+(cache-save), hit savings measured on the following run - see PROGRESS
+session 14 closing entry. Total CI wall clock remains dominated by the
+medi-in ratchet (~3m37s), deliberately untouched for benchmark integrity.
+
+Honest limits: no project-wide 100x exists - the 666x figure is one hot-path
+cache on repeat calls. Frontend audits' remaining items were risk-gated:
+ClerkProvider scoping already in place pre-sprint; tailwind-merge cn()
+replacement and dashboard Clerk scoping carry visual/auth regression risk
+above their ~8-37 kB estimates and were not taken without browser QA.
+The Gemini tests/CI audit delegate never returned (stuck running across
+multiple polls); CI targets were instead taken from gh step timings.
+Signed-in browser visual/LCP re-measurement of the RSC dashboard was not
+re-run this sprint (build + integration evidence; identical markup tree).
