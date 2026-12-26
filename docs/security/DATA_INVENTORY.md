@@ -62,6 +62,9 @@ Each comma-separated path inherits the row's controls.
 | invoices | userId, provider, providerInvoiceId, number, status, amountMinor, currency, hostedUrl | PII | Plain | Account | userId |
 | invoices | subscriptionId, issuedAt, _id, createdAt, updatedAt | PII | Plain | Account | userId |
 | invoices | __v | Operational | Plain | Account | userId |
+| keyrings | tenantId, dekVersion, kekId, algorithm, status, rotatedAt, _id, createdAt, updatedAt | PII | Plain | Account (until crypto-shred) | tenantId |
+| keyrings | wrappedDek | PII | Digest | Account (until crypto-shred) | tenantId |
+| keyrings | __v | Operational | Plain | Account (until crypto-shred) | tenantId |
 | labbrands | userId, organizationName, logoUrl, accentColor, _id, createdAt, updatedAt | PII | Plain | Account | userId |
 | labbrands | __v | Operational | Plain | Account | userId |
 | labcorrections | labResultId, reportId, before.value, before.unit, after.value, after.unit, _id, createdAt | PHI | Plain | Report | userId |
