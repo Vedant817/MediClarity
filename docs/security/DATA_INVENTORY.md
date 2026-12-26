@@ -128,5 +128,7 @@ Each comma-separated path inherits the row's controls.
 | userpreferences | __v | Operational | Plain | Account | userId |
 | vaultshares | reportId, role, expiresAt, revokedAt, _id, createdAt, updatedAt | PHI | Plain | Share | ownerId |
 | vaultshares | ownerId, sharedWithEmail | PII | Plain | Share | ownerId |
-| vaultshares | tokenHash | PHI | Digest | Share | ownerId |
+| vaultshares | tokenHash, pinHash | PHI | Digest | Share | ownerId |
+| vaultshares | pinKind, failedAttempts, lockedUntil, maxViews, viewCount | Operational | Plain | Share | ownerId |
+| vaultshares | watermarkLabel | PHI | Plain | Share | ownerId |
 | vaultshares | __v | Operational | Plain | Share | ownerId |
