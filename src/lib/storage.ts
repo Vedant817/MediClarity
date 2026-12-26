@@ -23,8 +23,11 @@ import {
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { serverEnv } from "./env.ts";
+import { fixturesEnabled } from "./fixtures.ts";
 import {
+  signedReadUrl as cloudinarySignedReadUrl,
   uploader as cloudinaryUploader,
+  type SignedReadUrlOptions,
   type UploadOptions,
   type UploadResult,
 } from "./cloudinary.ts";
@@ -42,12 +45,14 @@ export type StoredFile = {
 
 export type StorageUploadOptions = UploadOptions & { folder?: string };
 
+export type SignedUrlOptions = Pick<SignedReadUrlOptions, "ttlSeconds" | "resourceType" | "format">;
+
 export type StorageProvider = {
   readonly name: "cloudinary" | "s3";
   upload(dataUri: string, options?: StorageUploadOptions): Promise<StoredFile>;
   destroy(publicId: string, options?: Record<string, unknown>): Promise<{ result: string }>;
   /** Fresh short-lived read URL for a stored object ("" = caller falls back). */
-  signedReadUrl(publicId: string): Promise<string>;
+  signedReadUrl(publicId: string, options?: SignedUrlOptions): Promise<string>;
 };
 
 function s3Client(): { client: S3Client; bucket: string; region: string } {
@@ -109,7 +114,7 @@ async function ensureBucket(client: S3Client, bucket: string, region: string): P
   }
 }
 
-const SIGNED_URL_SECONDS = 60 * 60;
+const SIGNED_URL_SECONDS = 300;
 
 const s3Provider: StorageProvider = {
   name: "s3",
@@ -160,10 +165,14 @@ const s3Provider: StorageProvider = {
     await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: publicId }));
     return { result: "ok" };
   },
-  async signedReadUrl(publicId) {
+  async signedReadUrl(publicId, options) {
     const { client, bucket } = s3Client();
+    const ttl = Math.max(
+      1,
+      Math.min(SIGNED_URL_SECONDS, Math.floor(options?.ttlSeconds ?? SIGNED_URL_SECONDS)),
+    );
     return getSignedUrl(client, new GetObjectCommand({ Bucket: bucket, Key: publicId }), {
-      expiresIn: 300,
+      expiresIn: ttl,
     });
   },
 };
@@ -173,11 +182,19 @@ const cloudinaryProvider: StorageProvider = {
   upload: (dataUri, options) => cloudinaryUploader.upload(dataUri, options),
   destroy: (publicId, options) =>
     cloudinaryUploader.destroy(publicId, options as never) as Promise<{ result: string }>,
-  // Cloudinary objects here were uploaded unsigned; delivery stays via the
-  // stored secure_url (fetched server-side by the proxy route, so browser
-  // CORS never applies). Returning "" signals that fallback.
-  async signedReadUrl() {
-    return "";
+  // Short-lived signed URL (<= 300s) for authenticated Cloudinary assets.
+  // Returns "" in fixtures mode or on signing error so callers fall back safely.
+  async signedReadUrl(publicId, options) {
+    if (fixturesEnabled() || !publicId?.trim()) return "";
+    try {
+      return cloudinarySignedReadUrl(publicId, {
+        resourceType: options?.resourceType,
+        format: options?.format,
+        ttlSeconds: Math.min(options?.ttlSeconds ?? 300, 300),
+      });
+    } catch {
+      return "";
+    }
   },
 };
 
@@ -192,8 +209,8 @@ export const storage = {
     storageProvider().upload(dataUri, options),
   destroy: (publicId: string, options?: Record<string, unknown>) =>
     storageProvider().destroy(publicId, options),
-  signedReadUrl: (publicId: string) =>
+  signedReadUrl: (publicId: string, options?: SignedUrlOptions) =>
     storageProvider()
-      .signedReadUrl(publicId)
+      .signedReadUrl(publicId, options)
       .catch(() => ""),
 };
