@@ -12,10 +12,16 @@ on:
         description: "Subset files to screen (6 = quick, 99 = full comparison subset)"
         default: "6"
         type: string
+      screen:
+        description: "Which screen to run (all = every job)"
+        default: "all"
+        type: choice
+        options: [all, paddle, docling, sroie, surya, stitch]
 
 jobs:
   paddle-screen:
     name: paddleocr screening
+    if: inputs.screen == 'all' || inputs.screen == 'paddle'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -38,6 +44,7 @@ jobs:
 
   docling-screen:
     name: docling screening
+    if: inputs.screen == 'all' || inputs.screen == 'docling'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -57,6 +64,7 @@ jobs:
 
   sroie-screen:
     name: sroie screening
+    if: inputs.screen == 'all' || inputs.screen == 'sroie'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -97,6 +105,7 @@ jobs:
 
   surya-screen:
     name: surya screening
+    if: inputs.screen == 'all' || inputs.screen == 'surya'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     continue-on-error: true
@@ -113,4 +122,25 @@ jobs:
         with:
           name: screening-surya
           path: screening-surya.json
+          retention-days: 30
+
+  stitch-screen:
+    name: stitch width OCR eval (F-SU-51)
+    if: inputs.screen == 'all' || inputs.screen == 'stitch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Same pins as the medi-in CI ratchet (medi-clarity-in.mjs OCR stage).
+      - run: pip install pillow==13.0.0 fpdf2==2.9.0 rapidocr-onnxruntime==1.2.3 onnxruntime==1.32.0
+      - run: python scripts/benchmarks/medi_in_generate.py --count 222 --force
+      - run: python scripts/benchmarks/stitch_ocr_eval.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stitch-eval
+          path: stitch-eval.json
           retention-days: 30
