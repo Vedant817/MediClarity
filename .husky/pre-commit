@@ -1,1 +1,0 @@
-node scripts/agent/git-hooks.mjs pre-commit

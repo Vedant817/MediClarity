@@ -1,1 +1,0 @@
-export const EMERGENCY_NUMBER_INDIA = "112";
