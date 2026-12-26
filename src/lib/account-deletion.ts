@@ -36,6 +36,7 @@ import Invoice from "@/models/invoice";
 import CreditLedger from "@/models/creditLedger";
 import ReportQuota from "@/models/reportQuota";
 import AiUsageCounter from "@/models/aiUsageCounter";
+import LlmUsageRecord from "@/models/llmUsage";
 import ApiKey from "@/models/apiKey";
 import ApiRateBucket from "@/models/apiRateBucket";
 import ApiJob from "@/models/apiJob";
@@ -211,6 +212,7 @@ export async function deleteUserAccount(
     wipe("creditLedger", () => CreditLedger.deleteMany({ userId }).exec()),
     wipe("reportQuotas", () => ReportQuota.deleteMany({ userId }).exec()),
     wipe("aiUsageCounters", () => AiUsageCounter.deleteMany({ userId }).exec()),
+    wipe("llmUsage", () => LlmUsageRecord.deleteMany({ userId }).exec()),
     wipe("labBrands", () => LabBrand.deleteMany({ userId }).exec()),
     wipe("subscriptions", () => Subscription.deleteMany({ userId }).exec()),
     wipe("preferences", () => UserPreference.deleteMany({ userId }).exec()),

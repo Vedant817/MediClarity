@@ -1163,3 +1163,22 @@ Still genuinely unbuilt and blocked (HUMAN_ACTIONS): HA-016
 (field-level encryption ADR-0024, durable queue ADR-0025, family
 profiles + perspective correction ADR-0023, full Hindi UI
 ADR-0026) stays deferred behind its recorded triggers.
+
+### T5.8 cost-per-report accounting (2026-12-26)
+
+Built the previously-absent cost metric: src/lib/llm-usage.ts ledgers
+every LLM invocation that reports usage_metadata (tokens exact from
+provider; fixture/no-usage calls write nothing). Records land in
+LlmUsageRecord (task/model/promptVersion/tokens/costUsdMicro +
+userId/reportId/jobId attribution via AsyncLocalStorage set by the
+ingest route - which pre-mints the report ObjectId - and the Lab API
+job worker). Cost is computed at record time from
+LLM_COST_RATES_JSON (env map of USD per 1M tokens); unpriced models
+record null cost and rollups surface unpriced counts instead of
+treating unknown as free. getCostForReport/getCostForJob +
+getUsageTotalsSince (wired into the admin overview 30-day totals)
+close the T5.8 row. Recording is fail-soft (try/catch + warn) so
+accounting can never break or block the clinical path; erasure
+purges by userId and retention cascades by reportId (pinned in
+data-rights integration). Unit suite (extract/parse/compute) +
+integration suite (record/rollup/erasure) green; FLJS unchanged.

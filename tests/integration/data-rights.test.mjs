@@ -125,6 +125,7 @@ describe("data export", () => {
     const { default: CreditLedger } = await import("../../src/models/creditLedger.ts");
     const { default: ReportQuota } = await import("../../src/models/reportQuota.ts");
     const { default: AiUsageCounter } = await import("../../src/models/aiUsageCounter.ts");
+    const { default: LlmUsageRecord } = await import("../../src/models/llmUsage.ts");
     const { default: ApiKey } = await import("../../src/models/apiKey.ts");
     const { default: ApiRateBucket } = await import("../../src/models/apiRateBucket.ts");
     await BillingProfile.create({
@@ -147,6 +148,17 @@ describe("data export", () => {
     });
     await ReportQuota.create({ userId: ALICE, month: "2026-12", used: 1 });
     await AiUsageCounter.create({ userId: ALICE, month: "2026-12", calls: 7 });
+    await LlmUsageRecord.create({
+      userId: ALICE,
+      task: "summary",
+      model: "test-model",
+      promptVersion: "summary-v1",
+      inputTokens: 100,
+      outputTokens: 50,
+      costUsdMicro: 35,
+      reportId: null,
+      jobId: null,
+    });
     const apiKey = await ApiKey.create({
       userId: ALICE,
       name: "k",
@@ -200,6 +212,7 @@ describe("data export", () => {
     assert.equal(await CreditLedger.countDocuments({ userId: ALICE }), 0);
     assert.equal(await ReportQuota.countDocuments({ userId: ALICE }), 0);
     assert.equal(await AiUsageCounter.countDocuments({ userId: ALICE }), 0);
+    assert.equal(await LlmUsageRecord.countDocuments({ userId: ALICE }), 0);
     assert.equal(await ApiKey.countDocuments({ userId: ALICE }), 0);
     assert.equal(await ApiRateBucket.countDocuments({}), 0);
     assert.equal(await globalThis.__apiJobModel.countDocuments({ userId: ALICE }), 0);

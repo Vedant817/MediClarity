@@ -11,6 +11,7 @@ import LabCorrection from "@/models/labCorrection";
 import Medication from "@/models/medication";
 import EducationCard from "@/models/educationCard";
 import VaultShare from "@/models/vaultShare";
+import LlmUsageRecord from "@/models/llmUsage";
 import UserPreference from "@/models/userPreference";
 import { storage } from "./storage.ts";
 import { appendAuditEvent } from "./audit-log.ts";
@@ -132,6 +133,7 @@ async function purgeExpiredReportsInner(
         Medication.deleteMany({ reportId: report._id, userId: pref.userId }),
         EducationCard.deleteMany({ reportId: report._id, userId: pref.userId }),
         VaultShare.deleteMany({ reportId: report._id }),
+        LlmUsageRecord.deleteMany({ reportId: String(report._id) }),
       ]);
       if (cascade.some((r) => r.status === "rejected")) {
         // Keep the report for the next sweep instead of orphaning rows

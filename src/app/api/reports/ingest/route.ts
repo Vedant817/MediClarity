@@ -5,6 +5,8 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { z } from "zod";
 import { storage as uploader } from "@/lib/storage";
 import connectDB from "@/lib/db";
+import { Types } from "mongoose";
+import { setLlmUsageContext } from "@/lib/llm-usage";
 import { extractStructuredLabs } from "@/lib/lab-extraction";
 import { normalizeLabs } from "@/lib/labs";
 import { runOcrFromImageUrl, runOcrFromPdfUrl } from "@/lib/ocr";
@@ -331,6 +333,10 @@ export async function POST(request: Request) {
     }
 
     const analysisText = fullText.slice(0, 200_000);
+    // Pre-mint the report id so every LLM call below (extract/summary)
+    // ledgers against it for cost-per-report (T5.8, ADR-0030 addendum).
+    const ingestReportId = new Types.ObjectId();
+    setLlmUsageContext({ userId, reportId: String(ingestReportId) });
     // (Budget already consumed pre-OCR below; see gate after dedupe.)
     // Start the summary round-trip BEFORE extraction so it overlaps
     // instead of serializing after it on the CPU-Ollama default path
@@ -405,6 +411,7 @@ export async function POST(request: Request) {
       { "pipeline.step": "persist", "labs.count": normalizedLabs.length },
       () =>
         Report.create({
+          _id: ingestReportId,
           userId,
           fileUrl: uploadUrl,
           storageId: upload?.public_id,

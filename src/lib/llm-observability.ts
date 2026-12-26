@@ -11,6 +11,7 @@
 // passed to the span as attributes. Bump a version whenever its prompt changes.
 import type { LLMTask } from "./llm.ts";
 import { recordMetric } from "./telemetry.ts";
+import { recordLlmUsage } from "./llm-usage.ts";
 import { withSpan } from "./telemetry.ts";
 
 /** Prompt version per task. Kept in git as the source of truth. */
@@ -84,6 +85,8 @@ export function withLlmTrace<T extends Invokable>(model: T, meta: LlmTraceMeta):
             "gen_ai.token.type": "output",
           });
         }
+        // T5.8 cost ledger: fire-and-forget, fail-soft inside.
+        void recordLlmUsage(meta, response);
         return response;
       });
     },

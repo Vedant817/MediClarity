@@ -15,6 +15,7 @@ import {
 import { labToFhirObservation } from "./fhir.ts";
 import { logger } from "./logger.ts";
 import { consumeAiBudget } from "./ai-budget.ts";
+import { setLlmUsageContext } from "./llm-usage.ts";
 
 export type CreateJobInput = {
   documentUrl: string;
@@ -187,6 +188,7 @@ export async function processApiJob(
       const bytes = await validateReportFile(
         new File([document.bytes], "document", { type: document.contentType }),
       );
+      setLlmUsageContext({ userId: job.userId, jobId: String(job._id) });
       const structured = await structure(bytes, document.contentType, {
         sourceLab: job.sourceLab,
         sourceCountry: job.sourceCountry,

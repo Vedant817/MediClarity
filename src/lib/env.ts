@@ -142,6 +142,10 @@ const serverSchema = z
     GROQ_ENRICH_MODEL: optionalString,
     OLLAMA_BASE_URL: optionalString,
     OLLAMA_MODEL: optionalString,
+    // T5.8 cost accounting: JSON map model -> {inputPerMTokUsd,
+    // outputPerMTokUsd} (USD per 1M tokens). Unset/invalid = costs
+    // recorded as null (unknown), tokens still ledgered.
+    LLM_COST_RATES_JSON: optionalString,
     // Shared secret for the /api/health readiness probe (full provider check).
     // Without it, /api/health is liveness-only and never calls upstream.
     HEALTH_PROBE_SECRET: optionalString,

@@ -8,6 +8,7 @@ import UploadSession from "@/models/uploadSession";
 import FeedbackReport from "@/models/feedbackReport";
 import ProcessedWebhookEvent from "@/models/processedWebhookEvent";
 import UserPreference from "@/models/userPreference";
+import { getUsageTotalsSince } from "@/lib/llm-usage";
 
 export const runtime = "nodejs";
 
@@ -31,6 +32,9 @@ export async function GET() {
       FeedbackReport.countDocuments({}),
     ]);
   const accounts = await UserPreference.estimatedDocumentCount().catch(() => 0);
+  const llmUsage30d = await getUsageTotalsSince(new Date(Date.now() - 30 * 86400000)).catch(
+    () => null,
+  );
   await appendAuditEvent({
     scope: userId,
     action: "admin_access",
@@ -46,6 +50,13 @@ export async function GET() {
       failedWebhooks24h,
       feedbackReports: feedbackOpen,
       accountsWithPreferences: accounts,
+      llmRecordsLast30d: llmUsage30d?.records ?? null,
+      llmTokensLast30d:
+        llmUsage30d === null
+          ? null
+          : { input: llmUsage30d.inputTokens, output: llmUsage30d.outputTokens },
+      llmCostUsdMicroLast30d: llmUsage30d?.costUsdMicro ?? null,
+      llmUnpricedRecordsLast30d: llmUsage30d?.unpricedRecords ?? null,
     },
     checkedAt: new Date().toISOString(),
   });
