@@ -56,7 +56,7 @@ const eslintConfig = [
         {
           patterns: [
             {
-              group: ["@/models/*", "**/models/*"],
+              group: ["@/models/*", "**/models/*", "@/server/repositories/models"],
               message:
                 "Import tenantRepos or systemRepos from @/server/repositories instead of importing Mongoose models directly (T2.2).",
             },

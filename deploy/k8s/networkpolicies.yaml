@@ -54,7 +54,10 @@ spec:
           port: 3000
   egress:
     - to:
-        - podSelector:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
             matchLabels:
               k8s-app: kube-dns
       ports:
@@ -62,6 +65,25 @@ spec:
           port: 53
         - protocol: TCP
           port: 53
+    # Required for Clerk authentication and configured external billing/email APIs.
+    # Tighten with destination CIDR lists in production (egress proxy recommended).
+    - ports:
+        - protocol: TCP
+          port: 443
+    - to:
+        - podSelector:
+            matchLabels:
+              app: gateway
+      ports:
+        - protocol: TCP
+          port: 4000
+    - to:
+        - podSelector:
+            matchLabels:
+              app: ocr
+      ports:
+        - protocol: TCP
+          port: 5001
     - to:
         - podSelector:
             matchLabels:
@@ -279,6 +301,9 @@ spec:
   policyTypes: [Ingress]
   ingress:
     - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: keda
         - podSelector:
             matchLabels:
               app: web

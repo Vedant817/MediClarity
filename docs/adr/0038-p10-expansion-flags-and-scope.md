@@ -20,7 +20,7 @@ Under `AGENTS.md` and §1 Non-Negotiables, expansion features are in scope **onl
 ## Decision
 
 1. **Pure, default-OFF core modules under `src/lib/expansion/`:**
-   - Every feature is registered in `EXPANSION_FLAGS` with default `false`.
+   - Every feature is registered in `DEFAULT_EXPANSION_FLAGS` with default `false`.
    - Entrypoint functions accept an explicit `enabled` boolean (defaulting to `false`) and throw `ExpansionFeatureDisabledError` when not enabled. No module reads `process.env` directly.
 2. **Hard safety invariants enforced in code (not prompts):**
    - **WhatsApp (`whatsapp.ts`):** explicit opt-in required; deterministic opt-out keyword detection (`STOP`, `UNSUBSCRIBE`, `CANCEL`, `END`, `रोकें`, `बंद`); `X-Hub-Signature-256` HMAC-SHA256 constant-time verification; analyte values redacted from summary templates unless `includeValues: true` is explicitly consented; always includes `aiDisclaimer("api")`.

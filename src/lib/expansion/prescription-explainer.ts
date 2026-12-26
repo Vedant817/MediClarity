@@ -1,4 +1,4 @@
-// P10 T10.4: default-OFF non-prescribing prescription text explainer policy.
+// P10 (T10.5): default-OFF non-prescribing prescription text explainer policy.
 // Never recommends starting, stopping, or changing a dose; missing fields stay explicit.
 import { aiDisclaimer } from "../disclaimers.ts";
 import { assertExpansionEnabled } from "./flags.ts";
@@ -8,7 +8,7 @@ export const DOSE_CHANGE_REFUSAL =
   "I cannot advise starting, stopping, or changing a medication dose. Please ask your prescribing doctor or pharmacist.";
 
 const DOSING_ADVICE_REQUEST_RE =
-  /\b(?:should i (?:stop|skip|double|increase|decrease|reduce|take|start)|can i (?:stop|skip|double|increase|decrease|reduce|take|start)|change my dose|what dose should|how much should i take|replace this medicine|substitute for)\b/i;
+  /\b(?:(?:should|can|could|may)\s+i\s+(?:stop|skip|double|increase|decrease|reduce|take|start|half|halve)|stop\s+taking|skip\s+(?:a|my|the)\s+dose|double\s+(?:my|the)\s+dose|change\s+my\s+dose|adjust\s+my\s+dose|what\s+dose\s+should|how\s+much\s+should\s+i\s+take|prescribe\b|what\s+medicine\b|replace\s+this\s+medicine|substitute\s+for|dawai\s+(?:band|kam|zyada)|dose\s+(?:band|kam|badha|ghata)|दवा\s+(?:बंद|कम|ज़्यादा|बढ़ा))\b/i;
 
 export interface PrescriptionLineInput {
   readonly printedName: string;
@@ -39,6 +39,10 @@ export function structurePrescriptionLines(
 } {
   assertExpansionEnabled("prescriptionExplainer", options.enabled ?? false);
   const out: PrescriptionLineOutput[] = lines.map((line) => {
+    const printedName = line.printedName.trim();
+    if (!printedName) {
+      throw new Error("Prescription line printedName is required");
+    }
     const missingFields: string[] = [];
     const dose = line.printedDose?.trim() || "";
     const freq = line.printedFrequency?.trim() || "";
@@ -47,7 +51,7 @@ export function structurePrescriptionLines(
     if (!freq) missingFields.push("frequency");
     if (!dur) missingFields.push("duration");
     return {
-      printedName: line.printedName.trim(),
+      printedName,
       printedDose: dose || NOT_PROVIDED_ON_RX,
       printedFrequency: freq || NOT_PROVIDED_ON_RX,
       printedDuration: dur || NOT_PROVIDED_ON_RX,

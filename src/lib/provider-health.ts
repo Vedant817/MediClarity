@@ -102,33 +102,55 @@ async function runProviderHealthCheck(fetchFn: typeof fetch): Promise<ProviderHe
       } catch {
         reasons.push("provider_unreachable");
       }
-  } else if (provider === "groq") {
-    const apiKey = serverEnv.GROQ_API_KEY?.trim();
-    if (!apiKey) {
-      reasons.push("provider_unconfigured:GROQ_API_KEY");
+  } else if (provider === "gateway") {
+    const gatewayBase = (serverEnv.LLM_GATEWAY_BASE_URL || serverEnv.VLLM_BASE_URL || "").trim();
+    if (!gatewayBase) {
+      reasons.push("provider_unconfigured:LLM_GATEWAY_BASE_URL");
     } else {
-      let wanted: string[] = [];
       try {
-        wanted = [...new Set(LLM_TASKS.map((t) => groqModelForTask(t)))];
+        const headers: Record<string, string> = {};
+        if (serverEnv.LLM_GATEWAY_API_KEY?.trim()) {
+          headers.Authorization = `Bearer ${serverEnv.LLM_GATEWAY_API_KEY.trim()}`;
+        }
+        const res = await fetchJson(fetchFn, `${gatewayBase.replace(/\/+$/, "")}/v1/models`, {
+          headers,
+        });
+        if (!res.ok) reasons.push(`provider_unreachable:${res.status}`);
       } catch {
-        reasons.push("provider_unconfigured:GROQ_MODEL");
+        reasons.push("provider_unreachable");
       }
-      if (wanted.length > 0) {
+    }
+  } else if (provider === "groq") {
+    if (serverEnv.NODE_ENV === "production") {
+      reasons.push("provider_refused_in_production:groq");
+    } else {
+      const apiKey = serverEnv.GROQ_API_KEY?.trim();
+      if (!apiKey) {
+        reasons.push("provider_unconfigured:GROQ_API_KEY");
+      } else {
+        let wanted: string[] = [];
         try {
-          const res = await fetchJson(fetchFn, "https://api.groq.com/openai/v1/models", {
-            headers: { Authorization: `Bearer ${apiKey}` },
-          });
-          if (!res.ok) {
-            reasons.push(`provider_unreachable:${res.status}`);
-          } else {
-            const body = (await res.json()) as { data?: { id?: string }[] };
-            const ids = new Set((body.data ?? []).map((m) => m.id ?? ""));
-            for (const id of wanted) {
-              if (!ids.has(id)) reasons.push(`model_not_found:${id}`);
-            }
-          }
+          wanted = [...new Set(LLM_TASKS.map((t) => groqModelForTask(t)))];
         } catch {
-          reasons.push("provider_unreachable");
+          reasons.push("provider_unconfigured:GROQ_MODEL");
+        }
+        if (wanted.length > 0) {
+          try {
+            const res = await fetchJson(fetchFn, "https://api.groq.com/openai/v1/models", {
+              headers: { Authorization: `Bearer ${apiKey}` },
+            });
+            if (!res.ok) {
+              reasons.push(`provider_unreachable:${res.status}`);
+            } else {
+              const body = (await res.json()) as { data?: { id?: string }[] };
+              const ids = new Set((body.data ?? []).map((m) => m.id ?? ""));
+              for (const id of wanted) {
+                if (!ids.has(id)) reasons.push(`model_not_found:${id}`);
+              }
+            }
+          } catch {
+            reasons.push("provider_unreachable");
+          }
         }
       }
     }

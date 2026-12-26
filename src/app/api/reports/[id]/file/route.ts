@@ -45,15 +45,31 @@ export async function GET(_req: Request, context: Ctx) {
     let bytes: Uint8Array;
     let contentType = "application/pdf";
     if (signed) {
-      const upstream = await fetch(signed, { signal: AbortSignal.timeout(15_000) });
+      const upstream = await fetch(signed, {
+        redirect: "error",
+        signal: AbortSignal.timeout(15_000),
+      });
       if (!upstream.ok || !upstream.body) {
         return NextResponse.json({ error: "Stored file unavailable" }, { status: 502 });
       }
-      const buf = new Uint8Array(await upstream.arrayBuffer());
-      if (buf.byteLength > MAX_BYTES) {
+      const declaredLen = Number(upstream.headers.get("content-length"));
+      if (Number.isFinite(declaredLen) && declaredLen > MAX_BYTES) {
         return NextResponse.json({ error: "Stored file unavailable" }, { status: 502 });
       }
-      bytes = buf;
+      const reader = upstream.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > MAX_BYTES) {
+          await reader.cancel().catch(() => {});
+          return NextResponse.json({ error: "Stored file unavailable" }, { status: 502 });
+        }
+        chunks.push(value);
+      }
+      bytes = new Uint8Array(Buffer.concat(chunks, total));
       contentType = upstream.headers.get("content-type") ?? contentType;
     } else if (report.fileUrl) {
       const doc = await safeFetchDocument(report.fileUrl);

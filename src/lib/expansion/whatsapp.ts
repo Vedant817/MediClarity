@@ -50,7 +50,15 @@ export interface WhatsAppSummaryInput {
   readonly reportLabel: string;
   readonly flaggedCount: number;
   readonly reportLink: string;
-  readonly sampleNote?: string;
+}
+
+function assertSafeReportLink(raw: string): string {
+  if (/[\r\n]/.test(raw)) throw new Error("WhatsApp reportLink must not contain newlines");
+  const parsed = new URL(raw.trim());
+  if (parsed.protocol !== "https:") {
+    throw new Error("WhatsApp reportLink must use HTTPS");
+  }
+  return parsed.toString();
 }
 
 export function formatWhatsAppReportNotice(input: WhatsAppSummaryInput): string {
@@ -58,6 +66,7 @@ export function formatWhatsAppReportNotice(input: WhatsAppSummaryInput): string 
   if (input.optedIn !== true) {
     throw new Error("WhatsApp delivery requires explicit user opt-in");
   }
+  const safeLink = assertSafeReportLink(input.reportLink);
   const safeLabel =
     input.reportLabel
       .replace(/[\r\n<>]/g, " ")
@@ -69,7 +78,7 @@ export function formatWhatsAppReportNotice(input: WhatsAppSummaryInput): string 
     input.includeValues === true
       ? `Items marked outside the lab's printed range: ${count}.`
       : "Values are hidden in WhatsApp for your privacy. Open the secure link to review.",
-    `Secure link: ${input.reportLink}`,
+    `Secure link: ${safeLink}`,
     'Reply "STOP" at any time to opt out of WhatsApp updates.',
     aiDisclaimer("api"),
   ];

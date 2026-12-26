@@ -131,6 +131,7 @@ export async function collectUserExport(userId: string) {
     UserPreference.findOne({ userId }).lean(),
     BillingProfile.findOne({ userId }).lean(),
     Invoice.find({ userId })
+      .select({ subscriptionId: 0 })
       .limit(caps.invoices + 1)
       .lean(),
     CreditLedger.findOne({ userId }).lean(),

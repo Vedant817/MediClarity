@@ -9,6 +9,7 @@
 // and `flag` becomes `"unknown"`.
 import { z } from "zod";
 import type { ExtractedLab } from "../../lib/labs.ts";
+import { parsePrintedRange } from "../../lib/range-parse.ts";
 
 export type GroundingFailureField = "value" | "refMin" | "refMax";
 
@@ -112,33 +113,78 @@ function hasGroundedNumber(target: number, grounded: ReadonlySet<number>): boole
   return false;
 }
 
+function normalizeLineForRangeCheck(text: string): string {
+  return normalizeOcrTextForGrounding(text).toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+function refTextGroundedInOcr(refText: string | null | undefined, ocrText: string): boolean {
+  if (!refText || !refText.trim()) return true;
+  const trimmed = refText.trim();
+  const normOcr = normalizeLineForRangeCheck(ocrText);
+  const normRef = normalizeLineForRangeCheck(trimmed);
+  // Check direct normalized substring (covers qualitative ranges like "Negative" or "12.0 - 15.5").
+  if (normRef.length > 0 && normOcr.includes(normRef)) return true;
+  // Otherwise require every numeric bound parsed from refText to appear in OCR text.
+  const parsed = parsePrintedRange(trimmed);
+  const bounds: number[] = [];
+  if (parsed.min !== undefined) bounds.push(parsed.min);
+  if (parsed.max !== undefined) bounds.push(parsed.max);
+  if (bounds.length === 0) return false;
+  const globalSet = new Set(extractGroundedNumbers(ocrText));
+  return bounds.every((b) => hasGroundedNumber(b, globalSet));
+}
+
+function localGroundedNumbersForLab(lab: ExtractedLab, ocrText: string): ReadonlySet<number> {
+  const lines = normalizeOcrTextForGrounding(ocrText).split(/\r?\n/);
+  if (lines.length <= 2) return new Set(extractGroundedNumbers(ocrText));
+  const needle = normalizeOcrTextForGrounding(lab.test ?? "")
+    .toLowerCase()
+    .trim();
+  if (!needle) return new Set(extractGroundedNumbers(ocrText));
+  const matched: string[] = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    if (lines[i].toLowerCase().includes(needle)) {
+      for (let j = Math.max(0, i - 1); j <= Math.min(lines.length - 1, i + 1); j += 1) {
+        matched.push(lines[j]);
+      }
+    }
+  }
+  if (matched.length === 0) return new Set(extractGroundedNumbers(ocrText));
+  return new Set(extractGroundedNumbers(matched.join("\n")));
+}
+
 /**
  * Ground extracted lab values and reference bounds against the source OCR text.
  *
- * - Verifies `value`, `refMin`, and `refMax` appear in normalized OCR text.
- * - If `refMin` or `refMax` is not grounded in OCR text, drops `refMin`/`refMax`
- *   (and `refText` to prevent downstream re-parsing of invented ranges), sets
- *   `groundingFailed: true`, `referenceRangeSource: "missing"`, and `flag: "unknown"`.
+ * - Verifies `value`, `refMin`, `refMax`, and `refText` appear in normalized OCR text
+ *   (line-windowed around the printed test name for multi-line reports).
+ * - If `refMin`, `refMax`, or `refText` is not grounded in OCR text, drops
+ *   `refMin`/`refMax`/`refText`, sets `groundingFailed: true`,
+ *   `referenceRangeSource: "missing"`, and `flag: "unknown"`.
  * - If `value` is not grounded in OCR text, sets `valueGrounded: false` and
  *   `groundingFailed: true` while preserving the extracted row for auditability.
  */
 export function groundExtractedLabsToOcr(labs: ExtractedLab[], ocrText: string): GroundedLab[] {
-  const groundedSet = new Set(extractGroundedNumbers(ocrText));
+  const globalGroundedSet = new Set(extractGroundedNumbers(ocrText));
 
   return labs.map((lab) => {
     const failures: GroundingFailureField[] = [];
-    const valueGrounded = hasGroundedNumber(lab.value, groundedSet);
+    const valueGrounded = hasGroundedNumber(lab.value, globalGroundedSet);
     if (!valueGrounded) {
       failures.push("value");
     }
 
-    const refMinGrounded = lab.refMin != null ? hasGroundedNumber(lab.refMin, groundedSet) : null;
-    const refMaxGrounded = lab.refMax != null ? hasGroundedNumber(lab.refMax, groundedSet) : null;
+    const rangeGroundedSet = localGroundedNumbersForLab(lab, ocrText);
+    const refMinGrounded =
+      lab.refMin != null ? hasGroundedNumber(lab.refMin, rangeGroundedSet) : null;
+    const refMaxGrounded =
+      lab.refMax != null ? hasGroundedNumber(lab.refMax, rangeGroundedSet) : null;
 
     if (refMinGrounded === false) failures.push("refMin");
     if (refMaxGrounded === false) failures.push("refMax");
 
-    const rangeFailed = refMinGrounded === false || refMaxGrounded === false;
+    const refTextOk = refTextGroundedInOcr(lab.refText, ocrText);
+    const rangeFailed = refMinGrounded === false || refMaxGrounded === false || !refTextOk;
     const hasRange = lab.refMin != null || lab.refMax != null;
 
     if (rangeFailed || !hasRange) {
@@ -151,7 +197,7 @@ export function groundExtractedLabsToOcr(labs: ExtractedLab[], ocrText: string):
         valueGrounded,
         refMinGrounded,
         refMaxGrounded,
-        groundingFailed: failures.length > 0,
+        groundingFailed: failures.length > 0 || !refTextOk,
         groundingFailures: failures,
         referenceRangeSource: "missing",
       };

@@ -53,6 +53,17 @@ export function assertTenantContext(ctx: TenantContext): TenantContext {
  * Forces the tenant owner field to the literal server-derived string,
  * discarding any caller-supplied value (including NoSQL operators like $ne).
  */
+function hasForbiddenWhere(node: unknown): boolean {
+  if (!node || typeof node !== "object") return false;
+  if (Array.isArray(node)) return node.some(hasForbiddenWhere);
+  const record = node as Record<string, unknown>;
+  if ("$where" in record) return true;
+  for (const key of ["$and", "$or", "$nor"]) {
+    if (key in record && hasForbiddenWhere(record[key])) return true;
+  }
+  return false;
+}
+
 export function withTenantFilter(
   ctx: TenantContext,
   ownerField: string,
@@ -62,8 +73,8 @@ export function withTenantFilter(
   if (typeof filter !== "object" || filter === null || Array.isArray(filter)) {
     throw new TenantContextError("Repository filter must be a plain object");
   }
-  // Never allow top-level $where or caller-controlled owner key to widen scope.
-  if ("$where" in filter) {
+  // Never allow $where (even nested in $and/$or/$nor) or caller owner override.
+  if (hasForbiddenWhere(filter)) {
     throw new TenantContextError("$where operator is forbidden in tenant queries");
   }
   return {

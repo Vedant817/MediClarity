@@ -28,9 +28,9 @@ jobs:
           python-version: "3.12"
       - name: Install Semgrep
         run: pip install semgrep
-      - name: Run Semgrep scan (advisory)
+      - name: Run Semgrep scan
         run: |
-          semgrep scan --config p/typescript --config p/owasp-top-ten --exclude node_modules --exclude .next --json --output semgrep-report.json || true
+          semgrep scan --config p/typescript --config p/owasp-top-ten --exclude node_modules --exclude .next --json --output semgrep-report.json
           python -c "import json; d=json.load(open('semgrep-report.json')); print('Semgrep findings:', len(d.get('results', [])))"
       - uses: actions/upload-artifact@v4
         with:
@@ -49,7 +49,7 @@ jobs:
           node-version-file: .nvmrc
       - name: Generate CycloneDX SBOM
         run: |
-          npx --yes @cyclonedx/cyclonedx-npm --omit dev --output-file sbom.cdx.json
+          npx --yes @cyclonedx/cyclonedx-npm@7.0.1 --package-lock-only --omit dev --output-file sbom.cdx.json
       - uses: actions/upload-artifact@v4
         with:
           name: sbom-cdx
@@ -67,6 +67,13 @@ jobs:
         with:
           scan-type: fs
           scan-ref: .
+          format: sarif
+          output: trivy-results.sarif
           severity: HIGH,CRITICAL
           exit-code: "0"
           skip-dirs: node_modules,.next
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trivy-results-sarif
+          path: trivy-results.sarif
+          retention-days: 14

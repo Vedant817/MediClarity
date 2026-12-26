@@ -204,13 +204,23 @@ export async function readPublicShare(token: string, options?: ReadPublicShareOp
     // The recipient gets the rendered summary and the visualizations; the
     // document storage URL and the ObjectId array of lab rows have no renderer
     // on this page, so they never leave the database.
-    Report.findById(share.reportId).select({ userId: 0, ocr: 0, fileUrl: 0, labResults: 0 }).lean(),
+    Report.findById(share.reportId)
+      .select({
+        userId: 0,
+        ocr: 0,
+        fileUrl: 0,
+        storageId: 0,
+        storageResourceType: 0,
+        fileHash: 0,
+        labResults: 0,
+      })
+      .lean(),
     // Narrow projection: the share page is a public-by-design surface, so the
     // query returns only what a recipient may see. The owner's userId and the
     // internal row ids stay in the database - `_id: 0` is required because an
     // inclusion projection returns `_id` by default. `original` is included on
     // purpose: the page shows the values exactly as the lab printed them.
-    LabResult.find({ reportId: share.reportId })
+    LabResult.find({ reportId: share.reportId, userId: share.ownerId })
       .select({
         canonicalName: 1,
         test: 1,

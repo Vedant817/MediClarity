@@ -48,29 +48,50 @@ function isValidDateOnly(value: string | undefined): boolean {
   const day = Number(dayStr);
   const date = new Date(Date.UTC(year, month - 1, day));
   return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
   );
+}
+
+const CIPHERTEXT_PREFIX = "v1.";
+
+function isEncryptedEnvelope(value: string): boolean {
+  return value.startsWith(CIPHERTEXT_PREFIX) && value.split(".").length === 6;
 }
 
 const ProfileSchema = new Schema<IProfile>(
   {
     orgId: { type: Schema.Types.ObjectId, ref: "Organization", required: true, index: true },
     ownerUserId: { type: String, required: true, trim: true, index: true },
-    // PII/PHI — envelope encryption wired via repository layer in T2.4.
-    displayName: { type: String, required: true, trim: true, minlength: 1, maxlength: 120 },
-    // PII/PHI — date-only YYYY-MM-DD; envelope encryption wired in T2.4.
+    // PII/PHI — envelope encryption wired via repository layer in T2.4;
+    // length ceiling accommodates base64url AES-GCM envelopes when encrypted.
+    displayName: {
+      type: String,
+      required: true,
+      trim: true,
+      minlength: 1,
+      validate: {
+        validator: (value: string) => isEncryptedEnvelope(value) || value.length <= 120,
+        message: "displayName must be at most 120 characters",
+      },
+    },
+    // PII/PHI — date-only YYYY-MM-DD (or v1.* ciphertext when encrypted).
     dob: {
       type: String,
       trim: true,
       validate: {
-        validator: isValidDateOnly,
+        validator: (value: string) => isEncryptedEnvelope(value) || isValidDateOnly(value),
         message: "dob must be a valid YYYY-MM-DD date",
       },
     },
-    // PII/PHI — envelope encryption wired in T2.4.
-    sex: { type: String, enum: PROFILE_SEX_VALUES },
+    // PII/PHI — enum value (or v1.* ciphertext when encrypted).
+    sex: {
+      type: String,
+      validate: {
+        validator: (value: string) =>
+          isEncryptedEnvelope(value) || (PROFILE_SEX_VALUES as readonly string[]).includes(value),
+        message: "sex must be a supported value",
+      },
+    },
     relation: { type: String, enum: PROFILE_RELATIONS, required: true, default: "self" },
     isMinor: { type: Boolean, required: true, default: false },
     parentalConsentConfirmedAt: { type: Date, default: null },

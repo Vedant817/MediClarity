@@ -20,17 +20,17 @@
 #   or MEDICLARITY_WORKER_ENTRYPOINT once an entrypoint exists.
 # - MongoDB is deliberately NOT in this file: MONGO_URI must point at a
 #   managed or replica-set MongoDB the operator controls (out of scope here).
-# - AI runtime: src/lib/env.ts currently allows AI_PROVIDER=ollama|groq only
-#   (groq refused for PHI/production). vLLM/LiteLLM/Docling below are staged
-#   infrastructure for the T3.1 gateway; the app does not call them until
-#   that runtime lands. In production the app also REQUIRES a loopback
-#   OLLAMA_BASE_URL (127.0.0.1:11434) - see RUNBOOK "CPU-profile smoke".
+# - AI runtime: src/lib/env.ts allows AI_PROVIDER=ollama|gateway|groq
+#   (groq refused for PHI/production). vLLM/LiteLLM/Docling below support the
+#   T3.1 self-hosted gateway. In production AI_PROVIDER=ollama requires loopback
+#   OLLAMA_BASE_URL (127.0.0.1:11434); AI_PROVIDER=gateway accepts HTTPS or
+#   private cluster/loopback hosts (no hosted LLM APIs).
 name: mediclarity
 
 x-app-environment: &app-environment
   NODE_ENV: ${NODE_ENV:-production}
   MONGO_URI: ${MONGO_URI:?MONGO_URI is required (managed/replica-set MongoDB)}
-  VALKEY_URL: ${VALKEY_URL:-redis://valkey:6379/0}
+  VALKEY_URL: ${VALKEY_URL:-redis://:${VALKEY_PASSWORD:?VALKEY_PASSWORD is required}@valkey:6379/0}
   STORAGE_PROVIDER: ${STORAGE_PROVIDER:-s3}
   S3_ENDPOINT: ${S3_ENDPOINT:-http://s3:8333}
   S3_BUCKET: ${S3_BUCKET:?S3_BUCKET is required}

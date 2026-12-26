@@ -51,6 +51,16 @@ function ownerFieldFor(collection: string): string {
   return "userId";
 }
 
+function isLocalMongoUri(uri: string): boolean {
+  try {
+    const normalized = uri.replace(/^mongodb(\+srv)?:\/\//, "http://");
+    const host = new URL(normalized).hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    return host === "127.0.0.1" || host === "localhost" || host === "::1";
+  } catch {
+    return false;
+  }
+}
+
 export async function runEncryptMigrationOnDb(
   db: NonNullable<mongoose.Connection["db"]>,
   crypto: EnvelopeCrypto,
@@ -63,7 +73,8 @@ export async function runEncryptMigrationOnDb(
 
   for (const spec of specs) {
     const checkpointKey = `${migrationId}:${spec.collection}`;
-    const checkpoint = await checkpoints.findOne({ _id: checkpointKey });
+    // Ignore checkpoints during dry-run so remaining plaintext counts stay accurate.
+    const checkpoint = options.apply ? await checkpoints.findOne({ _id: checkpointKey }) : null;
     let lastId = checkpoint?.lastId;
     let scanned = 0;
     let encrypted = 0;
@@ -149,12 +160,25 @@ export async function runEncryptMigrationOnDb(
 async function main() {
   loadDotEnvIntoProcess(".env");
   const apply = process.argv.includes("--apply");
+  const allowNonLocal = process.argv.includes("--allow-non-local");
   const batchArg = process.argv.find((arg) => arg.startsWith("--batch-size="));
-  const batchSize = batchArg ? Math.max(10, Math.min(1000, Number(batchArg.split("=")[1]))) : 200;
+  const rawBatch = batchArg ? Number(batchArg.split("=")[1]) : 200;
+  if (!Number.isFinite(rawBatch) || !Number.isInteger(rawBatch)) {
+    throw new Error("--batch-size must be a valid integer between 10 and 1000");
+  }
+  const batchSize = Math.max(10, Math.min(1000, rawBatch));
+  if (apply) {
+    throw new Error(
+      "Refusing --apply: repository FieldTransform encrypt/decrypt hooks are not yet wired into live reads/writes (see System-Design audit Finding #1). Run dry-run only until live hooks and all schema validators are wired.",
+    );
+  }
   const mongoUri = serverEnv.MONGO_URI;
   if (!mongoUri) throw new Error("MONGO_URI is required");
+  if (!isLocalMongoUri(mongoUri) && !allowNonLocal) {
+    throw new Error("Refusing non-local MONGO_URI without --allow-non-local");
+  }
   if (!serverEnv.KMS_PROVIDER) {
-    throw new Error("KMS_PROVIDER must be configured (vault/aws in production, local in dev/test)");
+    throw new Error("KMS_PROVIDER must be configured (vault in production, local in dev/test)");
   }
   await mongoose.connect(mongoUri);
   try {

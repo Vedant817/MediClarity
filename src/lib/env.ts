@@ -43,6 +43,71 @@ export const PHI_ALLOWED_PROVIDERS = ["groq", "ollama", "gateway"] as const;
  * Non-production allows any host (staging boxes) - getLLM enforces the
  * production rule per call as well.
  */
+const BLOCKED_HOSTED_LLM_HOSTS = [
+  "api.groq.com",
+  "api.openai.com",
+  "api.anthropic.com",
+  "generativelanguage.googleapis.com",
+  "api.mistral.ai",
+  "api.together.xyz",
+  "api.fireworks.ai",
+  "openrouter.ai",
+] as const;
+
+function isPrivateOrLocalGatewayHost(host: string): boolean {
+  if (
+    host === "127.0.0.1" ||
+    host === "localhost" ||
+    host === "::1" ||
+    host.endsWith(".internal") ||
+    host.endsWith(".cluster.local")
+  ) {
+    return true;
+  }
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (!m) return false;
+  const a = Number(m[1]);
+  const b = Number(m[2]);
+  return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+}
+
+/**
+ * Validate a self-hosted OpenAI-compatible LLM gateway URL (N7).
+ * Enforces http/https only, blocks credentials/query/hash, refuses known hosted
+ * LLM APIs in production, and requires HTTPS outside loopback/private hosts in prod.
+ */
+export function assertAllowedGatewayUrl(
+  baseUrl: string,
+  nodeEnv: string = "production",
+  label: string = "LLM_GATEWAY_BASE_URL",
+): void {
+  let parsed: URL;
+  try {
+    parsed = new URL(baseUrl);
+  } catch {
+    throw new Error(`${label} is not a valid URL`);
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error(`${label} must use http: or https: (got ${parsed.protocol})`);
+  }
+  if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new Error(`${label} must not include credentials, query strings, or fragments`);
+  }
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (nodeEnv === "production") {
+    if (BLOCKED_HOSTED_LLM_HOSTS.some((h) => host === h || host.endsWith(`.${h}`))) {
+      throw new Error(
+        `Unsafe production configuration: ${label} cannot target hosted LLM host ${host} (N7).`,
+      );
+    }
+    if (parsed.protocol !== "https:" && !isPrivateOrLocalGatewayHost(host)) {
+      throw new Error(
+        `Unsafe production configuration: ${label} must use HTTPS or a private cluster/loopback host (got ${host}).`,
+      );
+    }
+  }
+}
+
 export function assertLoopbackOllamaEndpoint(baseUrl: string): void {
   let url: URL;
   try {
@@ -443,7 +508,20 @@ export function assertProductionReady(source?: Record<string, string | undefined
     if (env.AI_PROVIDER === "ollama") {
       assertLoopbackOllamaEndpoint(env.OLLAMA_BASE_URL?.trim() || "http://127.0.0.1:11434");
     }
+    if (env.KMS_PROVIDER === "local") {
+      throw new Error(
+        "Unsafe production configuration: KMS_PROVIDER=local is refused in production. Use vault.",
+      );
+    }
+    if (env.KMS_PROVIDER === "aws") {
+      throw new Error(
+        "Incomplete production configuration: KMS_PROVIDER=aws has no default AWS SDK client wired yet (use vault or wire @aws-sdk/client-kms first).",
+      );
+    }
     if (env.AI_PROVIDER === "gateway") {
+      const gatewayLabel = env.LLM_GATEWAY_BASE_URL?.trim()
+        ? "LLM_GATEWAY_BASE_URL"
+        : "VLLM_BASE_URL";
       const gatewayBase = env.LLM_GATEWAY_BASE_URL?.trim() || env.VLLM_BASE_URL?.trim();
       if (!gatewayBase) {
         throw new Error(
@@ -455,23 +533,16 @@ export function assertProductionReady(source?: Record<string, string | undefined
           "Incomplete production environment:\n- LLM_GATEWAY_MODEL is required when AI_PROVIDER=gateway.",
         );
       }
-      let parsedGateway: URL;
-      try {
-        parsedGateway = new URL(gatewayBase);
-      } catch {
-        throw new Error(`LLM_GATEWAY_BASE_URL is not a valid URL: ${gatewayBase}`);
-      }
-      const host = parsedGateway.hostname.toLowerCase().replace(/^\[|\]$/g, "");
-      const isPrivateOrLocal =
-        host === "127.0.0.1" ||
-        host === "localhost" ||
-        host === "::1" ||
-        host.endsWith(".internal") ||
-        host.endsWith(".cluster.local");
-      if (parsedGateway.protocol !== "https:" && !isPrivateOrLocal) {
-        throw new Error(
-          `Unsafe production configuration: LLM_GATEWAY_BASE_URL must use HTTPS or a private cluster/loopback host (got ${host}).`,
+      assertAllowedGatewayUrl(gatewayBase, env.NODE_ENV, gatewayLabel);
+      if (env.LLM_GATEWAY_FALLBACK_BASE_URL?.trim()) {
+        assertAllowedGatewayUrl(
+          env.LLM_GATEWAY_FALLBACK_BASE_URL.trim(),
+          env.NODE_ENV,
+          "LLM_GATEWAY_FALLBACK_BASE_URL",
         );
+      }
+      if (env.OLLAMA_BASE_URL?.trim()) {
+        assertAllowedGatewayUrl(env.OLLAMA_BASE_URL.trim(), env.NODE_ENV, "OLLAMA_BASE_URL");
       }
     }
     if (env.HEALTH_PROBE_SECRET && env.HEALTH_PROBE_SECRET.length < 16) {

@@ -17,11 +17,7 @@
 //   in errors or warnings.
 
 import { unmappedAnalyteCode } from "../analyte-mapper.ts";
-import {
-  getAnalyteByLocalCode,
-  getAnalyteByLoinc,
-  type Analyte,
-} from "../analyte-table.ts";
+import { getAnalyteByLocalCode, getAnalyteByLoinc, type Analyte } from "../analyte-table.ts";
 import { LOCAL_ANALYTE_SYSTEM } from "../fhir.ts";
 import { NORMALIZATION_VERSION, type NormalizedLab } from "../labs.ts";
 import { tableReviewState } from "../loinc.ts";
@@ -122,9 +118,7 @@ function extractSourceCodings(codeObj: JsonObject): FhirSourceCoding[] {
   return result;
 }
 
-function extractInterpretationFlag(
-  observation: JsonObject,
-): "normal" | "high" | "low" | undefined {
+function extractInterpretationFlag(observation: JsonObject): "normal" | "high" | "low" | undefined {
   if (!Array.isArray(observation.interpretation) || observation.interpretation.length === 0) {
     return undefined;
   }
@@ -317,7 +311,11 @@ export function importFhirBundle(
       );
     }
 
-    if (resourceType === "Organization" && typeof resource.name === "string" && resource.name.trim()) {
+    if (
+      resourceType === "Organization" &&
+      typeof resource.name === "string" &&
+      resource.name.trim()
+    ) {
       const orgName = resource.name.trim();
       if (typeof entry.fullUrl === "string" && entry.fullUrl.trim()) {
         organizations.set(entry.fullUrl.trim(), orgName);
@@ -338,7 +336,9 @@ export function importFhirBundle(
     }
   }
 
-  const reportPerformerName = reportPerformerRef ? organizations.get(reportPerformerRef) : undefined;
+  const reportPerformerName = reportPerformerRef
+    ? organizations.get(reportPerformerRef)
+    : undefined;
   const labs: ImportedFhirLab[] = [];
   const skipped: FhirSkippedEntry[] = [];
 
@@ -366,8 +366,7 @@ export function importFhirBundle(
     }
 
     const sourceCodings = extractSourceCodings(resource.code);
-    const codeText =
-      typeof resource.code.text === "string" ? resource.code.text.trim() : undefined;
+    const codeText = typeof resource.code.text === "string" ? resource.code.text.trim() : undefined;
     const firstDisplay = sourceCodings.find((c) => Boolean(c.display))?.display;
     const firstCode = sourceCodings.find((c) => Boolean(c.code))?.code;
     const printedName = codeText || firstDisplay || firstCode;
@@ -416,6 +415,20 @@ export function importFhirBundle(
     let refMax: number | undefined;
     let refText: string | undefined;
     let hasProvidedRange = false;
+    let rangeUnitMismatch = false;
+
+    const valueUnitKey = unitKey(qtyCode ?? qtyUnit ?? "");
+    const boundMatchesValueUnit = (bound: unknown): boolean => {
+      if (!isPlainObject(bound)) return true;
+      const bUnit =
+        typeof bound.code === "string" && bound.code.trim()
+          ? bound.code.trim()
+          : typeof bound.unit === "string" && bound.unit.trim()
+            ? bound.unit.trim()
+            : "";
+      if (!bUnit || !valueUnitKey) return true;
+      return unitKey(bUnit) === valueUnitKey;
+    };
 
     if (Array.isArray(resource.referenceRange) && resource.referenceRange.length > 0) {
       const range0 = resource.referenceRange[0];
@@ -433,6 +446,7 @@ export function importFhirBundle(
             `Observation at entry[${i}] referenceRange[0].low.value must be a finite number`,
           );
         }
+        if (!boundMatchesValueUnit(range0.low)) rangeUnitMismatch = true;
         refMin = range0.low.value;
       }
       if (isPlainObject(range0.high) && range0.high.value !== undefined) {
@@ -442,6 +456,7 @@ export function importFhirBundle(
             `Observation at entry[${i}] referenceRange[0].high.value must be a finite number`,
           );
         }
+        if (!boundMatchesValueUnit(range0.high)) rangeUnitMismatch = true;
         refMax = range0.high.value;
       }
       if (typeof range0.text === "string" && range0.text.trim()) {
@@ -466,16 +481,17 @@ export function importFhirBundle(
       ? "lab_provided"
       : "not_provided";
 
-    // N2: Flag is computed strictly from Observation.referenceRange; missing range => "unknown".
-    const flag: NormalizedLab["flag"] = !hasProvidedRange
-      ? "unknown"
-      : refMin !== undefined && rawVal < refMin
-        ? "low"
-        : refMax !== undefined && rawVal > refMax
-          ? "high"
-          : refMin !== undefined || refMax !== undefined
-            ? "normal"
-            : "unknown";
+    // N2: Flag strictly from matching-unit Observation.referenceRange; mismatched/missing => "unknown".
+    const flag: NormalizedLab["flag"] =
+      !hasProvidedRange || rangeUnitMismatch
+        ? "unknown"
+        : refMin !== undefined && rawVal < refMin
+          ? "low"
+          : refMax !== undefined && rawVal > refMax
+            ? "high"
+            : refMin !== undefined || refMax !== undefined
+              ? "normal"
+              : "unknown";
 
     const flagAsPrinted = extractInterpretationFlag(resource);
     const flagDiscrepancy =
@@ -505,11 +521,7 @@ export function importFhirBundle(
       bundleTimestamp ??
       fallbackDate;
 
-    const sourceLab = resolveLabNameFromOrganizations(
-      resource,
-      organizations,
-      reportPerformerName,
-    );
+    const sourceLab = resolveLabNameFromOrganizations(resource, organizations, reportPerformerName);
 
     const sourceResourceId =
       typeof entry.fullUrl === "string" && entry.fullUrl.trim()

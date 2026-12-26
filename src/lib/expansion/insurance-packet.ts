@@ -1,4 +1,4 @@
-// P10 T10.6: default-OFF insurance document structuring helper.
+// P10 (T10.14): default-OFF insurance document structuring helper.
 // Structures printed metadata and line items verbatim with provenance.
 // Never adjudicates eligibility, medical necessity, or coverage decisions.
 import { aiDisclaimer } from "../disclaimers.ts";

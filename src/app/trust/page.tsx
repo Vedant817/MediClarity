@@ -33,7 +33,8 @@ const PROCESSORS = [
     name: "Cloudinary / S3-compatible store",
     role: "Source report object storage",
     dataClass: "D3 (source PDFs/images)",
-    status: "Cloudinary transitional (authenticated uploads); S3 India-region swap queued (HA-012)",
+    status:
+      "Cloudinary transitional (authenticated new uploads; legacy migration HA-018); S3 India-region swap queued (HA-012)",
   },
   {
     name: "Mistral OCR",
@@ -44,8 +45,9 @@ const PROCESSORS = [
   {
     name: "Cloudflare Workers AI",
     role: "Voice STT/TTS & short-lived session transport",
-    dataClass: "D4 (transient)",
-    status: "Transitional; voice usage caps & secret rotation enforced (T2.16/T2.17)",
+    dataClass: "D4 (voice session audio & Durable Object SQLite context)",
+    status:
+      "Transitional; DO erasure gap tracked (F-P2-02) while voice caps & secret rotation are enforced (T2.16/T2.17)",
   },
   {
     name: "Stripe / Razorpay",

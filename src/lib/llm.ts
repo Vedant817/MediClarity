@@ -1,9 +1,14 @@
-import { assertLoopbackOllamaEndpoint, serverEnv } from "./env.ts";
+import { assertAllowedGatewayUrl, assertLoopbackOllamaEndpoint, serverEnv } from "./env.ts";
 import { FixtureChatModel, fixturesEnabled } from "./fixtures.ts";
 import { PROMPT_VERSIONS, withLlmTrace } from "./llm-observability.ts";
 import { ChatGroq } from "@langchain/groq";
 import { ChatOllama } from "@langchain/ollama";
-import { OpenAiCompatibleClient, type LlmMessage } from "../server/llm/index.ts";
+import {
+  DEFAULT_LLM_ROUTES,
+  OpenAiCompatibleClient,
+  type LlmMessage,
+  type LlmRoutesTable,
+} from "../server/llm/index.ts";
 
 export type LLMTask =
   | "extract"
@@ -291,20 +296,46 @@ export function getLLM(task: LLMTask = "chat"): ChatModel {
 
   if (provider === "gateway") {
     const model = gatewayModel();
+    const baseLabel = serverEnv.LLM_GATEWAY_BASE_URL?.trim()
+      ? "LLM_GATEWAY_BASE_URL"
+      : "VLLM_BASE_URL";
     const baseUrl = runtimeSetting(
-      "LLM_GATEWAY_BASE_URL",
+      baseLabel,
       serverEnv.LLM_GATEWAY_BASE_URL || serverEnv.VLLM_BASE_URL,
       "http://127.0.0.1:8000",
     );
+    assertAllowedGatewayUrl(baseUrl, serverEnv.NODE_ENV, baseLabel);
+    const fallbackLabel = serverEnv.LLM_GATEWAY_FALLBACK_BASE_URL?.trim()
+      ? "LLM_GATEWAY_FALLBACK_BASE_URL"
+      : "OLLAMA_BASE_URL";
     const fallbackUrl =
       serverEnv.LLM_GATEWAY_FALLBACK_BASE_URL?.trim() ||
       serverEnv.OLLAMA_BASE_URL?.trim() ||
       undefined;
+    if (fallbackUrl) {
+      assertAllowedGatewayUrl(fallbackUrl, serverEnv.NODE_ENV, fallbackLabel);
+    }
+    const baseRoute = DEFAULT_LLM_ROUTES[task];
+    const routes: LlmRoutesTable | undefined =
+      fallbackUrl && baseRoute
+        ? {
+            [task]: {
+              ...baseRoute,
+              primary: { ...baseRoute.primary, model, baseUrl },
+              secondary: {
+                provider: "ollama",
+                model: serverEnv.OLLAMA_MODEL?.trim() || model,
+                baseUrl: fallbackUrl,
+              },
+            },
+          }
+        : undefined;
     const client = new OpenAiCompatibleClient({
       baseUrl,
       provider: "vllm",
       model,
       apiKey: serverEnv.LLM_GATEWAY_API_KEY?.trim() || undefined,
+      routes,
       endpoints: fallbackUrl ? { ollama: { baseUrl: fallbackUrl } } : undefined,
       nodeEnv: serverEnv.NODE_ENV,
     });

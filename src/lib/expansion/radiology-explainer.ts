@@ -1,4 +1,4 @@
-// P10 T10.3: default-OFF non-diagnostic radiology report text explainer policy.
+// P10 (T10.4): default-OFF non-diagnostic radiology report text explainer policy.
 // Text only (never image interpretation). Flags critical terms with conservative
 // emergency copy (N11) and preserves the printed impression verbatim.
 import { aiDisclaimer } from "../disclaimers.ts";
@@ -36,8 +36,13 @@ export interface RadiologyExplainResult {
   readonly disclaimer: string;
 }
 
+const REASSURANCE_RE =
+  /\b(?:nothing to worry|don['’]?t worry|you['’]?re fine|you are fine|appears fine|probably nothing|likely just|no need to worry|completely harmless|safe to ignore)\b/i;
+
 export function containsDiagnosticAssertion(text: string): boolean {
-  return /\b(?:you have|this confirms|diagnosis is|definitively shows|rules out)\b/i.test(text);
+  return /\b(?:you (?:have|likely have|might have|probably have)|diagnosed with|this confirms|diagnosis is|definitively shows|rules out|consistent with|appears to be|indicative of|suggests you have)\b/i.test(
+    text,
+  );
 }
 
 export function buildRadiologyExplanation(input: RadiologyExplainInput): RadiologyExplainResult {
@@ -53,6 +58,9 @@ export function buildRadiologyExplanation(input: RadiologyExplainInput): Radiolo
     entry.pattern.test(verbatimImpression),
   ).map((entry) => entry.term);
   const hasRedFlagTerm = matchedTerms.length > 0;
+  if (hasRedFlagTerm && REASSURANCE_RE.test(input.plainLanguageExplanation)) {
+    throw new Error("Radiology explanation must not reassure on a red-flag finding (N11)");
+  }
   const urgentCopy = hasRedFlagTerm
     ? `This report includes urgent-sounding wording (${matchedTerms.join(", ")}). Contact your doctor promptly; if you feel unwell, call ${EMERGENCY_NUMBER_INDIA} or your local emergency number.`
     : null;

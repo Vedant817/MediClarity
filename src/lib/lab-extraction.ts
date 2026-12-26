@@ -82,8 +82,15 @@ export async function extractStructuredLabs(
       const prompt = `${UNTRUSTED_DOCUMENT_SYSTEM_RULE}\n\n${extractionPrompt(wrapped, metadata, attempt === 0 ? undefined : raw)}`;
       raw = messageText(await invokeWithRetry(() => getLLM("extract").invoke(prompt)));
       const parsedLabs = parseLabsLenient(raw);
-      // T3.3 grounding: drop any refMin/refMax not found verbatim in source text.
+      // T3.3 grounding: drop any refMin/refMax/refText not found in source text.
       const grounded = groundExtractedLabsToOcr(parsedLabs, text);
+      const ungroundedValueCount = grounded.filter((g) => !g.valueGrounded).length;
+      if (ungroundedValueCount > 0) {
+        logger.warn(
+          { ungroundedValueCount },
+          "Lab extraction retained row(s) whose numeric value failed OCR grounding",
+        );
+      }
       return grounded.map(({ flag, ...lab }) => ({
         test: lab.test,
         value: lab.value,

@@ -68,7 +68,7 @@ Thanks for replying, {{CONTACT_NAME}}. Shortest useful next step: a 20-min synth
 
 ## 7. WhatsApp — lab/clinic intro (only to opted-in business contacts)
 
-Namaste {{CONTACT_NAME}}, {{SENDER_NAME}} (MediClarity) here. We structure lab reports (printed ranges + provenance) and offer a Lab API with FHIR export. Can I send a 2-min synthetic demo link? Reply STOP to opt out.
+Namaste {{CONTACT_NAME}}, {{SENDER_NAME}} (MediClarity) here. We structure lab reports (printed ranges + provenance) and offer a Lab API with FHIR export. For information only, not medical advice. Can I send a 2-min synthetic demo link? Reply STOP to opt out.
 
 ## 8. WhatsApp — community (only with admin approval + opt-in)
 

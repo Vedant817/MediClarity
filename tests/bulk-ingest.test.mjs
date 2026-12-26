@@ -55,6 +55,9 @@ test("reconcile-quotas plans removal only for expired reservations with no saved
     now,
   );
   assert.equal(plans.length, 1);
-  assert.deepEqual(plans[0].staleReportIds, ["stale_1"]);
+  assert.deepEqual(
+    plans[0].staleEntries.map((e) => e.reportId),
+    ["stale_1"],
+  );
   assert.equal(plans[0].activePendingCount, 2);
 });

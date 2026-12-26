@@ -1,4 +1,4 @@
-// P10 T10.2: numeric, unit, range, date, and code preservation guard for translation.
+// P10 (T10.3): numeric, unit, range, date, and code preservation guard for translation.
 // Replaces clinical tokens with immutable placeholders before translation, then
 // restores and verifies exact survival so a translator cannot alter a value or range.
 import { ensureDisclaimer } from "../disclaimers.ts";
@@ -25,9 +25,10 @@ export class TranslationIntegrityError extends Error {
   }
 }
 
-// Match ISO dates, LOINC/local codes, ranges ("12.0 - 15.5 g/dL"), and value+unit or plain decimals.
+// Match ISO dates, LOINC/local codes, ranges ("12.0 - 15.5 g/dL"), comparators (<=, >=, <, >, ≤, ≥),
+// and value+unit (including %) or plain decimals without \b stripping non-word characters.
 const PROTECTED_TOKEN_RE =
-  /\b(?:\d{4}-\d{2}-\d{2}|\d{1,5}-\d|MC-[A-Z0-9-]+|[<>≤≥]?\s*\d+(?:[.,]\d+)?\s*(?:-|–|to)\s*\d+(?:[.,]\d+)?(?:\s*(?:g\/dL|mg\/dL|mmol\/L|µmol\/L|umol\/L|mEq\/L|U\/L|IU\/L|mIU\/L|ng\/mL|pg\/mL|%|10\^[369]\/(?:uL|µL|L)))?|[<>≤≥]?\s*\d+(?:[.,]\d+)?\s*(?:g\/dL|mg\/dL|mmol\/L|µmol\/L|umol\/L|mEq\/L|U\/L|IU\/L|mIU\/L|ng\/mL|pg\/mL|%|10\^[369]\/(?:uL|µL|L))|\d+(?:[.,]\d+)?)\b/g;
+  /(?<![A-Za-z0-9_])(?:\d{4}-\d{2}-\d{2}|\d{1,5}-\d|MC-[A-Z0-9-]+|[<>≤≥]=?\s*\d+(?:[.,]\d+)?\s*(?:-|–|to)\s*\d+(?:[.,]\d+)?(?:\s*(?:g\/dL|mg\/dL|mmol\/L|µmol\/L|umol\/L|mEq\/L|U\/L|IU\/L|mIU\/L|ng\/mL|pg\/mL|%|10\^[369]\/(?:uL|µL|L)))?|\d+(?:[.,]\d+)?\s*(?:-|–|to)\s*\d+(?:[.,]\d+)?(?:\s*(?:g\/dL|mg\/dL|mmol\/L|µmol\/L|umol\/L|mEq\/L|U\/L|IU\/L|mIU\/L|ng\/mL|pg\/mL|%|10\^[369]\/(?:uL|µL|L)))?|[<>≤≥]=?\s*\d+(?:[.,]\d+)?(?:\s*(?:g\/dL|mg\/dL|mmol\/L|µmol\/L|umol\/L|mEq\/L|U\/L|IU\/L|mIU\/L|ng\/mL|pg\/mL|%|10\^[369]\/(?:uL|µL|L)))?|\d+(?:[.,]\d+)?(?:\s*(?:g\/dL|mg\/dL|mmol\/L|µmol\/L|umol\/L|mEq\/L|U\/L|IU\/L|mIU\/L|ng\/mL|pg\/mL|%|10\^[369]\/(?:uL|µL|L)))?)(?![A-Za-z0-9_])/g;
 
 export function maskClinicalTokens(
   text: string,

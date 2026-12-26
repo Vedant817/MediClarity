@@ -1,4 +1,5 @@
 import { auth } from "@clerk/nextjs/server";
+import { aiDisclaimer } from "@/lib/disclaimers";
 import connectDB from "@/lib/db";
 import { labToFhirObservation } from "@/lib/fhir";
 import { buildFhirBundle } from "@/lib/interop/fhir-bundle";
@@ -10,6 +11,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { userId } = await auth();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
+  if (!/^[0-9a-fA-F]{24}$/.test(id)) {
+    return Response.json({ error: "Report not found" }, { status: 404 });
+  }
   const format = new URL(request.url).searchParams.get("format");
   await connectDB();
   const report = await tenantRepos(userId)
@@ -41,6 +45,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     });
     return Response.json({
       ...bundle,
+      disclaimer: aiDisclaimer("api"),
       warning: "Candidate mappings require validation before clinical use.",
     });
   }
@@ -49,6 +54,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     type: "collection",
     timestamp: new Date().toISOString(),
     entry: labs.map((lab) => ({ resource: labToFhirObservation(lab) })),
+    disclaimer: aiDisclaimer("api"),
     warning: "Candidate mappings require validation before clinical use.",
   });
 }

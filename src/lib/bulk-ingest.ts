@@ -33,10 +33,11 @@ export async function runBulkIngestBatch<T>(
   if (items.length > maxBatchSize) {
     throw new Error(`Bulk batch exceeds maximum size of ${maxBatchSize} items`);
   }
-  const concurrency = Math.max(
-    1,
-    Math.min(options.concurrency ?? DEFAULT_BULK_CONCURRENCY, items.length || 1),
-  );
+  const requested =
+    typeof options.concurrency === "number" && Number.isFinite(options.concurrency)
+      ? Math.trunc(options.concurrency)
+      : DEFAULT_BULK_CONCURRENCY;
+  const concurrency = Math.max(1, Math.min(requested, items.length || 1));
 
   const results: Array<BulkIngestItemResult<T>> = new Array(items.length);
   const seenKeys = new Set<string>();

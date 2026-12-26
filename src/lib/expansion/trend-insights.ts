@@ -1,4 +1,4 @@
-// P10 T10.5: default-OFF descriptive-only longitudinal trend statistics.
+// P10 (T10.11): default-OFF descriptive-only longitudinal trend statistics.
 // Never predicts disease, diagnoses, or advises changing treatment. Refuses mixed units.
 import { aiDisclaimer } from "../disclaimers.ts";
 import { assertExpansionEnabled } from "./flags.ts";
