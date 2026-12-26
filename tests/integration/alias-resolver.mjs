@@ -1,5 +1,5 @@
 // Resolve hook paired with register.mjs. Runs inside Node's loader thread.
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { dirname, resolve as resolvePath } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -12,7 +12,8 @@ const STUBS = new Map([["@clerk/nextjs/server", resolvePath(here, "stubs", "cler
 function fromAlias(specifier) {
   const target = resolvePath(repoRoot, "src", specifier.slice(2));
   for (const candidate of [target, `${target}.ts`, `${target}.tsx`, `${target}/index.ts`]) {
-    if (existsSync(candidate)) return pathToFileURL(candidate).href;
+    if (statSync(candidate, { throwIfNoEntry: false })?.isFile())
+      return pathToFileURL(candidate).href;
   }
   return null;
 }

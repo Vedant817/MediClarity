@@ -4,7 +4,7 @@ import Report from "@/models/report";
 import Appointment from "@/models/appointment";
 import connectDB from "@/lib/db";
 import Provider from "@/models/provider";
-import Conversation, { IMessage } from "@/models/conversation";
+import Conversation, { type IMessage } from "@/models/conversation";
 import { AIMessage, HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { auth } from "@clerk/nextjs/server";
 import { z } from "zod";

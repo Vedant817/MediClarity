@@ -2,11 +2,13 @@ import mongoose, { Schema } from "mongoose";
 
 /**
  * Append-only user corrections to extracted lab values (Goal 5/7
- * extraction trust). One row per edit; no update/delete path exists.
+ * extraction trust). Only confirmed edits appear in history. Legacy rows
+ * without a state are committed. Before and after snapshots never change.
  * `before`/`after` are the displayed (canonical) value+unit at edit time.
  */
 const LabCorrectionSchema = new Schema(
   {
+    state: { type: String, enum: ["pending", "committed"], default: "committed" },
     labResultId: {
       type: Schema.Types.ObjectId,
       ref: "LabResult",

@@ -13,6 +13,8 @@ import { codingForMapping, type LoincReviewState } from "./loinc.ts";
 import { toUcumUnit } from "./ucum.ts";
 import { parsePrintedRange, selectBand } from "./range-parse.ts";
 
+export const NORMALIZATION_VERSION = "2026-10-15";
+
 export const extractedLabSchema = z.object({
   test: z.string().trim().min(1).max(160),
   value: z.number().finite(),
@@ -102,7 +104,7 @@ export type NormalizedLab = {
   };
   referenceRangeSource: "lab_provided" | "not_provided";
   normalization: {
-    version: "2026-10-15";
+    version: typeof NORMALIZATION_VERSION;
     /** Whether the mapper matched a curated row (exact alias or context rule). */
     aliasMatched: boolean;
     unitConverted: boolean;
@@ -301,7 +303,7 @@ export function normalizeLab(lab: ExtractedLab, fallbackDate = new Date()): Norm
     },
     referenceRangeSource: refMin != null || refMax != null ? "lab_provided" : "not_provided",
     normalization: {
-      version: "2026-10-15",
+      version: NORMALIZATION_VERSION,
       aliasMatched: Boolean(mapping.analyte),
       unitConverted: shouldConvert,
       conversion: conversion ? `${conversion.from} to ${conversion.to}` : undefined,

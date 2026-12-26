@@ -1,5 +1,6 @@
 "use client";
-import { useState, ChangeEvent, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { uploadViaChunks } from "@/lib/resumable-upload";
 import { useRouter } from "next/navigation";
 import { Upload, File as FileIcon, CheckCircle, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -18,7 +19,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PHOTO_TIPS } from "@/lib/onboarding";
-import { computeStitchLayout } from "@/lib/image-stitch";
+import { computeStitchLayout, MAX_STITCH_IMAGES } from "@/lib/image-stitch";
 import { clampCropRect, normalizeDrag, type CropRect } from "@/lib/image-crop";
 
 const UploadResults = dynamic(() => import("@/components/UploadResults"), {
@@ -141,113 +142,20 @@ export default function UploadReportPage() {
         bitmap.width,
         bitmap.height,
       );
-      if (!rect) return prepareImageForUpload(original);
+      if (!rect) throw new Error("Could not apply the crop. Try a larger area or a smaller image.");
       const canvas = document.createElement("canvas");
       canvas.width = rect.width;
       canvas.height = rect.height;
       const ctx = canvas.getContext("2d");
-      if (!ctx) return prepareImageForUpload(original);
+      if (!ctx) throw new Error("Could not apply the crop. Try a larger area or a smaller image.");
       ctx.drawImage(bitmap, rect.x, rect.y, rect.width, rect.height, 0, 0, rect.width, rect.height);
       const blob = await new Promise<Blob | null>((resolve) =>
         canvas.toBlob(resolve, "image/jpeg", 0.92),
       );
-      if (!blob) return prepareImageForUpload(original);
+      if (!blob) throw new Error("Could not apply the crop. Try a larger area or a smaller image.");
       return prepareImageForUpload(new File([blob], "cropped-report.jpg", { type: "image/jpeg" }));
     } finally {
       bitmap.close();
-    }
-  }
-
-  // Resumable chunked upload (Goal 5/7): session persists in
-  // localStorage keyed by file fingerprint, so a refresh/flaky network
-  // resumes from already-received chunks. Returns the session id to
-  // ingest from, or null to fall back to the direct multipart upload.
-  // Content-hash fingerprint of the ORIGINAL selection (F-SU-30):
-  // metadata-only keys (name:size:mtime) can collide for different bytes
-  // and leak filenames (often patient names) into localStorage forever.
-  // SHA-256 of each original file's bytes identifies the content exactly
-  // and contains no PHI. Falls back to metadata when WebCrypto is absent.
-  async function contentFingerprint(originals: File[]): Promise<string> {
-    try {
-      const parts: string[] = [];
-      for (const f of originals) {
-        const digest = await crypto.subtle.digest("SHA-256", await f.arrayBuffer());
-        parts.push(
-          [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join(""),
-        );
-      }
-      return parts.join("|");
-    } catch {
-      return originals.map((f) => `${f.name}:${f.size}:${f.lastModified}`).join("|");
-    }
-  }
-
-  async function uploadViaChunks(
-    prepared: File,
-    onProgress: (pct: number) => void,
-    fingerprintSource?: string,
-  ): Promise<string | null> {
-    try {
-      // Fingerprint from the ORIGINAL selection (not the prepared file):
-      // re-encoded files get a fresh lastModified, which would defeat
-      // resume for exactly the large photos resumable upload exists for.
-      const fingerprint =
-        fingerprintSource ?? `${prepared.name}:${prepared.size}:${prepared.lastModified}`;
-      const storageKey = `mediclarity-upload-session:${fingerprint}`;
-      let sessionId = localStorage.getItem(storageKey);
-      let chunkSize = 1024 * 1024;
-      let chunkCount = Math.ceil(prepared.size / chunkSize);
-      let received = new Set<number>();
-      if (sessionId) {
-        const statusRes = await fetch(`/api/uploads/sessions/${sessionId}`);
-        if (statusRes.ok) {
-          const status = await statusRes.json();
-          received = new Set<number>(status.received ?? []);
-          chunkCount = status.chunkCount;
-          if (typeof status.chunkSize === "number" && status.chunkSize > 0) {
-            chunkSize = status.chunkSize;
-          }
-        } else {
-          sessionId = null;
-          localStorage.removeItem(storageKey);
-        }
-      }
-      if (!sessionId) {
-        const createRes = await fetch("/api/uploads/sessions", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            filename: prepared.name,
-            mimeType: prepared.type,
-            size: prepared.size,
-            chunkSize,
-          }),
-        });
-        if (!createRes.ok) return null;
-        const created = await createRes.json();
-        sessionId = created.sessionId;
-        chunkCount = created.chunkCount;
-        chunkSize = created.chunkSize;
-        localStorage.setItem(storageKey, sessionId!);
-      }
-      for (let i = 0; i < chunkCount; i += 1) {
-        if (received.has(i)) continue;
-        const slice = prepared.slice(i * chunkSize, Math.min((i + 1) * chunkSize, prepared.size));
-        const putRes = await fetch(`/api/uploads/sessions/${sessionId}/chunks/${i}`, {
-          method: "PUT",
-          headers: { "content-type": "application/octet-stream" },
-          body: slice,
-        });
-        if (!putRes.ok) return null;
-        received.add(i);
-        onProgress(Math.round(((i + 1) / chunkCount) * 100));
-      }
-      const completeRes = await fetch(`/api/uploads/sessions/${sessionId}`, { method: "POST" });
-      if (!completeRes.ok) return null;
-      localStorage.removeItem(storageKey);
-      return sessionId;
-    } catch {
-      return null;
     }
   }
 
@@ -297,9 +205,34 @@ export default function UploadReportPage() {
     }
   }
 
-  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    if (!e.target.files) return;
-    setFiles(Array.from(e.target.files));
+  const selectFiles = (selection: FileList) => {
+    if (uploading || !selection.length) return;
+    if (selection.length > MAX_STITCH_IMAGES) {
+      toast.error(`Choose up to ${MAX_STITCH_IMAGES} photos of one report.`);
+      return;
+    }
+    const next = Array.from(selection);
+    if (
+      next.some(
+        (file) =>
+          ![
+            "application/pdf",
+            "image/jpeg",
+            "image/png",
+            "image/webp",
+            "image/heic",
+            "image/heif",
+          ].includes(file.type),
+      )
+    ) {
+      toast.error("Choose a PDF, JPEG, PNG, WebP, HEIC or HEIF file.");
+      return;
+    }
+    if (next.length > 1 && next.some((file) => file.type === "application/pdf")) {
+      toast.error("Upload one PDF at a time, or choose photos of one report.");
+      return;
+    }
+    setFiles(next);
     setFileUrl("");
     setUploadStatus(null);
     setOcrResult(null);
@@ -321,6 +254,7 @@ export default function UploadReportPage() {
     let limitHit = false;
     try {
       setUploading(true);
+      setStatusMessage("Preparing your file…");
       setUploadStatus(null);
       setQuotaExhausted(false);
 
@@ -330,19 +264,18 @@ export default function UploadReportPage() {
           : cropFrac
             ? await cropImageForUpload(files[0], cropFrac)
             : await prepareImageForUpload(files[0]);
-      setStatusMessage("Uploading, reading, and structuring your report…");
-      const sessionId = await uploadViaChunks(
-        preparedFile,
-        (pct) => setStatusMessage(`Uploading… ${pct}%`),
-        await contentFingerprint(files),
+      setStatusMessage("Uploading your report…");
+      const session = await uploadViaChunks(preparedFile, (pct) =>
+        setStatusMessage(`Uploading… ${pct}%`),
       );
+      setStatusMessage("Reading and structuring your report…");
       let response: Response;
-      if (sessionId) {
+      if (session) {
         response = await fetch("/api/reports/ingest", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
-            uploadSessionId: sessionId,
+            uploadSessionId: session.id,
             ...(sourceLab.trim() ? { sourceLab: sourceLab.trim() } : {}),
             ...(sourceCountry.trim() ? { sourceCountry: sourceCountry.trim() } : {}),
             ...(reportDate ? { reportDate } : {}),
@@ -372,6 +305,8 @@ export default function UploadReportPage() {
 
       const data = await response.json();
       if (data.duplicate) {
+        session?.acknowledge();
+        setFiles([]);
         setUploadStatus("success");
         toast.info("Already in your account", {
           description: "This exact file was uploaded before — no new copy was created.",
@@ -382,6 +317,8 @@ export default function UploadReportPage() {
         throw new Error("The server returned an incomplete report");
       }
 
+      session?.acknowledge();
+      setFiles([]);
       setFileUrl(data.report.fileUrl);
       setOcrResult(data.report.ocr);
       setSummary(data.report.summary);
@@ -390,7 +327,6 @@ export default function UploadReportPage() {
         description: `${data.labResultCount ?? 0} structured lab result${data.labResultCount === 1 ? "" : "s"} saved.`,
       });
     } catch (error) {
-      console.error("Error uploading file:", error);
       setUploadStatus("error");
 
       if (limitHit) {
@@ -403,17 +339,14 @@ export default function UploadReportPage() {
           duration: 8000,
         });
       } else {
-        toast.error("Upload failed", {
-          description:
-            error instanceof Error
-              ? error.message
-              : "There was an error uploading your report. Please try again.",
-        });
+        setStatusMessage(
+          error instanceof Error && !(error instanceof TypeError)
+            ? error.message
+            : "We couldn't confirm the upload. Check your connection and try again.",
+        );
       }
     } finally {
-      setStatusMessage("");
       setUploading(false);
-      setFiles([]);
     }
   };
 
@@ -476,13 +409,24 @@ export default function UploadReportPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="rounded-lg border-2 border-dashed border-brand-line p-6 text-center">
+            <div
+              className="rounded-lg border-2 border-dashed border-brand-line p-6 text-center focus-within:ring-2 focus-within:ring-brand-teal"
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={(event) => {
+                event.preventDefault();
+                selectFiles(event.dataTransfer.files);
+              }}
+            >
               <Input
                 id="file-upload"
                 type="file"
                 multiple
-                className="hidden"
-                onChange={handleFileChange}
+                className="sr-only"
+                disabled={uploading}
+                onChange={(event) => {
+                  if (event.target.files) selectFiles(event.target.files);
+                  event.target.value = "";
+                }}
                 accept="application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif"
               />
               <label htmlFor="file-upload" className="cursor-pointer">
@@ -503,6 +447,7 @@ export default function UploadReportPage() {
             </div>
             <div className="grid gap-3 md:grid-cols-3">
               <Input
+                disabled={uploading}
                 value={sourceLab}
                 onChange={(event) => setSourceLab(event.target.value)}
                 maxLength={160}
@@ -510,6 +455,7 @@ export default function UploadReportPage() {
                 aria-label="Source lab"
               />
               <Input
+                disabled={uploading}
                 value={sourceCountry}
                 onChange={(event) => setSourceCountry(event.target.value)}
                 maxLength={80}
@@ -517,6 +463,7 @@ export default function UploadReportPage() {
                 aria-label="Source country"
               />
               <Input
+                disabled={uploading}
                 value={reportDate}
                 onChange={(event) => setReportDate(event.target.value)}
                 type="date"
@@ -545,6 +492,7 @@ export default function UploadReportPage() {
                 <div
                   className="relative w-full touch-none overflow-hidden rounded-md border border-brand-line"
                   onPointerDown={(event) => {
+                    if (uploading) return;
                     cropStartRef.current = cropFractionsFromPointer(event);
                     event.currentTarget.setPointerCapture(event.pointerId);
                   }}
@@ -554,12 +502,20 @@ export default function UploadReportPage() {
                     const now = cropFractionsFromPointer(event);
                     setCropDraftFrac(normalizeDrag(start.x, start.y, now.x, now.y));
                   }}
+                  onLostPointerCapture={() => {
+                    cropStartRef.current = null;
+                    setCropDraftFrac(null);
+                  }}
+                  onPointerCancel={() => {
+                    cropStartRef.current = null;
+                    setCropDraftFrac(null);
+                  }}
                   onPointerUp={() => {
                     cropStartRef.current = null;
                     const draft = cropDraftFrac;
                     setCropDraftFrac(null);
                     if (!draft) return;
-                    setCropFrac(draft.width >= 0.02 && draft.height >= 0.02 ? draft : null);
+                    if (draft.width >= 0.02 && draft.height >= 0.02) setCropFrac(draft);
                   }}
                 >
                   <img
@@ -592,6 +548,7 @@ export default function UploadReportPage() {
                       type="button"
                       variant="outline"
                       size="sm"
+                      disabled={uploading}
                       onClick={() => setCropFrac(null)}
                     >
                       Reset crop
@@ -606,8 +563,18 @@ export default function UploadReportPage() {
                   className="h-3 w-3 animate-pulse rounded-full bg-brand-teal"
                   aria-hidden="true"
                 />
-                <p className="text-xs text-brand-pine">{statusMessage}</p>
+                <p role="status" className="text-xs text-brand-pine">
+                  {statusMessage}
+                </p>
               </div>
+            )}
+            {uploadStatus === "error" && !quotaExhausted && (
+              <p
+                role="alert"
+                className="rounded-md border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-950"
+              >
+                {statusMessage}
+              </p>
             )}
             {quotaExhausted && (
               <div
@@ -635,7 +602,11 @@ export default function UploadReportPage() {
               disabled={files.length === 0 || uploading}
               className="w-full bg-brand-teal hover:bg-brand-teal"
             >
-              {uploading ? statusMessage : "Upload Report"}
+              {uploading
+                ? statusMessage
+                : uploadStatus === "error"
+                  ? "Retry upload"
+                  : "Upload Report"}
             </Button>
           </CardFooter>
           {summary && (

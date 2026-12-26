@@ -169,7 +169,8 @@ function scoreSplit(splitName, dir) {
     }
   }
   const ground = JSON.parse(readFileSync(groundPath, "utf8"));
-  const reportIds = Object.keys(ground.reports);
+  const reportIds = Object.keys(ground.reports).sort();
+  const predictions = createHash("sha256");
 
   const reports = [];
   let okReports = 0;
@@ -195,6 +196,7 @@ function scoreSplit(splitName, dir) {
     if (!existsSync(filePath)) missingFiles.push(id);
     const expectedInput = ground.reports[id];
     const normalized = normalizeLabs(expectedInput, new Date("2026-09-01T00:00:00.000Z"));
+    predictions.update(JSON.stringify([id, normalized]) + "\n");
 
     // Match on the printed name; value/unit comparison happens per entry so a
     // unit conversion shows up as a value mismatch rather than a dropout.
@@ -320,6 +322,7 @@ function scoreSplit(splitName, dir) {
   const result = {
     run_id: "local-" + new Date().toISOString(),
     split: splitName,
+    normalization_predictions_sha256: predictions.digest("hex"),
     dataset: `${dir}/ground-truth.json`,
     stages: {
       extraction: "not run (needs OCR/LLM credentials) — scored by its own task",

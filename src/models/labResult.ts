@@ -1,7 +1,10 @@
 import mongoose, { Document, Schema } from "mongoose";
+import { extractionPipelineSchema, type ExtractionPipeline } from "./extractionPipeline.ts";
 import type { LoincReviewState } from "@/lib/loinc";
 
 export interface ILabResult extends Document {
+  lastCorrectionId?: mongoose.Types.ObjectId;
+  pipeline?: ExtractionPipeline;
   userId: string;
   reportId: mongoose.Types.ObjectId;
   /** From `{ timestamps: true }`: when the row was written. */
@@ -67,6 +70,8 @@ export interface ILabResult extends Document {
 
 const LabResultSchema = new Schema<ILabResult>(
   {
+    lastCorrectionId: { type: Schema.Types.ObjectId, select: false },
+    pipeline: { type: extractionPipelineSchema, immutable: true },
     userId: { type: String, required: true, index: true },
     reportId: { type: Schema.Types.ObjectId, ref: "Report", required: true, index: true },
     test: { type: String, required: true },

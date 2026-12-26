@@ -37,6 +37,19 @@ test("the eval report is machine-readable and covers the dataset", () => {
   for (const value of Object.values(report.gates)) assert.equal(value, true);
 });
 
+test("normalization predictions have a stable digest across independent runs", () => {
+  const repeat = spawnSync(
+    process.execPath,
+    ["--experimental-strip-types", "eval/runner/extract-eval.mjs"],
+    { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+  );
+  assert.equal(repeat.status, 0);
+  const digest = (run) =>
+    JSON.parse(run.stdout.slice(run.stdout.indexOf("{"))).normalization_predictions_sha256;
+  assert.match(digest(runner), /^[a-f0-9]{64}$/);
+  assert.equal(digest(repeat), digest(runner));
+});
+
 test("no lab is coded outside the curated table", () => {
   const start = runner.stdout.indexOf("{");
   const report = JSON.parse(runner.stdout.slice(start));

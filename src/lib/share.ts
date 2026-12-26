@@ -93,7 +93,7 @@ export async function readPublicShare(token: string) {
     })),
   );
   const correctionCounts = await LabCorrection.aggregate([
-    { $match: { reportId: share.reportId } },
+    { $match: { reportId: share.reportId, userId: share.ownerId, state: { $ne: "pending" } } },
     { $group: { _id: "$labResultId", count: { $sum: 1 } } },
   ]);
   const countByLab = new Map(correctionCounts.map((c) => [String(c._id), c.count]));

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { Types } from "mongoose";
 import connectDB from "@/lib/db";
 import { consumeCredit, refundCredit } from "@/lib/credits";
 import { getEntitlements } from "@/lib/entitlements";
@@ -22,7 +23,46 @@ export type ReportQuotaReservation = {
   entitlements: Awaited<ReturnType<typeof getEntitlements>>;
   /** Set when the slot was paid from a report credit instead of the cap. */
   creditKey?: string | null;
+  pendingReportId?: string;
 };
+
+const leaseMs = 30 * 60 * 1000;
+
+// Reconcile only expired reservations. A concurrent renewal or release
+// invalidates the predicate, so no slot can be returned twice.
+async function reconcileExpired(userId: string, month: string, now: Date) {
+  const quota = await ReportQuota.findOne({ userId, month, "pending.expiresAt": { $lte: now } })
+    .select("pending")
+    .lean();
+  for (const { reportId, expiresAt } of quota?.pending ?? []) {
+    if (expiresAt > now) continue;
+    const saved = await Report.exists({ _id: reportId, userId });
+    await ReportQuota.updateOne(
+      { userId, month, used: { $gt: 0 }, pending: { $elemMatch: { reportId, expiresAt } } },
+      { $pull: { pending: { reportId } }, ...(!saved ? { $inc: { used: -1 } } : {}) },
+    );
+  }
+}
+
+export async function renewReportQuota(reservation: ReportQuotaReservation) {
+  const { userId, month, pendingReportId: reportId } = reservation;
+  if (!reportId) return;
+  const now = new Date();
+  const result = await ReportQuota.updateOne(
+    { userId, month, pending: { $elemMatch: { reportId, expiresAt: { $gt: now } } } },
+    { $set: { "pending.$.expiresAt": new Date(now.getTime() + leaseMs) } },
+  );
+  if (!result.matchedCount) throw new Error("Report reservation expired");
+}
+
+export async function commitReportQuota(reservation: ReportQuotaReservation) {
+  const { userId, month, pendingReportId: reportId } = reservation;
+  if (reportId)
+    await ReportQuota.updateOne(
+      { userId, month, "pending.reportId": reportId },
+      { $pull: { pending: { reportId } } },
+    );
+}
 
 /**
  * Reserve a free-plan report slot before performing paid OCR/model work.
@@ -30,7 +70,10 @@ export type ReportQuotaReservation = {
  * count-then-create check. Existing Report rows are reconciled into the
  * counter before each reservation for compatibility with pre-counter data.
  */
-export async function reserveReportQuota(userId: string): Promise<ReportQuotaReservation | null> {
+export async function reserveReportQuota(
+  userId: string,
+  reportId = new Types.ObjectId(),
+): Promise<ReportQuotaReservation | null> {
   const entitlements = await getEntitlements(userId);
   if (entitlements.maxReportsPerMonth === null) {
     return {
@@ -46,6 +89,7 @@ export async function reserveReportQuota(userId: string): Promise<ReportQuotaRes
   await connectDB();
   const now = new Date();
   const month = currentUtcMonth(now);
+  await reconcileExpired(userId, month, now);
   const existingReports = await Report.countDocuments({
     userId,
     createdAt: { $gte: utcMonthStart(now) },
@@ -62,7 +106,12 @@ export async function reserveReportQuota(userId: string): Promise<ReportQuotaRes
       );
       const counter = await ReportQuota.findOneAndUpdate(
         { userId, month, used: { $lt: entitlements.maxReportsPerMonth } },
-        { $inc: { used: 1 } },
+        {
+          $inc: { used: 1 },
+          $push: {
+            pending: { reportId: String(reportId), expiresAt: new Date(now.getTime() + leaseMs) },
+          },
+        },
         { new: true },
       ).lean<{ used: number }>();
       if (!counter) {
@@ -88,6 +137,7 @@ export async function reserveReportQuota(userId: string): Promise<ReportQuotaRes
         userId,
         month,
         reserved: true,
+        pendingReportId: String(reportId),
         used: counter.used,
         limit: entitlements.maxReportsPerMonth,
         entitlements,
@@ -115,11 +165,16 @@ export async function releaseReportQuota(
       reason: "released reservation",
     });
   }
-  if (!reservation.reserved) return;
+  if (!reservation.reserved || !reservation.pendingReportId) return;
   await connectDB();
   await ReportQuota.updateOne(
-    { userId: reservation.userId, month: reservation.month, used: { $gt: 0 } },
-    { $inc: { used: -1 } },
+    {
+      userId: reservation.userId,
+      month: reservation.month,
+      used: { $gt: 0 },
+      "pending.reportId": reservation.pendingReportId,
+    },
+    { $inc: { used: -1 }, $pull: { pending: { reportId: reservation.pendingReportId } } },
   );
 }
 
@@ -132,6 +187,7 @@ export async function getReportQuota(userId: string) {
   await connectDB();
   const now = new Date();
   const month = currentUtcMonth(now);
+  await reconcileExpired(userId, month, now);
   const [reportCount, counter] = await Promise.all([
     Report.countDocuments({ userId, createdAt: { $gte: utcMonthStart(now) } }),
     ReportQuota.findOne({ userId, month }).select({ used: 1 }).lean<{ used?: number }>(),
