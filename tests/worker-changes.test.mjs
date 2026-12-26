@@ -8,10 +8,25 @@ import { workerChanges } from "../scripts/agent/worker-changes.mjs";
 
 test("worker change detection handles Unicode, spaces, workflow changes, unknown bases, and errors", () => {
   const scratch = mkdtempSync(join(tmpdir(), "mc-worker-changes-"));
+  const cleanEnv = Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([key]) =>
+        ![
+          "GIT_DIR",
+          "GIT_WORK_TREE",
+          "GIT_INDEX_FILE",
+          "GIT_COMMON_DIR",
+          "GIT_PREFIX",
+          "GIT_OBJECT_DIRECTORY",
+          "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        ].includes(key),
+    ),
+  );
   const git = (...args) => {
     const result = spawnSync("git", ["-c", "core.hooksPath=/dev/null", ...args], {
       cwd: scratch,
       encoding: "utf8",
+      env: cleanEnv,
     });
     assert.equal(result.status, 0, "scratch git operation failed");
     return result.stdout.trim();

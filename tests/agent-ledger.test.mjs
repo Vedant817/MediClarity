@@ -152,8 +152,27 @@ test("check-ledger: header SHA must be an ancestor of HEAD (temp git repo)", () 
   // a copied checker inside a scratch git repo (delta re-check NIT-1: the
   // shallow-checkout failure mode must stay covered in-repo).
   const scratch = mkdtempSync(join(tmpdir(), "ledger-git-"));
+  const cleanEnv = Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([key]) =>
+        ![
+          "GIT_DIR",
+          "GIT_WORK_TREE",
+          "GIT_INDEX_FILE",
+          "GIT_COMMON_DIR",
+          "GIT_PREFIX",
+          "GIT_OBJECT_DIRECTORY",
+          "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        ].includes(key),
+    ),
+  );
   try {
-    const git = (...args) => execFileSync("git", args, { cwd: scratch, encoding: "utf8" });
+    const git = (...args) =>
+      execFileSync("git", ["-c", "core.hooksPath=/dev/null", ...args], {
+        cwd: scratch,
+        encoding: "utf8",
+        env: cleanEnv,
+      });
     git("init", "-q");
     git("config", "user.email", "t@example.com");
     git("config", "user.name", "Ledger Test");
