@@ -3,6 +3,7 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 import { Types } from "mongoose";
 import connectDB from "@/lib/db";
 import { isValidShareToken } from "@/lib/share-token";
+import { isShareLocked, type SharePinKind, verifyShareUnlockCookie } from "./share-security.ts";
 import { type AuditAction } from "@/models/auditLog";
 import { appendAuditEvent } from "@/lib/audit-log";
 import LabResult, { type ILabResult } from "@/models/labResult";
@@ -28,18 +29,176 @@ export function hashAuditIp(ip: string | null): string | undefined {
   return createHmac("sha256", key).update(ip).digest("hex");
 }
 
-export async function readPublicShare(token: string) {
+export type PublicShareStatus = "ready" | "pin_required" | "locked" | "view_limit_reached";
+
+export type PublicShareMetadata = {
+  shareId: string;
+  status: PublicShareStatus;
+  hasPin: boolean;
+  pinKind: SharePinKind | null;
+  locked: boolean;
+  lockedUntil: Date | null;
+  expiresAt: Date;
+  maxViews: number | null;
+  viewCount: number;
+  viewLimitReached: boolean;
+  watermarkLabel: string | null;
+};
+
+export type ReadPublicShareOptions = {
+  unlockCookie?: string | null;
+  recordView?: boolean;
+  now?: Date;
+};
+
+function verifyUnlockForShare(
+  tokenHash: string,
+  unlockCookie: string | null | undefined,
+  nowMs: number,
+): boolean {
+  return verifyShareUnlockCookie(
+    unlockCookie,
+    tokenHash,
+    serverEnv.AUDIT_HASH_SECRET,
+    nowMs,
+    serverEnv.AUDIT_HASH_SECRET_PREVIOUS,
+  );
+}
+
+/**
+ * Read only share gate metadata without querying Report, LabResult, or any PHI.
+ * Safe to call before PIN verification.
+ */
+export async function readPublicShareMetadata(
+  token: string,
+  options?: { unlockCookie?: string | null; now?: Date },
+): Promise<PublicShareMetadata | null> {
   if (!isValidShareToken(token)) return null;
   await connectDB();
 
+  const now = options?.now ?? new Date();
+  const tokenHash = hashShareToken(token);
   const share = await VaultShare.findOne({
-    tokenHash: hashShareToken(token),
-    expiresAt: { $gt: new Date() },
+    tokenHash,
+    expiresAt: { $gt: now },
+    revokedAt: null,
+  })
+    .select({
+      _id: 1,
+      expiresAt: 1,
+      pinHash: 1,
+      pinKind: 1,
+      lockedUntil: 1,
+      maxViews: 1,
+      viewCount: 1,
+      watermarkLabel: 1,
+    })
+    .lean<{
+      _id: Types.ObjectId;
+      expiresAt: Date;
+      pinHash?: string;
+      pinKind?: SharePinKind;
+      lockedUntil?: Date | null;
+      maxViews?: number | null;
+      viewCount?: number;
+      watermarkLabel?: string;
+    }>()
+    .exec();
+
+  if (!share) return null;
+
+  const hasPin = Boolean(share.pinHash);
+  const locked = isShareLocked(share, now);
+  const maxViews = share.maxViews ?? null;
+  const viewCount = share.viewCount ?? 0;
+  const viewLimitReached = maxViews !== null && viewCount >= maxViews;
+  const unlocked = !hasPin || verifyUnlockForShare(tokenHash, options?.unlockCookie, now.getTime());
+
+  let status: PublicShareStatus = "ready";
+  if (viewLimitReached) {
+    status = "view_limit_reached";
+  } else if (hasPin && !unlocked) {
+    status = locked ? "locked" : "pin_required";
+  }
+
+  return {
+    shareId: String(share._id),
+    status,
+    hasPin,
+    pinKind: share.pinKind ?? null,
+    locked,
+    lockedUntil: share.lockedUntil ?? null,
+    expiresAt: share.expiresAt,
+    maxViews,
+    viewCount,
+    viewLimitReached,
+    watermarkLabel: share.watermarkLabel ?? null,
+  };
+}
+
+/**
+ * Atomically record a share view when `maxViews` is unset or `viewCount < maxViews`.
+ * Returns `false` if the share is unavailable or the view limit has been reached.
+ */
+export async function recordShareView(
+  shareId: string | Types.ObjectId,
+  now: Date = new Date(),
+): Promise<boolean> {
+  await connectDB();
+  const updated = await VaultShare.findOneAndUpdate(
+    {
+      _id: shareId,
+      expiresAt: { $gt: now },
+      revokedAt: null,
+      $or: [
+        { maxViews: null },
+        { maxViews: { $exists: false } },
+        { $expr: { $lt: [{ $ifNull: ["$viewCount", 0] }, "$maxViews"] } },
+      ],
+    },
+    { $inc: { viewCount: 1 } },
+    { new: true },
+  )
+    .select({ _id: 1 })
+    .lean()
+    .exec();
+  return Boolean(updated);
+}
+
+export async function readPublicShare(token: string, options?: ReadPublicShareOptions) {
+  if (!isValidShareToken(token)) return null;
+  await connectDB();
+
+  const now = options?.now ?? new Date();
+  const tokenHash = hashShareToken(token);
+  const shareDoc = await VaultShare.findOne({
+    tokenHash,
+    expiresAt: { $gt: now },
     revokedAt: null,
   })
     .lean<IVaultShare & { _id: Types.ObjectId }>()
     .exec();
-  if (!share) return null;
+  if (!shareDoc) return null;
+
+  // Fail closed when PIN-protected unless a valid unlock cookie is presented.
+  if (shareDoc.pinHash && !verifyUnlockForShare(tokenHash, options?.unlockCookie, now.getTime())) {
+    return null;
+  }
+
+  if (options?.recordView !== false) {
+    const allowed = await recordShareView(shareDoc._id, now);
+    if (!allowed) return null;
+  } else if (
+    shareDoc.maxViews !== undefined &&
+    shareDoc.maxViews !== null &&
+    (shareDoc.viewCount ?? 0) >= shareDoc.maxViews
+  ) {
+    return null;
+  }
+
+  // Strip pinHash before returning the share record to callers.
+  const { pinHash: _pinHash, ...share } = shareDoc;
+  void _pinHash;
 
   const [report, labs, brand] = await Promise.all([
     // The recipient gets the rendered summary and the visualizations; the
