@@ -40,6 +40,13 @@ Goal 5/7 scenario audit (2026-12-13) against shipped code:
    confidence scores (the production OCR path returns markdown/text
    without per-value scores to propagate honestly). Trigger: an OCR
    path that returns per-value confidence.
+   Update 2026-12-26: trigger still unmet - the production Mistral
+   OCR path returns markdown/text with no per-value scores, so
+   numeric confidence cannot be propagated honestly today. The
+   shipped tiers (text/ocr/corrected) plus span capture remain the
+   provenance surface; the trends page now shows the same tier
+   caption as reports (parity fix). Revisit when an OCR path
+   returns per-value scores.
    Correction (item 3) shipped ahead of this because it needs no
    provenance plumbing.
 3. **One-tap correction with edit history** — SHIPPED (2026-12-13):
@@ -74,6 +81,13 @@ Goal 5/7 scenario audit (2026-12-13) against shipped code:
    not us). Post-signup, the resumable chunk upload already survives
    refresh/tab-close/expiry (item 1). Trigger: a custom email-first
    signup or multi-step profile completion we own end-to-end.
+   Update 2026-12-26: the substance that exists is already resumable
+   - the onboarding goal picker persists server-side
+     (UserPreference.onboardingGoal via /api/onboarding, integration-
+     tested) and the first-run card is data-derived (shows until the
+     first report exists), so refresh/device changes resume correctly.
+     No owned multi-step signup/profile flow exists to resume; the
+     trigger stands as written.
 
 ## Trade-offs
 

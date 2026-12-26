@@ -203,6 +203,8 @@ overlooked.
 
 - 2026-12-26 session 14 (T5.8 built): token/cost-per-report accounting shipped - llm-usage ledger (LlmUsageRecord) written fire-and-forget from withLlmTrace for every invocation reporting usage_metadata; ALS attribution set by ingest (pre-minted report id) and lab jobs (jobId); costs computed from LLM_COST_RATES_JSON env rates (unpriced = null, never zero); rollups getCostForReport/Job + admin 30d totals; erasure purge + retention cascade wired. Gates: lint 0, typecheck 0, unit 681 pass (incl. llm-usage pure-fn suite), integration 170 pass (ledger + erasure pin), build 0 FLJS unchanged.
 
+- 2026-12-26 session 14 (stitch eval + ADR-0023 audit): F-SU-51 measured on cloud runners (run 51911067594: singles 44/45, stitched 45/45 at 1200/1600/2400px - 1600px client target validated, no change) and closed; new stitch_ocr_eval.py + stitch-screen job (screen selector input added, defaults preserve prior behavior). ADR-0023 items 2/7 dispositioned with evidence (Mistral path has no per-value scores - trigger unmet, tiers shipped; onboarding goal already persisted + resumable, integration-tested) and recorded as update notes in the ADR. Trends tier-caption parity fix shipped. Gates: lint 0, typecheck 0, unit 681 pass, integration 170 pass, build 0.
+
 ## Decisions log (short; details in ADRs)
 
 ## T0.5 implementation plan

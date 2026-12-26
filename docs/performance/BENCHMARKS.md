@@ -1182,3 +1182,29 @@ accounting can never break or block the clinical path; erasure
 purges by userId and retention cascades by reportId (pinned in
 data-rights integration). Unit suite (extract/parse/compute) +
 integration suite (record/rollup/erasure) green; FLJS unchanged.
+
+### F-SU-51 stitch OCR eval + ADR-0023 dispositions (2026-12-26)
+
+Stitch-width OCR eval shipped and run on GitHub runners
+(ocr-screening.yml stitch-screen job, run 51911067594; RapidOCR,
+6 fixture pairs, 45 expected values): singles native 44/45 (97.8%),
+stitched @1200px 45/45, @1600px 45/45, @2400px 45/45. The current
+client target (1600px, never upscale, 24px gap, JPEG 92) loses
+nothing measurable vs 2400px at this sample size and uploads less —
+no change. F-SU-51 closed; script + job remain for re-runs.
+
+ADR-0023 dispositions verified against code (no fabricated builds):
+
+- Confidence (item 2): trigger unmet - production Mistral OCR
+  returns markdown/text with no per-value scores to propagate.
+  Tiers (text/ocr/corrected) + span capture are the shipped
+  provenance surface; trends now shows the same tier caption as
+  reports (parity fix; trends visual UNVERIFIED behind the Pro
+  paywall for the free test account, identical markup typechecked).
+- Resumable onboarding (item 7): goal picker already persists
+  server-side and the first-run card is data-derived, so the flow
+  resumes across refresh/device today (integration-tested); no
+  owned multi-step signup exists for the remaining trigger.
+- Perspective/crop (item 5) and background notify (item 6) remain
+  behind their recorded triggers (launch-blocking skew, HA-009 +
+  async migration respectively).
