@@ -24,9 +24,10 @@ const unprotectedRoute = createRouteMatcher([
   "/api/share/(.*)",
   "/api/v1(.*)",
   "/api/webhooks(.*)", //? This is the unprotected api route for the webhook integration using third party services.
-  // Exact service-to-service endpoint; it authenticates the Cloudflare Worker
+  // Exact service-to-service endpoints; each authenticates the Cloudflare Worker
   // with a timestamped, single-use HMAC request inside the route.
   "/api/voice/context",
+  "/api/voice/usage",
   // Liveness/provider-readiness probe for uptime monitors; returns no user
   // data (provider status + machine-readable degradation reasons only).
   "/api/health",

@@ -66,7 +66,19 @@ const serverSchema = z
 
     // Boot-critical in production (enforced by assertProductionReady).
     MONGO_URI: mongoUri,
+    // Separate HMAC key used to pseudonymize IP addresses in audit records.
     AUDIT_HASH_SECRET: optionalString,
+    AUDIT_HASH_SECRET_PREVIOUS: optionalString,
+    // KMS / envelope encryption (T2.3).
+    KMS_PROVIDER: z.enum(["local", "vault", "aws"]).optional(),
+    LOCAL_KMS_MASTER_KEY: optionalString,
+    VAULT_ADDR: optionalString,
+    VAULT_TOKEN: optionalString,
+    VAULT_TRANSIT_KEY: optionalString,
+    AWS_KMS_KEY_ID: optionalString,
+    AWS_KMS_REGION: optionalString,
+    // Optional Cloudflare Turnstile secret for signup/abuse gates (T2.18).
+    TURNSTILE_SECRET_KEY: optionalString,
     TELEMETRY_HASH_SECRET: optionalString,
     LOG_LEVEL: z.enum(["trace", "debug", "info", "warn", "error", "fatal", "silent"]).optional(),
     // Opt-in tracing: without it the OTel SDK is never started.
@@ -160,7 +172,9 @@ const serverSchema = z
 
     // Voice channel (shared with the Cloudflare Worker).
     VOICE_CAPABILITY_SECRET: optionalString,
+    VOICE_CAPABILITY_SECRET_PREVIOUS: optionalString,
     VOICE_SERVICE_SECRET: optionalString,
+    VOICE_SERVICE_SECRET_PREVIOUS: optionalString,
     CLOUDFLARE_VOICE_WORKER_URL: optionalString,
 
     // Retest reminders (P6 T6.4). Without the secret nothing is sent; without
@@ -168,7 +182,9 @@ const serverSchema = z
     RESEND_API_KEY: optionalString,
     EMAIL_FROM: optionalString,
     REMINDER_SECRET: optionalString,
+    REMINDER_SECRET_PREVIOUS: optionalString,
     RETENTION_SECRET: optionalString,
+    RETENTION_SECRET_PREVIOUS: optionalString,
 
     // Storage provider (P6): Cloudinary stays the default; a self-hosted
     // S3-compatible store is selected explicitly.
@@ -221,10 +237,15 @@ const serverSchema = z
     const requireLength = (
       key:
         | "AUDIT_HASH_SECRET"
+        | "AUDIT_HASH_SECRET_PREVIOUS"
         | "VOICE_CAPABILITY_SECRET"
+        | "VOICE_CAPABILITY_SECRET_PREVIOUS"
         | "VOICE_SERVICE_SECRET"
+        | "VOICE_SERVICE_SECRET_PREVIOUS"
         | "REMINDER_SECRET"
-        | "RETENTION_SECRET",
+        | "REMINDER_SECRET_PREVIOUS"
+        | "RETENTION_SECRET"
+        | "RETENTION_SECRET_PREVIOUS",
     ) => {
       const secret = value[key];
       if (secret && Buffer.byteLength(secret, "utf8") < 32) {
@@ -237,10 +258,15 @@ const serverSchema = z
     };
 
     requireLength("AUDIT_HASH_SECRET");
+    requireLength("AUDIT_HASH_SECRET_PREVIOUS");
     requireLength("VOICE_CAPABILITY_SECRET");
+    requireLength("VOICE_CAPABILITY_SECRET_PREVIOUS");
     requireLength("VOICE_SERVICE_SECRET");
+    requireLength("VOICE_SERVICE_SECRET_PREVIOUS");
     requireLength("REMINDER_SECRET");
+    requireLength("REMINDER_SECRET_PREVIOUS");
     requireLength("RETENTION_SECRET");
+    requireLength("RETENTION_SECRET_PREVIOUS");
 
     if (isProduction && value.ALLOW_DEVELOPMENT_FIXTURES) {
       ctx.addIssue({
