@@ -2,7 +2,7 @@ import { auth } from "@clerk/nextjs/server";
 
 import SideBar from "@/components/SideBar";
 import connectDB from "@/lib/db";
-import UserPreference from "@/models/userPreference";
+import { tenantRepos } from "@/server/repositories";
 
 /**
  * The dashboard shell. The `labs` setting decides whether the parked
@@ -15,9 +15,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
   if (userId) {
     try {
       await connectDB();
-      const preference = await UserPreference.findOne({ userId }).select({ labs: 1 }).lean<{
-        labs?: boolean;
-      }>();
+      const preference = await tenantRepos(userId)
+        .preferences.findOne({})
+        .select({ labs: 1 })
+        .lean<{
+          labs?: boolean;
+        }>();
       labs = preference?.labs === true;
     } catch {
       labs = false;

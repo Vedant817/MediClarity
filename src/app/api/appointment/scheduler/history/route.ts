@@ -1,8 +1,7 @@
 import { logger } from "@/lib/logger";
 import { NextRequest, NextResponse } from "next/server";
 import connectDB from "@/lib/db";
-import Conversation from "@/models/conversation";
-import Appointment from "@/models/appointment";
+import { tenantRepos } from "@/server/repositories";
 import { auth } from "@clerk/nextjs/server";
 import { retireConsumedProposalMessages } from "@/lib/scheduler-context";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
@@ -24,23 +23,26 @@ export async function GET(req: NextRequest) {
 
     if (conversationId) {
       // Fetch specific conversation
-      conversation = await Conversation.findOne({
+      conversation = await tenantRepos(userId).conversations.findOne({
         _id: conversationId,
         userId,
         kind: "appointment",
       });
     } else {
       // Fetch latest conversation for user
-      conversation = await Conversation.findOne({ userId, kind: "appointment" }).sort({
-        updatedAt: -1,
-      });
+      conversation = await tenantRepos(userId)
+        .conversations.findOne({ userId, kind: "appointment" })
+        .sort({
+          updatedAt: -1,
+        });
     }
 
     if (!conversation) {
       return NextResponse.json({ messages: [], scheduledAppointments: [] });
     }
 
-    const scheduledAppointments = await Appointment.find({ patientId: userId, status: "scheduled" })
+    const scheduledAppointments = await tenantRepos(userId)
+      .appointments.find({ patientId: userId, status: "scheduled" })
       .select({ providerId: 1, date: 1, time: 1 })
       .lean<Array<{ _id: unknown; providerId: string; date: string; time: string }>>();
 
@@ -69,7 +71,7 @@ export async function DELETE(req: NextRequest) {
   if (!conversationId)
     return NextResponse.json({ error: "conversationId is required" }, { status: 400 });
   await connectDB();
-  const deleted = await Conversation.deleteOne({
+  const deleted = await tenantRepos(userId).conversations.deleteOne({
     _id: conversationId,
     userId,
     kind: "appointment",
@@ -103,7 +105,7 @@ export async function POST(req: NextRequest) {
   }
 
   await connectDB();
-  const conversation = await Conversation.findOne({
+  const conversation = await tenantRepos(userId).conversations.findOne({
     _id: body.conversationId,
     userId,
     kind: "appointment",

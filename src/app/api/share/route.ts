@@ -15,9 +15,7 @@ import {
   sanitizeWatermarkLabel,
   validatePasscodeInput,
 } from "@/lib/share-security";
-import Report from "@/models/report";
-import VaultShare from "@/models/vaultShare";
-import LabResult from "@/models/labResult";
+import { tenantRepos } from "@/server/repositories";
 import { suggestOrgans } from "@/lib/anatomy/organ-keywords.ts";
 import { refineOrgansWithLLM, resolveVisualizations } from "@/lib/anatomy/organ-llm.ts";
 
@@ -62,14 +60,15 @@ export async function POST(request: Request) {
   }
 
   await connectDB();
-  const report = await Report.findOne({ _id: parsed.data.reportId, userId })
+  const report = await tenantRepos(userId)
+    .reports.findOne({ _id: parsed.data.reportId, userId })
     .select({ _id: 1 })
     .lean();
   if (!report) return Response.json({ error: "Report not found" }, { status: 404 });
 
   const { token, tokenHash } = createShareToken();
   const expiresAt = new Date(Date.now() + parsed.data.expiresInDays * 24 * 60 * 60 * 1000);
-  const share = await VaultShare.create({
+  const share = await tenantRepos(userId).shares.create({
     reportId: report._id,
     ownerId: userId,
     sharedWithEmail: parsed.data.email || undefined,
@@ -97,9 +96,10 @@ export async function POST(request: Request) {
   // Snapshot visualizations so viewers see exactly what the owner approved.
   // Best-effort: share creation must never fail because of it.
   try {
-    const full = await Report.findOne({ _id: report._id, userId }).lean();
+    const full = await tenantRepos(userId).reports.findOne({ _id: report._id, userId }).lean();
     if (full && (!full.visualizations || full.visualizations.length === 0) && entitlements.trends) {
-      const labs = await LabResult.find({ reportId: full._id, userId })
+      const labs = await tenantRepos(userId)
+        .labs.find({ reportId: full._id, userId })
         .select({ canonicalName: 1, test: 1, flag: 1 })
         .lean();
       const text = `${full.summary ?? ""}\n\n${full.ocr ?? ""}`;
@@ -117,7 +117,7 @@ export async function POST(request: Request) {
         },
       });
       if (suggestions.length > 0) {
-        await Report.updateOne(
+        await tenantRepos(userId).reports.updateOne(
           { _id: full._id, userId },
           { $set: { visualizations: suggestions.map((s) => ({ ...s, computedAt: new Date() })) } },
         );
@@ -145,7 +145,7 @@ export async function DELETE(request: Request) {
   if (!shareId) return Response.json({ error: "Share id is required" }, { status: 400 });
 
   await connectDB();
-  const share = await VaultShare.findOneAndUpdate(
+  const share = await tenantRepos(userId).shares.findOneAndUpdate(
     { _id: shareId, ownerId: userId, revokedAt: null },
     { $set: { revokedAt: new Date() } },
     { new: true },

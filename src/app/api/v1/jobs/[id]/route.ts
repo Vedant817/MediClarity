@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
-import ApiJob from "@/models/apiJob";
+import { systemRepos } from "@/server/repositories";
 import { authenticateAndMeterApiKey } from "@/lib/api-keys";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
@@ -23,7 +23,7 @@ export async function GET(request: Request, context: Ctx) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
   await connectDB();
-  const job = await ApiJob.findOne({ _id: id, apiKeyId: authorization.apiKey._id }).lean();
+  const job = await systemRepos.apiJobsByKey.findOne(id, authorization.apiKey._id).lean();
   if (!job) return NextResponse.json({ error: "Not found" }, { status: 404 });
   return NextResponse.json({
     jobId: String(job._id),

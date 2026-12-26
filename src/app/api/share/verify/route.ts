@@ -13,7 +13,7 @@ import {
   verifySharePasscode,
 } from "@/lib/share-security";
 import { isValidShareToken } from "@/lib/share-token";
-import VaultShare from "@/models/vaultShare";
+import { systemRepos } from "@/server/repositories";
 
 const verifySchema = z.object({
   token: z.string().min(1),
@@ -62,11 +62,12 @@ export async function POST(request: Request) {
 
   await connectDB();
   const now = new Date();
-  const share = await VaultShare.findOne({
-    tokenHash,
-    expiresAt: { $gt: now },
-    revokedAt: null,
-  })
+  const share = await systemRepos.sharesByTokenHash
+    .findOne({
+      tokenHash,
+      expiresAt: { $gt: now },
+      revokedAt: null,
+    })
     .select({
       _id: 1,
       expiresAt: 1,
@@ -118,17 +119,14 @@ export async function POST(request: Request) {
   if (!verified) {
     // If a previous lockout already expired, reset the counter before counting this attempt.
     if (share.lockedUntil && new Date(share.lockedUntil).getTime() <= now.getTime()) {
-      await VaultShare.updateOne(
+      await systemRepos.sharesByTokenHash.updateOne(
         { _id: share._id, lockedUntil: { $lte: now } },
         { $set: { failedAttempts: 0, lockedUntil: null } },
       );
     }
 
-    const updated = await VaultShare.findOneAndUpdate(
-      { _id: share._id },
-      { $inc: { failedAttempts: 1 } },
-      { new: true },
-    )
+    const updated = await systemRepos.sharesByTokenHash
+      .findOneAndUpdate({ _id: share._id }, { $inc: { failedAttempts: 1 } }, { new: true })
       .select({ failedAttempts: 1 })
       .lean<{ failedAttempts?: number }>()
       .exec();
@@ -136,7 +134,7 @@ export async function POST(request: Request) {
     const attempts = updated?.failedAttempts ?? 1;
     if (attempts >= MAX_SHARE_PIN_ATTEMPTS) {
       const lockedUntil = new Date(now.getTime() + SHARE_PIN_LOCKOUT_MS);
-      await VaultShare.updateOne({ _id: share._id }, { $set: { lockedUntil } });
+      await systemRepos.sharesByTokenHash.updateOne({ _id: share._id }, { $set: { lockedUntil } });
       const retryAfterSeconds = Math.ceil(SHARE_PIN_LOCKOUT_MS / 1000);
       return Response.json(
         { error: "Too many incorrect attempts. Try again later." },
@@ -153,7 +151,7 @@ export async function POST(request: Request) {
     );
   }
 
-  await VaultShare.updateOne(
+  await systemRepos.sharesByTokenHash.updateOne(
     { _id: share._id },
     { $set: { failedAttempts: 0, lockedUntil: null } },
   );

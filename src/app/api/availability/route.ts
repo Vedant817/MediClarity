@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { isCanonicalAppointmentDate } from "@/lib/appointment-slot";
 import { getAvailabilityForDate } from "@/lib/availability";
 import { auth } from "@clerk/nextjs/server";
-import Appointment from "@/models/appointment";
+import { tenantRepos } from "@/server/repositories";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
 export async function GET(req: Request) {
@@ -33,13 +33,14 @@ export async function GET(req: Request) {
       .filter((slot) => slot.available)
       .map((slot) => slot.time);
     const ownedQuery: Record<string, unknown> = {
-      patientId: userId,
       providerId,
       date: resolvedDate,
       status: "scheduled",
     };
     if (excludeAppointmentId) ownedQuery._id = { $ne: excludeAppointmentId };
-    const ownedScheduledTimes = await Appointment.find(ownedQuery).distinct("time");
+    const ownedScheduledTimes = await tenantRepos(userId)
+      .appointments.find(ownedQuery)
+      .distinct("time");
     return NextResponse.json({
       availableTimes,
       ownedScheduledTimes,

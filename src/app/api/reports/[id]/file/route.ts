@@ -1,7 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
-import Report from "@/models/report";
+import { tenantRepos } from "@/server/repositories";
 import { storage } from "@/lib/storage";
 import { safeFetchDocument } from "@/lib/safe-fetch";
 import { logger } from "@/lib/logger";
@@ -34,7 +34,8 @@ export async function GET(_req: Request, context: Ctx) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
   await connectDB();
-  const report = await Report.findOne({ _id: id, userId })
+  const report = await tenantRepos(userId)
+    .reports.findOne({ _id: id, userId })
     .select({ fileUrl: 1, storageId: 1 })
     .lean();
   if (!report) return NextResponse.json({ error: "Not found" }, { status: 404 });

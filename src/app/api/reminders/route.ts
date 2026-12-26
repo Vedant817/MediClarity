@@ -9,8 +9,7 @@ import {
   RETEST_BUNDLES,
   RETEST_INTERVALS,
 } from "@/lib/retest-schedule";
-import LabResult from "@/models/labResult";
-import RetestReminder from "@/models/retestReminder";
+import { tenantRepos } from "@/server/repositories";
 
 const reminderSchema = z.object({
   bundleId: z.string().min(1),
@@ -22,15 +21,17 @@ export async function GET() {
   const { userId } = await auth();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
   await connectDB();
-  const reminders = await RetestReminder.find({ userId })
+  const reminders = await tenantRepos(userId)
+    .reminders.find({ userId })
     .select({ bundleId: 1, analytes: 1, intervalMonths: 1, enabled: 1, lastSentFor: 1 })
     .lean();
   const withDates = await Promise.all(
     reminders.map(async (reminder) => {
-      const newest = await LabResult.findOne({
-        userId,
-        canonicalName: { $in: reminder.analytes ?? [] },
-      })
+      const newest = await tenantRepos(userId)
+        .labs.findOne({
+          userId,
+          canonicalName: { $in: reminder.analytes ?? [] },
+        })
         .sort({ date: -1 })
         .select({ date: 1 })
         .lean();
@@ -66,7 +67,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid reminder" }, { status: 400 });
   }
   await connectDB();
-  const reminder = await RetestReminder.findOneAndUpdate(
+  const reminder = await tenantRepos(userId).reminders.findOneAndUpdate(
     { userId, bundleId: bundle.id },
     {
       $set: {

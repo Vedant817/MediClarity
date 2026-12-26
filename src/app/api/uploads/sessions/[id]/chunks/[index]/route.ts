@@ -2,7 +2,7 @@ import { logger } from "@/lib/logger";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import { auth } from "@clerk/nextjs/server";
-import { UploadChunk, UploadSession } from "@/models/uploadSession";
+import { tenantRepos } from "@/server/repositories";
 
 export const runtime = "nodejs";
 
@@ -22,7 +22,7 @@ export async function PUT(
       return NextResponse.json({ error: "Invalid chunk index" }, { status: 400 });
     }
     await connectDB();
-    const session = await UploadSession.findOne({ _id: id, userId });
+    const session = await tenantRepos(userId).uploadSessions.findOne({ _id: id, userId });
     if (!session || session.expiresAt < new Date()) {
       return NextResponse.json({ error: "Upload session not found or expired" }, { status: 404 });
     }
@@ -40,7 +40,7 @@ export async function PUT(
     if (data.byteLength === 0 || data.byteLength > session.chunkSize + 1024) {
       return NextResponse.json({ error: "Chunk size out of bounds" }, { status: 413 });
     }
-    await UploadChunk.updateOne(
+    await tenantRepos(userId).uploadChunks.updateOne(
       { sessionId: session._id, index, userId },
       { $set: { data: Buffer.from(data), expiresAt: session.expiresAt } },
       { upsert: true, setDefaultsOnInsert: true },

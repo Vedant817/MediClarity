@@ -1,7 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { z } from "zod";
 import connectDB from "@/lib/db";
-import UserPreference, { REGION_PROFILES, SUPPORTED_LOCALES } from "@/models/userPreference";
+import { tenantRepos, REGION_PROFILES, SUPPORTED_LOCALES } from "@/server/repositories";
 
 const preferenceSchema = z.object({
   locale: z.enum(SUPPORTED_LOCALES),
@@ -16,7 +16,7 @@ export async function GET() {
   const { userId } = await auth();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
   await connectDB();
-  const stored = await UserPreference.findOne({ userId }).lean();
+  const stored = await tenantRepos(userId).preferences.findOne({ userId }).lean();
   // Merge over defaults so legacy docs missing newer fields (e.g.
   // reportRetentionMonths) still produce complete preferences.
   const preferences = stored
@@ -48,7 +48,7 @@ export async function PUT(request: Request) {
   const parsed = preferenceSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "Invalid preferences" }, { status: 400 });
   await connectDB();
-  const preferences = await UserPreference.findOneAndUpdate(
+  const preferences = await tenantRepos(userId).preferences.findOneAndUpdate(
     { userId },
     { $set: parsed.data },
     { upsert: true, new: true, setDefaultsOnInsert: true },

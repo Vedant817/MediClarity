@@ -1,7 +1,7 @@
 import { logger } from "@/lib/logger";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
-import Report from "@/models/report";
+import { tenantRepos } from "@/server/repositories";
 import { auth } from "@clerk/nextjs/server";
 import { toPlainExcerpt } from "@/lib/summary-excerpt";
 
@@ -14,7 +14,8 @@ export async function POST() {
     }
 
     await connectDB();
-    const found = await Report.find({ userId })
+    const found = await tenantRepos(userId)
+      .reports.find({ userId })
       .select({
         fileUrl: 1,
         summary: 1,

@@ -12,7 +12,7 @@ import { razorpayProvider } from "@/lib/billing/razorpay";
 import { applySubscriptionSnapshot } from "@/lib/subscription-sync";
 import { claimWebhookEventForRetry, finishWebhookEvent } from "@/lib/webhook-events";
 import { recordInvoice } from "@/lib/invoices";
-import Subscription from "@/models/subscription";
+import { systemRepos } from "@/server/repositories";
 import type { RazorpayInvoiceEntity } from "@/lib/billing/types";
 
 export const runtime = "nodejs";
@@ -67,7 +67,8 @@ export async function POST(request: Request) {
     } else {
       // Invoice-only delivery: attribute via the Razorpay subscription id.
       const sub = parsed.invoice.subscription_id
-        ? await Subscription.findOne({ razorpaySubscriptionId: parsed.invoice.subscription_id })
+        ? await systemRepos.billingWebhooks
+            .findSubscriptionByRazorpayId(parsed.invoice.subscription_id)
             .select({ userId: 1 })
             .lean()
         : null;

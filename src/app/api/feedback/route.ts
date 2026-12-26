@@ -2,7 +2,7 @@ import { auth } from "@clerk/nextjs/server";
 import { z } from "zod";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
-import FeedbackReport, { FEEDBACK_CATEGORIES } from "@/models/feedbackReport";
+import { tenantRepos, FEEDBACK_CATEGORIES } from "@/server/repositories";
 import { rateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     );
   }
   await connectDB();
-  await FeedbackReport.create({
+  await tenantRepos(userId).feedback.create({
     userId,
     category: parsed.data.category,
     message: parsed.data.message,

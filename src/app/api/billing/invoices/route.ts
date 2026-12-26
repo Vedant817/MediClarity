@@ -1,8 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
-import Invoice from "@/models/invoice";
-import BillingProfile from "@/models/billingProfile";
+import { tenantRepos } from "@/server/repositories";
 
 export const runtime = "nodejs";
 
@@ -16,8 +15,11 @@ export async function GET() {
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   await connectDB();
   const [invoices, profile] = await Promise.all([
-    Invoice.find({ userId }).sort({ issuedAt: -1 }).limit(100).lean(),
-    BillingProfile.findOne({ userId }).select({ gstin: 1, legalName: 1, email: 1 }).lean(),
+    tenantRepos(userId).invoices.find({ userId }).sort({ issuedAt: -1 }).limit(100).lean(),
+    tenantRepos(userId)
+      .billingProfiles.findOne({ userId })
+      .select({ gstin: 1, legalName: 1, email: 1 })
+      .lean(),
   ]);
   return NextResponse.json({
     gstin: profile?.gstin ?? null,

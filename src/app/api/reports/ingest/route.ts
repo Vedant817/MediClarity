@@ -45,11 +45,7 @@ import { assembleUploadSession } from "@/lib/upload-session";
 import { AiProviderKilledError } from "@/lib/llm";
 import { AiBudgetExceededError, AiConsentWithdrawnError, consumeAiBudget } from "@/lib/ai-budget";
 import { rateLimit } from "@/lib/rate-limit";
-import { UploadChunk, UploadSession } from "@/models/uploadSession";
-import EducationCard from "@/models/educationCard";
-import LabResult from "@/models/labResult";
-import Medication from "@/models/medication";
-import Report from "@/models/report";
+import { tenantRepos } from "@/server/repositories";
 
 export const runtime = "nodejs";
 
@@ -194,8 +190,8 @@ export async function POST(request: Request) {
   const cleanupSession = async () => {
     if (!sessionId) return;
     await Promise.allSettled([
-      UploadChunk.deleteMany({ sessionId, userId }),
-      UploadSession.deleteOne({ _id: sessionId, userId }),
+      tenantRepos(userId).uploadChunks.deleteMany({ sessionId, userId }),
+      tenantRepos(userId).uploadSessions.deleteOne({ _id: sessionId, userId }),
     ]);
   };
   const cleanMeta = (v: unknown) =>
@@ -243,12 +239,15 @@ export async function POST(request: Request) {
   // returns the existing report instead of re-storing/re-processing.
   const fileHash = createHash("sha256").update(bytes).digest("hex");
   await connectDB();
-  const existingReport = await Report.findOne({ userId, fileHash }).select("_id").lean();
+  const existingReport = await tenantRepos(userId)
+    .reports.findOne({ userId, fileHash })
+    .select("_id")
+    .lean();
   if (existingReport) {
     if (sessionId) {
       await Promise.allSettled([
-        UploadChunk.deleteMany({ sessionId, userId }),
-        UploadSession.deleteOne({ _id: sessionId, userId }),
+        tenantRepos(userId).uploadChunks.deleteMany({ sessionId, userId }),
+        tenantRepos(userId).uploadSessions.deleteOne({ _id: sessionId, userId }),
       ]);
     }
     return Response.json({
@@ -422,7 +421,7 @@ export async function POST(request: Request) {
       "ingest.persist",
       { "pipeline.step": "persist", "labs.count": normalizedLabs.length },
       () =>
-        Report.create({
+        tenantRepos(userId).reports.create({
           _id: ingestReportId,
           pipeline,
           userId,
@@ -451,7 +450,7 @@ export async function POST(request: Request) {
       })),
     );
     const savedLabs = normalizedLabs.length
-      ? await LabResult.insertMany(
+      ? await tenantRepos(userId).labs.insertMany(
           normalizedLabs.map((lab, idx) => ({
             ...lab,
             pipeline,
@@ -492,8 +491,8 @@ export async function POST(request: Request) {
     await commitReportQuota(reservation).catch(() => logger.warn("Quota finalization deferred"));
     if (sessionId) {
       await Promise.allSettled([
-        UploadChunk.deleteMany({ sessionId, userId }),
-        UploadSession.deleteOne({ _id: sessionId, userId }),
+        tenantRepos(userId).uploadChunks.deleteMany({ sessionId, userId }),
+        tenantRepos(userId).uploadSessions.deleteOne({ _id: sessionId, userId }),
       ]);
     }
     const enrichmentEntitlements = reservation.entitlements;
@@ -503,7 +502,7 @@ export async function POST(request: Request) {
         const enrichment = await extractReportEnrichment(analysisText);
         await Promise.all([
           enrichmentEntitlements.medications && enrichment.medications.length
-            ? Medication.insertMany(
+            ? tenantRepos(userId).medications.insertMany(
                 enrichment.medications.map((medication) => ({
                   ...medication,
                   userId,
@@ -514,7 +513,7 @@ export async function POST(request: Request) {
               )
             : [],
           enrichmentEntitlements.education && enrichment.education.length
-            ? EducationCard.insertMany(
+            ? tenantRepos(userId).educationCards.insertMany(
                 enrichment.education.map((card) => ({
                   ...card,
                   userId,
@@ -561,7 +560,8 @@ export async function POST(request: Request) {
       "code" in error &&
       (error as { code?: unknown }).code === 11000
     ) {
-      const winner = await Report.findOne({ userId, fileHash })
+      const winner = await tenantRepos(userId)
+        .reports.findOne({ userId, fileHash })
         .select("_id")
         .lean()
         .catch(() => null);
@@ -614,10 +614,10 @@ export async function POST(request: Request) {
     if (!committed) {
       if (reportId) {
         await Promise.allSettled([
-          LabResult.deleteMany({ reportId, userId }),
-          Medication.deleteMany({ reportId, userId }),
-          EducationCard.deleteMany({ reportId, userId }),
-          Report.deleteOne({ _id: reportId, userId }),
+          tenantRepos(userId).labs.deleteMany({ reportId, userId }),
+          tenantRepos(userId).medications.deleteMany({ reportId, userId }),
+          tenantRepos(userId).educationCards.deleteMany({ reportId, userId }),
+          tenantRepos(userId).reports.deleteOne({ _id: reportId, userId }),
         ]);
       }
       await Promise.allSettled([destroyUpload(upload), releaseReportQuota(reservation)]);

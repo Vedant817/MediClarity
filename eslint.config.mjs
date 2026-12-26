@@ -45,6 +45,26 @@ const eslintConfig = [
       ],
     },
   },
+  {
+    // T2.2: routes and server actions must access persistence exclusively
+    // through src/server/repositories so tenant scoping and field encryption
+    // have one enforceable seam.
+    files: ["src/app/**/*.{ts,tsx}", "src/actions/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/models/*", "**/models/*"],
+              message:
+                "Import tenantRepos or systemRepos from @/server/repositories instead of importing Mongoose models directly (T2.2).",
+            },
+          ],
+        },
+      ],
+    },
+  },
 ];
 
 export default eslintConfig;

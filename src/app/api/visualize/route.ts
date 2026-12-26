@@ -4,8 +4,7 @@ import { z } from "zod";
 import { auth } from "@clerk/nextjs/server";
 import mongoose from "mongoose";
 import connectDB from "@/lib/db";
-import Report from "@/models/report";
-import LabResult from "@/models/labResult";
+import { tenantRepos } from "@/server/repositories";
 import { getEntitlements } from "@/lib/entitlements";
 import { consumeAiBudget } from "@/lib/ai-budget";
 import { suggestOrgans } from "@/lib/anatomy/organ-keywords.ts";
@@ -39,7 +38,9 @@ export async function POST(req: Request) {
   }
 
   await connectDB();
-  const report = await Report.findOne({ _id: parsed.data.reportId, userId }).lean();
+  const report = await tenantRepos(userId)
+    .reports.findOne({ _id: parsed.data.reportId, userId })
+    .lean();
   if (!report) return NextResponse.json({ error: "Report not found" }, { status: 404 });
 
   if (report.visualizations && report.visualizations.length > 0) {
@@ -51,7 +52,8 @@ export async function POST(req: Request) {
     });
   }
 
-  const labs = await LabResult.find({ reportId: report._id, userId })
+  const labs = await tenantRepos(userId)
+    .labs.find({ reportId: report._id, userId })
     .select({ canonicalName: 1, test: 1, flag: 1 })
     .lean();
   const text = `${report.summary ?? ""}\n\n${report.ocr ?? ""}`;
@@ -68,7 +70,10 @@ export async function POST(req: Request) {
   });
 
   const cached = suggestions.map((suggestion) => ({ ...suggestion, computedAt: new Date() }));
-  await Report.updateOne({ _id: report._id, userId }, { $set: { visualizations: cached } });
+  await tenantRepos(userId).reports.updateOne(
+    { _id: report._id, userId },
+    { $set: { visualizations: cached } },
+  );
 
   // Audit must never break visualization: failure is logged, not thrown.
   try {

@@ -4,7 +4,7 @@ import { logger } from "@/lib/logger";
 import { z } from "zod";
 import connectDB from "@/lib/db";
 import { revalidatePath } from "next/cache";
-import Appointment from "@/models/appointment";
+import { tenantRepos } from "@/server/repositories";
 import {
   isCanonicalAppointmentDate,
   isCanonicalAppointmentTime,
@@ -56,13 +56,11 @@ export async function createAppointment(prevState: any, formData: FormData) {
       return { error: "This time slot is no longer available. Please select another." };
     }
 
-    const newAppointment = new Appointment({
+    await tenantRepos(userId).appointments.create({
       ...validatedData,
       patientId: userId,
       status: "scheduled",
     });
-
-    await newAppointment.save();
 
     revalidatePath("/dashboard/appointments");
     return { success: true };
@@ -104,13 +102,14 @@ export async function updateAppointmentStatus(appointmentId: string, status: str
     // Scoped validators run on the $set paths only, so legacy documents
     // missing unrelated fields still transition cleanly. Concurrent
     // double-submits resolve to a single winner; losers see no match.
-    const appointment = await Appointment.findOneAndUpdate(
-      { _id: appointmentId, patientId: userId, status: "scheduled" },
+    const repos = tenantRepos(userId);
+    const appointment = await repos.appointments.findOneAndUpdate(
+      { _id: appointmentId, status: "scheduled" },
       { $set: { status: parsed.data } },
       { new: true },
     );
     if (!appointment) {
-      const exists = await Appointment.exists({ _id: appointmentId, patientId: userId });
+      const exists = await repos.appointments.exists({ _id: appointmentId });
       return {
         error: exists
           ? "Only scheduled visits can be updated. This visit already has an outcome."
@@ -157,15 +156,14 @@ export async function rescheduleAppointment(appointmentId: string, date: string,
     }
 
     await connectDB();
-    const appointment = await Appointment.findOne({
+    const repos = tenantRepos(userId);
+    const appointment = await repos.appointments.findOne({
       _id: parsed.data.appointmentId,
-      patientId: userId,
       status: "scheduled",
     });
     if (!appointment) {
-      const exists = await Appointment.exists({
+      const exists = await repos.appointments.exists({
         _id: parsed.data.appointmentId,
-        patientId: userId,
       });
       return {
         error: exists ? "Only scheduled visits can be rescheduled." : "Appointment not found",
@@ -210,7 +208,7 @@ export async function getAppointments() {
     if (!userId) return [];
 
     await connectDB();
-    const appointments = await Appointment.find({ patientId: userId }).lean();
+    const appointments = await tenantRepos(userId).appointments.find({}).lean();
     return JSON.parse(JSON.stringify(appointments));
   } catch (error) {
     logger.error({ err: error }, "Error fetching appointments:");

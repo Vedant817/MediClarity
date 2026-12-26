@@ -1,8 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import connectDB from "@/lib/db";
 import { labToFhirObservation } from "@/lib/fhir";
-import LabResult from "@/models/labResult";
-import Report from "@/models/report";
+import { tenantRepos } from "@/server/repositories";
 import type { NormalizedLab } from "@/lib/labs";
 import { appendAuditEvent } from "@/lib/audit-log";
 
@@ -11,9 +10,14 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
   await connectDB();
-  const report = await Report.findOne({ _id: id, userId }).select({ _id: 1 }).lean();
+  const report = await tenantRepos(userId)
+    .reports.findOne({ _id: id, userId })
+    .select({ _id: 1 })
+    .lean();
   if (!report) return Response.json({ error: "Report not found" }, { status: 404 });
-  const labs = await LabResult.find({ reportId: id, userId }).lean<NormalizedLab[]>();
+  const labs = await tenantRepos(userId)
+    .labs.find({ reportId: id, userId })
+    .lean<NormalizedLab[]>();
   await appendAuditEvent({
     scope: userId,
     actorId: userId,

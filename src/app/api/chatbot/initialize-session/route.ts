@@ -2,7 +2,7 @@ import { logger } from "@/lib/logger";
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
-import Conversation from "@/models/conversation";
+import { tenantRepos } from "@/server/repositories";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
 const conversationKind = "records-chat";
@@ -23,7 +23,7 @@ export async function POST(req: Request) {
     }
 
     await connectDB();
-    const conversation = await Conversation.findOneAndUpdate(
+    const conversation = await tenantRepos(userId).conversations.findOneAndUpdate(
       { userId, kind: conversationKind, sessionId },
       {
         $set: {

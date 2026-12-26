@@ -3,7 +3,7 @@ import { z } from "zod";
 import { generateApiKey } from "@/lib/api-keys";
 import connectDB from "@/lib/db";
 import { getEntitlements } from "@/lib/entitlements";
-import ApiKey from "@/models/apiKey";
+import { tenantRepos } from "@/server/repositories";
 import { appendAuditEvent } from "@/lib/audit-log";
 import { API_LIMITS } from "@/config/product";
 
@@ -20,7 +20,8 @@ export async function GET() {
   if (!(await requireApiPlan(userId)))
     return Response.json({ error: "Lab API plan required" }, { status: 402 });
   await connectDB();
-  const keys = await ApiKey.find({ userId, revokedAt: null })
+  const keys = await tenantRepos(userId)
+    .apiKeys.find({ userId, revokedAt: null })
     .select({
       name: 1,
       prefix: 1,
@@ -44,7 +45,7 @@ export async function POST(request: Request) {
   if (!parsed.success) return Response.json({ error: "A key name is required" }, { status: 400 });
 
   await connectDB();
-  const activeCount = await ApiKey.countDocuments({ userId, revokedAt: null });
+  const activeCount = await tenantRepos(userId).apiKeys.countDocuments({ userId, revokedAt: null });
   if (activeCount >= API_LIMITS.maxActiveKeysPerAccount)
     return Response.json(
       { error: "Revoke an existing key before creating another" },
@@ -52,7 +53,7 @@ export async function POST(request: Request) {
     );
 
   const generated = generateApiKey();
-  const key = await ApiKey.create({
+  const key = await tenantRepos(userId).apiKeys.create({
     userId,
     name: parsed.data.name,
     keyHash: generated.hash,
@@ -79,7 +80,7 @@ export async function DELETE(request: Request) {
   const id = new URL(request.url).searchParams.get("id");
   if (!id) return Response.json({ error: "Key id is required" }, { status: 400 });
   await connectDB();
-  const key = await ApiKey.findOneAndUpdate(
+  const key = await tenantRepos(userId).apiKeys.findOneAndUpdate(
     { _id: id, userId, revokedAt: null },
     { $set: { revokedAt: new Date() } },
   );

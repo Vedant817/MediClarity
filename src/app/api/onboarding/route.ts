@@ -3,7 +3,7 @@ import { z } from "zod";
 import { track } from "@/lib/analytics";
 import connectDB from "@/lib/db";
 import { ONBOARDING_GOAL_IDS } from "@/lib/onboarding";
-import UserPreference from "@/models/userPreference";
+import { tenantRepos } from "@/server/repositories";
 
 const goalSchema = z.object({ goal: z.enum(ONBOARDING_GOAL_IDS) });
 
@@ -11,7 +11,8 @@ export async function GET() {
   const { userId } = await auth();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
   await connectDB();
-  const preference = await UserPreference.findOne({ userId })
+  const preference = await tenantRepos(userId)
+    .preferences.findOne({ userId })
     .select({ onboardingGoal: 1 })
     .lean<{ onboardingGoal?: string | null }>();
   return Response.json({ goal: preference?.onboardingGoal ?? null });
@@ -23,7 +24,7 @@ export async function POST(request: Request) {
   const parsed = goalSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "Unknown goal" }, { status: 400 });
   await connectDB();
-  await UserPreference.findOneAndUpdate(
+  await tenantRepos(userId).preferences.findOneAndUpdate(
     { userId },
     { $set: { onboardingGoal: parsed.data.goal } },
     { upsert: true, setDefaultsOnInsert: true },

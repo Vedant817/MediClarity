@@ -1,6 +1,6 @@
 import { auth } from "@clerk/nextjs/server";
 import connectDB from "@/lib/db";
-import RetestReminder from "@/models/retestReminder";
+import { tenantRepos } from "@/server/repositories";
 
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { userId } = await auth();
@@ -8,7 +8,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   const { id } = await params;
   if (!/^[a-f0-9]{24}$/i.test(id)) return Response.json({ error: "Not found" }, { status: 404 });
   await connectDB();
-  const deleted = await RetestReminder.findOneAndDelete({ _id: id, userId });
+  const deleted = await tenantRepos(userId).reminders.findOneAndDelete({ _id: id, userId });
   if (!deleted) return Response.json({ error: "Not found" }, { status: 404 });
   return Response.json({ ok: true });
 }

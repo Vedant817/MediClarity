@@ -1,7 +1,7 @@
 import { logger } from "@/lib/logger";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
-import Report from "@/models/report";
+import { tenantRepos } from "@/server/repositories";
 import { auth } from "@clerk/nextjs/server";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
@@ -15,7 +15,9 @@ export async function GET() {
 
   try {
     await connectDB();
-    const report = await Report.findOne({ userId }).sort({ reportDate: -1, createdAt: -1 });
+    const report = await tenantRepos(userId)
+      .reports.findOne({ userId })
+      .sort({ reportDate: -1, createdAt: -1 });
 
     if (!report) {
       return NextResponse.json({ error: "No report found" }, { status: 404 });
