@@ -1,0 +1,357 @@
+# T3.4 prod-like single-host stack for MediClarity.
+#
+# Companion file: deploy/compose/observability.yml (unchanged, P5). Run both:
+#   docker compose -f deploy/compose/docker-compose.yml --profile cpu up -d
+#   docker compose -f deploy/compose/observability.yml up -d
+#
+# SECURITY / HONESTY NOTES
+# - No real secrets in this file. Every secret is a ${VAR:?} reference sourced
+#   from the operator's env file (see deploy/env/*.env.example; copy one to a
+#   private location outside the repo, e.g. /etc/mediclarity/prod.env).
+# - Image tags: most services use a major/`latest` tag as a STARTING point.
+#   Before any real deployment, pin every image by digest
+#   (`image: repo/name@sha256:<digest-from-registry>`) and record the digest
+#   in the release notes. The observability stack follows the same rule.
+# - `web`/`worker` use ${MEDICLARITY_IMAGE:?}: the repo has no Dockerfile yet
+#   (release engineering, T9.10). Point it at the built release image. The
+#   image must provide uid/gid 10001:10001 and a Node runtime.
+# - `worker` command names `worker-entrypoint.js`, which does not exist until
+#   the T3.5 queue runtime lands. Do not pretend otherwise: override command
+#   or MEDICLARITY_WORKER_ENTRYPOINT once an entrypoint exists.
+# - MongoDB is deliberately NOT in this file: MONGO_URI must point at a
+#   managed or replica-set MongoDB the operator controls (out of scope here).
+# - AI runtime: src/lib/env.ts currently allows AI_PROVIDER=ollama|groq only
+#   (groq refused for PHI/production). vLLM/LiteLLM/Docling below are staged
+#   infrastructure for the T3.1 gateway; the app does not call them until
+#   that runtime lands. In production the app also REQUIRES a loopback
+#   OLLAMA_BASE_URL (127.0.0.1:11434) - see RUNBOOK "CPU-profile smoke".
+name: mediclarity
+
+x-app-environment: &app-environment
+  NODE_ENV: ${NODE_ENV:-production}
+  MONGO_URI: ${MONGO_URI:?MONGO_URI is required (managed/replica-set MongoDB)}
+  VALKEY_URL: ${VALKEY_URL:-redis://valkey:6379/0}
+  STORAGE_PROVIDER: ${STORAGE_PROVIDER:-s3}
+  S3_ENDPOINT: ${S3_ENDPOINT:-http://s3:8333}
+  S3_BUCKET: ${S3_BUCKET:?S3_BUCKET is required}
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?S3_ACCESS_KEY_ID is required}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?S3_SECRET_ACCESS_KEY is required}
+  S3_REGION: ${S3_REGION:-ap-south-1}
+  AI_PROVIDER: ${AI_PROVIDER:-ollama}
+  OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://127.0.0.1:11434}
+  OLLAMA_MODEL: ${OLLAMA_MODEL:?OLLAMA_MODEL is required when AI_PROVIDER=ollama}
+
+x-no-new-privileges: &no-new-privileges
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+services:
+  web:
+    image: ${MEDICLARITY_IMAGE:?MEDICLARITY_IMAGE must name the built release image (no Dockerfile in repo yet, T9.10)}
+    user: "10001:10001"
+    command: ["node", "server.js"]
+    environment:
+      <<: *app-environment
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:?required in production}
+      CLERK_SECRET_KEY: ${CLERK_SECRET_KEY:?required in production}
+      AUDIT_HASH_SECRET: ${AUDIT_HASH_SECRET:?required in production (>=32 bytes)}
+      HEALTH_PROBE_SECRET: ${HEALTH_PROBE_SECRET:-}
+    ports:
+      - "${WEB_BIND:-127.0.0.1:3000}:3000"
+    depends_on:
+      valkey:
+        condition: service_healthy
+      s3:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+        reservations:
+          cpus: "0.5"
+          memory: 512M
+    <<: *no-new-privileges
+    networks: [edge, app]
+
+  worker:
+    image: ${MEDICLARITY_IMAGE:?MEDICLARITY_IMAGE must name the built release image (no Dockerfile in repo yet, T9.10)}
+    user: "10001:10001"
+    # PLACEHOLDER until the T3.5 queue entrypoint lands (no such file today).
+    command: ["node", "${MEDICLARITY_WORKER_ENTRYPOINT:-worker-entrypoint.js}"]
+    environment:
+      <<: *app-environment
+      AUDIT_HASH_SECRET: ${AUDIT_HASH_SECRET:?required in production (>=32 bytes)}
+    depends_on:
+      valkey:
+        condition: service_healthy
+      s3:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+        reservations:
+          cpus: "0.5"
+          memory: 512M
+    <<: *no-new-privileges
+    networks: [app]
+
+  valkey:
+    image: valkey/valkey:8
+    user: "999:1000"
+    # Password comes from the operator env file; never hard-code it here.
+    # $$ escapes Compose interpolation so the container expands its own env.
+    command:
+      [
+        "valkey-server",
+        "--appendonly",
+        "yes",
+        "--requirepass",
+        "${VALKEY_PASSWORD:?VALKEY_PASSWORD is required}",
+      ]
+    environment:
+      VALKEY_PASSWORD: ${VALKEY_PASSWORD:?VALKEY_PASSWORD is required}
+    volumes:
+      - valkey-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", 'valkey-cli -a "$$VALKEY_PASSWORD" ping | grep -q PONG']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+    <<: *no-new-privileges
+    networks: [app]
+
+  # Self-hosted S3-compatible object storage (SeaweedFS, Apache-2.0).
+  # Any S3-compatible store can replace this service: set S3_ENDPOINT to it
+  # and drop this service (e.g. MinIO - note its AGPL licence - or AWS S3 /
+  # another India-region S3). One operator-owned bucket (S3_BUCKET) is assumed.
+  s3:
+    image: chrislusf/seaweedfs:latest # pin by digest before real deploys
+    user: "1000:1000"
+    command: ["server", "-s3", "-s3.port=8333", "-dir=/data", "-master.volumeSizeLimitMB=1024"]
+    environment:
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?S3_ACCESS_KEY_ID is required}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?S3_SECRET_ACCESS_KEY is required}
+    volumes:
+      - s3-data:/data
+    ports:
+      - "${S3_BIND:-127.0.0.1:8333}:8333"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -q -O /dev/null http://127.0.0.1:8333/ || wget -q -O /dev/null http://127.0.0.1:9333/cluster/status",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+    <<: *no-new-privileges
+    networks: [app, hostports]
+
+  # vLLM OpenAI-compatible inference. GPU host ONLY (profile `gpu`).
+  # Staged for the T3.1 gateway: current runtime code does not call vLLM yet.
+  vllm:
+    profiles: ["gpu"]
+    image: vllm/vllm-openai:latest # pin by digest before real deploys
+    user: "10001:10001"
+    environment:
+      HF_HOME: /tmp/huggingface
+      VLLM_MODEL: ${VLLM_MODEL:?VLLM_MODEL is required for the gpu profile}
+    command:
+      - --model
+      - ${VLLM_MODEL:?VLLM_MODEL is required for the gpu profile}
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8000"
+      - --max-model-len
+      - ${VLLM_MAX_MODEL_LEN:-8192}
+      - --gpu-memory-utilization
+      - ${VLLM_GPU_MEMORY_UTILIZATION:-0.85}
+      - --enable-prefix-caching
+    volumes:
+      - vllm-cache:/tmp/huggingface
+    ports:
+      - "${VLLM_BIND:-127.0.0.1:8000}:8000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python3",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 180s
+    deploy:
+      resources:
+        limits:
+          cpus: "4.0"
+          memory: 16G
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    <<: *no-new-privileges
+    # Private inference network for gateway->vllm, plus loopback host access
+    # for operator smoke checks. App tiers do not join `inference`.
+    networks: [inference, hostports]
+
+  # CPU/local LLM fallback. Profile `cpu` for dev + single-host smoke tests.
+  ollama:
+    profiles: ["cpu"]
+    image: ollama/ollama:latest # pin by digest before real deploys
+    user: "1000:1000"
+    environment:
+      OLLAMA_MODELS: /models
+      OLLAMA_HOST: "0.0.0.0:11434"
+    volumes:
+      - ollama-models:/models
+    ports:
+      - "${OLLAMA_BIND:-127.0.0.1:11434}:11434"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:11434/api/tags >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: "4.0"
+          memory: 8G
+        reservations:
+          cpus: "1.0"
+          memory: 2G
+    <<: *no-new-privileges
+    networks: [app, hostports]
+
+  # Docling OCR service. Placeholder image: the repo ships no Docling server
+  # image/entrypoint today (OCR runtime is a later phase). Build/publish an
+  # image exposing HTTP on 5001 (docling-serve shape) and override the name.
+  # Profile `gpu` on GPU hosts, `ocr` alone for a CPU OCR host (drop the GPU
+  # reservation below for the CPU variant).
+  ocr-docling:
+    profiles: ["gpu", "ocr"]
+    image: ${DOCLING_OCR_IMAGE:-mediclarity/ocr-docling:latest} # TODO(pin digest)
+    user: "10001:10001"
+    command: ["docling-serve", "run", "--host", "0.0.0.0", "--port", "5001"]
+    environment:
+      DOCLING_CACHE_DIR: /tmp/docling-cache
+    volumes:
+      - ocr-cache:/tmp/docling-cache
+    ports:
+      - "${OCR_BIND:-127.0.0.1:5001}:5001"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python3",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5001/health', timeout=5)",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          cpus: "4.0"
+          memory: 8G
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    <<: *no-new-privileges
+    networks: [app, hostports]
+
+  # Optional OpenAI-compatible gateway in front of vLLM/ollama (profile
+  # `litellm`). DIGEST PINNING REQUIRED: replace the tag below with
+  # ghcr.io/berriai/litellm@sha256:<64-hex-digest-from-the-registry>
+  # before any real deployment. Never deploy an unpinned gateway with PHI.
+  litellm:
+    profiles: ["litellm"]
+    image: ghcr.io/berriai/litellm:latest # TODO(T3.4): pin by @sha256:<digest>
+    user: "10001:10001"
+    command: ["--config", "/app/litellm.config.yaml", "--host", "0.0.0.0", "--port", "4000"]
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?LITELLM_MASTER_KEY is required for the litellm profile}
+    volumes:
+      - ./litellm.config.yaml:/app/litellm.config.yaml:ro
+    ports:
+      - "${LITELLM_BIND:-127.0.0.1:4000}:4000"
+    depends_on:
+      vllm:
+        condition: service_started
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'python3 -c "import urllib.request; urllib.request.urlopen(''http://127.0.0.1:4000/health/readiness'', timeout=5)"',
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+    <<: *no-new-privileges
+    networks: [app, inference, hostports]
+
+volumes:
+  valkey-data:
+  s3-data:
+  ollama-models:
+  vllm-cache:
+  ocr-cache:
+
+networks:
+  edge:
+    driver: bridge
+  app:
+    driver: bridge
+    internal: true
+  inference:
+    driver: bridge
+    internal: true
+  # Port-publishing network: Docker does not publish host ports for
+  # services attached only to `internal: true` networks (verified in the
+  # T3.4 smoke test), so loopback-bound services also join this bridge.
+  # Host exposure stays loopback-only via the *_BIND variables.
+  hostports:
+    driver: bridge

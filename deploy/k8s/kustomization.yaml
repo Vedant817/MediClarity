@@ -1,0 +1,24 @@
+# T3.4 Kustomize entrypoint. Build/apply:
+#   kubectl apply -k deploy/k8s/
+# Prerequisites NOT in git (operator-owned): Secret/mediclarity-secrets,
+# valkey/s3/mongodb Services+pods (or managed endpoints), ingress objects,
+# KEDA operator, GPU node labelled mediclarity/gpu=true.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: mediclarity
+
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - web-deployment.yaml
+  - worker-deployment.yaml
+  - vllm-deployment.yaml
+  - services.yaml
+  - pdb.yaml
+  - networkpolicies.yaml
+  - keda-scaledobject.yaml
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: mediclarity
+    includeSelectors: false

@@ -1,0 +1,37 @@
+# Cluster-internal Services. Ingress to `web` is terminated by the cluster
+# ingress controller (see networkpolicies.yaml ingress rule). `vllm` is
+# reachable only from the gateway tier. The `gateway` (LiteLLM) and `ocr`
+# Services are platform-provided alongside their Deployments when those
+# tiers are enabled; their pod labels (app: gateway / app: ocr) are what
+# networkpolicies.yaml references.
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: mediclarity
+  labels:
+    app: web
+spec:
+  type: ClusterIP
+  selector:
+    app: web
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vllm
+  namespace: mediclarity
+  labels:
+    app: vllm
+spec:
+  type: ClusterIP
+  selector:
+    app: vllm
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

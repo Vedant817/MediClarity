@@ -1,0 +1,76 @@
+# T3.4 worker tier (queue consumer). PLACEHOLDER entrypoint: no worker
+# entrypoint exists in the repo until the T3.5 queue runtime lands. Replace
+# the command when it does; until then this Deployment is packaging only and
+# will CrashLoopBackOff if applied unchanged - that is expected, not a bug
+# to hide. KEDA (keda-scaledobject.yaml) scales this Deployment to zero.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: mediclarity
+  labels:
+    app: worker
+    app.kubernetes.io/name: worker
+    app.kubernetes.io/part-of: mediclarity
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+        app.kubernetes.io/name: worker
+        app.kubernetes.io/part-of: mediclarity
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: worker
+          image: mediclarity/web@sha256:REPLACE_WITH_RELEASE_DIGEST
+          imagePullPolicy: IfNotPresent
+          # TODO(T3.5): replace with the real queue entrypoint.
+          command: ["node", "worker-entrypoint.js"]
+          envFrom:
+            - configMapRef:
+                name: mediclarity-config
+            - secretRef:
+                name: mediclarity-secrets # created out-of-band, never committed
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          # No HTTP listener exists yet; replace with a queue-heartbeat
+          # exec probe when the worker runtime lands.
+          livenessProbe:
+            exec:
+              command: ["node", "-e", "process.exit(0)"]
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+      volumes:
+        - name: tmp
+          emptyDir: {}

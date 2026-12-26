@@ -1,0 +1,39 @@
+# T3.4 KEDA autoscaling for the worker tier.
+# Requires the KEDA operator in-cluster. The queue name below is a
+# PLACEHOLDER contract: the T3.5 BullMQ queue name does not exist yet, so
+# set `listName` to the real queue key when that runtime lands, and keep
+# the Redis address/password source (`mediclarity-secrets` /
+# VALKEY_PASSWORD) in sync with the operator-managed Valkey.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: worker
+  namespace: mediclarity
+  labels:
+    app: worker
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: worker
+  minReplicaCount: 0
+  maxReplicaCount: 5
+  triggers:
+    - type: redis
+      metadata:
+        address: valkey.mediclarity.svc.cluster.local:6379
+        listName: mediclarity:ingest # TODO(T3.5): real BullMQ queue key
+        listLength: "5"
+      authenticationRef:
+        name: mediclarity-valkey
+---
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: mediclarity-valkey
+  namespace: mediclarity
+spec:
+  secretTargetRef:
+    - parameter: password
+      name: mediclarity-secrets # created out-of-band, never committed
+      key: VALKEY_PASSWORD
