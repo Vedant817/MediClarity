@@ -23,6 +23,7 @@ test("no route trusts a client-supplied userId (N6 / P2.L)", () => {
     //   webhooks/razorpay     provider signature
     //   v1/structure, v1/jobs API-key partner endpoints
     //   voice/context         worker service secret
+    //   voice/usage           worker service secret
     //   share/[token]         signed share capability
     //   share/verify          token + passcode unlock gate (rate-limited, lockout)
     //   reminders/sweep       shared-secret cron, acts across users
@@ -37,6 +38,7 @@ test("no route trusts a client-supplied userId (N6 / P2.L)", () => {
       "v1/structure",
       "v1/jobs",
       "voice/context",
+      "voice/usage",
       "share/[token]",
       "share/verify",
       "reminders/sweep",

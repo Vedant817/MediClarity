@@ -89,9 +89,19 @@ Each comma-separated path inherits the row's controls.
 | medications | reportId, name, dose, frequency, startDate, endDate, status, source | PHI | Plain | Report | userId |
 | medications | _id, createdAt, updatedAt | PHI | Plain | Report | userId |
 | medications | __v | Operational | Plain | Report | userId |
+| memberships | orgId, userId, role, status, invitedEmail, inviteExpiresAt, _id, createdAt, updatedAt | PII | Plain | Account | userId |
+| memberships | inviteTokenHash | PII | Digest | Account | userId |
+| memberships | __v | Operational | Plain | Account | userId |
+| organizations | kind, name, region, ownerUserId, plan, personalForUserId, settings.selfHostedOnly, _id | PII | Plain | Account | ownerUserId |
+| organizations | createdAt, updatedAt | PII | Plain | Account | ownerUserId |
+| organizations | __v | Operational | Plain | Account | ownerUserId |
 | processedwebhookevents | provider, eventId, type, created, status, receivedAt, processedAt, error | PII | Plain | Unbounded | None |
 | processedwebhookevents | _id, createdAt, updatedAt | PII | Plain | Unbounded | None |
 | processedwebhookevents | __v | Operational | Plain | Unbounded | None |
+| profiles | orgId, ownerUserId, relation, isMinor, parentalConsentConfirmedAt, authorityConfirmedAt, _id, createdAt | PII | Plain | Account | ownerUserId |
+| profiles | updatedAt | PII | Plain | Account | ownerUserId |
+| profiles | displayName, dob, sex | PHI | Plain | Account | ownerUserId |
+| profiles | __v | Operational | Plain | Account | ownerUserId |
 | providers | id, name, specialty, subspecialties, languages, gender, experience, rating | PII | Plain | Unbounded | None |
 | providers | acceptingNewPatients, insuranceAccepted, hospital, verifiedCredentials, communicationStyle, videoUrl, weeklyAvailability, weeklyAvailability.weekday | PII | Plain | Unbounded | None |
 | providers | weeklyAvailability.slots, weeklyAvailability._id, _id | PII | Plain | Unbounded | None |
@@ -132,3 +142,5 @@ Each comma-separated path inherits the row's controls.
 | vaultshares | pinKind, failedAttempts, lockedUntil, maxViews, viewCount | Operational | Plain | Share | ownerId |
 | vaultshares | watermarkLabel | PHI | Plain | Share | ownerId |
 | vaultshares | __v | Operational | Plain | Share | ownerId |
+| voiceusages | userId, month, usedSeconds, activeSessionId, activeLeaseExpiresAt, _id, createdAt, updatedAt | PII | Plain | Account | userId |
+| voiceusages | __v | Operational | Plain | Account | userId |
