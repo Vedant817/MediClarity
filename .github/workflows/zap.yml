@@ -1,0 +1,43 @@
+name: OWASP ZAP Baseline
+
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zap-baseline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  zap-baseline:
+    name: zap baseline (staging)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check staging target URL
+        id: check
+        env:
+          ZAP_TARGET_URL: ${{ vars.ZAP_TARGET_URL }}
+        run: |
+          if [ -z "$ZAP_TARGET_URL" ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::ZAP_TARGET_URL repo variable is unset; skipping baseline scan (never fake-green against localhost)."
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.check.outputs.enabled == 'true'
+        uses: actions/checkout@v4
+
+      - name: Run ZAP baseline scan
+        if: steps.check.outputs.enabled == 'true'
+        uses: zaproxy/action-baseline@v0.14.0
+        with:
+          target: ${{ vars.ZAP_TARGET_URL }}
+          allow_issue_writing: false
+          fail_action: true
