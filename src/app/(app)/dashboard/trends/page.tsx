@@ -348,6 +348,15 @@ export default function TrendsPage() {
                               canonicalValue={lab.canonicalValue}
                               confidence={lab.confidence}
                             />
+                            {lab.confidence ? (
+                              <div className="mt-0.5 text-[10px] font-normal text-brand-muted">
+                                {lab.confidence === "text"
+                                  ? "From PDF text"
+                                  : lab.confidence === "corrected"
+                                    ? "Corrected by you"
+                                    : "Read from photo/scan — verify"}
+                              </div>
+                            ) : null}
                             {lab.normalization.unitConverted && (
                               <div className="text-xs text-brand-muted">
                                 {lab.normalization.conversion}
