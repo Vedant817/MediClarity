@@ -92,7 +92,13 @@ function parseBands(text: string): RangeBand[] | null {
 function parseSingleBounds(text: string): { min?: number; max?: number } | null {
   const normalized = normalize(text);
   const interval = intervalMatches(normalized)[0];
-  if (interval) return { min: Number(interval[1]), max: Number(interval[2]) };
+  if (interval) {
+    const min = Number(interval[1]);
+    const max = Number(interval[2]);
+    // An inverted interval (e.g. OCR typo "6-0") is ambiguous: refuse rather than guess/flag.
+    if (!Number.isFinite(min) || !Number.isFinite(max) || min > max) return null;
+    return { min, max };
+  }
   const max = maxMatches(normalized)[0];
   if (max) return { max: Number(max[1]) };
   const min = minMatches(normalized)[0];

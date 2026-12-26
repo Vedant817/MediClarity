@@ -191,11 +191,40 @@ export async function getCostForJob(jobId: string): Promise<UsageTotals> {
   return toTotals(rows);
 }
 
-/** Global totals since a date (admin overview). */
+/** Global totals since a date (admin overview) computed via DB-side $group (O(1) memory). */
 export async function getUsageTotalsSince(since: Date): Promise<UsageTotals> {
   await connectDB();
-  const rows = await LlmUsageRecord.find({ createdAt: { $gte: since } })
-    .select({ inputTokens: 1, outputTokens: 1, costUsdMicro: 1 })
-    .lean();
-  return toTotals(rows);
+  const [agg] = await LlmUsageRecord.aggregate<{
+    records: number;
+    inputTokens: number;
+    outputTokens: number;
+    costUsdMicro: number;
+    unpricedRecords: number;
+  }>([
+    { $match: { createdAt: { $gte: since } } },
+    {
+      $group: {
+        _id: null,
+        records: { $sum: 1 },
+        inputTokens: { $sum: { $ifNull: ["$inputTokens", 0] } },
+        outputTokens: { $sum: { $ifNull: ["$outputTokens", 0] } },
+        costUsdMicro: { $sum: { $ifNull: ["$costUsdMicro", 0] } },
+        unpricedRecords: {
+          $sum: {
+            $cond: [{ $eq: [{ $ifNull: ["$costUsdMicro", null] }, null] }, 1, 0],
+          },
+        },
+      },
+    },
+  ]);
+  if (!agg) {
+    return { records: 0, inputTokens: 0, outputTokens: 0, costUsdMicro: null, unpricedRecords: 0 };
+  }
+  return {
+    records: agg.records,
+    inputTokens: agg.inputTokens,
+    outputTokens: agg.outputTokens,
+    costUsdMicro: agg.records > 0 && agg.unpricedRecords === 0 ? agg.costUsdMicro : null,
+    unpricedRecords: agg.unpricedRecords,
+  };
 }
