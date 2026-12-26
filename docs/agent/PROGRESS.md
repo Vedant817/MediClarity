@@ -205,6 +205,8 @@ overlooked.
 
 - 2026-12-26 session 14 (stitch eval + ADR-0023 audit): F-SU-51 measured on cloud runners (run 51911067594: singles 44/45, stitched 45/45 at 1200/1600/2400px - 1600px client target validated, no change) and closed; new stitch_ocr_eval.py + stitch-screen job (screen selector input added, defaults preserve prior behavior). ADR-0023 items 2/7 dispositioned with evidence (Mistral path has no per-value scores - trigger unmet, tiers shipped; onboarding goal already persisted + resumable, integration-tested) and recorded as update notes in the ADR. Trends tier-caption parity fix shipped. Gates: lint 0, typecheck 0, unit 681 pass, integration 170 pass, build 0.
 
+- 2026-12-26 session 14 (manual crop): ADR-0023 item 5 slice shipped - drag-to-crop on the single-photo upload preview (fraction geometry in src/lib/image-crop.ts + 6 unit tests, canvas crop into the existing prepare path, reset/full-frame fallback, HEIC remedy language on decode failure). Auto perspective warp stays deferred (trigger unmet, warp cost/benefit unverifiable here). Upload FLJS 134->135kB. Verified signed-in in browser: preview/drag/reset/re-drag/upload-through-crop all pass (screenshot). Gates: lint 0, typecheck 0, unit 687 pass, integration 170 pass, build 0.
+
 ## Decisions log (short; details in ADRs)
 
 ## T0.5 implementation plan

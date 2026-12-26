@@ -66,6 +66,14 @@ Goal 5/7 scenario audit (2026-12-13) against shipped code:
    revisit if skew/photo targets become launch-blocking. What ships
    today: orientation bake + downscale (prepare/stitch paths) and the
    coded HEIC remedy (Trade-offs below) cover the common phone cases.
+   Update 2026-12-26: manual crop SHIPPED (single-photo path): drag
+   rectangle on the upload preview (fraction-based geometry in
+   src/lib/image-crop.ts, unit-tested), cropped region uploads via
+   canvas + the normal prepare path; reset returns to full frame.
+   Auto perspective warp remains deferred: client corner detection
+   plus a megapixel JS warp is unverifiable here and the ADR's own
+   trigger (skew targets launch-blocking) is still unmet - users
+   can now crop skewed edges out manually instead.
 6. **Background processing + notify-when-done**: ingest is a single
    synchronous POST (in-page progress only, measured TTFV 13.4 s
    unthrottled / 19.5 s Slow-4G on the synthetic staging path).

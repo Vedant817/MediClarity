@@ -1208,3 +1208,17 @@ ADR-0023 dispositions verified against code (no fabricated builds):
 - Perspective/crop (item 5) and background notify (item 6) remain
   behind their recorded triggers (launch-blocking skew, HA-009 +
   async migration respectively).
+
+### Manual photo crop shipped (ADR-0023 item 5 slice, 2026-12-26)
+
+Single-photo uploads now preview with a drag-to-crop overlay
+(src/lib/image-crop.ts pure geometry: drag normalization, clamp with
+minimum edge, display<->source mapping — 6 unit tests). Fractions
+(0..1) are orientation-proof: EXIF-oriented preview and the oriented
+bitmap share the same frame, so mapping cannot skew. Crop exports
+via canvas to the existing prepare path (downscale cap still applies);
+multi-photo stitch and PDFs untouched. Upload FLJS 134 -> 135 kB
+(+1 kB crop UI). Verified signed-in in browser: preview renders,
+drag draws the box (dimmed surround screenshot), reset clears,
+re-drag applies, upload proceeds through the cropped file. Auto
+perspective warp remains deferred per ADR-0023 (trigger unmet).
