@@ -19,6 +19,7 @@ import Link from "next/link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PHOTO_TIPS } from "@/lib/onboarding";
 import { computeStitchLayout } from "@/lib/image-stitch";
+import { clampCropRect, normalizeDrag, type CropRect } from "@/lib/image-crop";
 
 const UploadResults = dynamic(() => import("@/components/UploadResults"), {
   ssr: false,
@@ -48,6 +49,35 @@ export default function UploadReportPage() {
   const [sourceCountry, setSourceCountry] = useState("");
   const [reportDate, setReportDate] = useState("");
   const [quotaExhausted, setQuotaExhausted] = useState(false);
+  // Manual crop (ADR-0023 item 5 shipped slice): fraction-based rect
+  // (0..1 of width/height) so EXIF orientation cannot skew mapping
+  // between the preview <img> and the oriented bitmap at upload.
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [cropFrac, setCropFrac] = useState<CropRect | null>(null);
+  const [cropDraftFrac, setCropDraftFrac] = useState<CropRect | null>(null);
+  const cropStartRef = useRef<{ x: number; y: number } | null>(null);
+  const activeCropFrac = cropDraftFrac ?? cropFrac;
+
+  useEffect(() => {
+    setCropFrac(null);
+    setCropDraftFrac(null);
+    cropStartRef.current = null;
+    if (files.length !== 1 || !files[0].type.startsWith("image/")) {
+      setPreviewUrl("");
+      return;
+    }
+    const url = URL.createObjectURL(files[0]);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [files]);
+
+  function cropFractionsFromPointer(event: React.PointerEvent<HTMLDivElement>) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return {
+      x: (event.clientX - rect.left) / rect.width,
+      y: (event.clientY - rect.top) / rect.height,
+    };
+  }
 
   // Client-side prep (Goal 5/7): bake EXIF orientation and downscale
   // huge phone photos before the 15 MB server cap. Perspective/crop
@@ -84,6 +114,47 @@ export default function UploadReportPage() {
       return new File([blob], name || "report.jpg", { type: "image/jpeg" });
     } catch {
       return original;
+    }
+  }
+
+  // Crop one photo to the user's selection, then run the normal
+  // prepare path (downscale cap) on the cropped file. Decode failure
+  // throws the HEIC remedy (same language as the stitch path) rather
+  // than silently uploading the full frame the user cropped away.
+  async function cropImageForUpload(original: File, frac: CropRect): Promise<File> {
+    let bitmap: ImageBitmap;
+    try {
+      bitmap = await createImageBitmap(original, { imageOrientation: "from-image" });
+    } catch {
+      throw new Error(
+        "This photo could not be read in this browser (iPhone HEIC photos often need conversion). Please convert it to JPG/PNG, or upload the full photo without cropping.",
+      );
+    }
+    try {
+      const rect = clampCropRect(
+        {
+          x: frac.x * bitmap.width,
+          y: frac.y * bitmap.height,
+          width: frac.width * bitmap.width,
+          height: frac.height * bitmap.height,
+        },
+        bitmap.width,
+        bitmap.height,
+      );
+      if (!rect) return prepareImageForUpload(original);
+      const canvas = document.createElement("canvas");
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return prepareImageForUpload(original);
+      ctx.drawImage(bitmap, rect.x, rect.y, rect.width, rect.height, 0, 0, rect.width, rect.height);
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, "image/jpeg", 0.92),
+      );
+      if (!blob) return prepareImageForUpload(original);
+      return prepareImageForUpload(new File([blob], "cropped-report.jpg", { type: "image/jpeg" }));
+    } finally {
+      bitmap.close();
     }
   }
 
@@ -254,7 +325,11 @@ export default function UploadReportPage() {
       setQuotaExhausted(false);
 
       const preparedFile =
-        files.length > 1 ? await stitchPhotos(files) : await prepareImageForUpload(files[0]);
+        files.length > 1
+          ? await stitchPhotos(files)
+          : cropFrac
+            ? await cropImageForUpload(files[0], cropFrac)
+            : await prepareImageForUpload(files[0]);
       setStatusMessage("Uploading, reading, and structuring your report…");
       const sessionId = await uploadViaChunks(
         preparedFile,
@@ -463,6 +538,66 @@ export default function UploadReportPage() {
                 </span>
                 {uploadStatus === "success" && <CheckCircle className="h-5 w-5 text-green-500" />}
                 {uploadStatus === "error" && <AlertCircle className="h-5 w-5 text-red-500" />}
+              </div>
+            )}
+            {previewUrl && files.length === 1 && (
+              <div className="space-y-2">
+                <div
+                  className="relative w-full touch-none overflow-hidden rounded-md border border-brand-line"
+                  onPointerDown={(event) => {
+                    cropStartRef.current = cropFractionsFromPointer(event);
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                  }}
+                  onPointerMove={(event) => {
+                    const start = cropStartRef.current;
+                    if (!start) return;
+                    const now = cropFractionsFromPointer(event);
+                    setCropDraftFrac(normalizeDrag(start.x, start.y, now.x, now.y));
+                  }}
+                  onPointerUp={() => {
+                    cropStartRef.current = null;
+                    const draft = cropDraftFrac;
+                    setCropDraftFrac(null);
+                    if (!draft) return;
+                    setCropFrac(draft.width >= 0.02 && draft.height >= 0.02 ? draft : null);
+                  }}
+                >
+                  <img
+                    src={previewUrl}
+                    alt="Report photo preview — drag on the photo to crop"
+                    className="block h-auto w-full select-none"
+                    draggable={false}
+                  />
+                  {activeCropFrac && (
+                    <div
+                      data-testid="crop-box"
+                      className="pointer-events-none absolute border-2 border-brand-teal shadow-[0_0_0_9999px_rgba(16,44,42,0.45)]"
+                      style={{
+                        left: `${activeCropFrac.x * 100}%`,
+                        top: `${activeCropFrac.y * 100}%`,
+                        width: `${activeCropFrac.width * 100}%`,
+                        height: `${activeCropFrac.height * 100}%`,
+                      }}
+                    />
+                  )}
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-xs text-brand-muted">
+                    {cropFrac
+                      ? "Crop applied — only the selected region uploads."
+                      : "Drag on the photo to crop out edges or shadows. Only the selected region uploads."}
+                  </p>
+                  {cropFrac && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setCropFrac(null)}
+                    >
+                      Reset crop
+                    </Button>
+                  )}
+                </div>
               </div>
             )}
             {uploading && (
