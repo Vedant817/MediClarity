@@ -1,4 +1,5 @@
 import mongoose, { Document, Schema } from "mongoose";
+import { extractionPipelineSchema, type ExtractionPipeline } from "./extractionPipeline.ts";
 
 export interface IReportVisualization {
   organId: string;
@@ -12,6 +13,7 @@ export interface IReportVisualization {
 
 export interface IReport extends Document {
   _id: mongoose.Types.ObjectId;
+  pipeline?: ExtractionPipeline;
   userId: string;
   fileUrl: string;
   /** Storage object id (Cloudinary public_id / S3 key) for purge + signed reads. Absent on legacy rows (parsed from fileUrl). */
@@ -40,6 +42,7 @@ export interface IReport extends Document {
 
 const ReportSchema = new Schema<IReport>(
   {
+    pipeline: { type: extractionPipelineSchema, immutable: true },
     userId: { type: String, required: true, index: true },
     fileUrl: { type: String, required: true },
     storageId: String,

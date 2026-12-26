@@ -92,7 +92,7 @@ export async function collectUserExport(userId: string) {
     LabResult.find({ userId, reportId: { $in: reportIds } })
       .limit(caps.labs + 1)
       .lean(),
-    LabCorrection.find({ userId })
+    LabCorrection.find({ userId, state: { $ne: "pending" } })
       .limit(caps.corrections + 1)
       .lean(),
     Medication.find({ userId })

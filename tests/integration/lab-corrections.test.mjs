@@ -80,6 +80,64 @@ function invoke(handler, { method, reportId, labId, body } = {}) {
 }
 
 describe("lab corrections", () => {
+  test("history outage after saving returns success and the next read confirms once", async (t) => {
+    const { report, lab } = await seed();
+    const args = { reportId: String(report._id), labId: String(lab._id) };
+    const { GET, PATCH } = await import("../../src/app/api/reports/[id]/labs/[labId]/route.ts");
+    setSession(ALICE);
+    t.mock.method(
+      LabCorrection,
+      "updateOne",
+      async () => {
+        throw new Error("synthetic outage");
+      },
+      { times: 1 },
+    );
+    const response = await invoke(PATCH, { ...args, method: "PATCH", body: { value: 14 } });
+    assert.equal(response.status, 200);
+    const saved = await response.json();
+    assert.equal(saved.lab.value, 14);
+    assert.equal(saved.correction.state, "pending");
+    const history = await (await invoke(GET, { ...args, method: "GET" })).json();
+    assert.equal(history.corrections.length, 1);
+    assert.equal(history.corrections[0].state, "committed");
+  });
+  test("crash recovery publishes only the pending edit actually saved on this lab", async () => {
+    const { report, lab } = await seed();
+    const args = { method: "GET", reportId: String(report._id), labId: String(lab._id) };
+    const { GET, PATCH } = await import("../../src/app/api/reports/[id]/labs/[labId]/route.ts");
+    const pending = {
+      userId: ALICE,
+      reportId: report._id,
+      labResultId: lab._id,
+      state: "pending",
+      before: { value: 12.3 },
+      after: { value: 14 },
+    };
+    const abandoned = await LabCorrection.create(pending);
+    const applied = await LabCorrection.create(pending);
+    await LabResult.updateOne(
+      { _id: lab._id },
+      { $set: { value: 14, lastCorrectionId: applied._id } },
+    );
+    setSession(BOB);
+    assert.equal((await invoke(GET, args)).status, 404);
+    assert.equal(await LabCorrection.countDocuments({ state: "pending" }), 2);
+    setSession(ALICE);
+    for (let i = 0; i < 2; i++) {
+      const data = await (await invoke(GET, args)).json();
+      assert.equal(data.corrections.length, 1);
+      assert.equal(data.corrections[0]._id, String(applied._id));
+      assert.equal(data.corrections[0].state, "committed");
+      assert.equal(data.lab.lastCorrectionId, undefined);
+    }
+    assert.equal((await LabCorrection.findById(abandoned._id)).state, "pending");
+    assert.equal(
+      (await invoke(PATCH, { ...args, method: "PATCH", body: { value: 15 } })).status,
+      200,
+    );
+    assert.equal((await (await invoke(GET, args)).json()).corrections.length, 2);
+  });
   test("owner correction updates value, keeps printed range, records history", async () => {
     const { report, lab } = await seed();
     setSession(ALICE);

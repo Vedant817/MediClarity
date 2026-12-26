@@ -5,6 +5,13 @@ const ReportQuotaSchema = new Schema(
     userId: { type: String, required: true },
     month: { type: String, required: true, match: /^\d{4}-\d{2}$/ },
     used: { type: Number, required: true, min: 0, default: 0 },
+    pending: [
+      {
+        _id: false,
+        reportId: { type: String, required: true },
+        expiresAt: { type: Date, required: true },
+      },
+    ],
   },
   { timestamps: true },
 );

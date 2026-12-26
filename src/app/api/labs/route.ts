@@ -66,7 +66,13 @@ export async function GET(request: NextRequest) {
       .limit(limit)
       .lean();
     const correctionCounts = await LabCorrection.aggregate([
-      { $match: { userId, labResultId: { $in: documents.map((d) => d._id) } } },
+      {
+        $match: {
+          userId,
+          state: { $ne: "pending" },
+          labResultId: { $in: documents.map((d) => d._id) },
+        },
+      },
       { $group: { _id: "$labResultId", count: { $sum: 1 } } },
     ]);
     const countByLab = new Map(correctionCounts.map((c) => [String(c._id), c.count]));

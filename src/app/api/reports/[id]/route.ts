@@ -70,7 +70,7 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
       EducationCard.find({ reportId: report._id, userId }).sort({ createdAt: 1 }).lean(),
     ]);
     const correctionCounts = await LabCorrection.aggregate([
-      { $match: { reportId: report._id, userId } },
+      { $match: { reportId: report._id, userId, state: { $ne: "pending" } } },
       { $group: { _id: "$labResultId", count: { $sum: 1 } } },
     ]);
     const countByLab = new Map(correctionCounts.map((c) => [String(c._id), c.count]));

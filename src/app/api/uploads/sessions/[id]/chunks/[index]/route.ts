@@ -26,6 +26,9 @@ export async function PUT(
     if (!session || session.expiresAt < new Date()) {
       return NextResponse.json({ error: "Upload session not found or expired" }, { status: 404 });
     }
+    if (session.completedHash) {
+      return NextResponse.json({ error: "Upload already completed" }, { status: 409 });
+    }
     if (index >= session.chunkCount) {
       return NextResponse.json({ error: "Chunk index out of range" }, { status: 400 });
     }

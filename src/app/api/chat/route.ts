@@ -6,7 +6,7 @@ import connectDB from "@/lib/db";
 import { aiDisclaimer } from "@/lib/disclaimers";
 import { AiProviderKilledError, getLLM, llmContentToText } from "@/lib/llm";
 import { AiBudgetExceededError, AiConsentWithdrawnError, consumeAiBudget } from "@/lib/ai-budget";
-import Conversation, { IMessage } from "@/models/conversation";
+import Conversation, { type IMessage } from "@/models/conversation";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
 export const runtime = "nodejs";

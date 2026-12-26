@@ -157,6 +157,27 @@ export function isAiTaskKilled(task: LLMTask): boolean {
   );
 }
 
+function ollamaModel() {
+  return runtimeSetting("OLLAMA_MODEL", serverEnv.OLLAMA_MODEL, "qwen2.5:7b");
+}
+
+export function extractionSettings() {
+  const provider = fixturesEnabled()
+    ? "fixture"
+    : (serverEnv.AI_PROVIDER || "ollama").trim().toLowerCase();
+  return {
+    llmProvider: provider,
+    llmModel:
+      provider === "fixture"
+        ? "fixture"
+        : provider === "groq"
+          ? groqModelForTask("extract")
+          : ollamaModel(),
+    temperature: taskOptions.extract.temperature,
+    seed: null,
+  };
+}
+
 export function getLLM(task: LLMTask = "chat"): ChatModel {
   if (isAiTaskKilled(task)) throw new AiProviderKilledError(task);
   const provider = (serverEnv.AI_PROVIDER || "ollama").trim().toLowerCase();
@@ -215,7 +236,7 @@ export function getLLM(task: LLMTask = "chat"): ChatModel {
   }
 
   if (provider === "ollama") {
-    const model = runtimeSetting("OLLAMA_MODEL", serverEnv.OLLAMA_MODEL, "qwen2.5:7b");
+    const model = ollamaModel();
     const baseUrl = runtimeSetting(
       "OLLAMA_BASE_URL",
       serverEnv.OLLAMA_BASE_URL,
