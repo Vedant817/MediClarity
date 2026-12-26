@@ -8,6 +8,13 @@ export interface IVaultShare {
   role: "viewer";
   expiresAt: Date;
   revokedAt?: Date | null;
+  pinHash?: string;
+  pinKind?: "pin6" | "birth_year";
+  failedAttempts?: number;
+  lockedUntil?: Date | null;
+  maxViews?: number | null;
+  viewCount?: number;
+  watermarkLabel?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -21,6 +28,13 @@ const VaultShareSchema = new Schema<IVaultShare>(
     role: { type: String, enum: ["viewer"], default: "viewer" },
     expiresAt: { type: Date, required: true },
     revokedAt: { type: Date, default: null },
+    pinHash: { type: String },
+    pinKind: { type: String, enum: ["pin6", "birth_year"] },
+    failedAttempts: { type: Number, default: 0, min: 0 },
+    lockedUntil: { type: Date, default: null },
+    maxViews: { type: Number, default: null, min: 1 },
+    viewCount: { type: Number, default: 0, min: 0 },
+    watermarkLabel: { type: String, trim: true, maxlength: 80 },
   },
   { timestamps: true },
 );
