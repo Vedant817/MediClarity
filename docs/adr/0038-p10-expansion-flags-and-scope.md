@@ -2,18 +2,18 @@
 
 - **Status:** Accepted (core policy modules only; all flags default `false`)
 - **Date:** 2026-12-26
-- **Refs:** P10 (`T10.1`–`T10.6`), Playbook §1 N1/N2/N3/N4/N5/N11, `AGENTS.md`
+- **Refs:** P10 (`T10.1`, `T10.3`, `T10.4`, `T10.5`, `T10.11`, `T10.14`), Playbook §1 N1/N2/N3/N4/N5/N11, `AGENTS.md`
 
 ## Context
 
 Playbook P10 covers expansion features beyond the core lab-document explainer:
 
 - WhatsApp opt-in summary delivery & stop handling (`T10.1`)
-- Multilingual translation with numeric/unit preservation (`T10.2`)
-- Radiology report text explanation (`T10.3`)
-- Prescription text explanation (`T10.4`)
-- Descriptive longitudinal trend insights (`T10.5`)
-- Insurance claim document structuring (`T10.6`)
+- Multilingual translation with numeric/unit preservation (`T10.3`)
+- Radiology report text explanation (`T10.4`)
+- Prescription text explanation (`T10.5`)
+- Descriptive longitudinal trend insights (`T10.11`)
+- Insurance claim document structuring (`T10.14`)
 
 Under `AGENTS.md` and §1 Non-Negotiables, expansion features are in scope **only** when built non-diagnostically, behind feature flags defaulting to `false`, with disclaimers, verifier sign-off, and eval coverage. No external vendor credentials, Meta WhatsApp templates, app-store submissions, or live patient traffic are authorized in this repo without human actions (`HA-022`).
 

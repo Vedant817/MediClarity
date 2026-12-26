@@ -103,7 +103,9 @@ async function purgeExpiredReportsInner(
     for (const report of expired) {
       const ref = report.storageId
         ? { publicId: report.storageId, resourceType: report.storageResourceType }
-        : parseStorageRef(report.fileUrl);
+        : report.fileUrl
+          ? parseStorageRef(report.fileUrl)
+          : null;
       if (ref) {
         try {
           const outcome = await storage.destroy(

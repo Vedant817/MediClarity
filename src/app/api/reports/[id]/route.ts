@@ -93,7 +93,13 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
       level,
     }));
     return NextResponse.json({
-      report: { ...report, labs: labsWithCounts, education, criticalLabs },
+      report: {
+        ...report,
+        fileUrl: report.fileUrl || `/api/reports/${String(report._id)}/file`,
+        labs: labsWithCounts,
+        education,
+        criticalLabs,
+      },
     });
   } catch (err) {
     logger.error({ err });

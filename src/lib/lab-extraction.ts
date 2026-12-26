@@ -2,6 +2,11 @@ import { logger } from "./logger.ts";
 import { extractionPrompt } from "./prompts/extract.v1.ts";
 import { getLLM, invokeWithRetry } from "./llm.ts";
 import { extractedLabSchema, parseJsonArray, type ExtractedLab } from "./labs.ts";
+import {
+  UNTRUSTED_DOCUMENT_SYSTEM_RULE,
+  groundExtractedLabsToOcr,
+  wrapUntrustedDocument,
+} from "../server/llm/index.ts";
 
 export type LabExtractionMetadata = {
   sourceLab?: string;
@@ -71,12 +76,27 @@ export async function extractStructuredLabs(
     try {
       // Retry prompt carries only a prefix of the previous response: the
       // full text doubles token spend and risks truncating the correction.
-      const prompt = extractionPrompt(text, metadata, attempt === 0 ? undefined : raw);
+      // Wrap raw report text with per-call nonce delimiters (T3.11) so embedded
+      // document text cannot override system instructions.
+      const wrapped = wrapUntrustedDocument(text);
+      const prompt = `${UNTRUSTED_DOCUMENT_SYSTEM_RULE}\n\n${extractionPrompt(wrapped, metadata, attempt === 0 ? undefined : raw)}`;
       raw = messageText(await invokeWithRetry(() => getLLM("extract").invoke(prompt)));
-      const labs = parseLabsLenient(raw);
-      return labs.map((lab) => ({
-        ...lab,
+      const parsedLabs = parseLabsLenient(raw);
+      // T3.3 grounding: drop any refMin/refMax not found verbatim in source text.
+      const grounded = groundExtractedLabsToOcr(parsedLabs, text);
+      return grounded.map(({ flag, ...lab }) => ({
+        test: lab.test,
+        value: lab.value,
+        unit: lab.unit,
+        refMin: lab.refMin,
+        refMax: lab.refMax,
+        refText: lab.refText,
+        flag: flag === "unknown" ? null : (flag ?? null),
+        printedCritical: lab.printedCritical,
+        patientAge: lab.patientAge,
+        patientSex: lab.patientSex,
         reportDate: lab.reportDate ?? metadata?.reportDate,
+        source: lab.source,
         sourceLab: lab.sourceLab ?? metadata?.sourceLab,
         sourceCountry: lab.sourceCountry ?? metadata?.sourceCountry,
       }));

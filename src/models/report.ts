@@ -15,7 +15,7 @@ export interface IReport extends Document {
   _id: mongoose.Types.ObjectId;
   pipeline?: ExtractionPipeline;
   userId: string;
-  fileUrl: string;
+  fileUrl?: string;
   /** Storage object id (Cloudinary public_id / S3 key) for purge + signed reads. Absent on legacy rows (parsed from fileUrl). */
   storageId?: string;
   storageResourceType?: string;
@@ -44,7 +44,7 @@ const ReportSchema = new Schema<IReport>(
   {
     pipeline: { type: extractionPipelineSchema, immutable: true },
     userId: { type: String, required: true, index: true },
-    fileUrl: { type: String, required: true },
+    fileUrl: { type: String },
     storageId: String,
     storageResourceType: String,
     summary: { type: String, required: true },

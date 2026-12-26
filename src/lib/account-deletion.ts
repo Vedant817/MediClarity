@@ -41,6 +41,12 @@ import ApiKey from "@/models/apiKey";
 import ApiRateBucket from "@/models/apiRateBucket";
 import ApiJob from "@/models/apiJob";
 import FeedbackReport from "@/models/feedbackReport";
+import VoiceUsage from "@/models/voiceUsage";
+import Organization from "@/models/organization";
+import Membership from "@/models/membership";
+import Profile from "@/models/profile";
+import KeyRing from "@/models/keyRing";
+import { getEnvelopeCrypto } from "../server/repositories/encryption-hooks.ts";
 import { storage } from "./storage.ts";
 import { getStripe } from "./stripe.ts";
 import { cancelRazorpaySubscription } from "./billing/razorpay.ts";
@@ -142,7 +148,9 @@ export async function deleteUserAccount(
   for (const report of reports) {
     const ref = report.storageId
       ? { publicId: report.storageId, resourceType: report.storageResourceType }
-      : parseStorageRef(report.fileUrl);
+      : report.fileUrl
+        ? parseStorageRef(report.fileUrl)
+        : null;
     if (!ref) continue;
     try {
       const outcome = await storage.destroy(
@@ -218,7 +226,22 @@ export async function deleteUserAccount(
     wipe("preferences", () => UserPreference.deleteMany({ userId }).exec()),
     wipe("apiJobs", () => ApiJob.deleteMany({ userId }).exec()),
     wipe("feedbackReports", () => FeedbackReport.deleteMany({ userId }).exec()),
+    wipe("voiceUsages", () => VoiceUsage.deleteMany({ userId }).exec()),
+    wipe("memberships", () => Membership.deleteMany({ userId }).exec()),
+    wipe("profiles", () => Profile.deleteMany({ ownerUserId: userId }).exec()),
+    // Personal orgs belong solely to this user; multi-member orgs require explicit transfer.
+    wipe("personalOrganizations", () =>
+      Organization.deleteMany({ ownerUserId: userId, kind: "personal" }).exec(),
+    ),
+    wipe("keyrings", async () => {
+      if (serverEnv.KMS_PROVIDER) {
+        return getEnvelopeCrypto().shredTenant(userId);
+      }
+      return KeyRing.deleteMany({ tenantId: userId }).exec();
+    }),
   ]);
+  // Known residual gap (tracked in FINDINGS.md / DPDP README): Cloudflare Durable Object
+  // `patient_session_context` SQLite rows are not yet erased by this call.
   const deleted: Record<string, number> = Object.fromEntries(entries);
 
   // Capture the erased chain's head BEFORE deletion so the tombstone can

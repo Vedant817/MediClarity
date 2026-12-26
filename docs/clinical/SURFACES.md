@@ -22,6 +22,7 @@ Inventory of every surface a patient can see or hear from MediClarity, with the 
 | 16  | Text-to-speech on the upload page     | `src/components/TextToSpeechButton`                            | guarded by source text (T4.8)                       | Speaks the summary, which now passes through `ensureDisclaimer` before it is returned.                                                                                     |
 | 17  | Email / WhatsApp                      | not built                                                      | n/a                                                 | P10 scope.                                                                                                                                                                 |
 | 18  | API docs for patients                 | not built                                                      | n/a                                                 |                                                                                                                                                                            |
+| 19  | Trust Center                          | `src/app/trust/page.tsx`                                       | present (T11.6)                                     | Renders `<AiDisclaimer variant="summary" />`; honest posture with zero unverified certification claims.                                                                    |
 
 ## Items deferred from this inventory
 

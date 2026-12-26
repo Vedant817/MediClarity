@@ -107,10 +107,14 @@ async function deliverCallback(
   const deliver =
     deps.deliver ??
     (async (url: string, b: string, headers: Record<string, string>) => {
+      // Re-validate public DNS target right before each attempt and block redirects.
+      // Residual kernel-level DNS-rebinding TOCTOU between resolve and connect remains documented.
+      await assertSafeCallbackUrl(url);
       const res = await fetch(url, {
         method: "POST",
         headers,
         body: b,
+        redirect: "error",
         signal: AbortSignal.timeout(10_000),
       });
       return res.ok;

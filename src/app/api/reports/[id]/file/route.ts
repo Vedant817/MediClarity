@@ -55,10 +55,12 @@ export async function GET(_req: Request, context: Ctx) {
       }
       bytes = buf;
       contentType = upstream.headers.get("content-type") ?? contentType;
-    } else {
+    } else if (report.fileUrl) {
       const doc = await safeFetchDocument(report.fileUrl);
       bytes = doc.bytes;
       contentType = doc.contentType || contentType;
+    } else {
+      return NextResponse.json({ error: "Stored file unavailable" }, { status: 404 });
     }
     return new NextResponse(Buffer.from(bytes), {
       headers: {

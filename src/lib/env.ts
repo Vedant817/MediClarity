@@ -30,11 +30,10 @@ const mongoUri = optionalTrimmed.refine(
  * production unconditionally - see gap B).
  *
  * Only providers the runtime can actually serve are listed: `getLLM()` in
- * src/lib/llm.ts throws for anything else, so allowing `gateway` here would
- * bless a configuration that fails at first request. T3.1 adds `gateway` to both
- * this list and the runtime in the same change.
+ * src/lib/llm.ts serves `ollama` (on-box), `gateway` (self-hosted
+ * OpenAI-compatible vLLM/LiteLLM endpoint), and non-production `groq`.
  */
-export const PHI_ALLOWED_PROVIDERS = ["groq", "ollama"] as const;
+export const PHI_ALLOWED_PROVIDERS = ["groq", "ollama", "gateway"] as const;
 
 /**
  * Production pin for the self-hosted endpoint (SysCrit [2/7] MAJOR-1):
@@ -154,6 +153,12 @@ const serverSchema = z
     GROQ_ENRICH_MODEL: optionalString,
     OLLAMA_BASE_URL: optionalString,
     OLLAMA_MODEL: optionalString,
+    // Self-hosted OpenAI-compatible inference gateway (T3.1: vLLM / LiteLLM).
+    LLM_GATEWAY_BASE_URL: optionalString,
+    LLM_GATEWAY_FALLBACK_BASE_URL: optionalString,
+    VLLM_BASE_URL: optionalString,
+    LLM_GATEWAY_API_KEY: optionalString,
+    LLM_GATEWAY_MODEL: optionalString,
     // T5.8 cost accounting: JSON map model -> {inputPerMTokUsd,
     // outputPerMTokUsd} (USD per 1M tokens). Unset/invalid = costs
     // recorded as null (unknown), tokens still ledgered.
@@ -437,6 +442,37 @@ export function assertProductionReady(source?: Record<string, string | undefined
     }
     if (env.AI_PROVIDER === "ollama") {
       assertLoopbackOllamaEndpoint(env.OLLAMA_BASE_URL?.trim() || "http://127.0.0.1:11434");
+    }
+    if (env.AI_PROVIDER === "gateway") {
+      const gatewayBase = env.LLM_GATEWAY_BASE_URL?.trim() || env.VLLM_BASE_URL?.trim();
+      if (!gatewayBase) {
+        throw new Error(
+          "Incomplete production environment:\n- LLM_GATEWAY_BASE_URL (or VLLM_BASE_URL) is required when AI_PROVIDER=gateway.",
+        );
+      }
+      if (!env.LLM_GATEWAY_MODEL?.trim()) {
+        throw new Error(
+          "Incomplete production environment:\n- LLM_GATEWAY_MODEL is required when AI_PROVIDER=gateway.",
+        );
+      }
+      let parsedGateway: URL;
+      try {
+        parsedGateway = new URL(gatewayBase);
+      } catch {
+        throw new Error(`LLM_GATEWAY_BASE_URL is not a valid URL: ${gatewayBase}`);
+      }
+      const host = parsedGateway.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+      const isPrivateOrLocal =
+        host === "127.0.0.1" ||
+        host === "localhost" ||
+        host === "::1" ||
+        host.endsWith(".internal") ||
+        host.endsWith(".cluster.local");
+      if (parsedGateway.protocol !== "https:" && !isPrivateOrLocal) {
+        throw new Error(
+          `Unsafe production configuration: LLM_GATEWAY_BASE_URL must use HTTPS or a private cluster/loopback host (got ${host}).`,
+        );
+      }
     }
     if (env.HEALTH_PROBE_SECRET && env.HEALTH_PROBE_SECRET.length < 16) {
       throw new Error(

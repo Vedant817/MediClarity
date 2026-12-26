@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { logger } from "@/lib/logger";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { z } from "zod";
+import { isPublicCloudinaryUrl } from "@/lib/cloudinary";
 import { storage as uploader } from "@/lib/storage";
 import connectDB from "@/lib/db";
 import { Types } from "mongoose";
@@ -31,7 +32,6 @@ import { guardSummary } from "@/lib/summary-guard";
 import {
   HeicDecodeUnavailableError,
   MAX_UPLOAD_BODY_BYTES,
-  safeUploadFileName,
   stripImageMetadata,
   validateReportFile,
 } from "@/lib/upload-security";
@@ -88,17 +88,14 @@ async function uploadReport(file: File, bytes: Uint8Array): Promise<CloudinaryUp
   // downstream OCR/consumers see the actual stored format.
   const storedMime =
     file.type === "image/heic" || file.type === "image/heif" ? "image/jpeg" : file.type;
-  const storedName =
-    storedMime === "image/jpeg"
-      ? safeUploadFileName(file.name).replace(/\.(heic|heif)$/i, ".jpg")
-      : safeUploadFileName(file.name);
   const dataUri = `data:${storedMime};base64,${Buffer.from(storedBytes).toString("base64")}`;
   const result = await uploader.upload(dataUri, {
     invalidate: true,
     resource_type: "auto",
-    filename_override: storedName,
     folder: "med_insight",
-    use_filename: true,
+    type: "authenticated",
+    use_filename: false,
+    unique_filename: true,
   });
   return {
     secure_url: result.secure_url,
@@ -405,7 +402,8 @@ export async function POST(request: Request) {
         "Summary guard replaced an unfaithful summary",
       );
     }
-    const uploadUrl = upload.secure_url;
+    const persistedFileUrl =
+      upload.public_id && isPublicCloudinaryUrl(upload.secure_url) ? undefined : upload.secure_url;
     // Trust signals (Goal 5/7): wrong-person warning + sensitivity flags.
     const printedName = extractPrintedPatientName(fullText);
     const profileUser = await currentUser().catch(() => null);
@@ -425,7 +423,7 @@ export async function POST(request: Request) {
           _id: ingestReportId,
           pipeline,
           userId,
-          fileUrl: uploadUrl,
+          fileUrl: persistedFileUrl,
           storageId: upload?.public_id,
           storageResourceType: upload?.resource_type,
           summary: guarded.summary,
@@ -538,7 +536,7 @@ export async function POST(request: Request) {
         message: "Report processed and saved",
         report: {
           id: String(report._id),
-          fileUrl: report.fileUrl,
+          fileUrl: report.fileUrl || `/api/reports/${String(report._id)}/file`,
           summary: report.summary,
           summaryDegraded: report.summaryDegraded ?? false,
           summaryDegradationReason: report.summaryDegradationReason ?? null,

@@ -25,7 +25,9 @@ import {
   parseCiphertext,
 } from "../src/server/crypto/index.ts";
 
-const MASTER_KEY_HEX = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+const MASTER_KEY_HEX = Buffer.from(Array.from({ length: 32 }, (_, i) => (i % 16) * 17)).toString(
+  "hex",
+);
 
 const AAD_A = {
   orgId: "tenant-a",

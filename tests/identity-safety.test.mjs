@@ -21,7 +21,7 @@ test("no route trusts a client-supplied userId (N6 / P2.L)", () => {
     // Sessionless exceptions, each authenticated by its own mechanism:
     //   webhooks/stripe       provider signature
     //   webhooks/razorpay     provider signature
-    //   v1/structure, v1/jobs API-key partner endpoints
+    //   v1/structure, v1/jobs, v1/hl7 API-key partner endpoints
     //   voice/context         worker service secret
     //   voice/usage           worker service secret
     //   share/[token]         signed share capability
@@ -37,6 +37,7 @@ test("no route trusts a client-supplied userId (N6 / P2.L)", () => {
       "webhooks/razorpay",
       "v1/structure",
       "v1/jobs",
+      "v1/hl7",
       "voice/context",
       "voice/usage",
       "share/[token]",

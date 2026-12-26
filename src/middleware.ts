@@ -13,6 +13,8 @@ const unprotectedRoute = createRouteMatcher([
   "/disclaimer",
   "/refund",
   "/accuracy",
+  "/trust",
+  "/.well-known/security.txt",
   "/lab-tests(.*)",
   "/api-docs",
   "/status",

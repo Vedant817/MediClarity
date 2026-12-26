@@ -155,9 +155,8 @@ test("the boot gate refuses to start production in a fresh process", () => {
 });
 
 test("every PHI-allowed provider is one the runtime can actually serve", () => {
-  // `gateway` is the P3 target; until T3.1 implements it, allowing it here would
-  // bless a configuration that throws at first request.
-  assert.ok(!PHI_ALLOWED_PROVIDERS.includes("gateway"));
+  // T3.1 implemented `gateway` in both env.ts and src/lib/llm.ts in lockstep.
+  assert.ok(PHI_ALLOWED_PROVIDERS.includes("gateway"));
   const llm = readFileSync(new URL("../src/lib/llm.ts", import.meta.url), "utf8");
   for (const provider of PHI_ALLOWED_PROVIDERS) {
     assert.ok(llm.includes(`"${provider}"`), `src/lib/llm.ts does not handle ${provider}`);

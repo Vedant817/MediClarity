@@ -34,8 +34,9 @@ export async function POST() {
     // list card only ever showed an excerpt). Full text arrives with
     // the detail route on report open. `summary` is still selected
     // server-side to derive the excerpt, then stripped.
-    const reports = found.map(({ summary, ...rest }) => ({
+    const reports = found.map(({ summary, fileUrl, ...rest }) => ({
       ...rest,
+      fileUrl: fileUrl || `/api/reports/${String(rest._id)}/file`,
       summaryExcerpt: toPlainExcerpt(summary),
     }));
     return NextResponse.json({ reports });

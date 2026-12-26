@@ -1,8 +1,8 @@
 // DPDP access right (Goal 6/7): full machine-readable export of the
-// caller's own data. Credential material (share token hashes, provider
-// customer/subscription ids) is excluded; storage locators (fileUrl,
-// storageId), content hash, and HMAC'd IPs are included because this
-// bundle goes only to the authenticated owner (private, no-store).
+// caller's own data. Credential material (share token/PIN hashes, invite token
+// hashes, key-ring wrapped DEKs, provider customer/subscription ids) is excluded;
+// storage locators (fileUrl, storageId), content hash, and HMAC'd IPs are included
+// because this bundle goes only to the authenticated owner (private, no-store).
 // Bounded: reports are capped (with an explicit truncation flag) so a
 // single request cannot assemble an unbounded payload.
 import connectDB from "./db.ts";
@@ -27,6 +27,10 @@ import ReportQuota from "@/models/reportQuota";
 import AiUsageCounter from "@/models/aiUsageCounter";
 import ApiJob from "@/models/apiJob";
 import FeedbackReport from "@/models/feedbackReport";
+import VoiceUsage from "@/models/voiceUsage";
+import Organization from "@/models/organization";
+import Membership from "@/models/membership";
+import Profile from "@/models/profile";
 import { appendAuditEvent } from "./audit-log.ts";
 
 export const EXPORT_REPORT_LIMIT = 1000;
@@ -87,6 +91,10 @@ export async function collectUserExport(userId: string) {
     aiUsageCounters,
     apiJobsRaw,
     feedbackReportsRaw,
+    voiceUsages,
+    organizations,
+    memberships,
+    profiles,
     auditEntriesRaw,
   ] = await Promise.all([
     LabResult.find({ userId, reportId: { $in: reportIds } })
@@ -110,7 +118,7 @@ export async function collectUserExport(userId: string) {
     LabBrand.findOne({ userId }).lean(),
     Subscription.findOne({ userId }).lean(),
     VaultShare.find({ ownerId: userId })
-      .select({ tokenHash: 0 })
+      .select({ tokenHash: 0, pinHash: 0 })
       .limit(caps.shares + 1)
       .lean(),
     Conversation.find({ userId })
@@ -135,6 +143,10 @@ export async function collectUserExport(userId: string) {
     FeedbackReport.find({ userId })
       .limit(caps.feedbackReports + 1)
       .lean(),
+    VoiceUsage.find({ userId }).lean(),
+    Organization.find({ ownerUserId: userId }).lean(),
+    Membership.find({ userId }).select({ inviteTokenHash: 0 }).lean(),
+    Profile.find({ ownerUserId: userId }).lean(),
     AuditLog.find({ scope: userId })
       .sort({ seq: 1 })
       .limit(caps.auditLog + 1)
@@ -197,5 +209,9 @@ export async function collectUserExport(userId: string) {
     aiUsageCounters,
     apiJobs,
     feedbackReports,
+    voiceUsages,
+    organizations,
+    memberships,
+    profiles,
   };
 }
