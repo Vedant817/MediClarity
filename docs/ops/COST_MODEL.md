@@ -32,13 +32,13 @@ model. Its own note says: prices are measured from `src/config/product.ts`;
 **every other field is an explicit assumption**. This cost model preserves
 that split exactly:
 
-| Input                                                   | Label        | Source                                                    |
-| ------------------------------------------------------- | ------------ | --------------------------------------------------------- |
-| Pro $19/mo, Lab $99/mo, Lab usage $0.05/report, pack $5 | `measured`   | `src/config/product.ts` (via `model-inputs.json` prices)  |
-| Free cap 3 reports/month                                | `measured`   | `src/config/product.ts`                                   |
+| Input                                                   | Label        | Source                                                         |
+| ------------------------------------------------------- | ------------ | -------------------------------------------------------------- |
+| Pro $19/mo, Lab $99/mo, Lab usage $0.05/report, pack $5 | `measured`   | `src/config/product.ts` (via `model-inputs.json` prices)       |
+| Free cap 3 reports/month                                | `measured`   | `src/config/product.ts`                                        |
 | Payment fee 2.9% + $0.30                                | `assumption` | `model-inputs.json` `assumptions` (verify before external use) |
-| COGS/report $0.20 / $0.08 / $0.03 (low/base/high)       | `assumption` | `model-inputs.json` `scenarios.*.cogsPerReportUsd`        |
-| Fixed infra $500 / $250 / $120 per month                | `assumption` | `model-inputs.json` `scenarios.*.fixedInfraUsdPerMonth`   |
+| COGS/report $0.20 / $0.08 / $0.03 (low/base/high)       | `assumption` | `model-inputs.json` `scenarios.*.cogsPerReportUsd`             |
+| Fixed infra $500 / $250 / $120 per month                | `assumption` | `model-inputs.json` `scenarios.*.fixedInfraUsdPerMonth`        |
 
 The scenario COGS figures are **inputs to** `financial-model.csv`, not
 outputs of this cost model. Until the bottom-up rows below are filled,
@@ -68,7 +68,7 @@ With every price/throughput input still `TBD`, the formula stays symbolic:
   (`sourced`, TBD); self-hosted path mirrors the GPU formula with the
   OCR node's own hourly price and measured throughput.
 - Storage/egress: `= GB stored × USD/GB-month` and `GB transferred ×
-  USD/GB` (both `sourced`, TBD), amortised over the reports that produced
+USD/GB` (both `sourced`, TBD), amortised over the reports that produced
   the bytes. India-region pricing only — the residency cell for PHI
   stores is enforced by `src/server/scale/residency.ts`.
 - Messaging: `= messages/report × USD/message` (`sourced`, TBD).
@@ -90,12 +90,12 @@ proportional to utilisation: `cost(u) / cost(50%) = 0.50 / u`. This is an
 arithmetic identity under a stated assumption — it asserts no price and
 no throughput:
 
-| GPU utilisation | Cost index vs 50% | Reading |
-| --------------- | ----------------- | ------- |
-| 20%             | 2.50×             | idle-heavy node; batch to fill it or shrink it |
-| 35%             | 1.43×             | |
-| 50%             | 1.00×             | reference point |
-| 65%             | 0.77×             | |
+| GPU utilisation | Cost index vs 50% | Reading                                                                     |
+| --------------- | ----------------- | --------------------------------------------------------------------------- |
+| 20%             | 2.50×             | idle-heavy node; batch to fill it or shrink it                              |
+| 35%             | 1.43×             |                                                                             |
+| 50%             | 1.00×             | reference point                                                             |
+| 65%             | 0.77×             |                                                                             |
 | 80%             | 0.63×             | ceiling for latency headroom; do not plan past this without queue-wait data |
 
 Use: once `H` and `T` are real, read absolute GPU COGS/report off any row

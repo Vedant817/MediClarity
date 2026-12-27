@@ -170,11 +170,7 @@ export type FhirDiagnosticReport = {
 };
 
 export type FhirResource =
-  | FhirPatient
-  | FhirOrganization
-  | FhirSpecimen
-  | FhirObservation
-  | FhirDiagnosticReport;
+  FhirPatient | FhirOrganization | FhirSpecimen | FhirObservation | FhirDiagnosticReport;
 
 export type FhirBundleRequest = {
   method: "GET" | "POST" | "PUT" | "DELETE";
@@ -487,9 +483,7 @@ export function buildFhirBundle(input: BuildFhirBundleInput): FhirBundle {
       resourceType: "Specimen",
       id: specimenUuid,
       meta: { profile: ["http://hl7.org/fhir/StructureDefinition/Specimen"] },
-      ...(input.specimen.identifier
-        ? { identifier: [{ value: input.specimen.identifier }] }
-        : {}),
+      ...(input.specimen.identifier ? { identifier: [{ value: input.specimen.identifier }] } : {}),
       ...(input.specimen.type
         ? {
             type: {
@@ -567,9 +561,7 @@ export function buildFhirBundle(input: BuildFhirBundleInput): FhirBundle {
     ...(observationEntries.length > 0
       ? { result: observationEntries.map((entry) => ({ reference: entry.fullUrl })) }
       : {}),
-    ...(input.report?.presentedForm?.length
-      ? { presentedForm: input.report.presentedForm }
-      : {}),
+    ...(input.report?.presentedForm?.length ? { presentedForm: input.report.presentedForm } : {}),
   };
 
   entries.push({ fullUrl: `urn:uuid:${reportUuid}`, resource: diagnosticReport });

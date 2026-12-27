@@ -119,11 +119,19 @@ export async function decryptPhiString(
   return plain.toString("utf8");
 }
 
+const FORBIDDEN_PATH_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+function isSafePathKey(key: string): boolean {
+  return key.length > 0 && !FORBIDDEN_PATH_KEYS.has(key);
+}
+
 function getNested(obj: Record<string, unknown>, path: string): unknown {
   const parts = path.split(".");
   let cur: unknown = obj;
   for (const part of parts) {
+    if (!isSafePathKey(part)) return undefined;
     if (!cur || typeof cur !== "object" || Array.isArray(cur)) return undefined;
+    if (!Object.prototype.hasOwnProperty.call(cur, part)) return undefined;
     cur = (cur as Record<string, unknown>)[part];
   }
   return cur;
@@ -131,9 +139,13 @@ function getNested(obj: Record<string, unknown>, path: string): unknown {
 
 function setNested(obj: Record<string, unknown>, path: string, value: unknown): void {
   const parts = path.split(".");
+  for (const part of parts) {
+    if (!isSafePathKey(part)) return;
+  }
   let cur: Record<string, unknown> = obj;
   for (let i = 0; i < parts.length - 1; i += 1) {
     const key = parts[i];
+    if (!Object.prototype.hasOwnProperty.call(cur, key)) return;
     const next = cur[key];
     if (!next || typeof next !== "object" || Array.isArray(next)) return;
     cur = next as Record<string, unknown>;

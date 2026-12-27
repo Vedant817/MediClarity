@@ -9,15 +9,15 @@ round-trip test (see §2) — those are real, and are the seed of this plan.
 
 ## 1. Proposed objectives
 
-| Objective | Proposed target | Meaning |
-| --------- | --------------- | ------- |
-| RPO (recovery point objective) | **≤ 15 minutes** | At most ~15 min of committed writes may be lost in a disaster |
-| RTO (recovery time objective) | **≤ 4 hours** | Service restored (degraded is acceptable: read + async ingest) within 4 h of declaration |
+| Objective                      | Proposed target  | Meaning                                                                                  |
+| ------------------------------ | ---------------- | ---------------------------------------------------------------------------------------- |
+| RPO (recovery point objective) | **≤ 15 minutes** | At most ~15 min of committed writes may be lost in a disaster                            |
+| RTO (recovery time objective)  | **≤ 4 hours**    | Service restored (degraded is acceptable: read + async ingest) within 4 h of declaration |
 
 To earn these numbers they must be measured: each quarterly drill (§6)
 records the actual point-in-time restored (→ observed RPO) and the
 wall-clock from declaration to healthy service (→ observed RTO). Until
-the first drill, both stay labeled *proposed* everywhere, including any
+the first drill, both stay labeled _proposed_ everywhere, including any
 external material.
 
 ## 2. MongoDB backups (current primary store)
@@ -112,7 +112,7 @@ file; a drill that was not timed proves nothing.
 - **Backup job silently failing** is the most likely disaster here:
   alert on backup age > 24 h (dump cadence) or WAL lag > RPO, owned by
   the same monitoring as `docs/ops/SLO.md`.
-- **Ransomware/corruption:** PITR to *before* the corruption point is
+- **Ransomware/corruption:** PITR to _before_ the corruption point is
   the reason RPO is measured to a timestamp, not just "latest backup".
 - **Provider region loss:** with single-cell residency (§4), an India
   region loss = restore into the second India zone/region with routing

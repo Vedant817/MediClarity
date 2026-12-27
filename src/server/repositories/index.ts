@@ -121,16 +121,16 @@ export const systemRepos = {
   },
   billingWebhooks: {
     findSubscriptionByRazorpayId: (razorpaySubscriptionId: string) =>
-      Subscription.findOne({ razorpaySubscriptionId }),
+      Subscription.findOne({ razorpaySubscriptionId: { $eq: String(razorpaySubscriptionId) } }),
     updateSubscriptionById: (id: unknown, update: Record<string, unknown>) =>
       Subscription.updateOne({ _id: id } as never, update as never),
   },
   remindersById: {
     disableBySignedId: (reminderId: string) =>
-      RetestReminder.findByIdAndUpdate(reminderId, { $set: { enabled: false } }),
+      RetestReminder.findByIdAndUpdate(String(reminderId), { $set: { enabled: false } }),
     disableByIdAndUser: (id: unknown, userId: string) =>
       RetestReminder.findOneAndUpdate(
-        { _id: id, userId } as never,
+        { _id: id, userId: { $eq: String(userId) } } as never,
         { $set: { enabled: false } },
         { new: true },
       ),

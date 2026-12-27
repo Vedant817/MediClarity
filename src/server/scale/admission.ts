@@ -147,8 +147,15 @@ function validateFairQueue(queue: FairQueue, index: number): ValidatedFairQueue 
     throw new TypeError(`queues[${index}] must be an object`);
   }
   const { orgId } = queue;
-  if (typeof orgId !== "string" || orgId.length === 0 || orgId !== orgId.trim() || /[\s\u0000-\u001F\u007F]/u.test(orgId)) {
-    throw new TypeError(`queues[${index}].orgId must be a non-empty string with no whitespace/control characters`);
+  if (
+    typeof orgId !== "string" ||
+    orgId.length === 0 ||
+    orgId !== orgId.trim() ||
+    /[\s\u0000-\u001F\u007F]/u.test(orgId)
+  ) {
+    throw new TypeError(
+      `queues[${index}].orgId must be a non-empty string with no whitespace/control characters`,
+    );
   }
   const weight = queue.weight ?? 1;
   if (typeof weight !== "number" || !Number.isFinite(weight) || weight <= 0) {
@@ -196,9 +203,7 @@ function pickFairest(candidates: ValidatedFairQueue[]): ValidatedFairQueue {
  * {@link WeightedFairQueueSelector}) and calls again.
  * Returns null when no queue has pending work.
  */
-export function weightedFairSelect(
-  queues: readonly FairQueue[],
-): FairQueueSelection | null {
+export function weightedFairSelect(queues: readonly FairQueue[]): FairQueueSelection | null {
   if (!Array.isArray(queues)) {
     throw new TypeError("queues must be an array");
   }
@@ -288,11 +293,13 @@ export interface RequestCostInput {
 export function computeRequestCostUnits(input: RequestCostInput): number {
   const pages = assertPositiveInteger("pages", input?.pages);
   const modality = input?.modality ?? "pdf";
-  if (typeof modality !== "string" || !(Object.hasOwn(MODALITY_COST_FACTORS, modality))) {
-    throw new TypeError(`modality must be one of: ${Object.keys(MODALITY_COST_FACTORS).join(", ")}`);
+  if (typeof modality !== "string" || !Object.hasOwn(MODALITY_COST_FACTORS, modality)) {
+    throw new TypeError(
+      `modality must be one of: ${Object.keys(MODALITY_COST_FACTORS).join(", ")}`,
+    );
   }
   const llmTier = input?.llmTier ?? "standard";
-  if (typeof llmTier !== "string" || !(Object.hasOwn(LLM_TIER_COST_FACTORS, llmTier))) {
+  if (typeof llmTier !== "string" || !Object.hasOwn(LLM_TIER_COST_FACTORS, llmTier)) {
     throw new TypeError(`llmTier must be one of: ${Object.keys(LLM_TIER_COST_FACTORS).join(", ")}`);
   }
   return pages * MODALITY_COST_FACTORS[modality] * LLM_TIER_COST_FACTORS[llmTier];
@@ -371,10 +378,7 @@ function formatHeaderNumber(value: number): string {
   return String(rounded);
 }
 
-function toHeaders(
-  result: RateLimitConsumeResult,
-  retryAfterSeconds?: number,
-): RateLimitHeaders {
+function toHeaders(result: RateLimitConsumeResult, retryAfterSeconds?: number): RateLimitHeaders {
   const headers: RateLimitHeaders = {
     "RateLimit-Limit": formatHeaderNumber(result.limit),
     "RateLimit-Remaining": formatHeaderNumber(result.remaining),
@@ -496,9 +500,7 @@ export async function evaluateHierarchicalRateLimit(
     throw new TypeError("at least one rate-limit subject (global/org/apiKey/ip) is required");
   }
 
-  const limiterObject = (
-    typeof limiter === "function" ? null : limiter
-  ) as CostRateLimiter | null;
+  const limiterObject = (typeof limiter === "function" ? null : limiter) as CostRateLimiter | null;
   if (
     typeof limiter !== "function" &&
     (limiterObject === null ||
@@ -607,8 +609,14 @@ export class InMemoryCostRateLimiter implements CostRateLimiter {
     if (!(RATE_LIMIT_SCOPES as readonly string[]).includes(scope)) {
       throw new TypeError(`unknown rate-limit scope "${scope}"`);
     }
-    if (typeof subject !== "string" || subject.length === 0 || /[\s\u0000-\u001F\u007F]/u.test(subject)) {
-      throw new TypeError("subject must be a non-empty identifier with no whitespace/control characters");
+    if (
+      typeof subject !== "string" ||
+      subject.length === 0 ||
+      /[\s\u0000-\u001F\u007F]/u.test(subject)
+    ) {
+      throw new TypeError(
+        "subject must be a non-empty identifier with no whitespace/control characters",
+      );
     }
     if (typeof costUnits !== "number" || !Number.isFinite(costUnits) || costUnits <= 0) {
       throw new TypeError("costUnits must be a finite number > 0");

@@ -250,10 +250,18 @@ test("resolveActiveOrgContext derives active org server-side and rejects unowned
   );
 
   // Unowned, nonexistent, revoked, or invited requestedOrgId -> fails closed
-  for (const badOrgId of ["org_other_user", "org_does_not_exist", "org_lab_revoked", "org_lab_invited"]) {
+  for (const badOrgId of [
+    "org_other_user",
+    "org_does_not_exist",
+    "org_lab_revoked",
+    "org_lab_invited",
+  ]) {
     assert.throws(
       () => resolveActiveOrgContext({ userId: "u1", requestedOrgId: badOrgId, memberships }),
-      (err) => err instanceof TenantAccessError && err.code === "ORG_ACCESS_DENIED" && err.statusCode === 403,
+      (err) =>
+        err instanceof TenantAccessError &&
+        err.code === "ORG_ACCESS_DENIED" &&
+        err.statusCode === 403,
     );
   }
 
@@ -279,7 +287,8 @@ test("resolveActiveOrgContext derives active org server-side and rejects unowned
   // Missing userId fails closed
   assert.throws(
     () => resolveActiveOrgContext({ userId: "   ", memberships }),
-    (err) => err instanceof TenantAccessError && err.code === "UNAUTHENTICATED" && err.statusCode === 401,
+    (err) =>
+      err instanceof TenantAccessError && err.code === "UNAUTHENTICATED" && err.statusCode === 401,
   );
 });
 
@@ -517,7 +526,12 @@ test("personal org backfill: dry-run default, multi-collection dedup, idempotent
   assert.equal(mem.profiles.size, 0);
 
   const dryJson = JSON.stringify(dryReport);
-  for (const leaked of ["user_secret_alpha", "user_secret_beta", "user_secret_gamma", "user_secret_delta"]) {
+  for (const leaked of [
+    "user_secret_alpha",
+    "user_secret_beta",
+    "user_secret_gamma",
+    "user_secret_delta",
+  ]) {
     assert.equal(dryJson.includes(leaked), false);
   }
 

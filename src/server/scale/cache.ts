@@ -102,14 +102,18 @@ interface MemoryEntry {
 
 function assertSafeStoreKey(key: unknown): string {
   if (typeof key !== "string" || key.length === 0 || /[\s\u0000-\u001F\u007F]/u.test(key)) {
-    throw new TypeError("cache key must be a non-empty string with no whitespace/control characters");
+    throw new TypeError(
+      "cache key must be a non-empty string with no whitespace/control characters",
+    );
   }
   return key;
 }
 
 function assertSafePrefix(prefix: unknown): string {
   if (typeof prefix !== "string" || prefix.length === 0 || UNSAFE_PREFIX_CHARS.test(prefix)) {
-    throw new TypeError("cache prefix must be non-empty with no whitespace, control, or wildcard characters");
+    throw new TypeError(
+      "cache prefix must be non-empty with no whitespace, control, or wildcard characters",
+    );
   }
   return prefix;
 }

@@ -107,7 +107,9 @@ function normalizeAllowlist(
   for (const [region, tokens] of Object.entries(allowlist)) {
     const key = normalizeRegion(region, "allowlist region");
     if (!Array.isArray(tokens) || tokens.length === 0) {
-      throw new TypeError(`allowlist for region "${key}" must be a non-empty array of region tokens`);
+      throw new TypeError(
+        `allowlist for region "${key}" must be a non-empty array of region tokens`,
+      );
     }
     const cleaned = tokens.map((token) => {
       if (typeof token !== "string" || token.trim().length === 0) {
@@ -138,12 +140,10 @@ export function assertRegionEndpointMatch(
   options: RegionEndpointOptions = {},
 ): RegionEndpointMatch {
   const region = normalizeRegion(orgRegion, "orgRegion");
-  if (
-    typeof service !== "string" ||
-    !/^[a-z][a-z0-9_-]*$/iu.test(service) ||
-    service.length > 64
-  ) {
-    throw new TypeError("service must be a label like \"s3\", \"mongo\", \"ollama\" (letters, digits, - or _)");
+  if (typeof service !== "string" || !/^[a-z][a-z0-9_-]*$/iu.test(service) || service.length > 64) {
+    throw new TypeError(
+      'service must be a label like "s3", "mongo", "ollama" (letters, digits, - or _)',
+    );
   }
   if (typeof endpointUrl !== "string" || endpointUrl.trim().length === 0) {
     throw new TypeError("endpointUrl must be a non-empty URL string");
@@ -162,7 +162,9 @@ export function assertRegionEndpointMatch(
 
   const extraSuffixes = (options.internalHostSuffixes ?? []).map((suffix) => {
     if (typeof suffix !== "string" || !suffix.startsWith(".") || suffix.trim() !== suffix) {
-      throw new TypeError("internalHostSuffixes entries must be dot-prefixed suffixes like \".corp\"");
+      throw new TypeError(
+        'internalHostSuffixes entries must be dot-prefixed suffixes like ".corp"',
+      );
     }
     return suffix.toLowerCase();
   });
@@ -173,7 +175,9 @@ export function assertRegionEndpointMatch(
     return { ok: true, orgRegion: region, service, hostname, matchedRule: "loopback_or_internal" };
   }
 
-  const allowlist = normalizeAllowlist(options.regionAllowlist ?? DEFAULT_REGION_ENDPOINT_ALLOWLIST);
+  const allowlist = normalizeAllowlist(
+    options.regionAllowlist ?? DEFAULT_REGION_ENDPOINT_ALLOWLIST,
+  );
   const tokens = allowlist.get(region);
   if (!tokens) {
     throw new ResidencyMismatchError(

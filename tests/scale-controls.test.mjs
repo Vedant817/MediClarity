@@ -32,10 +32,7 @@ test("tenantCacheKey always emits the t:<orgId>:<namespace>:<key> prefix", () =>
   assert.equal(tenantCacheKey("org-a", "trends", "p1-2026"), "t:org-a:trends:p1-2026");
   assert.equal(tenantCacheKey("org-b", "trends", "p1-2026"), "t:org-b:trends:p1-2026");
   // Same namespace+key under different orgs can never collide.
-  assert.notEqual(
-    tenantCacheKey("org-a", "trends", "k"),
-    tenantCacheKey("org-b", "trends", "k"),
-  );
+  assert.notEqual(tenantCacheKey("org-a", "trends", "k"), tenantCacheKey("org-b", "trends", "k"));
 });
 
 test("tenantCacheKey rejects collision/injection attempts in every segment", () => {
@@ -62,7 +59,11 @@ test("tenantCacheKey rejects collision/injection attempts in every segment", () 
   }
   for (const bad of ["", "ns:x", "ns x", "..", "a/b", "*"]) {
     assert.throws(() => tenantCacheKey("org-a", bad, "k"), TypeError, `namespace ${bad}`);
-    assert.throws(() => tenantCacheKey("org-a", "trends", bad === "" ? "" : bad), TypeError, `key ${bad}`);
+    assert.throws(
+      () => tenantCacheKey("org-a", "trends", bad === "" ? "" : bad),
+      TypeError,
+      `key ${bad}`,
+    );
   }
   // The classic smuggle: a key that tries to look like another tenant's key.
   assert.throws(() => tenantCacheKey("org-a", "trends", "t:org-b:trends:p1"), TypeError);
@@ -73,7 +74,16 @@ test("globalCacheKey only allows the non-PHI namespace allowlist", () => {
   assert.deepEqual([...GLOBAL_CACHE_NAMESPACES], ["catalog", "analytes", "branding", "domain_org"]);
   assert.equal(globalCacheKey("catalog", "analytes-v3"), "g:catalog:analytes-v3");
   assert.equal(globalCacheKey("domain_org", "lab.example"), "g:domain_org:lab.example");
-  for (const bad of ["reports", "trends", "tenant", "phi", "Catalog", "", "catalog:x", " catalog"]) {
+  for (const bad of [
+    "reports",
+    "trends",
+    "tenant",
+    "phi",
+    "Catalog",
+    "",
+    "catalog:x",
+    " catalog",
+  ]) {
     assert.throws(() => globalCacheKey(bad, "k"), TypeError, `namespace ${bad}`);
   }
   assert.throws(() => globalCacheKey("catalog", "bad:key"), TypeError);
@@ -275,7 +285,13 @@ test("weightedFairSelect honours weights over a longer run", () => {
 test("weightedFairSelect skips drained queues and validates input", () => {
   assert.equal(weightedFairSelect([]), null);
   assert.equal(weightedFairSelect([{ orgId: "a", pending: 0 }]), null);
-  assert.equal(weightedFairSelect([{ orgId: "a", pending: 0 }, { orgId: "b", pending: 2 }]).orgId, "b");
+  assert.equal(
+    weightedFairSelect([
+      { orgId: "a", pending: 0 },
+      { orgId: "b", pending: 2 },
+    ]).orgId,
+    "b",
+  );
   assert.throws(() => weightedFairSelect([{ orgId: "a", weight: 0 }]), TypeError);
   assert.throws(() => weightedFairSelect([{ orgId: "a" }, { orgId: "a" }]), TypeError);
   assert.throws(() => weightedFairSelect([{ orgId: "bad org" }]), TypeError);
@@ -348,7 +364,11 @@ test("evaluateHierarchicalRateLimit charges cost units and denies at the tightes
 
   // The denial charged no scope (peek-first): a different key can still spend
   // the org's remaining budget (org used 6 of 10, one more cost-3 fits).
-  const otherKey = await evaluateHierarchicalRateLimit({ ...subjects, apiKey: "key-b" }, 3, limiter);
+  const otherKey = await evaluateHierarchicalRateLimit(
+    { ...subjects, apiKey: "key-b" },
+    3,
+    limiter,
+  );
   assert.equal(otherKey.allowed, true);
 });
 
@@ -396,9 +416,15 @@ test("evaluateHierarchicalRateLimit works with a consume-only limiter function a
     windowMs: 60_000,
     now: () => 4_000_000,
   });
-  await assert.rejects(() => evaluateHierarchicalRateLimit({ global: "all" }, 0, limiter), TypeError);
+  await assert.rejects(
+    () => evaluateHierarchicalRateLimit({ global: "all" }, 0, limiter),
+    TypeError,
+  );
   await assert.rejects(() => evaluateHierarchicalRateLimit({}, 1, limiter), TypeError);
-  await assert.rejects(() => evaluateHierarchicalRateLimit({ global: "bad subject" }, 1, limiter), TypeError);
+  await assert.rejects(
+    () => evaluateHierarchicalRateLimit({ global: "bad subject" }, 1, limiter),
+    TypeError,
+  );
   await assert.rejects(() => evaluateHierarchicalRateLimit({ global: "all" }, 1, null), TypeError);
 });
 
@@ -423,18 +449,31 @@ test("InMemoryCostRateLimiter windows roll over and unconfigured scopes fail lou
 // --- T9.6 residency -----------------------------------------------------------
 
 test("assertRegionEndpointMatch accepts India-region endpoints for an IN org", () => {
-  const s3 = assertRegionEndpointMatch("IN", "s3", "https://mediclarity.s3.ap-south-1.amazonaws.com/reports");
+  const s3 = assertRegionEndpointMatch(
+    "IN",
+    "s3",
+    "https://mediclarity.s3.ap-south-1.amazonaws.com/reports",
+  );
   assert.equal(s3.ok, true);
   assert.equal(s3.matchedRule, "region_token");
   assert.equal(s3.hostname, "mediclarity.s3.ap-south-1.amazonaws.com");
 
   assertRegionEndpointMatch("IN", "s3", "https://s3.ap-south-2.amazonaws.com/reports");
-  assertRegionEndpointMatch("IN", "storage", "https://storage.asia-south1.rep.googleapis.com/reports");
+  assertRegionEndpointMatch(
+    "IN",
+    "storage",
+    "https://storage.asia-south1.rep.googleapis.com/reports",
+  );
 });
 
 test("assertRegionEndpointMatch rejects cross-region endpoints for an IN org", () => {
   assert.throws(
-    () => assertRegionEndpointMatch("IN", "s3", "https://mediclarity.s3.us-east-1.amazonaws.com/reports"),
+    () =>
+      assertRegionEndpointMatch(
+        "IN",
+        "s3",
+        "https://mediclarity.s3.us-east-1.amazonaws.com/reports",
+      ),
     ResidencyMismatchError,
   );
   assert.throws(
@@ -473,8 +512,14 @@ test("assertRegionEndpointMatch fails closed on unknown regions and malformed in
     () => assertRegionEndpointMatch("XX", "s3", "https://s3.ap-south-1.amazonaws.com/x"),
     ResidencyMismatchError,
   );
-  assert.throws(() => assertRegionEndpointMatch("", "s3", "https://s3.ap-south-1.amazonaws.com"), TypeError);
-  assert.throws(() => assertRegionEndpointMatch("IN", "", "https://s3.ap-south-1.amazonaws.com"), TypeError);
+  assert.throws(
+    () => assertRegionEndpointMatch("", "s3", "https://s3.ap-south-1.amazonaws.com"),
+    TypeError,
+  );
+  assert.throws(
+    () => assertRegionEndpointMatch("IN", "", "https://s3.ap-south-1.amazonaws.com"),
+    TypeError,
+  );
   assert.throws(() => assertRegionEndpointMatch("IN", "s3", "not a url"), TypeError);
   assert.throws(() => assertRegionEndpointMatch("IN", "s3", ""), TypeError);
 
@@ -523,7 +568,16 @@ test("cost-model.csv labels every row measured/sourced/assumption and invents no
   const lines = csv.split(/\r?\n/u).filter((line) => line.trim().length > 0);
   const [header, ...rows] = lines;
   const columns = header.split(",");
-  assert.deepEqual(columns, ["item_id", "category", "input", "input_type", "value", "unit", "source_ref", "notes"]);
+  assert.deepEqual(columns, [
+    "item_id",
+    "category",
+    "input",
+    "input_type",
+    "value",
+    "unit",
+    "source_ref",
+    "notes",
+  ]);
   assert.ok(rows.length >= 12, `expected a substantive cost model, got ${rows.length} rows`);
   for (const line of rows) {
     const fields = line.split(",");
@@ -535,7 +589,11 @@ test("cost-model.csv labels every row measured/sourced/assumption and invents no
     );
     assert.ok(fields[6].length > 0, `row ${fields[0]} must carry a source_ref`);
     if (inputType === "measured") {
-      assert.match(fields[6], /src\/[^\s]+|docs\/[^\s]+/, `measured row ${fields[0]} needs a file path`);
+      assert.match(
+        fields[6],
+        /src\/[^\s]+|docs\/[^\s]+/,
+        `measured row ${fields[0]} needs a file path`,
+      );
     }
     if (inputType === "sourced") {
       assert.match(
@@ -561,11 +619,22 @@ test("cost-model.csv labels every row measured/sourced/assumption and invents no
 
 test("ops docs cover GPU sensitivity, release engineering, and the DR runbook", () => {
   const costModel = readFileSync(new URL("../docs/ops/COST_MODEL.md", import.meta.url), "utf8");
-  for (const needle of ["20%", "50%", "80%", "measured", "sourced", "assumption", "model-inputs.json"]) {
+  for (const needle of [
+    "20%",
+    "50%",
+    "80%",
+    "measured",
+    "sourced",
+    "assumption",
+    "model-inputs.json",
+  ]) {
     assert.ok(costModel.includes(needle), `COST_MODEL.md missing "${needle}"`);
   }
 
-  const release = readFileSync(new URL("../docs/ops/RELEASE_ENGINEERING.md", import.meta.url), "utf8");
+  const release = readFileSync(
+    new URL("../docs/ops/RELEASE_ENGINEERING.md", import.meta.url),
+    "utf8",
+  );
   for (const needle of ["blue/green", "expand", "migrate", "contract", "deploy/env"]) {
     assert.ok(release.includes(needle), `RELEASE_ENGINEERING.md missing "${needle}"`);
   }

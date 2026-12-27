@@ -207,11 +207,8 @@ export async function backfillPersonalOrgs(options: BackfillOptions): Promise<Ba
     { _id: 1, userId: 1, plan: 1, status: 1 },
     (doc) => registerUser(doc.userId, resolvePersonalOrgPlan(doc)),
   );
-  await scanCollectionUsers(
-    options.sources.reportModel,
-    batchSize,
-    { _id: 1, userId: 1 },
-    (doc) => registerUser(doc.userId),
+  await scanCollectionUsers(options.sources.reportModel, batchSize, { _id: 1, userId: 1 }, (doc) =>
+    registerUser(doc.userId),
   );
   await scanCollectionUsers(
     options.sources.userPreferenceModel,
@@ -254,7 +251,9 @@ export async function backfillPersonalOrgs(options: BackfillOptions): Promise<Ba
         existingOrgPairs.length > 0
           ? await options.store.findMembershipsByOrgUserPairs(existingOrgPairs)
           : [];
-      const membershipSet = new Set(existingMemberships.map((m) => `${String(m.orgId)}:${m.userId}`));
+      const membershipSet = new Set(
+        existingMemberships.map((m) => `${String(m.orgId)}:${m.userId}`),
+      );
 
       const existingProfiles =
         existingOrgPairs.length > 0
@@ -326,13 +325,17 @@ export async function backfillPersonalOrgs(options: BackfillOptions): Promise<Ba
 
 async function main(): Promise<void> {
   const flags = parseBackfillArgs(process.argv.slice(2));
-  const [{ default: mongooseMod }, { loadDotEnvIntoProcess }, { serverEnv }, { default: connectDB }] =
-    await Promise.all([
-      import("mongoose"),
-      import("../../src/lib/dotenv.ts"),
-      import("../../src/lib/env.ts"),
-      import("../../src/lib/db.ts"),
-    ]);
+  const [
+    { default: mongooseMod },
+    { loadDotEnvIntoProcess },
+    { serverEnv },
+    { default: connectDB },
+  ] = await Promise.all([
+    import("mongoose"),
+    import("../../src/lib/dotenv.ts"),
+    import("../../src/lib/env.ts"),
+    import("../../src/lib/db.ts"),
+  ]);
 
   loadDotEnvIntoProcess(join(dirname(fileURLToPath(import.meta.url)), "..", "..", ".env"));
 

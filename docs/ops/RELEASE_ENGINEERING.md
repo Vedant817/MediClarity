@@ -82,12 +82,12 @@ Rollback is triggered by error-budget burn, not vibes. Budgets and burn
 windows are defined in `docs/ops/SLO.md` (proposed targets, 30-day
 window); the release-relevant triggers:
 
-| Signal (new version only)                              | Trigger | Action |
-| ------------------------------------------------------ | ------- | ------ |
-| API availability burn ≥ 14.4× over 1h (5m short window) | page    | immediate rollback (routing flip / `rollback.sh`) |
-| Ingest success burn ≥ 6× over 6h                        | ticket  | rollback unless a named cause is proven unrelated and the burn stops within the hour |
-| Queue wait above SLO with sync 503s climbing (`evaluateAdmission` sheds) | — | shed load first; rollback if the new version's jobs dominate the queue |
-| DLQ depth growing after a worker deploy                 | —     | halt rolling deploy; roll workers back before web |
+| Signal (new version only)                                                | Trigger | Action                                                                               |
+| ------------------------------------------------------------------------ | ------- | ------------------------------------------------------------------------------------ |
+| API availability burn ≥ 14.4× over 1h (5m short window)                  | page    | immediate rollback (routing flip / `rollback.sh`)                                    |
+| Ingest success burn ≥ 6× over 6h                                         | ticket  | rollback unless a named cause is proven unrelated and the burn stops within the hour |
+| Queue wait above SLO with sync 503s climbing (`evaluateAdmission` sheds) | —       | shed load first; rollback if the new version's jobs dominate the queue               |
+| DLQ depth growing after a worker deploy                                  | —       | halt rolling deploy; roll workers back before web                                    |
 
 Soak before full traffic: the new version takes a rising share
 (10% → 50% → 100% on blue/green) with gates §2 re-checked at each step.
@@ -110,7 +110,7 @@ without a written cause in the release entry.
 
 Templates: `deploy/env/dev.env.example`, `deploy/env/staging.env.example`,
 `deploy/env/prod.env.example`. **Same keys in all three by design; only
-values differ.** Before any deploy, work this list against key *names*
+values differ.** Before any deploy, work this list against key _names_
 (never print secret values):
 
 - [ ] Key sets are identical across the three templates (diff the names;

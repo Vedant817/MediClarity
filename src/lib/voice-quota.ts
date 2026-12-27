@@ -123,8 +123,9 @@ export async function getVoiceQuotaStatus(
   now = new Date(),
 ): Promise<VoiceAllowance & { activeSessionId: string | null; activeLeaseExpiresAt: Date | null }> {
   await connectDB();
+  const safeUserId = String(userId);
   const month = currentUtcMonth(now);
-  const doc = await VoiceUsage.findOne({ userId, month })
+  const doc = await VoiceUsage.findOne({ userId: { $eq: safeUserId }, month: { $eq: month } })
     .select({ usedSeconds: 1, activeSessionId: 1, activeLeaseExpiresAt: 1 })
     .lean<{
       usedSeconds?: number;
@@ -144,13 +145,15 @@ export async function getVoiceQuotaStatus(
 }
 
 async function ensureMonthlyUsageRow(userId: string, month: string): Promise<void> {
+  const safeUserId = String(userId);
+  const safeMonth = String(month);
   try {
     await VoiceUsage.updateOne(
-      { userId, month },
+      { userId: { $eq: safeUserId }, month: { $eq: safeMonth } },
       {
         $setOnInsert: {
-          userId,
-          month,
+          userId: safeUserId,
+          month: safeMonth,
           usedSeconds: 0,
           activeSessionId: null,
           activeLeaseExpiresAt: null,
@@ -177,11 +180,13 @@ export async function assertAndStartVoiceSession(input: {
   const { userId, plan, sessionId, now = new Date() } = input;
   await connectDB();
 
+  const safeUserId = String(userId);
+  const safeSessionId = String(sessionId);
   const month = currentUtcMonth(now);
   const capSeconds = monthlyVoiceCapSeconds(plan);
-  await ensureMonthlyUsageRow(userId, month);
+  await ensureMonthlyUsageRow(safeUserId, month);
 
-  const existing = await VoiceUsage.findOne({ userId, month })
+  const existing = await VoiceUsage.findOne({ userId: { $eq: safeUserId }, month: { $eq: month } })
     .select({ usedSeconds: 1, activeSessionId: 1, activeLeaseExpiresAt: 1 })
     .lean<{
       usedSeconds?: number;
@@ -200,8 +205,8 @@ export async function assertAndStartVoiceSession(input: {
   // unexpired active lease is held by another session.
   const claimed = await VoiceUsage.findOneAndUpdate(
     {
-      userId,
-      month,
+      userId: { $eq: safeUserId },
+      month: { $eq: month },
       usedSeconds: { $lt: capSeconds },
       $or: [
         { activeSessionId: null },
@@ -212,7 +217,7 @@ export async function assertAndStartVoiceSession(input: {
     },
     {
       $set: {
-        activeSessionId: sessionId,
+        activeSessionId: safeSessionId,
         activeLeaseExpiresAt: leaseExpiresAt,
       },
     },
@@ -220,7 +225,7 @@ export async function assertAndStartVoiceSession(input: {
   ).lean<{ usedSeconds: number; activeSessionId: string; activeLeaseExpiresAt: Date }>();
 
   if (!claimed) {
-    const latest = await VoiceUsage.findOne({ userId, month })
+    const latest = await VoiceUsage.findOne({ userId: { $eq: safeUserId }, month: { $eq: month } })
       .select({ usedSeconds: 1, activeSessionId: 1, activeLeaseExpiresAt: 1 })
       .lean<{
         usedSeconds?: number;
@@ -236,8 +241,8 @@ export async function assertAndStartVoiceSession(input: {
     // Race: lease expired or was released concurrently; retry once.
     const retry = await VoiceUsage.findOneAndUpdate(
       {
-        userId,
-        month,
+        userId: { $eq: safeUserId },
+        month: { $eq: month },
         usedSeconds: { $lt: capSeconds },
         $or: [
           { activeSessionId: null },
@@ -248,7 +253,7 @@ export async function assertAndStartVoiceSession(input: {
       },
       {
         $set: {
-          activeSessionId: sessionId,
+          activeSessionId: safeSessionId,
           activeLeaseExpiresAt: leaseExpiresAt,
         },
       },
@@ -256,7 +261,10 @@ export async function assertAndStartVoiceSession(input: {
     ).lean<{ usedSeconds: number; activeSessionId: string; activeLeaseExpiresAt: Date }>();
 
     if (!retry) {
-      const check = await VoiceUsage.findOne({ userId, month })
+      const check = await VoiceUsage.findOne({
+        userId: { $eq: safeUserId },
+        month: { $eq: month },
+      })
         .select({ usedSeconds: 1, activeSessionId: 1 })
         .lean<{ usedSeconds?: number; activeSessionId?: string | null }>();
       if (!check || (check.usedSeconds ?? 0) >= capSeconds) {
@@ -268,9 +276,9 @@ export async function assertAndStartVoiceSession(input: {
     const allowance = computeVoiceSessionAllowance(plan, retry.usedSeconds);
     return {
       ...allowance,
-      userId,
+      userId: safeUserId,
       month,
-      sessionId,
+      sessionId: safeSessionId,
       leaseExpiresAt: retry.activeLeaseExpiresAt,
     };
   }
@@ -278,9 +286,9 @@ export async function assertAndStartVoiceSession(input: {
   const allowance = computeVoiceSessionAllowance(plan, claimed.usedSeconds);
   return {
     ...allowance,
-    userId,
+    userId: safeUserId,
     month,
-    sessionId,
+    sessionId: safeSessionId,
     leaseExpiresAt: claimed.activeLeaseExpiresAt,
   };
 }
@@ -297,12 +305,18 @@ export async function recordVoiceUsageSeconds(input: {
   const { userId, sessionId, durationSeconds, now = new Date() } = input;
   await connectDB();
 
+  const safeUserId = String(userId);
+  const safeSessionId = String(sessionId);
   const month = currentUtcMonth(now);
   const safeSeconds = sanitizeDurationSeconds(durationSeconds);
   const refreshedLease = computeLeaseExpiresAt(MAX_SESSION_SECONDS, now);
 
   const updated = await VoiceUsage.findOneAndUpdate(
-    { userId, month, activeSessionId: sessionId },
+    {
+      userId: { $eq: safeUserId },
+      month: { $eq: month },
+      activeSessionId: { $eq: safeSessionId },
+    },
     {
       ...(safeSeconds > 0 ? { $inc: { usedSeconds: safeSeconds } } : {}),
       $set: { activeLeaseExpiresAt: refreshedLease },
@@ -327,11 +341,17 @@ export async function endVoiceSession(input: {
   const { userId, sessionId, durationSeconds = 0, now = new Date() } = input;
   await connectDB();
 
+  const safeUserId = String(userId);
+  const safeSessionId = String(sessionId);
   const month = currentUtcMonth(now);
   const safeSeconds = sanitizeDurationSeconds(durationSeconds);
 
   const updated = await VoiceUsage.findOneAndUpdate(
-    { userId, month, activeSessionId: sessionId },
+    {
+      userId: { $eq: safeUserId },
+      month: { $eq: month },
+      activeSessionId: { $eq: safeSessionId },
+    },
     {
       ...(safeSeconds > 0 ? { $inc: { usedSeconds: safeSeconds } } : {}),
       $set: { activeSessionId: null, activeLeaseExpiresAt: null },
@@ -343,7 +363,7 @@ export async function endVoiceSession(input: {
     return { usedSeconds: updated.usedSeconds, released: true };
   }
 
-  const current = await VoiceUsage.findOne({ userId, month })
+  const current = await VoiceUsage.findOne({ userId: { $eq: safeUserId }, month: { $eq: month } })
     .select({ usedSeconds: 1 })
     .lean<{ usedSeconds?: number }>();
   return { usedSeconds: current?.usedSeconds ?? 0, released: false };

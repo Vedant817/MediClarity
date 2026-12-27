@@ -25,8 +25,7 @@ export type InteropSendOptions = {
 };
 
 export type InteropSendResult =
-  | { ok: true; idMap?: Record<string, string> }
-  | { ok: false; status?: number; error: string };
+  { ok: true; idMap?: Record<string, string> } | { ok: false; status?: number; error: string };
 
 export interface InteropSink {
   readonly name: string;
@@ -153,9 +152,7 @@ function extractIdMap(
 
     const responseMeta = entryObj.response as Record<string, unknown> | undefined;
     const location =
-      responseMeta && typeof responseMeta.location === "string"
-        ? responseMeta.location.trim()
-        : "";
+      responseMeta && typeof responseMeta.location === "string" ? responseMeta.location.trim() : "";
     if (location) {
       idMap[sourceKey] = location;
       continue;
@@ -183,9 +180,7 @@ async function readSafeOutcomeSummary(response: Response): Promise<string> {
     if (parsed?.resourceType === "OperationOutcome" && Array.isArray(parsed.issue)) {
       const codes = parsed.issue
         .map((issue) =>
-          issue && typeof issue === "object"
-            ? (issue as Record<string, unknown>).code
-            : undefined,
+          issue && typeof issue === "object" ? (issue as Record<string, unknown>).code : undefined,
         )
         .filter((code): code is string => typeof code === "string" && /^[a-z0-9-]+$/i.test(code))
         .slice(0, 5);
@@ -337,7 +332,9 @@ export class MedplumSink implements InteropSink {
     this.timeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.scope = config.scope?.trim() || undefined;
     this.tokenPath = (config.tokenPath ?? "/oauth2/token").replace(/^\/?/, "/");
-    this.fhirBasePath = (config.fhirBasePath ?? "/fhir/R4").replace(/^\/?/, "/").replace(/\/+$/, "");
+    this.fhirBasePath = (config.fhirBasePath ?? "/fhir/R4")
+      .replace(/^\/?/, "/")
+      .replace(/\/+$/, "");
 
     if (!this.enabled) {
       this.baseUrl = config.baseUrl;
@@ -350,17 +347,15 @@ export class MedplumSink implements InteropSink {
     const clientId = config.clientId?.trim() ?? "";
     const clientSecret = config.clientSecret?.trim() ?? "";
     if (!clientId || !clientSecret) {
-      throw new FhirSinkConfigError(
-        "MedplumSink requires clientId and clientSecret when enabled",
-      );
+      throw new FhirSinkConfigError("MedplumSink requires clientId and clientSecret when enabled");
     }
     this.clientId = clientId;
     this.clientSecret = clientSecret;
   }
 
-  private async fetchClientToken(opts?: InteropSendOptions): Promise<
-    { ok: true; token: string } | { ok: false; status?: number; error: string }
-  > {
+  private async fetchClientToken(
+    opts?: InteropSendOptions,
+  ): Promise<{ ok: true; token: string } | { ok: false; status?: number; error: string }> {
     if (this.cachedToken && Date.now() < this.cachedToken.expiresAtMs) {
       return { ok: true, token: this.cachedToken.accessToken };
     }

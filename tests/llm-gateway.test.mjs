@@ -40,7 +40,7 @@ function startFakeOpenAiServer(handler) {
         await handler(req, res, body);
       } catch (err) {
         res.statusCode = 500;
-        res.end(JSON.stringify({ error: String(err) }));
+        res.end(JSON.stringify({ error: "fake_server_error" }));
       }
     });
     server.on("error", reject);

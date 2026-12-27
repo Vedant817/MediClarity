@@ -16,11 +16,7 @@ import {
   FhirImportError,
   importFhirBundle,
 } from "../src/lib/interop/fhir-import.ts";
-import {
-  FhirServerSink,
-  FhirSinkConfigError,
-  MedplumSink,
-} from "../src/lib/interop/fhir-sink.ts";
+import { FhirServerSink, FhirSinkConfigError, MedplumSink } from "../src/lib/interop/fhir-sink.ts";
 import { normalizeLab } from "../src/lib/labs.ts";
 
 function startFakeServer(handler) {
@@ -446,7 +442,12 @@ test("9. FhirServerSink enforces HTTPS, sends Bearer transaction POST, and parse
 
   const requests = [];
   const server = await startFakeServer((req, body, res) => {
-    requests.push({ method: req.method, url: req.url, headers: req.headers, body: JSON.parse(body) });
+    requests.push({
+      method: req.method,
+      url: req.url,
+      headers: req.headers,
+      body: JSON.parse(body),
+    });
     const parsed = JSON.parse(body);
     if (req.headers["x-trigger-error"] === "1") {
       res.statusCode = 422;
@@ -516,7 +517,13 @@ test("9. FhirServerSink enforces HTTPS, sends Bearer transaction POST, and parse
 });
 
 test("10. MedplumSink supports feature flag off, HTTPS prod enforcement, OAuth2 token exchange, and transaction POST", async () => {
-  const lab = normalizeLab({ test: "Creatinine", value: 1.1, unit: "mg/dL", refMin: 0.7, refMax: 1.3 });
+  const lab = normalizeLab({
+    test: "Creatinine",
+    value: 1.1,
+    unit: "mg/dL",
+    refMin: 0.7,
+    refMax: 1.3,
+  });
   const bundle = buildFhirBundle({ labs: [lab] });
 
   // Feature-flag off returns disabled without network calls or requiring credentials
@@ -606,7 +613,10 @@ test("10. MedplumSink supports feature flag off, HTTPS prod enforcement, OAuth2 
     const res1 = await sink.sendBundle(bundle);
     assert.equal(res1.ok, true);
     assert.ok(res1.idMap);
-    assert.equal(res1.idMap[bundle.entry[0].fullUrl], `${bundle.entry[0].resource.resourceType}/mp-1`);
+    assert.equal(
+      res1.idMap[bundle.entry[0].fullUrl],
+      `${bundle.entry[0].resource.resourceType}/mp-1`,
+    );
 
     // Second call reuses cached OAuth token
     const res2 = await sink.sendBundle(bundle);

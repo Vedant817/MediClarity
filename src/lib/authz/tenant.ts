@@ -129,8 +129,7 @@ export function resolveActiveOrgContext(input: ResolveActiveOrgContextInput): Te
     };
   }
 
-  const personalOrgId =
-    typeof input.personalOrgId === "string" ? input.personalOrgId.trim() : "";
+  const personalOrgId = typeof input.personalOrgId === "string" ? input.personalOrgId.trim() : "";
 
   const isPersonalMembership = (m: TenantMembershipCandidate): boolean =>
     (personalOrgId !== "" && m.orgId === personalOrgId) ||

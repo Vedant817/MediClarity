@@ -313,7 +313,7 @@ test("isPublicCloudinaryUrl and redactPersistedUrl handle public, authenticated,
   const redacted = redactPersistedUrl(uploadResult);
   assert.equal(redacted.public_id, "med_insight/xyz");
   assert.equal(redacted.secure_url, "");
-  assert.equal(uploadResult.secure_url.includes("res.cloudinary.com"), true);
+  assert.equal(new URL(uploadResult.secure_url).hostname, "res.cloudinary.com");
 });
 
 test("storage.signedReadUrl wires Cloudinary signed URLs safely and enforces <= 300s on S3 too", async () => {
