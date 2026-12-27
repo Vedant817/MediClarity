@@ -57,6 +57,9 @@ Numbered, append-only, never deleted. A superseded ADR is marked as such and sta
 | [adr/0012-retest-reminders.md](adr/0012-retest-reminders.md)                                                                     | Retest reminders: cron sweep, database idempotency, one PHI-free template, Resend over fetch.                      |
 | [adr/0013-multi-currency-billing.md](adr/0013-multi-currency-billing.md)                                                         | Two payment providers (Stripe USD, Razorpay INR) behind one provider-neutral entitlement path.                     |
 | [adr/0014-medgemma-2-adoption.md](adr/0014-medgemma-2-adoption.md)                                                               | What MediClarity takes from MedGemma 2 and its ecosystem (ideas only), and what it rejects.                        |
+| [adr/0042-reject-blood-adopt-verification-patterns.md](adr/0042-reject-blood-adopt-verification-patterns.md)                     | Reject pre-alpha `anomalyco/blood` runtime; adopt shrinking property tests, `test:changed`, and Lab API speedups.  |
+| [adr/0043-multimodal-report-types-and-oss-stack.md](adr/0043-multimodal-report-types-and-oss-stack.md)                           | Proposed strategy for X-ray/DICOM, ECG, pathology, Rx, discharge, and OSS license boundaries (research only).      |
+| [research/MULTI_MODAL_REPORTS_AND_OPEN_SOURCE.md](research/MULTI_MODAL_REPORTS_AND_OPEN_SOURCE.md)                               | Live-verified catalog of 15 medical report types, 28+ OSS repos/licenses, architecture, and phased rollout plan.   |
 
 ## Adding documentation
 
