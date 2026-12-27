@@ -14,9 +14,10 @@ export const UNTRUSTED_DOCUMENT_SYSTEM_RULE = [
 ].join(" ");
 
 const DOCUMENT_TAG_NAME = "untrusted_document";
+const SINGLE_WS_RE = /\s/;
 
-function isWhitespaceChar(code: number): boolean {
-  return code === 32 || code === 9 || code === 10 || code === 13 || code === 11 || code === 12;
+function isWhitespaceChar(text: string, index: number): boolean {
+  return SINGLE_WS_RE.test(text[index]);
 }
 
 function isWordChar(code: number): boolean {
@@ -28,29 +29,39 @@ function isWordChar(code: number): boolean {
   );
 }
 
+function matchesAsciiTagName(text: string, start: number): boolean {
+  if (start + DOCUMENT_TAG_NAME.length > text.length) return false;
+  for (let offset = 0; offset < DOCUMENT_TAG_NAME.length; offset += 1) {
+    let code = text.charCodeAt(start + offset);
+    if (code >= 65 && code <= 90) code += 32;
+    if (code !== DOCUMENT_TAG_NAME.charCodeAt(offset)) return false;
+  }
+  return true;
+}
+
 /**
  * Find the end index (exclusive) of a `<untrusted_document ...>` or
  * `</untrusted_document>` tag starting at `start` (where `text[start] === "<"`),
- * or `-1` if `start` does not begin a delimiter tag. Strictly O(n), no regex
- * backtracking.
+ * or `-1` if `start` does not begin a delimiter tag. Operates directly on `text`
+ * with ASCII-only case folding so expanding Unicode code points (e.g. U+0130)
+ * cannot desynchronize indices. Strictly O(n), no regex backtracking.
  */
-function findDelimiterTagEnd(lower: string, start: number): number {
-  const len = lower.length;
+function findDelimiterTagEnd(text: string, start: number): number {
+  const len = text.length;
   let i = start + 1;
-  while (i < len && isWhitespaceChar(lower.charCodeAt(i))) i += 1;
-  if (i < len && lower.charCodeAt(i) === 47 /* / */) {
+  while (i < len && isWhitespaceChar(text, i)) i += 1;
+  if (i < len && text.charCodeAt(i) === 47 /* / */) {
     i += 1;
-    while (i < len && isWhitespaceChar(lower.charCodeAt(i))) i += 1;
+    while (i < len && isWhitespaceChar(text, i)) i += 1;
   }
-  if (!lower.startsWith(DOCUMENT_TAG_NAME, i)) return -1;
+  if (!matchesAsciiTagName(text, i)) return -1;
   i += DOCUMENT_TAG_NAME.length;
-  if (i < len && isWordChar(lower.charCodeAt(i))) return -1;
-  const closeIdx = lower.indexOf(">", i);
+  if (i < len && isWordChar(text.charCodeAt(i))) return -1;
+  const closeIdx = text.indexOf(">", i);
   return closeIdx === -1 ? -1 : closeIdx + 1;
 }
 
 function stripEmbeddedDocumentTagsOnce(text: string): string {
-  const lower = text.toLowerCase();
   let out = "";
   let cursor = 0;
   while (cursor < text.length) {
@@ -59,7 +70,7 @@ function stripEmbeddedDocumentTagsOnce(text: string): string {
       out += text.slice(cursor);
       break;
     }
-    const endIdx = findDelimiterTagEnd(lower, openIdx);
+    const endIdx = findDelimiterTagEnd(text, openIdx);
     if (endIdx === -1) {
       out += text.slice(cursor, openIdx + 1);
       cursor = openIdx + 1;

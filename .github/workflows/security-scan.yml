@@ -50,6 +50,7 @@ jobs:
       - name: Generate CycloneDX SBOM
         run: |
           npx --yes @cyclonedx/cyclonedx-npm@7.0.1 --package-lock-only --omit dev --ignore-npm-errors --output-file sbom.cdx.json
+          node -e 'const fs=require("fs"); const s=JSON.parse(fs.readFileSync("sbom.cdx.json","utf8")); if(s.bomFormat!=="CycloneDX"||!Array.isArray(s.components)||s.components.length===0){throw new Error("Invalid or empty CycloneDX SBOM");} console.log("Validated CycloneDX SBOM components:", s.components.length);'
       - uses: actions/upload-artifact@v4
         with:
           name: sbom-cdx

@@ -117,13 +117,20 @@ export type VoiceSessionLease = VoiceAllowance & {
   leaseExpiresAt: Date;
 };
 
+function requireNonEmptyString(value: unknown, field: string): string {
+  if (typeof value !== "string" || value.length === 0) {
+    throw new TypeError(`${field} must be a non-empty string`);
+  }
+  return value;
+}
+
 export async function getVoiceQuotaStatus(
   userId: string,
   plan: BillingPlan,
   now = new Date(),
 ): Promise<VoiceAllowance & { activeSessionId: string | null; activeLeaseExpiresAt: Date | null }> {
   await connectDB();
-  const safeUserId = String(userId);
+  const safeUserId = requireNonEmptyString(userId, "userId");
   const month = currentUtcMonth(now);
   const doc = await VoiceUsage.findOne({ userId: { $eq: safeUserId }, month: { $eq: month } })
     .select({ usedSeconds: 1, activeSessionId: 1, activeLeaseExpiresAt: 1 })
@@ -145,8 +152,8 @@ export async function getVoiceQuotaStatus(
 }
 
 async function ensureMonthlyUsageRow(userId: string, month: string): Promise<void> {
-  const safeUserId = String(userId);
-  const safeMonth = String(month);
+  const safeUserId = requireNonEmptyString(userId, "userId");
+  const safeMonth = requireNonEmptyString(month, "month");
   try {
     await VoiceUsage.updateOne(
       { userId: { $eq: safeUserId }, month: { $eq: safeMonth } },
@@ -180,8 +187,8 @@ export async function assertAndStartVoiceSession(input: {
   const { userId, plan, sessionId, now = new Date() } = input;
   await connectDB();
 
-  const safeUserId = String(userId);
-  const safeSessionId = String(sessionId);
+  const safeUserId = requireNonEmptyString(userId, "userId");
+  const safeSessionId = requireNonEmptyString(sessionId, "sessionId");
   const month = currentUtcMonth(now);
   const capSeconds = monthlyVoiceCapSeconds(plan);
   await ensureMonthlyUsageRow(safeUserId, month);
@@ -305,8 +312,8 @@ export async function recordVoiceUsageSeconds(input: {
   const { userId, sessionId, durationSeconds, now = new Date() } = input;
   await connectDB();
 
-  const safeUserId = String(userId);
-  const safeSessionId = String(sessionId);
+  const safeUserId = requireNonEmptyString(userId, "userId");
+  const safeSessionId = requireNonEmptyString(sessionId, "sessionId");
   const month = currentUtcMonth(now);
   const safeSeconds = sanitizeDurationSeconds(durationSeconds);
   const refreshedLease = computeLeaseExpiresAt(MAX_SESSION_SECONDS, now);
@@ -341,8 +348,8 @@ export async function endVoiceSession(input: {
   const { userId, sessionId, durationSeconds = 0, now = new Date() } = input;
   await connectDB();
 
-  const safeUserId = String(userId);
-  const safeSessionId = String(sessionId);
+  const safeUserId = requireNonEmptyString(userId, "userId");
+  const safeSessionId = requireNonEmptyString(sessionId, "sessionId");
   const month = currentUtcMonth(now);
   const safeSeconds = sanitizeDurationSeconds(durationSeconds);
 
