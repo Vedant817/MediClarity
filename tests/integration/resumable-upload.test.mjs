@@ -104,6 +104,20 @@ describe("resumable upload sessions", () => {
     const assembled = await assembleUploadSession(smallId, ALICE);
     assert.ok(assembled);
     assert.equal(assembled.fileHash, fileHash);
+    assert.equal((await putChunk(ALICE, smallId, 0, PDF_BYTES)).status, 409);
+    const { POST: ingest } = await import("../../src/app/api/reports/ingest/route.ts");
+    for (const completedHash of [null, "different"]) {
+      await UploadSession.updateOne({ _id: smallId }, { $set: { completedHash } });
+      const res = await ingest(
+        new Request("http://localhost/api/reports/ingest", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ uploadSessionId: smallId }),
+        }),
+      );
+      assert.equal(res.status, 409);
+      assert.equal((await res.json()).code, "UPLOAD_SESSION_INCOMPLETE");
+    }
     assert.deepEqual(Buffer.from(assembled.bytes), Buffer.from(PDF_BYTES));
     void part1;
     void part2;

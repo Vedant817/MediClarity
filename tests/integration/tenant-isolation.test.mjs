@@ -179,7 +179,7 @@ describe("cross-user isolation (Bob cannot reach Alice's resources)", () => {
 const UNAUTH_MATRIX = [
   ["api-keys", "src/app/api/api-keys/route.ts", "GET"],
   ["scheduler/history", "src/app/api/appointment/scheduler/history/route.ts", "GET"],
-  ["scheduler", "src/app/api/appointment/scheduler/route.ts", "GET"],
+  ["scheduler", "src/app/api/appointment/scheduler/route.ts", "POST", {}],
   ["availability", "src/app/api/availability/route.ts", "GET"],
   ["billing/checkout", "src/app/api/billing/checkout/route.ts", "POST", {}],
   ["billing/credits", "src/app/api/billing/credits/route.ts", "GET"],
@@ -187,6 +187,7 @@ const UNAUTH_MATRIX = [
   ["billing/portal", "src/app/api/billing/portal/route.ts", "POST", {}],
   ["billing/profile", "src/app/api/billing/profile/route.ts", "GET"],
   ["billing/invoices", "src/app/api/billing/invoices/route.ts", "GET"],
+  ["chat", "src/app/api/chat/route.ts", "GET"],
   ["chat", "src/app/api/chat/route.ts", "POST", { messages: [] }],
   ["chatbot/chat", "src/app/api/chatbot/chat/route.ts", "POST", { message: "hi" }],
   ["chatbot/initialize-session", "src/app/api/chatbot/initialize-session/route.ts", "POST", {}],
@@ -264,18 +265,9 @@ const UNAUTH_MATRIX = [
 
 describe("unauthenticated sweep (no route returns data without identity/capability)", () => {
   for (const [name, path, method, body, params] of UNAUTH_MATRIX) {
-    test(`${name}: unauthenticated is not 200`, async (t) => {
+    test(`${name}: unauthenticated is not 200`, async () => {
       setSession(null);
-      let mod;
-      try {
-        mod = await import(`../../${path}`);
-      } catch (err) {
-        // Harness import limitation (type-only imports under
-        // strip-types, alias resolution), not a product pass: the
-        // route is still covered by the static identity-safety test.
-        t.skip(`harness cannot import ${path}: ${String(err).slice(0, 120)}`);
-        return;
-      }
+      const mod = await import(`../../${path}`);
       const handler = mod[method];
       assert.ok(handler, `${path} has no ${method} export`);
       const res = await invoke(handler, {
@@ -284,6 +276,9 @@ describe("unauthenticated sweep (no route returns data without identity/capabili
         body: body ?? undefined,
         params: params ?? {},
       });
+      if (["scheduler", "billing/checkout", "billing/portal", "chat"].includes(name)) {
+        assert.equal(res.status, 401, `${method} ${name} must reject missing identity`);
+      }
       assert.notEqual(res.status, 200, `${name} returned 200 unauthenticated`);
       // Capability routes (sweep secret, unsubscribe token, webhooks)
       // legitimately answer 503 when their secret is unconfigured in

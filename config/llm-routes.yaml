@@ -1,0 +1,129 @@
+# MediClarity LLM Gateway Route Configuration (P3 / T3.1, T3.9, T3.12)
+#
+# Maps every LLMTask in src/lib/llm.ts to primary and secondary self-hosted
+# OpenAI-compatible targets (vLLM / Ollama).
+#
+# POLICY (Playbook §1 N7):
+# - All patient-facing and clinical pipeline tasks carry dataClass: phi.
+# - PHI tasks MUST route only to PHI-allowed self-hosted providers
+#   (gateway, vllm, ollama, fixture in non-prod).
+# - Groq is strictly NON-PHI ONLY (synthetic/public/static education) and must
+#   NEVER appear as primary or secondary on any phi task.
+
+policy:
+  phiAllowedProviders:
+    - gateway
+    - vllm
+    - ollama
+    - fixture
+  nonPhiOnlyProviders:
+    - groq
+
+tasks:
+  extract:
+    dataClass: phi
+    maxTokens: 6000
+    temperature: 0
+    timeoutMs: 45000
+    primary:
+      provider: vllm
+      model: Qwen/Qwen2.5-14B-Instruct
+    secondary:
+      provider: ollama
+      model: qwen2.5:7b
+
+  enrich:
+    dataClass: phi
+    maxTokens: 3000
+    temperature: 0
+    timeoutMs: 30000
+    primary:
+      provider: vllm
+      model: Qwen/Qwen2.5-14B-Instruct
+    secondary:
+      provider: ollama
+      model: qwen2.5:7b
+
+  summary:
+    dataClass: phi
+    maxTokens: 1500
+    temperature: 0.25
+    timeoutMs: 30000
+    primary:
+      provider: vllm
+      model: Qwen/Qwen2.5-14B-Instruct
+    secondary:
+      provider: ollama
+      model: qwen2.5:7b
+
+  visualize:
+    dataClass: phi
+    maxTokens: 800
+    temperature: 0.1
+    timeoutMs: 20000
+    primary:
+      provider: vllm
+      model: Qwen/Qwen2.5-14B-Instruct
+    secondary:
+      provider: ollama
+      model: qwen2.5:7b
+
+  chat:
+    dataClass: phi
+    maxTokens: 1500
+    temperature: 0.25
+    timeoutMs: 25000
+    primary:
+      provider: vllm
+      model: Qwen/Qwen2.5-14B-Instruct
+    secondary:
+      provider: ollama
+      model: qwen2.5:7b
+
+  triage:
+    dataClass: phi
+    maxTokens: 1200
+    temperature: 0.1
+    timeoutMs: 20000
+    primary:
+      provider: vllm
+      model: Qwen/Qwen2.5-14B-Instruct
+    secondary:
+      provider: ollama
+      model: qwen2.5:7b
+
+  translate:
+    dataClass: phi
+    maxTokens: 2000
+    temperature: 0.1
+    timeoutMs: 30000
+    primary:
+      provider: vllm
+      model: Qwen/Qwen2.5-14B-Instruct
+    secondary:
+      provider: ollama
+      model: qwen2.5:7b
+
+  scheduler:
+    dataClass: phi
+    maxTokens: 1600
+    temperature: 0.4
+    timeoutMs: 25000
+    primary:
+      provider: vllm
+      model: Qwen/Qwen2.5-14B-Instruct
+    secondary:
+      provider: ollama
+      model: qwen2.5:7b
+
+  follow-up:
+    dataClass: phi
+    maxTokens: 500
+    temperature: 0.3
+    timeoutMs: 20000
+    primary:
+      provider: vllm
+      model: Qwen/Qwen2.5-14B-Instruct
+    secondary:
+      provider: ollama
+      model: qwen2.5:7b

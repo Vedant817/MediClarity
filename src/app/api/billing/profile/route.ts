@@ -1,8 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { z } from "zod";
 import connectDB from "@/lib/db";
-import { GSTIN_PATTERN } from "@/models/billingProfile";
-import BillingProfile from "@/models/billingProfile";
+import { tenantRepos, GSTIN_PATTERN } from "@/server/repositories";
 
 const profileSchema = z.object({
   legalName: z.string().trim().max(200).optional(),
@@ -29,7 +28,7 @@ export async function GET() {
   const { userId } = await auth();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
   await connectDB();
-  const profile = await BillingProfile.findOne({ userId }).lean();
+  const profile = await tenantRepos(userId).billingProfiles.findOne({ userId }).lean();
   return Response.json({ profile: profile ?? null });
 }
 
@@ -44,7 +43,7 @@ export async function PUT(request: Request) {
     );
   }
   await connectDB();
-  const profile = await BillingProfile.findOneAndUpdate(
+  const profile = await tenantRepos(userId).billingProfiles.findOneAndUpdate(
     { userId },
     { $set: parsed.data },
     { upsert: true, new: true, setDefaultsOnInsert: true },

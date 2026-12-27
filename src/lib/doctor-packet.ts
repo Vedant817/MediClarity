@@ -192,6 +192,8 @@ export type PacketReport = {
   history?: PacketLabRow[] | null;
   /** Optional patient-provided name for the cover page. */
   patientName?: string | null;
+  /** Optional subtle watermark stamped on share-originated packets. */
+  watermark?: string | null;
 };
 
 type RGB = [number, number, number];
@@ -700,9 +702,16 @@ export function buildDoctorPacket(pdf: PacketDoc, report: PacketReport): void {
 
   // Every page carries the information-only line, not just the last one: a
   // printed packet is read page by page, out of order.
+  const watermark = cleanPacketText(report.watermark).slice(0, 80);
   const pages = pdf.getNumberOfPages();
   for (let page = 1; page <= pages; page += 1) {
     pdf.setPage(page);
+    if (watermark) {
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(8);
+      pdf.setTextColor(140, 140, 140);
+      pdf.text(watermark, MARGIN, 28);
+    }
     pdf.setFont("helvetica", "normal");
     pdf.setFontSize(8);
     pdf.setTextColor(120, 120, 120);

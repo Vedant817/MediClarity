@@ -1,7 +1,7 @@
 import { logger } from "@/lib/logger";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
-import Report from "@/models/report";
+import { tenantRepos } from "@/server/repositories";
 import { auth } from "@clerk/nextjs/server";
 import { toPlainExcerpt } from "@/lib/summary-excerpt";
 
@@ -14,7 +14,8 @@ export async function POST() {
     }
 
     await connectDB();
-    const found = await Report.find({ userId })
+    const found = await tenantRepos(userId)
+      .reports.find({ userId })
       .select({
         fileUrl: 1,
         summary: 1,
@@ -33,8 +34,9 @@ export async function POST() {
     // list card only ever showed an excerpt). Full text arrives with
     // the detail route on report open. `summary` is still selected
     // server-side to derive the excerpt, then stripped.
-    const reports = found.map(({ summary, ...rest }) => ({
+    const reports = found.map(({ summary, fileUrl, ...rest }) => ({
       ...rest,
+      fileUrl: fileUrl || `/api/reports/${String(rest._id)}/file`,
       summaryExcerpt: toPlainExcerpt(summary),
     }));
     return NextResponse.json({ reports });

@@ -33,3 +33,7 @@ ca5a78a0f63968641d0fafee766f119b0ccce49b:.env.example:generic-api-key:2
 ca5a78a0f63968641d0fafee766f119b0ccce49b:.env.example:generic-api-key:15
 ca5a78a0f63968641d0fafee766f119b0ccce49b:.env.example:generic-api-key:16
 ca5a78a0f63968641d0fafee766f119b0ccce49b:.env.example:generic-api-key:21
+
+# Synthetic test fixture hex literal (counting 00..ff twice) in tests/crypto.test.mjs
+# at commit 845576e (replaced in HEAD with .repeat(2) expression). Not a credential.
+845576e9c2f49defa5d54aaf985d0dde4199b13d:tests/crypto.test.mjs:generic-api-key:28

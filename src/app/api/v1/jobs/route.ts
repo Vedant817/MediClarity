@@ -6,7 +6,7 @@ import { assertSafeCallbackUrl, createApiJob, processApiJob } from "@/lib/lab-jo
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 import { recordLabUsage } from "@/lib/stripe";
 import connectDB from "@/lib/db";
-import Subscription from "@/models/subscription";
+import { tenantRepos } from "@/server/repositories";
 import { serverEnv } from "@/lib/env";
 
 export const runtime = "nodejs";
@@ -50,11 +50,11 @@ export async function POST(request: Request) {
   await connectDB();
   let stripeCustomerId: string | undefined;
   if (!authorization.sandbox) {
-    const subscription = await Subscription.findOne({
-      userId: authorization.apiKey.userId,
-      plan: "lab",
-      status: { $in: ["active", "trialing"] },
-    })
+    const subscription = await tenantRepos(authorization.apiKey.userId)
+      .subscriptions.findOne({
+        plan: "lab",
+        status: { $in: ["active", "trialing"] },
+      })
       .select({ stripeCustomerId: 1 })
       .lean<{ stripeCustomerId?: string }>();
     if (!subscription?.stripeCustomerId || !serverEnv.STRIPE_LAB_METER_EVENT_NAME) {

@@ -110,6 +110,7 @@ export async function getDashboardData(userId: string): Promise<DashboardPayload
   const abnormalCounts = await LabCorrection.aggregate([
     {
       $match: {
+        state: { $ne: "pending" },
         userId,
         labResultId: { $in: latestAbnormalLabs.map((l) => l._id) },
       },

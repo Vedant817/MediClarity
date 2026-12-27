@@ -1,32 +1,60 @@
 import { auth } from "@clerk/nextjs/server";
+import { aiDisclaimer } from "@/lib/disclaimers";
 import connectDB from "@/lib/db";
 import { labToFhirObservation } from "@/lib/fhir";
-import LabResult from "@/models/labResult";
-import Report from "@/models/report";
+import { buildFhirBundle } from "@/lib/interop/fhir-bundle";
+import { tenantRepos } from "@/server/repositories";
 import type { NormalizedLab } from "@/lib/labs";
 import { appendAuditEvent } from "@/lib/audit-log";
 
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { userId } = await auth();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
+  if (!/^[0-9a-fA-F]{24}$/.test(id)) {
+    return Response.json({ error: "Report not found" }, { status: 404 });
+  }
+  const format = new URL(request.url).searchParams.get("format");
   await connectDB();
-  const report = await Report.findOne({ _id: id, userId }).select({ _id: 1 }).lean();
+  const report = await tenantRepos(userId)
+    .reports.findOne({ _id: id, userId })
+    .select({ _id: 1, sourceLab: 1, reportDate: 1 })
+    .lean();
   if (!report) return Response.json({ error: "Report not found" }, { status: 404 });
-  const labs = await LabResult.find({ reportId: id, userId }).lean<NormalizedLab[]>();
+  const labs = await tenantRepos(userId)
+    .labs.find({ reportId: id, userId })
+    .lean<NormalizedLab[]>();
   await appendAuditEvent({
     scope: userId,
     actorId: userId,
     action: "export_fhir",
     resourceType: "report",
     resourceId: id,
-    metadata: { labs: labs.length },
+    metadata: { labs: labs.length, format: format ?? "collection" },
   });
+  if (format === "bundle") {
+    const bundle = buildFhirBundle({
+      type: "collection",
+      labs,
+      omitPatientResource: true,
+      patientRef: `mc_${userId.slice(-8)}`,
+      organization: report.sourceLab ? { name: report.sourceLab } : undefined,
+      report: {
+        effectiveDateTime: report.reportDate ? new Date(report.reportDate) : undefined,
+      },
+    });
+    return Response.json({
+      ...bundle,
+      disclaimer: aiDisclaimer("api"),
+      warning: "Candidate mappings require validation before clinical use.",
+    });
+  }
   return Response.json({
     resourceType: "Bundle",
     type: "collection",
     timestamp: new Date().toISOString(),
     entry: labs.map((lab) => ({ resource: labToFhirObservation(lab) })),
+    disclaimer: aiDisclaimer("api"),
     warning: "Candidate mappings require validation before clinical use.",
   });
 }

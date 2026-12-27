@@ -6,7 +6,7 @@ import { z } from "zod";
 import connectDB from "@/lib/db";
 import { BillingConflict, providerFor, ProviderUnsupported } from "@/lib/billing";
 import { primaryEmailOf } from "@/lib/clerk-email";
-import Subscription from "@/models/subscription";
+import { tenantRepos } from "@/server/repositories";
 
 const CheckoutRequest = z.object({
   plan: z.enum(["pro", "lab"]),
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
   try {
     await connectDB();
     const provider = providerFor(currency);
-    const existing = await Subscription.findOne({ userId });
+    const existing = await tenantRepos(userId).subscriptions.findOne({ userId });
     const customerId =
       provider.id === "stripe"
         ? ((existing?.stripeCustomerId as string | undefined) ?? null)

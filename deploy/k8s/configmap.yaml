@@ -1,0 +1,36 @@
+# Non-secret configuration only. Secrets (MONGO_URI, CLERK_SECRET_KEY,
+# AUDIT_HASH_SECRET, S3_SECRET_ACCESS_KEY, VALKEY_PASSWORD, ...) go in the
+# `mediclarity-secrets` Secret, created out-of-band from the operator's
+# secret store - never committed. web/worker pods consume BOTH via envFrom.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mediclarity-config
+  namespace: mediclarity
+data:
+  NODE_ENV: "production"
+  APPOINTMENT_TIME_ZONE: "Asia/Kolkata"
+  LOG_LEVEL: "info"
+  # Production PHI rules (src/lib/env.ts): ollama only, loopback endpoint.
+  # In Kubernetes the loopback Ollama must be a pod sharing the app pod's
+  # network namespace (sidecar) or the gateway runtime (T3.1) must land
+  # first - a plain Service URL is refused in production today.
+  AI_PROVIDER: "ollama"
+  OLLAMA_BASE_URL: "http://127.0.0.1:11434"
+  ALLOW_HOSTED_PHI_LLM: "false"
+  ALLOW_DEVELOPMENT_FIXTURES: "false"
+  FEATURE_VOICE: "true"
+  FEATURE_APPOINTMENTS: "true"
+  FEATURE_MEDICATIONS: "true"
+  FEATURE_RECORD_CHAT: "true"
+  FEATURE_LAB_API: "true"
+  STORAGE_PROVIDER: "s3"
+  # `s3`/`valkey` Services are platform-provided (operator/managed); the
+  # NetworkPolicies in networkpolicies.yaml assume those pod labels.
+  S3_ENDPOINT: "http://s3.mediclarity.svc.cluster.local:8333"
+  S3_REGION: "ap-south-1"
+  VALKEY_URL: "redis://valkey.mediclarity.svc.cluster.local:6379/0"
+  # Staged gateway/vLLM settings (read by manifests, not yet by app code).
+  VLLM_MODEL: "REPLACE_WITH_VLLM_MODEL_ID"
+  VLLM_MAX_MODEL_LEN: "8192"
+  VLLM_GPU_MEMORY_UTILIZATION: "0.85"

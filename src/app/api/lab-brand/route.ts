@@ -3,7 +3,7 @@ import { z } from "zod";
 import connectDB from "@/lib/db";
 import { getEntitlements } from "@/lib/entitlements";
 import { assertSafeDocumentUrl } from "@/lib/safe-url";
-import LabBrand from "@/models/labBrand";
+import { tenantRepos } from "@/server/repositories";
 
 const logoUrlSchema = z
   .string()
@@ -44,7 +44,8 @@ export async function GET() {
     return Response.json({ error: "Lab API plan required" }, { status: 402 });
 
   await connectDB();
-  const brand = await LabBrand.findOne({ userId })
+  const brand = await tenantRepos(userId)
+    .labBrands.findOne({ userId })
     .select({ organizationName: 1, logoUrl: 1, accentColor: 1 })
     .lean();
   return Response.json({ brand });
@@ -75,10 +76,12 @@ export async function PUT(request: Request) {
   }
 
   await connectDB();
-  const brand = await LabBrand.findOneAndUpdate(
-    { userId },
-    { $set: parsed.data },
-    { upsert: true, new: true, setDefaultsOnInsert: true },
-  ).select({ organizationName: 1, logoUrl: 1, accentColor: 1 });
+  const brand = await tenantRepos(userId)
+    .labBrands.findOneAndUpdate(
+      { userId },
+      { $set: parsed.data },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    )
+    .select({ organizationName: 1, logoUrl: 1, accentColor: 1 });
   return Response.json({ brand });
 }

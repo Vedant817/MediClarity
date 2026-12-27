@@ -81,6 +81,34 @@ describe("the credit ledger", () => {
 });
 
 describe("credits and the monthly quota", () => {
+  test("expired free slots recover once without refunding persisted or active work", async () => {
+    const { getReportQuota, renewReportQuota, commitReportQuota } =
+      await import("../../src/lib/report-quota.ts");
+    const abandoned = await reserveReportQuota(USER);
+    const saved = await reserveReportQuota(USER);
+    const active = await reserveReportQuota(USER);
+    await Report.create({
+      _id: saved.pendingReportId,
+      userId: USER,
+      fileUrl: "https://example.invalid/saved.pdf",
+      summary: "synthetic",
+      ocr: "x",
+    });
+    await ReportQuota.updateOne(
+      { userId: USER },
+      { $set: { "pending.0.expiresAt": new Date(0), "pending.1.expiresAt": new Date(0) } },
+    );
+    await assert.rejects(renewReportQuota(abandoned), /expired/);
+    await renewReportQuota(active);
+    await Promise.all([getReportQuota(USER), getReportQuota(USER)]);
+    assert.equal((await getReportQuota(USER)).used, 2);
+    await releaseReportQuota(abandoned);
+    await commitReportQuota(saved);
+    assert.equal((await getReportQuota(USER)).used, 2);
+    await Promise.all([releaseReportQuota(active), releaseReportQuota(active)]);
+    assert.equal((await getReportQuota(USER)).used, 1);
+    assert.equal((await ReportQuota.findOne({ userId: USER })).pending.length, 0);
+  });
   async function seedThreeReports() {
     for (let index = 0; index < 3; index += 1) {
       await Report.create({

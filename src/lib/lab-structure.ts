@@ -5,6 +5,7 @@
 import { extractStructuredLabs, llmMessageText } from "./lab-extraction.ts";
 import { normalizeLabs, type NormalizedLab } from "./labs.ts";
 import { runOcrFromBytes } from "./ocr.ts";
+import { extractPdfTextLayer } from "./pdf-text-layer.ts";
 import { getLLM } from "./llm.ts";
 import { aiDisclaimer, ensureDisclaimer } from "./disclaimers.ts";
 
@@ -29,23 +30,36 @@ export async function structureDocumentBytes(
   contentType: string,
   metadata: StructureMetadata,
 ): Promise<{ labs: NormalizedLab[]; summary: string }> {
-  const ocr =
-    contentType === "application/pdf"
-      ? await runOcrFromBytes(bytes, "pdf", "report.pdf")
-      : await runOcrFromBytes(bytes, "image", "report-image");
-  const text = ((ocr.pages ?? []) as OcrPage[])
-    .map((page) => page.markdown || page.text || "")
-    .join("\n\n")
-    .trim();
+  // ADR-0042: reuse in-house pdf.js text-layer extraction before invoking remote
+  // OCR on born-digital PDFs (mirrors src/app/api/reports/ingest/route.ts).
+  let text = "";
+  if (contentType === "application/pdf") {
+    const layer = await extractPdfTextLayer(bytes);
+    if (layer.passwordProtected) throw new NoTextExtractedError();
+    if (layer.usable) text = layer.text.trim();
+  }
+  if (!text) {
+    const ocr =
+      contentType === "application/pdf"
+        ? await runOcrFromBytes(bytes, "pdf", "report.pdf")
+        : await runOcrFromBytes(bytes, "image", "report-image");
+    text = ((ocr.pages ?? []) as OcrPage[])
+      .map((page) => page.markdown || page.text || "")
+      .join("\n\n")
+      .trim();
+  }
   if (!text) throw new NoTextExtractedError();
 
-  const extracted = await extractStructuredLabs(text, metadata);
+  // Overlap structured extraction and plain-language summary (cuts serial LLM RTT).
+  const [extracted, summaryMessage] = await Promise.all([
+    extractStructuredLabs(text, metadata),
+    getLLM("summary").invoke(
+      `Summarize the following lab report in plain language. Use only facts in the text, never diagnose, and end with "${aiDisclaimer("api")}"\n\n${text.slice(0, 120_000)}`,
+    ),
+  ]);
   const labs = normalizeLabs(
     extracted,
     metadata.reportDate ? new Date(metadata.reportDate) : new Date(),
-  );
-  const summaryMessage = await getLLM("summary").invoke(
-    `Summarize the following lab report in plain language. Use only facts in the text, never diagnose, and end with "${aiDisclaimer("api")}"\n\n${text.slice(0, 120_000)}`,
   );
   return {
     labs,

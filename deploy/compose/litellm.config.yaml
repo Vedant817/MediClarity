@@ -1,0 +1,20 @@
+# T3.4 LiteLLM gateway config (profile `litellm` in docker-compose.yml).
+# No keys or credentials belong in this file: LITELLM_MASTER_KEY is read
+# from the environment (general_settings below), and upstream keys must be
+# supplied the same way by the operator. Replace the REPLACE_WITH_* model
+# placeholders with the exact ids deployed - per-environment edits to this
+# file are expected, and each edit is a reviewed change.
+# The app does not call this gateway until the T3.1 gateway runtime lands
+# in src/lib/env.ts + llm.ts.
+model_list:
+  - model_name: mediclarity-primary
+    litellm_params:
+      model: openai/REPLACE_WITH_VLLM_MODEL_ID
+      api_base: http://vllm:8000/v1
+  - model_name: mediclarity-cpu-fallback
+    litellm_params:
+      model: ollama/REPLACE_WITH_OLLAMA_MODEL_ID
+      api_base: http://ollama:11434
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY

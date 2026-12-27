@@ -1,20 +1,88 @@
 import { notFound } from "next/navigation";
 import Image from "next/image";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { after } from "next/server";
 import Markdown from "@/components/Markdown";
-import { readPublicShare, writeAuditLog } from "@/lib/share";
+import {
+  hashShareToken,
+  readPublicShare,
+  readPublicShareMetadata,
+  writeAuditLog,
+} from "@/lib/share";
+import { formatShareWatermark, shareUnlockCookieName } from "@/lib/share-security";
+import { isValidShareToken } from "@/lib/share-token";
 import { toCaptionExcerpt } from "@/lib/summary-excerpt";
 import ShareVisualize from "@/components/anatomy/ShareVisualize";
+import SharePinGate from "@/components/share/SharePinGate";
 import CriticalValuesBanner from "@/components/CriticalValuesBanner";
 import { selectCriticalLabs } from "@/lib/critical-banner";
 import LabValue from "@/components/LabValue";
 import { formatReferenceRange } from "@/lib/range-display";
 import AiDisclaimer from "@/components/AiDisclaimer";
+
+function UnavailableShareState({ message }: { message: string }) {
+  return (
+    <main className="min-h-screen bg-brand-paper px-4 py-10 text-brand-pine">
+      <div className="mx-auto max-w-2xl space-y-6">
+        <section className="border border-brand-line bg-card p-6 shadow-sm">
+          <p className="font-mono text-xs uppercase tracking-[0.2em] text-brand-teal">
+            Shared health record
+          </p>
+          <h1 className="mt-2 text-2xl font-semibold">This shared link is unavailable</h1>
+          <p className="mt-2 text-sm text-brand-muted">{message}</p>
+        </section>
+        <AiDisclaimer
+          variant="share"
+          className="border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+        />
+      </div>
+    </main>
+  );
+}
+
 export default async function SharedReportPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const data = await readPublicShare(token);
-  if (!data) notFound();
+  if (!isValidShareToken(token)) notFound();
+
+  const cookieStore = await cookies();
+  const tokenHash = hashShareToken(token);
+  const unlockCookie = cookieStore.get(shareUnlockCookieName(tokenHash))?.value ?? null;
+
+  const meta = await readPublicShareMetadata(token, { unlockCookie });
+  if (!meta) notFound();
+
+  if (meta.status === "view_limit_reached") {
+    return (
+      <UnavailableShareState message="This share link has reached its maximum number of views." />
+    );
+  }
+
+  if (meta.status === "pin_required" || meta.status === "locked") {
+    return (
+      <main className="min-h-screen bg-brand-paper px-4 py-10 text-brand-pine">
+        <div className="mx-auto max-w-2xl space-y-6">
+          <SharePinGate
+            token={token}
+            pinKind={meta.pinKind ?? "pin6"}
+            lockedUntil={meta.lockedUntil ? new Date(meta.lockedUntil).toISOString() : null}
+            expiresAt={new Date(meta.expiresAt).toISOString()}
+          />
+          <AiDisclaimer
+            variant="share"
+            className="border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+          />
+        </div>
+      </main>
+    );
+  }
+
+  const data = await readPublicShare(token, { unlockCookie });
+  if (!data) {
+    return (
+      <UnavailableShareState message="This share link is expired, revoked, or has reached its view limit." />
+    );
+  }
+
   const requestHeaders = await headers();
   const forwardedFor = requestHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
   after(() =>
@@ -27,6 +95,8 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
       metadata: { shareId: String(data.share._id), surface: "public_share_page" },
     }),
   );
+
+  const watermarkText = formatShareWatermark(data.share.expiresAt, data.share.watermarkLabel);
 
   return (
     <main className="min-h-screen bg-brand-paper px-4 py-10 text-brand-pine">
@@ -55,6 +125,7 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
           <p className="mt-2 text-sm text-brand-muted">
             Available until {new Date(data.share.expiresAt).toLocaleDateString()}
           </p>
+          <p className="mt-1 font-mono text-xs text-brand-muted">{watermarkText}</p>
           {data.brand && (
             <p className="mt-3 text-xs text-brand-muted">
               Structured and shared securely through MediClarity.

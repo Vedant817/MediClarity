@@ -1,0 +1,6 @@
+[project]
+name = "mediclarity-sdk"
+version = "0.1.0"
+description = "Zero-dependency Python client for the MediClarity Lab API (publishing to PyPI is a human action)."
+requires-python = ">=3.10"
+dependencies = []

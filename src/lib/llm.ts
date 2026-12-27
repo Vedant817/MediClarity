@@ -1,8 +1,14 @@
-import { assertLoopbackOllamaEndpoint, serverEnv } from "./env.ts";
+import { assertAllowedGatewayUrl, assertLoopbackOllamaEndpoint, serverEnv } from "./env.ts";
 import { FixtureChatModel, fixturesEnabled } from "./fixtures.ts";
 import { PROMPT_VERSIONS, withLlmTrace } from "./llm-observability.ts";
 import { ChatGroq } from "@langchain/groq";
 import { ChatOllama } from "@langchain/ollama";
+import {
+  DEFAULT_LLM_ROUTES,
+  OpenAiCompatibleClient,
+  type LlmMessage,
+  type LlmRoutesTable,
+} from "../server/llm/index.ts";
 
 export type LLMTask =
   | "extract"
@@ -157,6 +163,60 @@ export function isAiTaskKilled(task: LLMTask): boolean {
   );
 }
 
+function ollamaModel() {
+  return runtimeSetting("OLLAMA_MODEL", serverEnv.OLLAMA_MODEL, "qwen2.5:7b");
+}
+
+function toGatewayMessages(input: unknown): LlmMessage[] {
+  if (typeof input === "string") return [{ role: "user", content: input }];
+  if (!Array.isArray(input)) {
+    return [{ role: "user", content: llmContentToText(input) }];
+  }
+  const out: LlmMessage[] = [];
+  for (const item of input) {
+    if (typeof item === "string") {
+      out.push({ role: "user", content: item });
+      continue;
+    }
+    if (item && typeof item === "object") {
+      const msg = item as {
+        _getType?: () => string;
+        type?: unknown;
+        role?: unknown;
+        content?: unknown;
+      };
+      const kind = String(msg._getType?.() ?? msg.role ?? msg.type ?? "user").toLowerCase();
+      const role: LlmMessage["role"] =
+        kind === "system" ? "system" : kind === "ai" || kind === "assistant" ? "assistant" : "user";
+      out.push({ role, content: llmContentToText(msg.content) });
+    }
+  }
+  return out.length > 0 ? out : [{ role: "user", content: "" }];
+}
+
+function gatewayModel() {
+  return runtimeSetting("LLM_GATEWAY_MODEL", serverEnv.LLM_GATEWAY_MODEL, "qwen2.5:7b");
+}
+
+export function extractionSettings() {
+  const provider = fixturesEnabled()
+    ? "fixture"
+    : (serverEnv.AI_PROVIDER || "ollama").trim().toLowerCase();
+  return {
+    llmProvider: provider,
+    llmModel:
+      provider === "fixture"
+        ? "fixture"
+        : provider === "groq"
+          ? groqModelForTask("extract")
+          : provider === "gateway"
+            ? gatewayModel()
+            : ollamaModel(),
+    temperature: taskOptions.extract.temperature,
+    seed: null,
+  };
+}
+
 export function getLLM(task: LLMTask = "chat"): ChatModel {
   if (isAiTaskKilled(task)) throw new AiProviderKilledError(task);
   const provider = (serverEnv.AI_PROVIDER || "ollama").trim().toLowerCase();
@@ -215,7 +275,7 @@ export function getLLM(task: LLMTask = "chat"): ChatModel {
   }
 
   if (provider === "ollama") {
-    const model = runtimeSetting("OLLAMA_MODEL", serverEnv.OLLAMA_MODEL, "qwen2.5:7b");
+    const model = ollamaModel();
     const baseUrl = runtimeSetting(
       "OLLAMA_BASE_URL",
       serverEnv.OLLAMA_BASE_URL,
@@ -234,7 +294,68 @@ export function getLLM(task: LLMTask = "chat"): ChatModel {
     );
   }
 
-  throw new Error(`Unsupported AI_PROVIDER "${provider}". Use "groq" or "ollama".`);
+  if (provider === "gateway") {
+    const model = gatewayModel();
+    const baseLabel = serverEnv.LLM_GATEWAY_BASE_URL?.trim()
+      ? "LLM_GATEWAY_BASE_URL"
+      : "VLLM_BASE_URL";
+    const baseUrl = runtimeSetting(
+      baseLabel,
+      serverEnv.LLM_GATEWAY_BASE_URL || serverEnv.VLLM_BASE_URL,
+      "http://127.0.0.1:8000",
+    );
+    assertAllowedGatewayUrl(baseUrl, serverEnv.NODE_ENV, baseLabel);
+    const fallbackLabel = serverEnv.LLM_GATEWAY_FALLBACK_BASE_URL?.trim()
+      ? "LLM_GATEWAY_FALLBACK_BASE_URL"
+      : "OLLAMA_BASE_URL";
+    const fallbackUrl =
+      serverEnv.LLM_GATEWAY_FALLBACK_BASE_URL?.trim() ||
+      serverEnv.OLLAMA_BASE_URL?.trim() ||
+      undefined;
+    if (fallbackUrl) {
+      assertAllowedGatewayUrl(fallbackUrl, serverEnv.NODE_ENV, fallbackLabel);
+    }
+    const baseRoute = DEFAULT_LLM_ROUTES[task];
+    const routes: LlmRoutesTable | undefined =
+      fallbackUrl && baseRoute
+        ? {
+            [task]: {
+              ...baseRoute,
+              primary: { ...baseRoute.primary, model, baseUrl },
+              secondary: {
+                provider: "ollama",
+                model: serverEnv.OLLAMA_MODEL?.trim() || model,
+                baseUrl: fallbackUrl,
+              },
+            },
+          }
+        : undefined;
+    const client = new OpenAiCompatibleClient({
+      baseUrl,
+      provider: "vllm",
+      model,
+      apiKey: serverEnv.LLM_GATEWAY_API_KEY?.trim() || undefined,
+      routes,
+      endpoints: fallbackUrl ? { ollama: { baseUrl: fallbackUrl } } : undefined,
+      nodeEnv: serverEnv.NODE_ENV,
+    });
+    const adapter: ChatModel = {
+      async invoke(input: unknown) {
+        const res = await client.complete({
+          task,
+          model,
+          messages: toGatewayMessages(input),
+          temperature: options.temperature,
+          maxTokens: options.maxTokens,
+          tenantCtx: { dataClass: "phi" },
+        });
+        return { content: res.content };
+      },
+    };
+    return withLlmTrace(adapter, { task, model, promptVersion: PROMPT_VERSIONS[task] });
+  }
+
+  throw new Error(`Unsupported AI_PROVIDER "${provider}". Use "ollama", "gateway", or "groq".`);
 }
 
 /** Normalize LangChain provider output without leaking provider-specific shapes. */

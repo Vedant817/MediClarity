@@ -1,11 +1,8 @@
 import { logger } from "@/lib/logger";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
-import Report from "@/models/report";
+import { tenantRepos } from "@/server/repositories";
 import { auth } from "@clerk/nextjs/server";
-import LabCorrection from "@/models/labCorrection";
-import LabResult from "@/models/labResult";
-import EducationCard from "@/models/educationCard";
 import { selectCriticalLabs } from "@/lib/critical-banner";
 
 export async function GET(_req: Request, context: { params: Promise<{ id: string }> }) {
@@ -23,7 +20,8 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
     // internals, LOINC review state, visualizations, storage ids) on every
     // report open was pure payload waste. Field list mirrors the page's
     // Lab/Report types plus range-display/critical-banner helper needs.
-    const report = await Report.findOne({ _id: params.id, userId })
+    const report = await tenantRepos(userId)
+      .reports.findOne({ _id: params.id, userId })
       .select({
         fileUrl: 1,
         summary: 1,
@@ -40,7 +38,8 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
     }
 
     const [labs, education] = await Promise.all([
-      LabResult.find({ reportId: report._id, userId })
+      tenantRepos(userId)
+        .labs.find({ reportId: report._id, userId })
         .select({
           test: 1,
           canonicalName: 1,
@@ -67,10 +66,16 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
         })
         .sort({ date: -1, canonicalName: 1 })
         .lean(),
-      EducationCard.find({ reportId: report._id, userId }).sort({ createdAt: 1 }).lean(),
+      tenantRepos(userId)
+        .educationCards.find({ reportId: report._id, userId })
+        .sort({ createdAt: 1 })
+        .lean(),
     ]);
-    const correctionCounts = await LabCorrection.aggregate([
-      { $match: { reportId: report._id, userId } },
+    const correctionCounts = await tenantRepos(userId).labCorrections.aggregate<{
+      _id: unknown;
+      count: number;
+    }>([
+      { $match: { reportId: report._id, userId, state: { $ne: "pending" } } },
       { $group: { _id: "$labResultId", count: { $sum: 1 } } },
     ]);
     const countByLab = new Map(correctionCounts.map((c) => [String(c._id), c.count]));
@@ -88,7 +93,13 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
       level,
     }));
     return NextResponse.json({
-      report: { ...report, labs: labsWithCounts, education, criticalLabs },
+      report: {
+        ...report,
+        fileUrl: report.fileUrl || `/api/reports/${String(report._id)}/file`,
+        labs: labsWithCounts,
+        education,
+        criticalLabs,
+      },
     });
   } catch (err) {
     logger.error({ err });

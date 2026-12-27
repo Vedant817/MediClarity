@@ -97,7 +97,9 @@ ml/predictions.jsonl
 /.local-fixtures/
 
 # Eval private data must never be committed
-eval/private/
+!/eval/private/
+/eval/private/*
+!/eval/private/README.md
 
 # ESLint incremental cache (local)
 .eslintcache

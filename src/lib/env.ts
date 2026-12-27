@@ -30,11 +30,10 @@ const mongoUri = optionalTrimmed.refine(
  * production unconditionally - see gap B).
  *
  * Only providers the runtime can actually serve are listed: `getLLM()` in
- * src/lib/llm.ts throws for anything else, so allowing `gateway` here would
- * bless a configuration that fails at first request. T3.1 adds `gateway` to both
- * this list and the runtime in the same change.
+ * src/lib/llm.ts serves `ollama` (on-box), `gateway` (self-hosted
+ * OpenAI-compatible vLLM/LiteLLM endpoint), and non-production `groq`.
  */
-export const PHI_ALLOWED_PROVIDERS = ["groq", "ollama"] as const;
+export const PHI_ALLOWED_PROVIDERS = ["groq", "ollama", "gateway"] as const;
 
 /**
  * Production pin for the self-hosted endpoint (SysCrit [2/7] MAJOR-1):
@@ -44,6 +43,71 @@ export const PHI_ALLOWED_PROVIDERS = ["groq", "ollama"] as const;
  * Non-production allows any host (staging boxes) - getLLM enforces the
  * production rule per call as well.
  */
+const BLOCKED_HOSTED_LLM_HOSTS = [
+  "api.groq.com",
+  "api.openai.com",
+  "api.anthropic.com",
+  "generativelanguage.googleapis.com",
+  "api.mistral.ai",
+  "api.together.xyz",
+  "api.fireworks.ai",
+  "openrouter.ai",
+] as const;
+
+function isPrivateOrLocalGatewayHost(host: string): boolean {
+  if (
+    host === "127.0.0.1" ||
+    host === "localhost" ||
+    host === "::1" ||
+    host.endsWith(".internal") ||
+    host.endsWith(".cluster.local")
+  ) {
+    return true;
+  }
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (!m) return false;
+  const a = Number(m[1]);
+  const b = Number(m[2]);
+  return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+}
+
+/**
+ * Validate a self-hosted OpenAI-compatible LLM gateway URL (N7).
+ * Enforces http/https only, blocks credentials/query/hash, refuses known hosted
+ * LLM APIs in production, and requires HTTPS outside loopback/private hosts in prod.
+ */
+export function assertAllowedGatewayUrl(
+  baseUrl: string,
+  nodeEnv: string = "production",
+  label: string = "LLM_GATEWAY_BASE_URL",
+): void {
+  let parsed: URL;
+  try {
+    parsed = new URL(baseUrl);
+  } catch {
+    throw new Error(`${label} is not a valid URL`);
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error(`${label} must use http: or https: (got ${parsed.protocol})`);
+  }
+  if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new Error(`${label} must not include credentials, query strings, or fragments`);
+  }
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (nodeEnv === "production") {
+    if (BLOCKED_HOSTED_LLM_HOSTS.some((h) => host === h || host.endsWith(`.${h}`))) {
+      throw new Error(
+        `Unsafe production configuration: ${label} cannot target hosted LLM host ${host} (N7).`,
+      );
+    }
+    if (parsed.protocol !== "https:" && !isPrivateOrLocalGatewayHost(host)) {
+      throw new Error(
+        `Unsafe production configuration: ${label} must use HTTPS or a private cluster/loopback host (got ${host}).`,
+      );
+    }
+  }
+}
+
 export function assertLoopbackOllamaEndpoint(baseUrl: string): void {
   let url: URL;
   try {
@@ -66,7 +130,19 @@ const serverSchema = z
 
     // Boot-critical in production (enforced by assertProductionReady).
     MONGO_URI: mongoUri,
+    // Separate HMAC key used to pseudonymize IP addresses in audit records.
     AUDIT_HASH_SECRET: optionalString,
+    AUDIT_HASH_SECRET_PREVIOUS: optionalString,
+    // KMS / envelope encryption (T2.3).
+    KMS_PROVIDER: z.enum(["local", "vault", "aws"]).optional(),
+    LOCAL_KMS_MASTER_KEY: optionalString,
+    VAULT_ADDR: optionalString,
+    VAULT_TOKEN: optionalString,
+    VAULT_TRANSIT_KEY: optionalString,
+    AWS_KMS_KEY_ID: optionalString,
+    AWS_KMS_REGION: optionalString,
+    // Optional Cloudflare Turnstile secret for signup/abuse gates (T2.18).
+    TURNSTILE_SECRET_KEY: optionalString,
     TELEMETRY_HASH_SECRET: optionalString,
     LOG_LEVEL: z.enum(["trace", "debug", "info", "warn", "error", "fatal", "silent"]).optional(),
     // Opt-in tracing: without it the OTel SDK is never started.
@@ -142,6 +218,12 @@ const serverSchema = z
     GROQ_ENRICH_MODEL: optionalString,
     OLLAMA_BASE_URL: optionalString,
     OLLAMA_MODEL: optionalString,
+    // Self-hosted OpenAI-compatible inference gateway (T3.1: vLLM / LiteLLM).
+    LLM_GATEWAY_BASE_URL: optionalString,
+    LLM_GATEWAY_FALLBACK_BASE_URL: optionalString,
+    VLLM_BASE_URL: optionalString,
+    LLM_GATEWAY_API_KEY: optionalString,
+    LLM_GATEWAY_MODEL: optionalString,
     // T5.8 cost accounting: JSON map model -> {inputPerMTokUsd,
     // outputPerMTokUsd} (USD per 1M tokens). Unset/invalid = costs
     // recorded as null (unknown), tokens still ledgered.
@@ -160,7 +242,9 @@ const serverSchema = z
 
     // Voice channel (shared with the Cloudflare Worker).
     VOICE_CAPABILITY_SECRET: optionalString,
+    VOICE_CAPABILITY_SECRET_PREVIOUS: optionalString,
     VOICE_SERVICE_SECRET: optionalString,
+    VOICE_SERVICE_SECRET_PREVIOUS: optionalString,
     CLOUDFLARE_VOICE_WORKER_URL: optionalString,
 
     // Retest reminders (P6 T6.4). Without the secret nothing is sent; without
@@ -168,7 +252,9 @@ const serverSchema = z
     RESEND_API_KEY: optionalString,
     EMAIL_FROM: optionalString,
     REMINDER_SECRET: optionalString,
+    REMINDER_SECRET_PREVIOUS: optionalString,
     RETENTION_SECRET: optionalString,
+    RETENTION_SECRET_PREVIOUS: optionalString,
 
     // Storage provider (P6): Cloudinary stays the default; a self-hosted
     // S3-compatible store is selected explicitly.
@@ -221,10 +307,15 @@ const serverSchema = z
     const requireLength = (
       key:
         | "AUDIT_HASH_SECRET"
+        | "AUDIT_HASH_SECRET_PREVIOUS"
         | "VOICE_CAPABILITY_SECRET"
+        | "VOICE_CAPABILITY_SECRET_PREVIOUS"
         | "VOICE_SERVICE_SECRET"
+        | "VOICE_SERVICE_SECRET_PREVIOUS"
         | "REMINDER_SECRET"
-        | "RETENTION_SECRET",
+        | "REMINDER_SECRET_PREVIOUS"
+        | "RETENTION_SECRET"
+        | "RETENTION_SECRET_PREVIOUS",
     ) => {
       const secret = value[key];
       if (secret && Buffer.byteLength(secret, "utf8") < 32) {
@@ -237,10 +328,15 @@ const serverSchema = z
     };
 
     requireLength("AUDIT_HASH_SECRET");
+    requireLength("AUDIT_HASH_SECRET_PREVIOUS");
     requireLength("VOICE_CAPABILITY_SECRET");
+    requireLength("VOICE_CAPABILITY_SECRET_PREVIOUS");
     requireLength("VOICE_SERVICE_SECRET");
+    requireLength("VOICE_SERVICE_SECRET_PREVIOUS");
     requireLength("REMINDER_SECRET");
+    requireLength("REMINDER_SECRET_PREVIOUS");
     requireLength("RETENTION_SECRET");
+    requireLength("RETENTION_SECRET_PREVIOUS");
 
     if (isProduction && value.ALLOW_DEVELOPMENT_FIXTURES) {
       ctx.addIssue({
@@ -411,6 +507,43 @@ export function assertProductionReady(source?: Record<string, string | undefined
     }
     if (env.AI_PROVIDER === "ollama") {
       assertLoopbackOllamaEndpoint(env.OLLAMA_BASE_URL?.trim() || "http://127.0.0.1:11434");
+    }
+    if (env.KMS_PROVIDER === "local") {
+      throw new Error(
+        "Unsafe production configuration: KMS_PROVIDER=local is refused in production. Use vault.",
+      );
+    }
+    if (env.KMS_PROVIDER === "aws") {
+      throw new Error(
+        "Incomplete production configuration: KMS_PROVIDER=aws has no default AWS SDK client wired yet (use vault or wire @aws-sdk/client-kms first).",
+      );
+    }
+    if (env.AI_PROVIDER === "gateway") {
+      const gatewayLabel = env.LLM_GATEWAY_BASE_URL?.trim()
+        ? "LLM_GATEWAY_BASE_URL"
+        : "VLLM_BASE_URL";
+      const gatewayBase = env.LLM_GATEWAY_BASE_URL?.trim() || env.VLLM_BASE_URL?.trim();
+      if (!gatewayBase) {
+        throw new Error(
+          "Incomplete production environment:\n- LLM_GATEWAY_BASE_URL (or VLLM_BASE_URL) is required when AI_PROVIDER=gateway.",
+        );
+      }
+      if (!env.LLM_GATEWAY_MODEL?.trim()) {
+        throw new Error(
+          "Incomplete production environment:\n- LLM_GATEWAY_MODEL is required when AI_PROVIDER=gateway.",
+        );
+      }
+      assertAllowedGatewayUrl(gatewayBase, env.NODE_ENV, gatewayLabel);
+      if (env.LLM_GATEWAY_FALLBACK_BASE_URL?.trim()) {
+        assertAllowedGatewayUrl(
+          env.LLM_GATEWAY_FALLBACK_BASE_URL.trim(),
+          env.NODE_ENV,
+          "LLM_GATEWAY_FALLBACK_BASE_URL",
+        );
+      }
+      if (env.OLLAMA_BASE_URL?.trim()) {
+        assertAllowedGatewayUrl(env.OLLAMA_BASE_URL.trim(), env.NODE_ENV, "OLLAMA_BASE_URL");
+      }
     }
     if (env.HEALTH_PROBE_SECRET && env.HEALTH_PROBE_SECRET.length < 16) {
       throw new Error(

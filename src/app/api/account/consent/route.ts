@@ -2,7 +2,7 @@ import { auth } from "@clerk/nextjs/server";
 import { z } from "zod";
 import { NextResponse } from "next/server";
 import { getConsentState, recordConsent } from "@/lib/consent";
-import { CONSENT_KINDS } from "@/models/consentRecord";
+import { CONSENT_KINDS } from "@/server/repositories";
 import { hashAuditIp } from "@/lib/share";
 
 export const runtime = "nodejs";

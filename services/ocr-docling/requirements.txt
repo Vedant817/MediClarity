@@ -1,0 +1,12 @@
+# MediClarity Docling OCR microservice dependencies (T3.10, ADR-0036).
+# The scaffold runs without `docling` installed (POST /v1/ocr then returns a
+# clear 503); install it for real OCR.
+#
+# VERIFY BEFORE IMAGE BUILD: pin the exact current Docling release here.
+# Docling is MIT-licensed (IBM); confirm the latest version and its license
+# terms (including model weights it downloads at runtime) at
+# https://github.com/docling-project/docling before pinning. Do not float.
+# docling==<verify-latest-at-build-time>
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic==2.10.3

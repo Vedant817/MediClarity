@@ -41,6 +41,12 @@ import ApiKey from "@/models/apiKey";
 import ApiRateBucket from "@/models/apiRateBucket";
 import ApiJob from "@/models/apiJob";
 import FeedbackReport from "@/models/feedbackReport";
+import VoiceUsage from "@/models/voiceUsage";
+import Organization from "@/models/organization";
+import Membership from "@/models/membership";
+import Profile from "@/models/profile";
+import KeyRing from "@/models/keyRing";
+import { getEnvelopeCrypto, isCiphertext } from "../server/repositories/encryption-hooks.ts";
 import { storage } from "./storage.ts";
 import { getStripe } from "./stripe.ts";
 import { cancelRazorpaySubscription } from "./billing/razorpay.ts";
@@ -64,18 +70,30 @@ async function defaultDeleteClerkUser(userId: string): Promise<void> {
   await client.users.deleteUser(userId);
 }
 
+export function erasureScopesFor(userId: string): string[] {
+  const current = serverEnv.AUDIT_HASH_SECRET?.trim();
+  if (!current && serverEnv.NODE_ENV === "production") {
+    throw new Error("AUDIT_HASH_SECRET is required for erasure scope checks (N5)");
+  }
+  const activeSecret = current ?? "";
+  const scopes = [`erasure:${createHmac("sha256", activeSecret).update(userId).digest("hex")}`];
+  const previous = serverEnv.AUDIT_HASH_SECRET_PREVIOUS?.trim();
+  if (previous && previous !== activeSecret) {
+    scopes.push(`erasure:${createHmac("sha256", previous).update(userId).digest("hex")}`);
+  }
+  return scopes;
+}
+
 export async function isUserErased(userId: string): Promise<boolean> {
   await connectDB();
-  const tombstone = await AuditLog.findOne({ scope: erasureScopeFor(userId) })
+  const tombstone = await AuditLog.findOne({ scope: { $in: erasureScopesFor(userId) } })
     .select({ _id: 1 })
     .lean();
   return Boolean(tombstone);
 }
 
 export function erasureScopeFor(userId: string): string {
-  const secret = serverEnv.AUDIT_HASH_SECRET ?? "";
-  const digest = createHmac("sha256", secret).update(userId).digest("hex");
-  return `erasure:${digest}`;
+  return erasureScopesFor(userId)[0];
 }
 
 export async function deleteUserAccount(
@@ -140,9 +158,30 @@ export async function deleteUserAccount(
   let storageFailures = 0;
   const storageFailedReportIds: string[] = [];
   for (const report of reports) {
+    let resolvedFileUrl = report.fileUrl;
+    if (resolvedFileUrl && isCiphertext(resolvedFileUrl) && serverEnv.KMS_PROVIDER) {
+      try {
+        resolvedFileUrl = (
+          await getEnvelopeCrypto().decrypt(userId, resolvedFileUrl, {
+            orgId: userId,
+            collection: "reports",
+            field: "fileUrl",
+            docId: String(report._id),
+            schemaVersion: 1,
+          })
+        ).toString("utf8");
+      } catch {
+        storageFailures += 1;
+        storageFailedReportIds.push(String(report._id));
+        failures.push(`storage:decrypt:${String(report._id)}`);
+        continue;
+      }
+    }
     const ref = report.storageId
       ? { publicId: report.storageId, resourceType: report.storageResourceType }
-      : parseStorageRef(report.fileUrl);
+      : resolvedFileUrl
+        ? parseStorageRef(resolvedFileUrl)
+        : null;
     if (!ref) continue;
     try {
       const outcome = await storage.destroy(
@@ -218,23 +257,47 @@ export async function deleteUserAccount(
     wipe("preferences", () => UserPreference.deleteMany({ userId }).exec()),
     wipe("apiJobs", () => ApiJob.deleteMany({ userId }).exec()),
     wipe("feedbackReports", () => FeedbackReport.deleteMany({ userId }).exec()),
+    wipe("voiceUsages", () => VoiceUsage.deleteMany({ userId }).exec()),
+    wipe("memberships", () => Membership.deleteMany({ userId }).exec()),
+    wipe("profiles", () => Profile.deleteMany({ ownerUserId: userId }).exec()),
+    // Personal orgs belong solely to this user; multi-member orgs require explicit transfer.
+    wipe("personalOrganizations", () =>
+      Organization.deleteMany({ ownerUserId: userId, kind: "personal" }).exec(),
+    ),
   ]);
   const deleted: Record<string, number> = Object.fromEntries(entries);
 
+  // Crypto-shred tenant DEKs strictly AFTER storage deletion and report wipes
+  // succeed so a retryable failure still retains the DEK to decrypt fileUrl.
+  if (storageFailures === 0 && !failures.includes("reports")) {
+    const [, shreddedCount] = await wipe("keyrings", async () => {
+      if (serverEnv.KMS_PROVIDER) {
+        return getEnvelopeCrypto().shredTenant(userId);
+      }
+      return KeyRing.deleteMany({ tenantId: userId }).exec();
+    });
+    deleted.keyrings = shreddedCount;
+  } else {
+    failures.push("keyrings:deferred_until_storage_and_reports_clean");
+    deleted.keyrings = 0;
+  }
+  // Known residual gap (tracked in FINDINGS.md / DPDP README): Cloudflare Durable Object
+  // `patient_session_context` SQLite rows are not yet erased by this call.
+
   // Capture the erased chain's head BEFORE deletion so the tombstone can
-  // prove which chain was removed (SysDesign m-5), then remove the user
-  // scope plus any legacy unscoped rows still carrying the actor id.
+  // prove which chain was removed (SysDesign m-5), then remove ONLY the user's
+  // own scope chain; pseudonymize foreign/org chain actorIds in place so shared
+  // hash-chain integrity (seq/prevHash) is never broken.
   const erasedHead = await AuditLog.findOne({ scope: userId, seq: { $exists: true } })
     .sort({ seq: -1 })
     .select({ seq: 1, hash: 1 })
     .lean();
-  //    `erasure_completed` is only claimed when every wipe succeeded;
-  //    otherwise the tombstone records the failure honestly and an
-  //    operator can re-run this lib (Clerk 404 is idempotent).
-  await AuditLog.deleteMany({
-    $or: [{ scope: userId }, { actorId: userId, scope: { $ne: erasureScopeFor(userId) } }],
-  });
   const scope = erasureScopeFor(userId);
+  await AuditLog.deleteMany({ scope: userId });
+  await AuditLog.updateMany(
+    { actorId: userId, scope: { $nin: [userId, ...erasureScopesFor(userId)] } },
+    { $set: { actorId: "erased" } },
+  );
   if (failures.length === 0) {
     await appendAuditEvent({
       scope,
@@ -247,7 +310,9 @@ export async function deleteUserAccount(
         erasedHeadSeq: erasedHead?.seq ?? null,
         erasedHeadHash: erasedHead?.hash ?? null,
       },
-    }).catch(() => {});
+    }).catch(() => {
+      failures.push("tombstone:erasure_completed");
+    });
   }
   await appendAuditEvent({
     scope,
@@ -256,9 +321,11 @@ export async function deleteUserAccount(
     resourceId: "erased",
     // Provider subscription ids are recorded so an operator can cancel
     // manually at the provider if the automated cancel failed (the
-    // Subscription row itself is purged below, so retry cannot re-derive it).
+    // Subscription row itself is purged above, so retry cannot re-derive it).
     metadata: { clerkDeleted, failures, storageFailures, providerSubIds },
-  }).catch(() => {});
+  }).catch(() => {
+    failures.push("tombstone:account_deleted");
+  });
 
   return { clerkDeleted, storageFailures, deleted, failures };
 }

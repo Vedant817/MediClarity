@@ -23,11 +23,7 @@ import {
 } from "@/lib/record-retrieval";
 import { recordSources } from "@/lib/record-sources";
 import { runTool, selectTools } from "@/lib/record-tools";
-import LabResult from "@/models/labResult";
-import Medication from "@/models/medication";
-import Report from "@/models/report";
-import Conversation from "@/models/conversation";
-import Appointment from "@/models/appointment";
+import { tenantRepos } from "@/server/repositories";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
 export const runtime = "nodejs";
@@ -59,7 +55,7 @@ export async function POST(req: Request) {
     }
 
     await connectDB();
-    const conversation = await Conversation.findOne({
+    const conversation = await tenantRepos(userId).conversations.findOne({
       userId,
       kind: conversationKind,
       sessionId,
@@ -86,7 +82,7 @@ export async function POST(req: Request) {
       tools: string[] = [],
     ) => {
       const timestamp = new Date();
-      await Conversation.updateOne(
+      await tenantRepos(userId).conversations.updateOne(
         { _id: conversation._id, userId },
         {
           $push: {
@@ -111,24 +107,29 @@ export async function POST(req: Request) {
     const intent = route.recordIntent;
     const [reportIndex, medications, upcomingAppointments] = await Promise.all([
       route.attachReports
-        ? Report.find({ userId }).select({ reportDate: 1, createdAt: 1, sourceLab: 1 }).lean<
-            Array<{
-              _id: { toString(): string };
-              reportDate?: Date;
-              createdAt?: Date;
-              sourceLab?: string;
-            }>
-          >()
+        ? tenantRepos(userId)
+            .reports.find({ userId })
+            .select({ reportDate: 1, createdAt: 1, sourceLab: 1 })
+            .lean<
+              Array<{
+                _id: { toString(): string };
+                reportDate?: Date;
+                createdAt?: Date;
+                sourceLab?: string;
+              }>
+            >()
         : Promise.resolve([]),
       route.attachMeds && isFeatureEnabled("medications")
-        ? Medication.find({ userId, status: "active" })
+        ? tenantRepos(userId)
+            .medications.find({ userId, status: "active" })
             .select({ name: 1, dose: 1, frequency: 1 })
             .sort({ createdAt: -1 })
             .limit(20)
             .lean()
         : Promise.resolve([]),
       route.attachAppointments
-        ? Appointment.find({ patientId: userId, status: "scheduled", date: { $gte: today } })
+        ? tenantRepos(userId)
+            .appointments.find({ patientId: userId, status: "scheduled", date: { $gte: today } })
             .select({ providerId: 1, date: 1, time: 1, reason: 1 })
             .sort({ date: 1 })
             .limit(5)
@@ -148,14 +149,16 @@ export async function POST(req: Request) {
     const selectedIds = selectedMeta.map((report) => report.id);
     const [selectedDocs, labHistory] = await Promise.all([
       selectedIds.length
-        ? Report.find({ userId, _id: { $in: selectedIds } })
+        ? tenantRepos(userId)
+            .reports.find({ userId, _id: { $in: selectedIds } })
             .select({ summary: 1 })
             .lean<Array<{ _id: { toString(): string }; summary?: string }>>()
         : Promise.resolve([]),
       route.attachLabs && (intent.includeLabHistory || selectedIds.length)
-        ? LabResult.find(
-            intent.includeLabHistory ? { userId } : { userId, reportId: { $in: selectedIds } },
-          )
+        ? tenantRepos(userId)
+            .labs.find(
+              intent.includeLabHistory ? { userId } : { userId, reportId: { $in: selectedIds } },
+            )
             .select({
               reportId: 1,
               canonicalName: 1,
@@ -236,7 +239,8 @@ export async function POST(req: Request) {
       date: string;
     }> = [];
     if (toolCalls.some((call) => call.id === "search_record")) {
-      const rows = await Report.find({ userId })
+      const rows = await tenantRepos(userId)
+        .reports.find({ userId })
         .select({ summary: 1, reportDate: 1, createdAt: 1, sourceLab: 1 })
         .sort({ createdAt: -1 })
         .limit(50)

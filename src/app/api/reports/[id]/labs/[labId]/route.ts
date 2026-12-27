@@ -5,9 +5,7 @@ import connectDB from "@/lib/db";
 import { auth } from "@clerk/nextjs/server";
 import { normalizeLab } from "@/lib/labs";
 import { detectUnitConflicts } from "@/lib/report-signals";
-import LabCorrection from "@/models/labCorrection";
-import LabResult from "@/models/labResult";
-import Report from "@/models/report";
+import { tenantRepos } from "@/server/repositories";
 
 export const runtime = "nodejs";
 
@@ -33,9 +31,23 @@ const OBJECT_ID = /^[0-9a-fA-F]{24}$/;
 async function ownedLab(userId: string, reportId: string, labId: string) {
   // Malformed ids -> not found, never a Mongoose CastError 500 (Tech recheck2).
   if (!OBJECT_ID.test(reportId) || !OBJECT_ID.test(labId)) return null;
-  const report = await Report.findOne({ _id: reportId, userId }).select("_id").lean();
+  const report = await tenantRepos(userId)
+    .reports.findOne({ _id: reportId, userId })
+    .select("_id")
+    .lean();
   if (!report) return null;
-  return LabResult.findOne({ _id: labId, reportId, userId });
+  const lab = await tenantRepos(userId)
+    .labs.findOne({ _id: labId, reportId, userId })
+    .select("+lastCorrectionId");
+  // A crash after the versioned save leaves durable evidence on the lab.
+  // Recover before reading history or replacing the marker on a later edit.
+  if (lab?.lastCorrectionId) {
+    await tenantRepos(userId).labCorrections.updateOne(
+      { _id: lab.lastCorrectionId, userId, reportId, labResultId: lab._id, state: "pending" },
+      { $set: { state: "committed" } },
+    );
+  }
+  return lab;
 }
 
 export async function GET(_req: Request, context: Ctx) {
@@ -46,10 +58,15 @@ export async function GET(_req: Request, context: Ctx) {
     const { id, labId } = await context.params;
     const lab = await ownedLab(userId, id, labId);
     if (!lab) return NextResponse.json({ error: "Not found" }, { status: 404 });
-    const corrections = await LabCorrection.find({ labResultId: lab._id, userId })
+    const corrections = await tenantRepos(userId)
+      .labCorrections.find({
+        labResultId: lab._id,
+        userId,
+        state: { $ne: "pending" },
+      })
       .sort({ createdAt: 1 })
       .lean();
-    return NextResponse.json({ lab: lab.toObject(), corrections });
+    return NextResponse.json({ lab: lab.toObject({ useProjection: true }), corrections });
   } catch (err) {
     logger.error({ err });
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
@@ -183,7 +200,8 @@ export async function PATCH(request: Request, context: Ctx) {
     // unitConflict is ingest-time state; a unit correction can create or
     // resolve a same-report conflict, so recompute it against siblings
     // (SysDesign minor) instead of leaving a stale badge.
-    const siblings = await LabResult.find({ reportId: lab.reportId, userId })
+    const siblings = await tenantRepos(userId)
+      .labs.find({ reportId: lab.reportId, userId })
       .select("canonicalName unit original")
       .lean();
     const conflictFlags = detectUnitConflicts(
@@ -202,11 +220,9 @@ export async function PATCH(request: Request, context: Ctx) {
     const selfIndex = siblings.findIndex((sib) => String(sib._id) === String(lab._id));
     const recomputedUnitConflict = selfIndex >= 0 ? (conflictFlags[selfIndex] ?? false) : false;
 
-    // History row first, lab mutation second, compensating delete on
-    // failure: a failed save must never leave a mutated value with no
-    // history, nor history for a value that never changed (Tech R5).
-    // No transaction: standalone test mongod has none; Atlas could.
-    const correction = await LabCorrection.create({
+    // Pending rows are invisible until the versioned lab save succeeds.
+    const correction = await tenantRepos(userId).labCorrections.create({
+      state: "pending",
       labResultId: lab._id,
       reportId: id,
       userId,
@@ -217,12 +233,16 @@ export async function PATCH(request: Request, context: Ctx) {
       Object.assign(lab, normalized);
       lab.unitConflict = recomputedUnitConflict;
       lab.confidence = "corrected";
+      lab.lastCorrectionId = correction._id;
       await lab.save();
     } catch (err) {
-      await LabCorrection.deleteOne({ _id: correction._id }).catch(() => {});
+      // An unknown write outcome may already have persisted the marker.
       // Concurrent correction won the version race: retryable conflict,
       // not a 500 (F-SU-30 optimistic concurrency).
       if (err instanceof Error && err.name === "VersionError") {
+        await tenantRepos(userId)
+          .labCorrections.deleteOne({ _id: correction._id, userId, state: "pending" })
+          .catch(() => {});
         return NextResponse.json(
           {
             error: "This result was just changed — please review the current value and try again.",
@@ -233,7 +253,20 @@ export async function PATCH(request: Request, context: Ctx) {
       }
       throw err;
     }
-    return NextResponse.json({ lab: lab.toObject(), correction });
+    let state = "pending";
+    try {
+      const result = await tenantRepos(userId).labCorrections.updateOne(
+        { _id: correction._id, userId, reportId: id, labResultId: lab._id, state: "pending" },
+        { $set: { state: "committed" } },
+      );
+      if (result.matchedCount) state = "committed";
+    } catch {
+      logger.warn("Correction history finalization deferred");
+    }
+    return NextResponse.json({
+      lab: lab.toObject({ useProjection: true }),
+      correction: { ...correction.toObject(), state },
+    });
   } catch (err) {
     logger.error({ err });
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });

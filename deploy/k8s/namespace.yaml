@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mediclarity
+  labels:
+    app.kubernetes.io/name: mediclarity
+    app.kubernetes.io/part-of: mediclarity
+---
+# Default resource envelope for pods that do not set their own requests.
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: mediclarity-defaults
+  namespace: mediclarity
+spec:
+  limits:
+    - default:
+        cpu: 500m
+        memory: 512Mi
+      defaultRequest:
+        cpu: 100m
+        memory: 256Mi
+      max:
+        cpu: "4"
+        memory: 16Gi
+      type: Container

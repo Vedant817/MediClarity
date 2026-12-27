@@ -1,6 +1,6 @@
 # Routes inventory (T0.10)
 
-Auto-generated skeleton from `src/app/api/**/route.ts` (63 routes). Edit carefully: this file's row count must equal the route count, verified by `scripts/agent/check-routes-coverage.mjs`.
+Auto-generated skeleton from `src/app/api/**/route.ts` (66 routes). Edit carefully: this file's row count must equal the route count, verified by `scripts/agent/check-routes-coverage.mjs`.
 
 | #   | URL                                                        | Methods         | In-route auth | Models imported                                                                                                                                                                                                                                                                       | Zod | Rate limit | Tenant filter | LLM | Try/Catch |
 | --- | ---------------------------------------------------------- | --------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- | ---------- | ------------- | --- | --------- |
@@ -71,6 +71,9 @@ Auto-generated skeleton from `src/app/api/**/route.ts` (63 routes). Edit careful
 | 60 | /src\app\api\v1\jobs\route.ts | POST | api-key | models/apiJob | yes | yes | field | no | yes |
 | 61 | /src\app\api\v1\jobs\[id\]\route.ts | GET | api-key | models/apiJob | no | yes | field | no | no |
 | 62 | /src\app\api\v1\openapi.json\route.ts | GET | public | — | no | no | — | no | no |
+| 64 | /src\app\api\share\verify\route.ts | POST | token+passcode | models/vaultShare | yes | yes | field | no | yes |
+| 65 | /src\app\api\voice\usage\route.ts | POST | service-hmac | models/voiceUsage | yes | no | field | no | yes |
+| 66 | /src\app\api\v1\hl7\route.ts | POST | api-key | — | no | yes | field | no | yes |
 
 ## Legend
 

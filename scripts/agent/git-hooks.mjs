@@ -71,8 +71,28 @@ export function runHook(hook, args = [], options = {}) {
   const warn = options.warn ?? ((message) => process.stderr.write(`${message}\n`));
   const binary = options.binary ?? ((name, bin) => packageBinary(name, bin, cwd));
   const npm = options.npm ?? (() => npmBinary(env));
-  const run = (command, commandArgs, label, allowMissing = false) => {
-    const result = execute(command, commandArgs, { cwd, env, stdio: "inherit", shell: false });
+  const GIT_CONTEXT_VARS = [
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_COMMON_DIR",
+    "GIT_PREFIX",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_CONFIG",
+    "GIT_CONFIG_COUNT",
+    "GIT_CONFIG_PARAMETERS",
+  ];
+  const run = (command, commandArgs, label, allowMissing = false, stripGitEnv = false) => {
+    const childEnv = stripGitEnv
+      ? Object.fromEntries(Object.entries(env).filter(([key]) => !GIT_CONTEXT_VARS.includes(key)))
+      : env;
+    const result = execute(command, commandArgs, {
+      cwd,
+      env: childEnv,
+      stdio: "inherit",
+      shell: false,
+    });
     if (allowMissing && result.error?.code === "ENOENT" && !env.CI && !scannerOnPath(env)) {
       warn(
         "WARNING: GITLEAKS IS MISSING; staged secrets were NOT scanned. Install gitleaks (see scripts/agent/git-hooks.mjs). CI enforces scanning.",
@@ -102,7 +122,7 @@ export function runHook(hook, args = [], options = {}) {
   };
   const script = (commandArgs) => {
     preparePath();
-    run(process.execPath, [npm(), ...commandArgs], `npm ${commandArgs.join(" ")}`);
+    run(process.execPath, [npm(), ...commandArgs], `npm ${commandArgs.join(" ")}`, false, true);
   };
 
   switch (hook) {

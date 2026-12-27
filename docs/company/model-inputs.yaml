@@ -1,0 +1,69 @@
+# P12 T12.6 financial model inputs (human-readable mirror).
+# The generator script reads model-inputs.json (zero dependencies: Node's
+# built-in JSON.parse, no YAML parser needed). Keep the two files in sync.
+# Prices: measured from src/config/product.ts. USD is the live Stripe price
+# set; INR values in that file are proposed experiment config, not charges.
+# Everything else below is an explicit assumption (TBD - verify).
+
+currency: USD
+
+pricesUsd:
+  freeReportsPerMonthMax: 3 # measured: PRODUCT_CATALOG.free.maxReportsPerMonth
+  proMonthly: 19.0 # measured: PRODUCT_CATALOG.pro USD monthly (1900 cents)
+  proAnnual: 190.0 # measured: PRODUCT_CATALOG.pro USD annual (19000 cents)
+  labMonthly: 99.0 # measured: PRODUCT_CATALOG.lab USD monthly (9900 cents)
+  labAnnual: 990.0 # measured: PRODUCT_CATALOG.lab USD annual (99000 cents)
+  labUsagePerReport: 0.05 # measured: PRODUCT_CATALOG.lab USD usage (5 cents)
+  creditPackReports: 10 # measured: CREDIT_PACKS reports-10
+  creditPackPrice: 5.0 # measured: CREDIT_PACKS reports-10 USD (500 cents)
+
+assumptions: # assumption / TBD - verify
+  freeAvgReportsPerMonth: 1.5
+  freeMonthlyRetention: 0.8
+  paymentFeePct: 0.029
+  paymentFeeFixedUsd: 0.30
+  months: 24
+
+scenarios: # assumption / TBD - verify (Low = pessimistic outcome)
+  low:
+    label: Low (pessimistic outcome)
+    signupsMonth1: 30
+    signupGrowthPctPerMonth: 0.05
+    freeToProPctOfSignups: 0.015
+    newLabTenantsPerMonth: 0.1
+    proMonthlyChurnPct: 0.10
+    labMonthlyChurnPct: 0.03
+    reportsPerProPerMonth: 3
+    reportsPerLabPerMonth: 500
+    cogsPerReportUsd: 0.20
+    cacProUsd: 50
+    cacLabUsd: 3000
+    fixedInfraUsdPerMonth: 500
+  base:
+    label: Base (central assumption)
+    signupsMonth1: 100
+    signupGrowthPctPerMonth: 0.12
+    freeToProPctOfSignups: 0.03
+    newLabTenantsPerMonth: 0.5
+    proMonthlyChurnPct: 0.06
+    labMonthlyChurnPct: 0.02
+    reportsPerProPerMonth: 4
+    reportsPerLabPerMonth: 1000
+    cogsPerReportUsd: 0.08
+    cacProUsd: 25
+    cacLabUsd: 1500
+    fixedInfraUsdPerMonth: 250
+  high:
+    label: High (optimistic outcome)
+    signupsMonth1: 250
+    signupGrowthPctPerMonth: 0.20
+    freeToProPctOfSignups: 0.05
+    newLabTenantsPerMonth: 1.5
+    proMonthlyChurnPct: 0.04
+    labMonthlyChurnPct: 0.01
+    reportsPerProPerMonth: 6
+    reportsPerLabPerMonth: 2500
+    cogsPerReportUsd: 0.03
+    cacProUsd: 12
+    cacLabUsd: 800
+    fixedInfraUsdPerMonth: 120

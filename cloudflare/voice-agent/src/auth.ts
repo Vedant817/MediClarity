@@ -8,6 +8,7 @@ export interface ConnectionClaims {
   exp: number;
   jti: string;
   locale: VoiceLocale;
+  maxSec?: number;
 }
 
 const encoder = new TextEncoder();
@@ -43,23 +44,18 @@ function isClaims(value: unknown): value is ConnectionClaims {
     typeof claims.jti === "string" &&
     claims.jti.length >= 16 &&
     claims.jti.length <= 128 &&
-    isVoiceLocale(claims.locale)
+    isVoiceLocale(claims.locale) &&
+    (claims.maxSec === undefined ||
+      (typeof claims.maxSec === "number" && Number.isInteger(claims.maxSec) && claims.maxSec > 0))
   );
 }
 
-export async function verifyConnectionToken(
-  token: string,
+async function verifyHmacSignature(
   secret: string,
-  expected: { audience: string; now?: number; lifetimeSeconds?: number },
-): Promise<ConnectionClaims> {
+  signedInput: Uint8Array<ArrayBuffer>,
+  signature: Uint8Array<ArrayBuffer>,
+): Promise<boolean> {
   if (encoder.encode(secret).byteLength < 32) throw new Error("capability secret is too short");
-  const parts = token.split(".");
-  if (parts.length !== 3 || parts.some((part) => part.length === 0))
-    throw new Error("malformed token");
-  const [encodedHeader, encodedPayload, encodedSignature] = parts;
-  const header = decodeJson(encodedHeader) as Record<string, unknown>;
-  if (header.alg !== "HS256" || header.typ !== "JWT") throw new Error("unsupported token header");
-
   const key = await crypto.subtle.importKey(
     "raw",
     encoder.encode(secret),
@@ -67,12 +63,36 @@ export async function verifyConnectionToken(
     false,
     ["verify"],
   );
-  const valid = await crypto.subtle.verify(
-    "HMAC",
-    key,
-    decodeBase64Url(encodedSignature) as Uint8Array<ArrayBuffer>,
-    encoder.encode(`${encodedHeader}.${encodedPayload}`),
-  );
+  return crypto.subtle.verify("HMAC", key, signature, signedInput);
+}
+
+export async function verifyConnectionToken(
+  token: string,
+  secret: string,
+  expected: { audience: string; now?: number; lifetimeSeconds?: number; previousSecret?: string },
+): Promise<ConnectionClaims> {
+  if (encoder.encode(secret).byteLength < 32) throw new Error("capability secret is too short");
+  const previousSecret = expected.previousSecret?.trim() || undefined;
+  if (previousSecret && encoder.encode(previousSecret).byteLength < 32) {
+    throw new Error("previous capability secret is too short");
+  }
+
+  const parts = token.split(".");
+  if (parts.length !== 3 || parts.some((part) => part.length === 0))
+    throw new Error("malformed token");
+  const [encodedHeader, encodedPayload, encodedSignature] = parts;
+  const header = decodeJson(encodedHeader) as Record<string, unknown>;
+  if (header.alg !== "HS256" || header.typ !== "JWT") throw new Error("unsupported token header");
+
+  const signedInput = encoder.encode(
+    `${encodedHeader}.${encodedPayload}`,
+  ) as Uint8Array<ArrayBuffer>;
+  const signature = decodeBase64Url(encodedSignature) as Uint8Array<ArrayBuffer>;
+
+  let valid = await verifyHmacSignature(secret, signedInput, signature);
+  if (!valid && previousSecret) {
+    valid = await verifyHmacSignature(previousSecret, signedInput, signature);
+  }
   if (!valid) throw new Error("invalid signature");
 
   const claims = decodeJson(encodedPayload);

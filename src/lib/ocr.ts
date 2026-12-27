@@ -16,6 +16,12 @@ function mistralClient(): Mistral {
   return client;
 }
 
+export function ocrSettings(textLayer: boolean) {
+  if (textLayer) return { ocrProvider: "pdf-text", ocrModel: null };
+  if (fixturesEnabled()) return { ocrProvider: "fixture", ocrModel: "fixture" };
+  return { ocrProvider: "mistral", ocrModel: ocrModel() };
+}
+
 function ocrModel(): string {
   const configured = serverEnv.MISTRAL_OCR_MODEL?.trim();
   if (configured) return configured;

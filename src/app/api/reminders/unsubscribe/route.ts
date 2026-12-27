@@ -7,7 +7,7 @@
 import connectDB from "@/lib/db";
 import { verifyUnsubscribe } from "@/lib/reminder-token";
 import { serverEnv } from "@/lib/env";
-import RetestReminder from "@/models/retestReminder";
+import { systemRepos } from "@/server/repositories";
 
 function page(title: string, message: string, status: number): Response {
   return new Response(
@@ -19,14 +19,17 @@ function page(title: string, message: string, status: number): Response {
 async function unsubscribe(token: string | null): Promise<Response> {
   const secret = serverEnv.REMINDER_SECRET;
   if (!secret) return page("Unsubscribe", "Unsubscribing is not available right now.", 503);
-  const reminderId = token ? verifyUnsubscribe(token, secret) : null;
+  const reminderId = token
+    ? verifyUnsubscribe(token, secret) ||
+      (serverEnv.REMINDER_SECRET_PREVIOUS
+        ? verifyUnsubscribe(token, serverEnv.REMINDER_SECRET_PREVIOUS)
+        : null)
+    : null;
   if (!reminderId) {
     return page("Unsubscribe", "This unsubscribe link is not valid.", 400);
   }
   await connectDB();
-  const updated = await RetestReminder.findByIdAndUpdate(reminderId, {
-    $set: { enabled: false },
-  });
+  const updated = await systemRepos.remindersById.disableBySignedId(reminderId);
   if (!updated) return page("Unsubscribe", "This reminder no longer exists.", 404);
   return page(
     "Unsubscribed",

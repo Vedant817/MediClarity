@@ -6,7 +6,7 @@ import connectDB from "@/lib/db";
 import { aiDisclaimer } from "@/lib/disclaimers";
 import { AiProviderKilledError, getLLM, llmContentToText } from "@/lib/llm";
 import { AiBudgetExceededError, AiConsentWithdrawnError, consumeAiBudget } from "@/lib/ai-budget";
-import Conversation, { IMessage } from "@/models/conversation";
+import { tenantRepos, type IMessage } from "@/server/repositories";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
 export const runtime = "nodejs";
@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
   }
 
   await connectDB();
-  const conversation = await Conversation.findOne({
+  const conversation = await tenantRepos(userId).conversations.findOne({
     userId,
     kind: conversationKind,
     sessionId,
@@ -79,7 +79,7 @@ export async function POST(req: NextRequest) {
     }
 
     await connectDB();
-    const conversation = await Conversation.findOneAndUpdate(
+    const conversation = await tenantRepos(userId).conversations.findOneAndUpdate(
       { userId, kind: conversationKind, sessionId },
       {
         $setOnInsert: {
@@ -113,7 +113,7 @@ export async function POST(req: NextRequest) {
     }
 
     const timestamp = new Date();
-    await Conversation.updateOne(
+    await tenantRepos(userId).conversations.updateOne(
       { _id: conversation._id, userId },
       {
         $push: {

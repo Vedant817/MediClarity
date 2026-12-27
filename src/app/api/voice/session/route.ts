@@ -8,6 +8,14 @@ import { isAiTaskKilled } from "@/lib/llm";
 import { AiBudgetExceededError, AiConsentWithdrawnError, consumeAiBudget } from "@/lib/ai-budget";
 import { consentWithdrawn } from "@/lib/consent";
 import { rateLimit } from "@/lib/rate-limit";
+import { getEntitlements } from "@/lib/entitlements";
+import {
+  assertAndStartVoiceSession,
+  endVoiceSession,
+  VOICE_MONTHLY_MINUTES_CAP,
+  VoiceQuotaExceededError,
+  VoiceSessionActiveError,
+} from "@/lib/voice-quota";
 
 export const runtime = "nodejs";
 
@@ -51,9 +59,44 @@ export async function POST(request: Request) {
       { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
     );
   }
+
+  const entitlements = await getEntitlements(userId);
+  const sessionId = randomUUID();
+  let lease;
+  try {
+    lease = await assertAndStartVoiceSession({
+      userId,
+      plan: entitlements.plan,
+      sessionId,
+    });
+  } catch (error) {
+    if (error instanceof VoiceQuotaExceededError) {
+      return NextResponse.json(
+        {
+          error: "You have reached this month's voice limit.",
+          code: error.code,
+          remainingMinutes: 0,
+          limitMinutes: VOICE_MONTHLY_MINUTES_CAP[entitlements.plan],
+        },
+        { status: 429 },
+      );
+    }
+    if (error instanceof VoiceSessionActiveError) {
+      return NextResponse.json(
+        {
+          error: "A voice session is already active.",
+          code: error.code,
+        },
+        { status: 409 },
+      );
+    }
+    throw error;
+  }
+
   try {
     await consumeAiBudget(userId, 1);
   } catch (error) {
+    await endVoiceSession({ userId, sessionId }).catch(() => {});
     if (error instanceof AiConsentWithdrawnError) {
       return NextResponse.json(
         { error: "AI processing is turned off in your privacy settings.", code: error.code },
@@ -70,8 +113,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const sessionId = randomUUID();
-    const { token, claims } = createVoiceCapability(userId, sessionId, locale);
+    const { token, claims } = createVoiceCapability(userId, sessionId, locale, {
+      maxSec: lease.maxSessionSeconds,
+    });
     return NextResponse.json(
       {
         sessionId,
@@ -79,10 +123,16 @@ export async function POST(request: Request) {
         capabilityToken: token,
         expiresAt: new Date(claims.exp * 1000).toISOString(),
         locale,
+        plan: entitlements.plan,
+        maxSeconds: lease.maxSessionSeconds,
+        idleTimeoutSeconds: lease.idleTimeoutSeconds,
+        remainingMinutes: lease.remainingMinutes,
+        remainingSeconds: lease.remainingSeconds,
       },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch {
+    await endVoiceSession({ userId, sessionId }).catch(() => {});
     return NextResponse.json({ error: "Voice service is unavailable" }, { status: 503 });
   }
 }

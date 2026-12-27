@@ -1,0 +1,118 @@
+# T3.4 vLLM inference tier. GPU nodes only (nodeSelector gpu=true).
+# Staged for the T3.1 gateway: app code does not call vLLM yet. Pin the
+# image BY DIGEST at deploy time. Models should be pre-pulled onto the node
+# (or an India-region cache) - NetworkPolicies deny vLLM internet egress by
+# default, so first-boot Hugging Face downloads will NOT work under policy.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vllm
+  namespace: mediclarity
+  labels:
+    app: vllm
+    app.kubernetes.io/name: vllm
+    app.kubernetes.io/part-of: mediclarity
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: vllm
+  template:
+    metadata:
+      labels:
+        app: vllm
+        app.kubernetes.io/name: vllm
+        app.kubernetes.io/part-of: mediclarity
+    spec:
+      automountServiceAccountToken: false
+      # If GPU nodes carry a matching taint, add a toleration for
+      # mediclarity/gpu=true (NoSchedule) here.
+      nodeSelector:
+        mediclarity/gpu: "true"
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: vllm
+          image: vllm/vllm-openai:latest # TODO: pin by @sha256:<digest>
+          imagePullPolicy: IfNotPresent
+          args:
+            - --model
+            - $(VLLM_MODEL)
+            - --host
+            - "0.0.0.0"
+            - --port
+            - "8000"
+            - --max-model-len
+            - $(VLLM_MAX_MODEL_LEN)
+            - --gpu-memory-utilization
+            - $(VLLM_GPU_MEMORY_UTILIZATION)
+            - --enable-prefix-caching
+          env:
+            - name: VLLM_MODEL
+              valueFrom:
+                configMapKeyRef:
+                  name: mediclarity-config
+                  key: VLLM_MODEL
+            - name: VLLM_MAX_MODEL_LEN
+              valueFrom:
+                configMapKeyRef:
+                  name: mediclarity-config
+                  key: VLLM_MAX_MODEL_LEN
+            - name: VLLM_GPU_MEMORY_UTILIZATION
+              valueFrom:
+                configMapKeyRef:
+                  name: mediclarity-config
+                  key: VLLM_GPU_MEMORY_UTILIZATION
+            - name: HF_HOME
+              value: /tmp/huggingface
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          resources:
+            requests:
+              cpu: "2"
+              memory: 8Gi
+              nvidia.com/gpu: "1"
+            limits:
+              cpu: "4"
+              memory: 16Gi
+              nvidia.com/gpu: "1"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: hf-cache
+              mountPath: /tmp/huggingface
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            failureThreshold: 60
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 60
+            timeoutSeconds: 10
+            failureThreshold: 3
+      volumes:
+        - name: hf-cache
+          emptyDir: {}

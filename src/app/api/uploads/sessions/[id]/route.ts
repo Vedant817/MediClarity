@@ -4,7 +4,7 @@ import connectDB from "@/lib/db";
 import { auth } from "@clerk/nextjs/server";
 import { assembleUploadSession } from "@/lib/upload-session";
 import { validateReportFile } from "@/lib/upload-security";
-import { UploadChunk, UploadSession } from "@/models/uploadSession";
+import { tenantRepos } from "@/server/repositories";
 
 export const runtime = "nodejs";
 
@@ -19,7 +19,7 @@ export async function GET(_req: Request, context: Ctx) {
     if (!/^[0-9a-fA-F]{24}$/.test(id)) {
       return NextResponse.json({ error: "Upload session not found" }, { status: 404 });
     }
-    const session = await UploadSession.findOne({ _id: id, userId }).lean();
+    const session = await tenantRepos(userId).uploadSessions.findOne({ _id: id, userId }).lean();
     if (!session || session.expiresAt < new Date()) {
       return NextResponse.json({ error: "Upload session not found or expired" }, { status: 404 });
     }
@@ -47,7 +47,7 @@ export async function POST(_req: Request, context: Ctx) {
     }
     const assembled = await assembleUploadSession(id, userId);
     if (!assembled) {
-      const session = await UploadSession.findOne({ _id: id, userId }).lean();
+      const session = await tenantRepos(userId).uploadSessions.findOne({ _id: id, userId }).lean();
       if (!session)
         return NextResponse.json({ error: "Upload session not found" }, { status: 404 });
       const missing = Array.from({ length: session.chunkCount }, (_, i) => i).filter(
@@ -66,8 +66,8 @@ export async function POST(_req: Request, context: Ctx) {
           );
         }
         await Promise.allSettled([
-          UploadChunk.deleteMany({ sessionId: session._id, userId }),
-          UploadSession.deleteOne({ _id: session._id, userId }),
+          tenantRepos(userId).uploadChunks.deleteMany({ sessionId: session._id, userId }),
+          tenantRepos(userId).uploadSessions.deleteOne({ _id: session._id, userId }),
         ]);
         return NextResponse.json(
           {
@@ -94,8 +94,8 @@ export async function POST(_req: Request, context: Ctx) {
       // Terminal: an invalid assembled file can never become valid by
       // resuming (F-SU-30) - free the staged bytes immediately.
       await Promise.allSettled([
-        UploadChunk.deleteMany({ sessionId: assembled.session._id, userId }),
-        UploadSession.deleteOne({ _id: assembled.session._id, userId }),
+        tenantRepos(userId).uploadChunks.deleteMany({ sessionId: assembled.session._id, userId }),
+        tenantRepos(userId).uploadSessions.deleteOne({ _id: assembled.session._id, userId }),
       ]);
       return NextResponse.json(
         {
@@ -105,7 +105,7 @@ export async function POST(_req: Request, context: Ctx) {
         { status: 400 },
       );
     }
-    await UploadSession.updateOne(
+    await tenantRepos(userId).uploadSessions.updateOne(
       { _id: assembled.session._id, userId },
       { $set: { completedHash: assembled.fileHash } },
     );

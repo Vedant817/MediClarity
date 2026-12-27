@@ -1,7 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import connectDB from "@/lib/db";
 import { getEntitlements } from "@/lib/entitlements";
-import EducationCard from "@/models/educationCard";
+import { tenantRepos } from "@/server/repositories";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
 export async function GET() {
@@ -15,6 +15,10 @@ export async function GET() {
       { status: 402 },
     );
   await connectDB();
-  const cards = await EducationCard.find({ userId }).sort({ createdAt: -1 }).limit(60).lean();
+  const cards = await tenantRepos(userId)
+    .educationCards.find({ userId })
+    .sort({ createdAt: -1 })
+    .limit(60)
+    .lean();
   return Response.json({ cards });
 }

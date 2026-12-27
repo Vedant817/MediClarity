@@ -1,6 +1,6 @@
 import { auth } from "@clerk/nextjs/server";
 import connectDB from "@/lib/db";
-import Medication from "@/models/medication";
+import { tenantRepos } from "@/server/repositories";
 import { getEntitlements } from "@/lib/entitlements";
 import { matchLabelSignals } from "@/lib/medication-interactions";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
@@ -21,7 +21,8 @@ export async function GET() {
       { status: 402 },
     );
   await connectDB();
-  const medications = await Medication.find({ userId, status: "active" })
+  const medications = await tenantRepos(userId)
+    .medications.find({ userId, status: "active" })
     .select({ name: 1 })
     .limit(10)
     .lean<Array<{ _id: unknown; name: string }>>();

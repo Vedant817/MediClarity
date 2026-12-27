@@ -3,17 +3,23 @@ import { after } from "next/server";
 import { logger } from "@/lib/logger";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { z } from "zod";
+import { isPublicCloudinaryUrl } from "@/lib/cloudinary";
 import { storage as uploader } from "@/lib/storage";
 import connectDB from "@/lib/db";
 import { Types } from "mongoose";
 import { setLlmUsageContext } from "@/lib/llm-usage";
 import { extractStructuredLabs } from "@/lib/lab-extraction";
 import { normalizeLabs } from "@/lib/labs";
-import { runOcrFromImageUrl, runOcrFromPdfUrl } from "@/lib/ocr";
+import { ocrSettings, runOcrFromImageUrl, runOcrFromPdfUrl } from "@/lib/ocr";
+import { extractionSettings } from "@/lib/llm";
+import { extractionPromptVersion } from "@/lib/prompts/extract.v1";
+import { NORMALIZATION_VERSION } from "@/lib/labs";
 import { extractPdfTextLayer, findSourceSpan } from "@/lib/pdf-text-layer";
 import { extractReportEnrichment } from "@/lib/report-enrichment";
 import {
   releaseReportQuota,
+  renewReportQuota,
+  commitReportQuota,
   reserveReportQuota,
   type ReportQuotaReservation,
 } from "@/lib/report-quota";
@@ -26,7 +32,6 @@ import { guardSummary } from "@/lib/summary-guard";
 import {
   HeicDecodeUnavailableError,
   MAX_UPLOAD_BODY_BYTES,
-  safeUploadFileName,
   stripImageMetadata,
   validateReportFile,
 } from "@/lib/upload-security";
@@ -40,11 +45,7 @@ import { assembleUploadSession } from "@/lib/upload-session";
 import { AiProviderKilledError } from "@/lib/llm";
 import { AiBudgetExceededError, AiConsentWithdrawnError, consumeAiBudget } from "@/lib/ai-budget";
 import { rateLimit } from "@/lib/rate-limit";
-import { UploadChunk, UploadSession } from "@/models/uploadSession";
-import EducationCard from "@/models/educationCard";
-import LabResult from "@/models/labResult";
-import Medication from "@/models/medication";
-import Report from "@/models/report";
+import { tenantRepos } from "@/server/repositories";
 
 export const runtime = "nodejs";
 
@@ -87,17 +88,14 @@ async function uploadReport(file: File, bytes: Uint8Array): Promise<CloudinaryUp
   // downstream OCR/consumers see the actual stored format.
   const storedMime =
     file.type === "image/heic" || file.type === "image/heif" ? "image/jpeg" : file.type;
-  const storedName =
-    storedMime === "image/jpeg"
-      ? safeUploadFileName(file.name).replace(/\.(heic|heif)$/i, ".jpg")
-      : safeUploadFileName(file.name);
   const dataUri = `data:${storedMime};base64,${Buffer.from(storedBytes).toString("base64")}`;
   const result = await uploader.upload(dataUri, {
     invalidate: true,
     resource_type: "auto",
-    filename_override: storedName,
     folder: "med_insight",
-    use_filename: true,
+    type: "authenticated",
+    use_filename: false,
+    unique_filename: true,
   });
   return {
     secure_url: result.secure_url,
@@ -151,7 +149,7 @@ export async function POST(request: Request) {
     metadataSource = body;
     await connectDB();
     const assembled = await assembleUploadSession(sessionId, userId);
-    if (!assembled) {
+    if (!assembled || assembled.session.completedHash !== assembled.fileHash) {
       return Response.json(
         {
           error:
@@ -189,8 +187,8 @@ export async function POST(request: Request) {
   const cleanupSession = async () => {
     if (!sessionId) return;
     await Promise.allSettled([
-      UploadChunk.deleteMany({ sessionId, userId }),
-      UploadSession.deleteOne({ _id: sessionId, userId }),
+      tenantRepos(userId).uploadChunks.deleteMany({ sessionId, userId }),
+      tenantRepos(userId).uploadSessions.deleteOne({ _id: sessionId, userId }),
     ]);
   };
   const cleanMeta = (v: unknown) =>
@@ -238,12 +236,15 @@ export async function POST(request: Request) {
   // returns the existing report instead of re-storing/re-processing.
   const fileHash = createHash("sha256").update(bytes).digest("hex");
   await connectDB();
-  const existingReport = await Report.findOne({ userId, fileHash }).select("_id").lean();
+  const existingReport = await tenantRepos(userId)
+    .reports.findOne({ userId, fileHash })
+    .select("_id")
+    .lean();
   if (existingReport) {
     if (sessionId) {
       await Promise.allSettled([
-        UploadChunk.deleteMany({ sessionId, userId }),
-        UploadSession.deleteOne({ _id: sessionId, userId }),
+        tenantRepos(userId).uploadChunks.deleteMany({ sessionId, userId }),
+        tenantRepos(userId).uploadSessions.deleteOne({ _id: sessionId, userId }),
       ]);
     }
     return Response.json({
@@ -294,7 +295,8 @@ export async function POST(request: Request) {
   let committed = false;
 
   try {
-    reservation = await reserveReportQuota(userId);
+    const ingestReportId = new Types.ObjectId();
+    reservation = await reserveReportQuota(userId, ingestReportId);
     if (!reservation) {
       return Response.json(
         {
@@ -335,7 +337,6 @@ export async function POST(request: Request) {
     const analysisText = fullText.slice(0, 200_000);
     // Pre-mint the report id so every LLM call below (extract/summary)
     // ledgers against it for cost-per-report (T5.8, ADR-0030 addendum).
-    const ingestReportId = new Types.ObjectId();
     setLlmUsageContext({ userId, reportId: String(ingestReportId) });
     // (Budget already consumed pre-OCR below; see gate after dedupe.)
     // Start the summary round-trip BEFORE extraction so it overlaps
@@ -343,6 +344,12 @@ export async function POST(request: Request) {
     // (QA2 F2). The no-op catch marks it handled until settled below.
     const summaryPromise = summarizeReport(analysisText);
     summaryPromise.catch(() => {});
+    const pipeline = {
+      ...ocrSettings(Boolean(textLayer?.usable)),
+      ...extractionSettings(),
+      promptVersion: extractionPromptVersion,
+      normVersion: NORMALIZATION_VERSION,
+    };
     const [extractedLabs] = await withSpan("ingest.extract", { "pipeline.step": "extract" }, () =>
       Promise.all([extractStructuredLabs(analysisText, metadata.data)]),
     );
@@ -395,7 +402,8 @@ export async function POST(request: Request) {
         "Summary guard replaced an unfaithful summary",
       );
     }
-    const uploadUrl = upload.secure_url;
+    const persistedFileUrl =
+      upload.public_id && isPublicCloudinaryUrl(upload.secure_url) ? undefined : upload.secure_url;
     // Trust signals (Goal 5/7): wrong-person warning + sensitivity flags.
     const printedName = extractPrintedPatientName(fullText);
     const profileUser = await currentUser().catch(() => null);
@@ -406,14 +414,16 @@ export async function POST(request: Request) {
       fullText,
       extractedLabs.map((l) => l.patientAge),
     );
+    await renewReportQuota(reservation);
     const report = await withSpan(
       "ingest.persist",
       { "pipeline.step": "persist", "labs.count": normalizedLabs.length },
       () =>
-        Report.create({
+        tenantRepos(userId).reports.create({
           _id: ingestReportId,
+          pipeline,
           userId,
-          fileUrl: uploadUrl,
+          fileUrl: persistedFileUrl,
           storageId: upload?.public_id,
           storageResourceType: upload?.resource_type,
           summary: guarded.summary,
@@ -438,9 +448,10 @@ export async function POST(request: Request) {
       })),
     );
     const savedLabs = normalizedLabs.length
-      ? await LabResult.insertMany(
+      ? await tenantRepos(userId).labs.insertMany(
           normalizedLabs.map((lab, idx) => ({
             ...lab,
+            pipeline,
             userId,
             reportId: report._id,
             // Per-value provenance (Goal 5/7): born-digital text layer is
@@ -474,10 +485,12 @@ export async function POST(request: Request) {
     }
 
     committed = true;
+    // The saved report is evidence for reconciliation if cleanup fails.
+    await commitReportQuota(reservation).catch(() => logger.warn("Quota finalization deferred"));
     if (sessionId) {
       await Promise.allSettled([
-        UploadChunk.deleteMany({ sessionId, userId }),
-        UploadSession.deleteOne({ _id: sessionId, userId }),
+        tenantRepos(userId).uploadChunks.deleteMany({ sessionId, userId }),
+        tenantRepos(userId).uploadSessions.deleteOne({ _id: sessionId, userId }),
       ]);
     }
     const enrichmentEntitlements = reservation.entitlements;
@@ -487,7 +500,7 @@ export async function POST(request: Request) {
         const enrichment = await extractReportEnrichment(analysisText);
         await Promise.all([
           enrichmentEntitlements.medications && enrichment.medications.length
-            ? Medication.insertMany(
+            ? tenantRepos(userId).medications.insertMany(
                 enrichment.medications.map((medication) => ({
                   ...medication,
                   userId,
@@ -498,7 +511,7 @@ export async function POST(request: Request) {
               )
             : [],
           enrichmentEntitlements.education && enrichment.education.length
-            ? EducationCard.insertMany(
+            ? tenantRepos(userId).educationCards.insertMany(
                 enrichment.education.map((card) => ({
                   ...card,
                   userId,
@@ -523,7 +536,7 @@ export async function POST(request: Request) {
         message: "Report processed and saved",
         report: {
           id: String(report._id),
-          fileUrl: report.fileUrl,
+          fileUrl: report.fileUrl || `/api/reports/${String(report._id)}/file`,
           summary: report.summary,
           summaryDegraded: report.summaryDegraded ?? false,
           summaryDegradationReason: report.summaryDegradationReason ?? null,
@@ -545,7 +558,8 @@ export async function POST(request: Request) {
       "code" in error &&
       (error as { code?: unknown }).code === 11000
     ) {
-      const winner = await Report.findOne({ userId, fileHash })
+      const winner = await tenantRepos(userId)
+        .reports.findOne({ userId, fileHash })
         .select("_id")
         .lean()
         .catch(() => null);
@@ -598,17 +612,17 @@ export async function POST(request: Request) {
     if (!committed) {
       if (reportId) {
         await Promise.allSettled([
-          LabResult.deleteMany({ reportId, userId }),
-          Medication.deleteMany({ reportId, userId }),
-          EducationCard.deleteMany({ reportId, userId }),
-          Report.deleteOne({ _id: reportId, userId }),
+          tenantRepos(userId).labs.deleteMany({ reportId, userId }),
+          tenantRepos(userId).medications.deleteMany({ reportId, userId }),
+          tenantRepos(userId).educationCards.deleteMany({ reportId, userId }),
+          tenantRepos(userId).reports.deleteOne({ _id: reportId, userId }),
         ]);
       }
       await Promise.allSettled([destroyUpload(upload), releaseReportQuota(reservation)]);
       // Resumable-session cleanup (F-SU-30): every non-committed outcome
       // inside the try is terminal for this session (402/422/500, dedupe
-      // race) and the client already dropped its resume key at complete
-      // time - delete staged bytes now instead of orphaning until TTL.
+      // race). Delete staged bytes now. A retry with a retained key
+      // gets a 404 on status and starts a fresh session.
       // Pre-try terminal returns clean up via cleanupSession() above.
       await cleanupSession();
     }

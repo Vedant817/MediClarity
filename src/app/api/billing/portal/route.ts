@@ -3,7 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import { razorpayProvider, stripeProvider } from "@/lib/billing";
-import Subscription from "@/models/subscription";
+import { tenantRepos } from "@/server/repositories";
 
 export async function POST() {
   const { userId } = await auth();
@@ -11,7 +11,7 @@ export async function POST() {
 
   try {
     await connectDB();
-    const subscription = await Subscription.findOne({ userId }).lean<{
+    const subscription = await tenantRepos(userId).subscriptions.findOne({ userId }).lean<{
       provider?: string;
       stripeCustomerId?: string;
       razorpayCustomerId?: string;

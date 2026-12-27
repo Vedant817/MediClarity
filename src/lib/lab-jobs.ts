@@ -3,6 +3,7 @@
 // pipeline; completion/failure is delivered to the caller's callbackUrl
 // as an HMAC-SHA256-signed webhook (per-job secret, returned once).
 import { createHash, createHmac, randomBytes } from "node:crypto";
+import https from "node:https";
 import connectDB from "./db.ts";
 import ApiJob from "@/models/apiJob";
 import { safeFetchDocument, resolvePublicAddress } from "./safe-fetch.ts";
@@ -25,14 +26,61 @@ export type CreateJobInput = {
   callbackUrl?: string;
 };
 
-export async function assertSafeCallbackUrl(callbackUrl: string): Promise<void> {
+export async function assertSafeCallbackUrl(callbackUrl: string): Promise<{
+  url: URL;
+  pinned: { address: string; family: number };
+}> {
   const url = new URL(callbackUrl);
   if (url.protocol !== "https:") {
     throw new Error("callbackUrl must use HTTPS");
   }
-  // DNS-pinned public-address check (same primitive as document fetch);
-  // TOCTOU rebinding between check and POST remains a documented residual.
-  await resolvePublicAddress(url.hostname);
+  if (url.username || url.password) {
+    throw new Error("callbackUrl must not include credentials");
+  }
+  const pinned = await resolvePublicAddress(url.hostname);
+  return { url, pinned };
+}
+
+function postPinnedWebhook(
+  url: URL,
+  pinned: { address: string; family: number },
+  body: string,
+  headers: Record<string, string>,
+  timeoutMs = 10_000,
+): Promise<boolean> {
+  return new Promise((resolve) => {
+    const req = https.request(
+      url,
+      {
+        method: "POST",
+        headers: {
+          ...headers,
+          "Content-Length": String(Buffer.byteLength(body, "utf8")),
+        },
+        // Pin socket to the validated public IP (zero DNS-rebinding TOCTOU).
+        lookup: (_hostname, options, callback) => {
+          const all = (options as { all?: boolean }).all;
+          if (all) {
+            callback(null, [{ address: pinned.address, family: pinned.family }]);
+          } else {
+            callback(null, pinned.address, pinned.family);
+          }
+        },
+      },
+      (res) => {
+        res.resume();
+        const code = res.statusCode ?? 0;
+        resolve(code >= 200 && code < 300);
+      },
+    );
+    req.setTimeout(timeoutMs, () => {
+      req.destroy(new Error("Webhook timeout"));
+      resolve(false);
+    });
+    req.on("error", () => resolve(false));
+    req.write(body);
+    req.end();
+  });
 }
 
 export function signJobWebhook(secret: string, timestamp: string, body: string): string {
@@ -107,13 +155,8 @@ async function deliverCallback(
   const deliver =
     deps.deliver ??
     (async (url: string, b: string, headers: Record<string, string>) => {
-      const res = await fetch(url, {
-        method: "POST",
-        headers,
-        body: b,
-        signal: AbortSignal.timeout(10_000),
-      });
-      return res.ok;
+      const { url: parsedUrl, pinned } = await assertSafeCallbackUrl(url);
+      return postPinnedWebhook(parsedUrl, pinned, b, headers, 10_000);
     });
   const sleep = deps.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
   let attempts = job.callbackAttempts;
@@ -240,7 +283,9 @@ export async function processApiJob(
     job.status = "failed";
     job.errorCode = typeof code === "string" ? code : "PROCESSING_FAILED";
     job.errorMessage =
-      err instanceof Error ? err.message.slice(0, 300) : "Document processing failed";
+      err instanceof NoTextExtractedError
+        ? "No text could be extracted from the document."
+        : "Document processing failed.";
     job.completedAt = new Date();
     await job.save();
     logger.warn({ errName: err instanceof Error ? err.name : "unknown", jobId }, "api job failed");

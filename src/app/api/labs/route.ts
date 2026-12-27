@@ -4,8 +4,7 @@ import { upgradeRequired } from "@/lib/paywall";
 import { auth } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
 import connectDB from "@/lib/db";
-import LabResult from "@/models/labResult";
-import LabCorrection from "@/models/labCorrection";
+import { tenantRepos } from "@/server/repositories";
 import { getEntitlements } from "@/lib/entitlements";
 import { mappingProvenance } from "@/lib/loinc";
 import { seriesKeyOf } from "@/lib/trend-series";
@@ -32,7 +31,8 @@ export async function GET(request: NextRequest) {
     // DB-side projection (Goal 7 perf): output mapping below is unchanged;
     // this only stops hauling unused stored fields (sourceSpan, refBands,
     // unitConflict, userId, updatedAt) from Mongo on every trends load.
-    const documents = await LabResult.find(query)
+    const documents = await tenantRepos(userId)
+      .labs.find(query)
       .select({
         reportId: 1,
         test: 1,
@@ -65,8 +65,17 @@ export async function GET(request: NextRequest) {
       .sort({ date: -1 })
       .limit(limit)
       .lean();
-    const correctionCounts = await LabCorrection.aggregate([
-      { $match: { userId, labResultId: { $in: documents.map((d) => d._id) } } },
+    const correctionCounts = await tenantRepos(userId).labCorrections.aggregate<{
+      _id: unknown;
+      count: number;
+    }>([
+      {
+        $match: {
+          userId,
+          state: { $ne: "pending" },
+          labResultId: { $in: documents.map((d) => d._id) },
+        },
+      },
       { $group: { _id: "$labResultId", count: { $sum: 1 } } },
     ]);
     const countByLab = new Map(correctionCounts.map((c) => [String(c._id), c.count]));

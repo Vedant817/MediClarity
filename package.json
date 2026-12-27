@@ -17,6 +17,7 @@
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "test:changed": "node scripts/agent/test-changed.mjs",
     "voice:dev": "npm --prefix cloudflare/voice-agent run dev",
     "voice:test": "npm --prefix cloudflare/voice-agent test",
     "voice:typecheck": "npm --prefix cloudflare/voice-agent run typecheck",

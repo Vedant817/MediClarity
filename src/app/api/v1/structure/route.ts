@@ -13,7 +13,7 @@ import { safeFetchDocument } from "@/lib/safe-fetch";
 import { validateReportFile } from "@/lib/upload-security";
 import connectDB from "@/lib/db";
 import { recordLabUsage } from "@/lib/stripe";
-import Subscription from "@/models/subscription";
+import { tenantRepos } from "@/server/repositories";
 import { createHash } from "node:crypto";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
@@ -58,11 +58,11 @@ export async function POST(request: Request) {
       synthetic: true,
     });
   }
-  const subscription = await Subscription.findOne({
-    userId: authorization.apiKey.userId,
-    plan: "lab",
-    status: { $in: ["active", "trialing"] },
-  })
+  const subscription = await tenantRepos(authorization.apiKey.userId)
+    .subscriptions.findOne({
+      plan: "lab",
+      status: { $in: ["active", "trialing"] },
+    })
     .select({ stripeCustomerId: 1 })
     .lean<{ stripeCustomerId?: string }>();
   if (!subscription?.stripeCustomerId || !serverEnv.STRIPE_LAB_METER_EVENT_NAME) {

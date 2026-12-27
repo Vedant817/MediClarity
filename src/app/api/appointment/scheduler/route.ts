@@ -1,10 +1,7 @@
 import { logger } from "@/lib/logger";
 import { NextRequest, NextResponse } from "next/server";
-import Report from "@/models/report";
-import Appointment from "@/models/appointment";
+import { systemRepos, tenantRepos, type IMessage } from "@/server/repositories";
 import connectDB from "@/lib/db";
-import Provider from "@/models/provider";
-import Conversation, { IMessage } from "@/models/conversation";
 import { AIMessage, HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { auth } from "@clerk/nextjs/server";
 import { z } from "zod";
@@ -69,15 +66,15 @@ export async function POST(req: NextRequest) {
 
   await connectDB();
 
+  const repos = tenantRepos(userId);
   let conversation;
   if (conversationId) {
-    conversation = await Conversation.findOne({ _id: conversationId, userId, kind: "appointment" });
+    conversation = await repos.conversations.findOne({ _id: conversationId, kind: "appointment" });
     if (!conversation) {
       return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
     }
   } else {
-    conversation = new Conversation({
-      userId,
+    conversation = await repos.conversations.create({
       kind: "appointment",
       messages: [],
     });
@@ -93,23 +90,27 @@ export async function POST(req: NextRequest) {
 
   conversation.messages.push(...newUserMessages);
 
-  const recentReportDocuments = await Report.find({ userId })
+  const recentReportDocuments = await repos.reports
+    .find({})
     .select({ summary: 1, reportDate: 1, sourceLab: 1, createdAt: 1 })
     .sort({ createdAt: -1 })
     .limit(3)
     .lean();
   const recentReports = compactSchedulerReports(recentReportDocuments);
-  const pastAppointments = await Appointment.find({ patientId: userId })
+  const pastAppointments = await repos.appointments
+    .find({})
     .select({ providerId: 1, date: 1, time: 1, reason: 1, status: 1 })
     .sort({ date: -1 })
     .limit(20)
     .lean();
-  const scheduledAppointments = await Appointment.find({ patientId: userId, status: "scheduled" })
+  const scheduledAppointments = await repos.appointments
+    .find({ status: "scheduled" })
     .select({ providerId: 1, date: 1, time: 1, reason: 1, status: 1 })
     .sort({ date: 1, time: 1 })
     .limit(20)
     .lean();
-  const availableProviders = await Provider.find({ acceptingNewPatients: true })
+  const availableProviders = await systemRepos.providers
+    .find({ acceptingNewPatients: true })
     .select({ _id: 0, id: 1, name: 1, specialty: 1, hospital: 1, languages: 1 })
     .sort({ name: 1 })
     .limit(50)

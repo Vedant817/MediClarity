@@ -4,7 +4,7 @@ import { z } from "zod";
 import connectDB from "@/lib/db";
 import { auth } from "@clerk/nextjs/server";
 import { MAX_REPORT_BYTES } from "@/lib/upload-security";
-import { UploadSession } from "@/models/uploadSession";
+import { tenantRepos } from "@/server/repositories";
 import { UPLOAD_SESSION_TTL_MS } from "@/lib/upload-session";
 
 export const runtime = "nodejs";
@@ -40,10 +40,11 @@ export async function POST(request: Request) {
     // Soft cap: check-then-create is non-atomic, so concurrent creates can
     // exceed it slightly - bounded by the 24h TTL and per-session size cap
     // (Tech delta M2, accepted).
-    const active = await UploadSession.find({
-      userId,
-      expiresAt: { $gt: new Date() },
-    })
+    const active = await tenantRepos(userId)
+      .uploadSessions.find({
+        userId,
+        expiresAt: { $gt: new Date() },
+      })
       .select("totalSize")
       .lean();
     const stagedBytes = active.reduce((sum, s) => sum + s.totalSize, 0);
@@ -57,7 +58,7 @@ export async function POST(request: Request) {
         { status: 429 },
       );
     }
-    const session = await UploadSession.create({
+    const session = await tenantRepos(userId).uploadSessions.create({
       userId,
       filename: parsed.data.filename,
       mimeType: parsed.data.mimeType,
