@@ -139,18 +139,27 @@ function getNested(obj: Record<string, unknown>, path: string): unknown {
 
 function setNested(obj: Record<string, unknown>, path: string, value: unknown): void {
   const parts = path.split(".");
-  for (const part of parts) {
-    if (!isSafePathKey(part)) return;
-  }
   let cur: Record<string, unknown> = obj;
   for (let i = 0; i < parts.length - 1; i += 1) {
     const key = parts[i];
+    if (key.length === 0 || key === "__proto__" || key === "constructor" || key === "prototype") {
+      return;
+    }
     if (!Object.prototype.hasOwnProperty.call(cur, key)) return;
     const next = cur[key];
     if (!next || typeof next !== "object" || Array.isArray(next)) return;
     cur = next as Record<string, unknown>;
   }
-  cur[parts[parts.length - 1]] = value;
+  const leaf = parts[parts.length - 1];
+  if (leaf.length === 0 || leaf === "__proto__" || leaf === "constructor" || leaf === "prototype") {
+    return;
+  }
+  Object.defineProperty(cur, leaf, {
+    value,
+    writable: true,
+    enumerable: true,
+    configurable: true,
+  });
 }
 
 export async function encryptPhiDocument(
