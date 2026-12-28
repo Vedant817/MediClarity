@@ -1,8 +1,7 @@
-import { assertAllowedGatewayUrl, assertLoopbackOllamaEndpoint, serverEnv } from "./env.ts";
+import { assertAllowedGatewayUrl, serverEnv } from "./env.ts";
 import { FixtureChatModel, fixturesEnabled } from "./fixtures.ts";
 import { PROMPT_VERSIONS, withLlmTrace } from "./llm-observability.ts";
 import { ChatGroq } from "@langchain/groq";
-import { ChatOllama } from "@langchain/ollama";
 import {
   DEFAULT_LLM_ROUTES,
   OpenAiCompatibleClient,
@@ -169,10 +168,6 @@ export function isAiTaskKilled(task: LLMTask): boolean {
   );
 }
 
-function ollamaModel() {
-  return runtimeSetting("OLLAMA_MODEL", serverEnv.OLLAMA_MODEL, "qwen2.5:7b");
-}
-
 function toGatewayMessages(input: unknown): LlmMessage[] {
   if (typeof input === "string") return [{ role: "user", content: input }];
   if (!Array.isArray(input)) {
@@ -207,7 +202,7 @@ function gatewayModel() {
 export function extractionSettings() {
   const provider = fixturesEnabled()
     ? "fixture"
-    : (serverEnv.AI_PROVIDER || "ollama").trim().toLowerCase();
+    : (serverEnv.AI_PROVIDER || "gateway").trim().toLowerCase();
   return {
     llmProvider: provider,
     llmModel:
@@ -215,9 +210,7 @@ export function extractionSettings() {
         ? "fixture"
         : provider === "groq"
           ? groqModelForTask("extract")
-          : provider === "gateway"
-            ? gatewayModel()
-            : ollamaModel(),
+          : gatewayModel(),
     temperature: taskOptions.extract.temperature,
     seed: null,
   };
@@ -225,7 +218,7 @@ export function extractionSettings() {
 
 export function getLLM(task: LLMTask = "chat"): ChatModel {
   if (isAiTaskKilled(task)) throw new AiProviderKilledError(task);
-  const provider = (serverEnv.AI_PROVIDER || "ollama").trim().toLowerCase();
+  const provider = (serverEnv.AI_PROVIDER || "gateway").trim().toLowerCase();
 
   // Gap B (Goal 2/7) + SysCrit hardening + ADR-0045:
   // Hosted inference is refused unless explicitly opted in for non-PHI/staging
@@ -237,14 +230,14 @@ export function getLLM(task: LLMTask = "chat"): ChatModel {
     if (serverEnv.NODE_ENV === "production") {
       if (!serverEnv.ALLOW_HOSTED_PHI_LLM || !serverEnv.PRE_RELEASE_ALLOW_HOSTED_LLM) {
         throw new Error(
-          `Refusing hosted provider "groq" in production for task "${task}": PHI stays on the self-hosted provider (AI_PROVIDER=ollama). ` +
+          `Refusing hosted provider "groq" in production for task "${task}": PHI stays on the self-hosted provider (AI_PROVIDER=gateway). ` +
             "ALLOW_HOSTED_PHI_LLM is a non-production synthetic/staging opt-in only (limited pre-release also requires PRE_RELEASE_ALLOW_HOSTED_LLM=true per ADR-0045).",
         );
       }
     } else if (!serverEnv.ALLOW_HOSTED_PHI_LLM) {
       throw new Error(
         `Refusing to send PHI to hosted provider "groq" for task "${task}". ` +
-          "Self-hosted LLM is the default (AI_PROVIDER=ollama). For non-PHI/staging/synthetic runs only, " +
+          "Self-hosted gateway is the default (AI_PROVIDER=gateway). For non-PHI/staging/synthetic runs only, " +
           "set ALLOW_HOSTED_PHI_LLM=true.",
       );
     }
@@ -293,26 +286,6 @@ export function getLLM(task: LLMTask = "chat"): ChatModel {
     return withLlmTrace(scrubbedAdapter, { task, model, promptVersion: PROMPT_VERSIONS[task] });
   }
 
-  if (provider === "ollama") {
-    const model = ollamaModel();
-    const baseUrl = runtimeSetting(
-      "OLLAMA_BASE_URL",
-      serverEnv.OLLAMA_BASE_URL,
-      "http://127.0.0.1:11434",
-    );
-    if (serverEnv.NODE_ENV === "production") assertLoopbackOllamaEndpoint(baseUrl);
-    return withLlmTrace(
-      new ChatOllama({
-        baseUrl,
-        model,
-        temperature: options.temperature,
-        numPredict: options.maxTokens,
-        maxRetries: 2,
-      }) as unknown as ChatModel,
-      { task, model, promptVersion: PROMPT_VERSIONS[task] },
-    );
-  }
-
   if (provider === "gateway") {
     const model = gatewayModel();
     const baseLabel = serverEnv.LLM_GATEWAY_BASE_URL?.trim()
@@ -324,15 +297,9 @@ export function getLLM(task: LLMTask = "chat"): ChatModel {
       "http://127.0.0.1:8000",
     );
     assertAllowedGatewayUrl(baseUrl, serverEnv.NODE_ENV, baseLabel);
-    const fallbackLabel = serverEnv.LLM_GATEWAY_FALLBACK_BASE_URL?.trim()
-      ? "LLM_GATEWAY_FALLBACK_BASE_URL"
-      : "OLLAMA_BASE_URL";
-    const fallbackUrl =
-      serverEnv.LLM_GATEWAY_FALLBACK_BASE_URL?.trim() ||
-      serverEnv.OLLAMA_BASE_URL?.trim() ||
-      undefined;
+    const fallbackUrl = serverEnv.LLM_GATEWAY_FALLBACK_BASE_URL?.trim() || undefined;
     if (fallbackUrl) {
-      assertAllowedGatewayUrl(fallbackUrl, serverEnv.NODE_ENV, fallbackLabel);
+      assertAllowedGatewayUrl(fallbackUrl, serverEnv.NODE_ENV, "LLM_GATEWAY_FALLBACK_BASE_URL");
     }
     const baseRoute = DEFAULT_LLM_ROUTES[task];
     const routes: LlmRoutesTable | undefined =
@@ -342,8 +309,8 @@ export function getLLM(task: LLMTask = "chat"): ChatModel {
               ...baseRoute,
               primary: { ...baseRoute.primary, model, baseUrl },
               secondary: {
-                provider: "ollama",
-                model: serverEnv.OLLAMA_MODEL?.trim() || model,
+                provider: "gateway",
+                model,
                 baseUrl: fallbackUrl,
               },
             },
@@ -355,7 +322,7 @@ export function getLLM(task: LLMTask = "chat"): ChatModel {
       model,
       apiKey: serverEnv.LLM_GATEWAY_API_KEY?.trim() || undefined,
       routes,
-      endpoints: fallbackUrl ? { ollama: { baseUrl: fallbackUrl } } : undefined,
+      endpoints: fallbackUrl ? { gateway: { baseUrl: fallbackUrl } } : undefined,
       nodeEnv: serverEnv.NODE_ENV,
     });
     const adapter: ChatModel = {
@@ -374,7 +341,7 @@ export function getLLM(task: LLMTask = "chat"): ChatModel {
     return withLlmTrace(adapter, { task, model, promptVersion: PROMPT_VERSIONS[task] });
   }
 
-  throw new Error(`Unsupported AI_PROVIDER "${provider}". Use "ollama", "gateway", or "groq".`);
+  throw new Error(`Unsupported AI_PROVIDER "${provider}". Use "gateway" or "groq".`);
 }
 
 function scrubLlmInput(input: unknown, session: EgressScrubSession): unknown {

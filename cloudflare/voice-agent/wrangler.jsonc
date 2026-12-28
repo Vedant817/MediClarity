@@ -7,7 +7,7 @@
   "ai": { "binding": "AI" },
   "vars": {
     "NEXT_ORIGIN": "https://my-mediclarity.vercel.app",
-    "ALLOWED_ORIGIN": "https://my-mediclarity.vercel.app",
+    "ALLOWED_ORIGIN": "https://my-mediclarity.vercel.app,https://mediclarity.vedant31.tech",
     "TOKEN_AUDIENCE": "mediclarity-voice-worker",
   },
   "durable_objects": {

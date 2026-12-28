@@ -20,11 +20,10 @@
 #   or MEDICLARITY_WORKER_ENTRYPOINT once an entrypoint exists.
 # - MongoDB is deliberately NOT in this file: MONGO_URI must point at a
 #   managed or replica-set MongoDB the operator controls (out of scope here).
-# - AI runtime: src/lib/env.ts allows AI_PROVIDER=ollama|gateway|groq
-#   (groq refused for PHI/production). vLLM/LiteLLM/Docling below support the
-#   T3.1 self-hosted gateway. In production AI_PROVIDER=ollama requires loopback
-#   OLLAMA_BASE_URL (127.0.0.1:11434); AI_PROVIDER=gateway accepts HTTPS or
-#   private cluster/loopback hosts (no hosted LLM APIs).
+# - AI runtime: src/lib/env.ts allows AI_PROVIDER=gateway|groq
+#   (groq refused in production unless ADR-0045 pre-release flags are set).
+#   vLLM/LiteLLM below support the T3.1 self-hosted gateway. AI_PROVIDER=gateway
+#   accepts HTTPS or private cluster/loopback hosts (no hosted LLM APIs).
 name: mediclarity
 
 x-app-environment: &app-environment
@@ -37,9 +36,9 @@ x-app-environment: &app-environment
   S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?S3_ACCESS_KEY_ID is required}
   S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?S3_SECRET_ACCESS_KEY is required}
   S3_REGION: ${S3_REGION:-ap-south-1}
-  AI_PROVIDER: ${AI_PROVIDER:-ollama}
-  OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://127.0.0.1:11434}
-  OLLAMA_MODEL: ${OLLAMA_MODEL:?OLLAMA_MODEL is required when AI_PROVIDER=ollama}
+  AI_PROVIDER: ${AI_PROVIDER:-gateway}
+  LLM_GATEWAY_BASE_URL: ${LLM_GATEWAY_BASE_URL:-http://vllm:8000}
+  LLM_GATEWAY_MODEL: ${LLM_GATEWAY_MODEL:?LLM_GATEWAY_MODEL is required when AI_PROVIDER=gateway}
 
 x-no-new-privileges: &no-new-privileges
   restart: unless-stopped
@@ -227,35 +226,6 @@ services:
     # for operator smoke checks. App tiers do not join `inference`.
     networks: [inference, hostports]
 
-  # CPU/local LLM fallback. Profile `cpu` for dev + single-host smoke tests.
-  ollama:
-    profiles: ["cpu"]
-    image: ollama/ollama:latest # pin by digest before real deploys
-    user: "1000:1000"
-    environment:
-      OLLAMA_MODELS: /models
-      OLLAMA_HOST: "0.0.0.0:11434"
-    volumes:
-      - ollama-models:/models
-    ports:
-      - "${OLLAMA_BIND:-127.0.0.1:11434}:11434"
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:11434/api/tags >/dev/null"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
-    deploy:
-      resources:
-        limits:
-          cpus: "4.0"
-          memory: 8G
-        reservations:
-          cpus: "1.0"
-          memory: 2G
-    <<: *no-new-privileges
-    networks: [app, hostports]
-
   # Docling OCR service. Placeholder image: the repo ships no Docling server
   # image/entrypoint today (OCR runtime is a later phase). Build/publish an
   # image exposing HTTP on 5001 (docling-serve shape) and override the name.
@@ -297,7 +267,7 @@ services:
     <<: *no-new-privileges
     networks: [app, hostports]
 
-  # Optional OpenAI-compatible gateway in front of vLLM/ollama (profile
+  # Optional OpenAI-compatible gateway in front of vLLM (profile
   # `litellm`). DIGEST PINNING REQUIRED: replace the tag below with
   # ghcr.io/berriai/litellm@sha256:<64-hex-digest-from-the-registry>
   # before any real deployment. Never deploy an unpinned gateway with PHI.
@@ -336,7 +306,6 @@ services:
 volumes:
   valkey-data:
   s3-data:
-  ollama-models:
   vllm-cache:
   ocr-cache:
 

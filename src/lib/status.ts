@@ -48,7 +48,7 @@ export async function getSystemStatus(): Promise<SystemStatus> {
     checks: {
       database,
       storageProvider: serverEnv.STORAGE_PROVIDER || "cloudinary",
-      aiProvider: (serverEnv.AI_PROVIDER || "ollama").trim().toLowerCase(),
+      aiProvider: (serverEnv.AI_PROVIDER || "gateway").trim().toLowerCase(),
       aiTasksDisabled,
     },
     checkedAt: new Date().toISOString(),

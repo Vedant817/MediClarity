@@ -40,9 +40,9 @@ export default function PrivacyPage() {
             (pseudonymized, allowlisted events only — never health content), error reports to our
             Sentry-compatible tracker (scrubbed of health content), and transactional email via
             Resend. Spoken responses use the speech-synthesis voice provided by the patient&apos;s
-            browser or operating system. An Ollama deployment can keep text generation within
-            customer-controlled infrastructure, but the other processors remain unless separately
-            replaced.
+            browser or operating system. A self-hosted gateway deployment can keep text generation
+            within customer-controlled infrastructure, but the other processors remain unless
+            separately replaced.
           </p>
         </section>
         <section className="space-y-3">

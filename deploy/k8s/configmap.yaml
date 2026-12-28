@@ -11,13 +11,12 @@ data:
   NODE_ENV: "production"
   APPOINTMENT_TIME_ZONE: "Asia/Kolkata"
   LOG_LEVEL: "info"
-  # Production PHI rules (src/lib/env.ts): ollama only, loopback endpoint.
-  # In Kubernetes the loopback Ollama must be a pod sharing the app pod's
-  # network namespace (sidecar) or the gateway runtime (T3.1) must land
-  # first - a plain Service URL is refused in production today.
-  AI_PROVIDER: "ollama"
-  OLLAMA_BASE_URL: "http://127.0.0.1:11434"
+  # Production PHI rules (src/lib/env.ts): self-hosted OpenAI-compatible gateway.
+  AI_PROVIDER: "gateway"
+  LLM_GATEWAY_BASE_URL: "http://vllm.mediclarity.svc.cluster.local:8000"
+  LLM_GATEWAY_MODEL: "REPLACE_WITH_VLLM_MODEL_ID"
   ALLOW_HOSTED_PHI_LLM: "false"
+  PRE_RELEASE_ALLOW_HOSTED_LLM: "false"
   ALLOW_DEVELOPMENT_FIXTURES: "false"
   FEATURE_VOICE: "true"
   FEATURE_APPOINTMENTS: "true"

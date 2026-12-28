@@ -24,10 +24,11 @@ const PROCESSORS = [
     status: "Active — field-level encryption rollout in progress (T2.4/T2.5)",
   },
   {
-    name: "Ollama / Self-hosted Gateway",
-    role: "Default LLM inference (loopback/private cluster)",
+    name: "Self-hosted Gateway (or pre-release Groq)",
+    role: "Default LLM inference (private cluster/HTTPS gateway; opt-in Groq with PII scrubbing)",
     dataClass: "D2 / D4",
-    status: "Active default; Groq refused unconditionally in production",
+    status:
+      "Gateway default for regulated PHI (HA-016); Groq refused unless both ADR-0045 pre-release opt-in flags are set",
   },
   {
     name: "Cloudinary / S3-compatible store",
@@ -47,7 +48,7 @@ const PROCESSORS = [
     role: "Voice STT/TTS & short-lived session transport",
     dataClass: "D4 (voice session audio & Durable Object SQLite context)",
     status:
-      "Transitional; DO erasure gap tracked (F-P2-02) while voice caps & secret rotation are enforced (T2.16/T2.17)",
+      "Transitional; session context snapshot wiped on call end/cap (PR #12); voice caps & secret rotation enforced (T2.16/T2.17)",
   },
   {
     name: "Stripe / Razorpay",

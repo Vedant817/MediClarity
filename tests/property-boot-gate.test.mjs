@@ -13,22 +13,22 @@ const PROD = {
   CLERK_SECRET_KEY: `sk_test_${"a".repeat(32)}`,
   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: `pk_test_${"b".repeat(24)}`,
   AUDIT_HASH_SECRET: "c".repeat(48),
-  AI_PROVIDER: "ollama",
-  OLLAMA_MODEL: "qwen2.5:7b",
+  AI_PROVIDER: "gateway",
+  LLM_GATEWAY_BASE_URL: "http://127.0.0.1:8000",
+  LLM_GATEWAY_MODEL: "Qwen/Qwen2.5-14B-Instruct",
   VOICE_CAPABILITY_SECRET: "d".repeat(40),
   VOICE_SERVICE_SECRET: "e".repeat(40),
 };
 
-// The keys the boot gate actually requires. AI_PROVIDER has a default and the
-// voice secrets are optional at boot: the voice feature fails closed at use.
-// OLLAMA_MODEL is required whenever AI_PROVIDER=ollama (the default), so it
-// is required here.
+// The keys the boot gate actually requires. AI_PROVIDER has a default ("gateway")
+// and the voice secrets are optional at boot: the voice feature fails closed at use.
 const REQUIRED = [
   "MONGO_URI",
   "CLERK_SECRET_KEY",
   "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY",
   "AUDIT_HASH_SECRET",
-  "OLLAMA_MODEL",
+  "LLM_GATEWAY_BASE_URL",
+  "LLM_GATEWAY_MODEL",
 ];
 const OPTIONAL = Object.keys(PROD).filter((key) => key !== "NODE_ENV" && !REQUIRED.includes(key));
 
@@ -39,7 +39,8 @@ test("production refuses the hosted provider without the PHI opt-in", () => {
         ...PROD,
         AI_PROVIDER: "groq",
         GROQ_API_KEY: "x".repeat(40),
-        OLLAMA_MODEL: undefined,
+        LLM_GATEWAY_BASE_URL: undefined,
+        LLM_GATEWAY_MODEL: undefined,
       }),
     /AI_PROVIDER=groq is refused in production/,
   );

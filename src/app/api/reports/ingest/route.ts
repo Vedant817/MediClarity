@@ -321,7 +321,7 @@ export async function POST(request: Request) {
     setLlmUsageContext({ userId, reportId: String(ingestReportId) });
     // (Budget already consumed pre-OCR below; see gate after dedupe.)
     // Start the summary round-trip BEFORE extraction so it overlaps
-    // instead of serializing after it on the CPU-Ollama default path
+    // instead of serializing after it on the default inference path
     // (QA2 F2). The no-op catch marks it handled until settled below.
     const summaryPromise = summarizeReport(analysisText);
     summaryPromise.catch(() => {});

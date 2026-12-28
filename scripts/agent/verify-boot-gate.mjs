@@ -14,8 +14,9 @@ const valid = {
   CLERK_SECRET_KEY: "sk_test_" + "a".repeat(32),
   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_test_Y2ktZHVtbXkuY2xlcmsuYWNjb3VudHMuZGV2JA",
   AUDIT_HASH_SECRET: "c".repeat(48),
-  AI_PROVIDER: "ollama",
-  OLLAMA_MODEL: "qwen2.5:7b",
+  AI_PROVIDER: "gateway",
+  LLM_GATEWAY_BASE_URL: "http://127.0.0.1:8000",
+  LLM_GATEWAY_MODEL: "Qwen/Qwen2.5-14B-Instruct",
 };
 
 /** A copy of `valid` with one key removed, proving that key is required. */

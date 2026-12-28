@@ -1,7 +1,7 @@
 // P3 T3.1 / T3.9 — Thin zero-dependency OpenAI-compatible HTTP client.
 //
-// Targets `<baseUrl>/v1/chat/completions` (vLLM, Ollama OpenAI-compat,
-// self-hosted gateway) with native `fetch`, `AbortSignal.timeout`, guided
+// Targets `<baseUrl>/v1/chat/completions` (vLLM or self-hosted OpenAI-compat
+// gateway) with native `fetch`, `AbortSignal.timeout`, guided
 // `response_format: { type: "json_schema" }`, transient retry/backoff, and
 // fail-closed PHI provider checks on every invocation.
 //

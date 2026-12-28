@@ -1,7 +1,7 @@
 // Goal 6/7 reliability: per-task AI kill switches + in-memory rate limiter.
 // Env must be set before importing src modules (serverEnv parses at import).
 process.env.AI_KILL_CHAT = "true";
-process.env.AI_PROVIDER = "ollama";
+process.env.AI_PROVIDER = "gateway";
 
 import assert from "node:assert/strict";
 import { test } from "node:test";

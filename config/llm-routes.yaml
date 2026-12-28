@@ -1,20 +1,19 @@
 # MediClarity LLM Gateway Route Configuration (P3 / T3.1, T3.9, T3.12)
 #
 # Maps every LLMTask in src/lib/llm.ts to primary and secondary self-hosted
-# OpenAI-compatible targets (vLLM / Ollama).
+# OpenAI-compatible targets (vLLM / gateway).
 #
 # POLICY (Playbook §1 N7):
 # - All patient-facing and clinical pipeline tasks carry dataClass: phi.
 # - PHI tasks MUST route only to PHI-allowed self-hosted providers
-#   (gateway, vllm, ollama, fixture in non-prod).
-# - Groq is strictly NON-PHI ONLY (synthetic/public/static education) and must
-#   NEVER appear as primary or secondary on any phi task.
+#   (gateway, vllm, fixture in non-prod).
+# - Groq is strictly NON-PHI ONLY (synthetic/public/static education) in this
+#   gateway policy and must NEVER appear as primary or secondary on any phi task.
 
 policy:
   phiAllowedProviders:
     - gateway
     - vllm
-    - ollama
     - fixture
   nonPhiOnlyProviders:
     - groq
@@ -29,8 +28,8 @@ tasks:
       provider: vllm
       model: Qwen/Qwen2.5-14B-Instruct
     secondary:
-      provider: ollama
-      model: qwen2.5:7b
+      provider: gateway
+      model: Qwen/Qwen2.5-14B-Instruct
 
   enrich:
     dataClass: phi
@@ -41,8 +40,8 @@ tasks:
       provider: vllm
       model: Qwen/Qwen2.5-14B-Instruct
     secondary:
-      provider: ollama
-      model: qwen2.5:7b
+      provider: gateway
+      model: Qwen/Qwen2.5-14B-Instruct
 
   summary:
     dataClass: phi
@@ -53,8 +52,8 @@ tasks:
       provider: vllm
       model: Qwen/Qwen2.5-14B-Instruct
     secondary:
-      provider: ollama
-      model: qwen2.5:7b
+      provider: gateway
+      model: Qwen/Qwen2.5-14B-Instruct
 
   visualize:
     dataClass: phi
@@ -65,8 +64,8 @@ tasks:
       provider: vllm
       model: Qwen/Qwen2.5-14B-Instruct
     secondary:
-      provider: ollama
-      model: qwen2.5:7b
+      provider: gateway
+      model: Qwen/Qwen2.5-14B-Instruct
 
   chat:
     dataClass: phi
@@ -77,8 +76,8 @@ tasks:
       provider: vllm
       model: Qwen/Qwen2.5-14B-Instruct
     secondary:
-      provider: ollama
-      model: qwen2.5:7b
+      provider: gateway
+      model: Qwen/Qwen2.5-14B-Instruct
 
   triage:
     dataClass: phi
@@ -89,8 +88,8 @@ tasks:
       provider: vllm
       model: Qwen/Qwen2.5-14B-Instruct
     secondary:
-      provider: ollama
-      model: qwen2.5:7b
+      provider: gateway
+      model: Qwen/Qwen2.5-14B-Instruct
 
   translate:
     dataClass: phi
@@ -101,8 +100,8 @@ tasks:
       provider: vllm
       model: Qwen/Qwen2.5-14B-Instruct
     secondary:
-      provider: ollama
-      model: qwen2.5:7b
+      provider: gateway
+      model: Qwen/Qwen2.5-14B-Instruct
 
   scheduler:
     dataClass: phi
@@ -113,8 +112,8 @@ tasks:
       provider: vllm
       model: Qwen/Qwen2.5-14B-Instruct
     secondary:
-      provider: ollama
-      model: qwen2.5:7b
+      provider: gateway
+      model: Qwen/Qwen2.5-14B-Instruct
 
   follow-up:
     dataClass: phi
@@ -125,5 +124,5 @@ tasks:
       provider: vllm
       model: Qwen/Qwen2.5-14B-Instruct
     secondary:
-      provider: ollama
-      model: qwen2.5:7b
+      provider: gateway
+      model: Qwen/Qwen2.5-14B-Instruct

@@ -7,14 +7,17 @@ import { checkProviderHealth, isReadinessAuthorized } from "../src/lib/provider-
 const KEYS = [
   "AI_PROVIDER",
   "ALLOW_HOSTED_PHI_LLM",
+  "PRE_RELEASE_ALLOW_HOSTED_LLM",
+  "NODE_ENV",
   "GROQ_API_KEY",
   "GROQ_MODEL",
   "GROQ_EXTRACT_MODEL",
   "GROQ_ENRICH_MODEL",
   "GROQ_SUMMARY_MODEL",
   "GROQ_CHAT_MODEL",
-  "OLLAMA_MODEL",
-  "OLLAMA_BASE_URL",
+  "LLM_GATEWAY_BASE_URL",
+  "VLLM_BASE_URL",
+  "LLM_GATEWAY_MODEL",
   "ALLOW_DEVELOPMENT_FIXTURES",
 ];
 
@@ -39,33 +42,43 @@ const jsonResponse =
     json: async () => body,
   });
 
-test("ollama: configured model present is healthy", async () => {
-  await withEnv({ AI_PROVIDER: "ollama", OLLAMA_MODEL: "qwen2.5:7b" }, async () => {
-    const h = await checkProviderHealth(
-      jsonResponse({ models: [{ name: "qwen2.5:7b" }, { name: "llama3.1:8b" }] }),
-    );
-    assert.equal(h.degraded, false);
-    assert.equal(h.status, "ok");
-    assert.deepEqual(h.reasons, []);
-  });
+test("gateway: reachable /v1/models is healthy", async () => {
+  await withEnv(
+    {
+      AI_PROVIDER: "gateway",
+      LLM_GATEWAY_BASE_URL: "http://127.0.0.1:8000",
+      LLM_GATEWAY_MODEL: "Qwen/Qwen2.5-14B-Instruct",
+    },
+    async () => {
+      const h = await checkProviderHealth(
+        jsonResponse({ data: [{ id: "Qwen/Qwen2.5-14B-Instruct" }] }),
+      );
+      assert.equal(h.degraded, false);
+      assert.equal(h.status, "ok");
+      assert.deepEqual(h.reasons, []);
+    },
+  );
 });
 
-test("ollama: missing configured model is degraded with a reason", async () => {
-  await withEnv({ AI_PROVIDER: "ollama", OLLAMA_MODEL: "qwen2.5:7b" }, async () => {
-    const h = await checkProviderHealth(jsonResponse({ models: [{ name: "llama3.1:8b" }] }));
+test("gateway: missing base URL degrades cleanly", async () => {
+  await withEnv({ AI_PROVIDER: "gateway" }, async () => {
+    const h = await checkProviderHealth(jsonResponse({ data: [] }));
     assert.equal(h.degraded, true);
-    assert.deepEqual(h.reasons, ["model_not_present:qwen2.5:7b"]);
+    assert.deepEqual(h.reasons, ["provider_unconfigured:LLM_GATEWAY_BASE_URL"]);
   });
 });
 
-test("ollama: unreachable server is degraded, not a throw", async () => {
-  await withEnv({ AI_PROVIDER: "ollama", OLLAMA_MODEL: "qwen2.5:7b" }, async () => {
-    const h = await checkProviderHealth(async () => {
-      throw new Error("ECONNREFUSED");
-    });
-    assert.equal(h.status, "degraded");
-    assert.deepEqual(h.reasons, ["provider_unreachable"]);
-  });
+test("gateway: unreachable server is degraded, not a throw", async () => {
+  await withEnv(
+    { AI_PROVIDER: "gateway", LLM_GATEWAY_BASE_URL: "http://127.0.0.1:8000" },
+    async () => {
+      const h = await checkProviderHealth(async () => {
+        throw new Error("ECONNREFUSED");
+      });
+      assert.equal(h.status, "degraded");
+      assert.deepEqual(h.reasons, ["provider_unreachable"]);
+    },
+  );
 });
 
 test("groq opt-in: a retired model id is named model_not_found", async () => {
@@ -91,11 +104,36 @@ test("groq opt-in: a retired model id is named model_not_found", async () => {
   );
 });
 
-test("ollama: untagged configured model matches :latest and tagged installs", async () => {
-  await withEnv({ AI_PROVIDER: "ollama", OLLAMA_MODEL: "qwen2.5" }, async () => {
-    const h = await checkProviderHealth(jsonResponse({ models: [{ name: "qwen2.5:latest" }] }));
-    assert.equal(h.degraded, false);
-  });
+test("groq in production: allowed only with both ADR-0045 opt-in flags", async () => {
+  await withEnv(
+    {
+      NODE_ENV: "production",
+      AI_PROVIDER: "groq",
+      ALLOW_HOSTED_PHI_LLM: "true",
+      GROQ_API_KEY: "test-key",
+      GROQ_MODEL: "openai/gpt-oss-20b",
+    },
+    async () => {
+      const h = await checkProviderHealth(jsonResponse({ data: [{ id: "openai/gpt-oss-20b" }] }));
+      assert.equal(h.degraded, true);
+      assert.deepEqual(h.reasons, ["provider_refused_in_production:groq"]);
+    },
+  );
+  await withEnv(
+    {
+      NODE_ENV: "production",
+      AI_PROVIDER: "groq",
+      ALLOW_HOSTED_PHI_LLM: "true",
+      PRE_RELEASE_ALLOW_HOSTED_LLM: "true",
+      GROQ_API_KEY: "test-key",
+      GROQ_MODEL: "openai/gpt-oss-20b",
+    },
+    async () => {
+      const h = await checkProviderHealth(jsonResponse({ data: [{ id: "openai/gpt-oss-20b" }] }));
+      assert.equal(h.degraded, false);
+      assert.deepEqual(h.reasons, []);
+    },
+  );
 });
 
 test("readiness authorization requires the configured shared secret", () => {

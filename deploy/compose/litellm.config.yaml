@@ -11,10 +11,6 @@ model_list:
     litellm_params:
       model: openai/REPLACE_WITH_VLLM_MODEL_ID
       api_base: http://vllm:8000/v1
-  - model_name: mediclarity-cpu-fallback
-    litellm_params:
-      model: ollama/REPLACE_WITH_OLLAMA_MODEL_ID
-      api_base: http://ollama:11434
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY

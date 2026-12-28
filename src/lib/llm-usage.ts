@@ -41,7 +41,7 @@ export function getLlmUsageContext(): LlmUsageContext | undefined {
 
 export type TokenUsage = { inputTokens: number | null; outputTokens: number | null };
 
-/** Token counts from any LangChain-style response (Groq/Ollama both
+/** Token counts from any LangChain-style response (Groq/gateway both
  * normalize into usage_metadata). Mirrors llmUsageAttributes' reads;
  * kept local so this ledger module does not cycle with observability. */
 export function extractTokenUsage(response: unknown): TokenUsage {

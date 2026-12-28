@@ -13,7 +13,7 @@ Plan gates match `src/config/product.ts` and `src/lib/entitlements.ts`. Free acc
 | Capability               | Where                                                     | Notes                                                                                                                          |
 | ------------------------ | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | Upload PDF or photo      | `/dashboard/upload`                                       | Cloudinary storage, Mistral OCR, structured lab extraction, summary, meds, education cards                                     |
-| Patient-friendly summary | Report dialog on `/dashboard/reports`                     | Open-weight LLM via Groq or Ollama; never diagnoses                                                                            |
+| Patient-friendly summary | Report dialog on `/dashboard/reports`                     | Open-weight LLM via self-hosted gateway or opt-in Groq; never diagnoses                                                        |
 | Structured lab rows      | Report dialog, `/dashboard/trends`                        | Test, value, unit, source reference range, flag, optional LOINC                                                                |
 | Lab trends               | `/dashboard/trends`                                       | Pro/Lab. Line charts against each test’s own range; abnormal values highlighted                                                |
 | 3D Explain               | Report dialog → Visualize tab; also on public share pages | Pro/Lab. Nine illustrated organs, healthy vs affected, red-flag copy, Hindi and simple-language captions. See `ATTRIBUTION.md` |
@@ -57,7 +57,7 @@ Marketing pages (`/`, `/pricing`) describe the same catalog. Coming-soon cards (
 
 - Next.js 15, React 19, Clerk, MongoDB/Mongoose
 - Cloudinary document storage and Mistral OCR
-- Groq-hosted open-weight models by default, or Ollama for customer-controlled generation
+- Self-hosted OpenAI-compatible gateway by default (`AI_PROVIDER=gateway`), or opt-in Groq (`ADR-0045` pre-release mode with PII scrubbing)
 - Stripe subscriptions and metered Lab API usage
 - Cloudflare Agents, Durable Objects, Workers AI, and `@cloudflare/voice` for the patient voice channel
 - Three.js / React Three Fiber for 3D Explain (`public/models/`, Human Reference Atlas, CC-BY 4.0)
@@ -113,7 +113,7 @@ Do not commit `.env`, `.dev.vars`, real patient documents, OCR dumps, Playwright
 
 ## Local setup
 
-1. Copy `.env.example` to `.env` and configure Clerk, MongoDB, Cloudinary, Mistral, and either Groq or Ollama. Set `AUDIT_HASH_SECRET` to a long random value.
+1. Copy `.env.example` to `.env` and configure Clerk, MongoDB, Cloudinary, Mistral, and either a self-hosted gateway (`AI_PROVIDER=gateway`) or opt-in Groq (`AI_PROVIDER=groq`, `ALLOW_HOSTED_PHI_LLM=true`). Set `AUDIT_HASH_SECRET` to a long random value.
 2. Node: use Node 24 (`.nvmrc`). Minimum supported is Node 22.13.1; the `test` script passes `--experimental-strip-types` so the tests' direct `.ts` imports run on both lines. Install with `npm install --legacy-peer-deps` while the current LangChain peer range requires it.
 3. Optional, once per clone: `git config blame.ignoreRevsFile .git-blame-ignore-revs` so the T0.3 Prettier reformatting commits are skipped by `git blame`. Formatting check: `npx prettier --check .`.
 4. Run `npm run dev`.
@@ -194,7 +194,7 @@ Interactive organ meshes are educational illustrations, not patient anatomy. Hea
 
 ## Fine-tune track
 
-`ml/` is a reproducible starting point for a lab-extraction LoRA. No production route points at an unvalidated fine-tuned endpoint. Groq/Ollama remain the runtime providers until an owner configures and approves one. See `ml/README.md` before preparing any data.
+`ml/` is a reproducible starting point for a lab-extraction LoRA. No production route points at an unvalidated fine-tuned endpoint. Self-hosted gateway / opt-in Groq remain the runtime providers until an owner configures and approves one. See `ml/README.md` before preparing any data.
 
 ## Verification
 

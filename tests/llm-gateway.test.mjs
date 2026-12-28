@@ -236,7 +236,7 @@ test("fallback chain never selects groq for PHI tasks, retries 429/503, and fall
       routes: DEFAULT_LLM_ROUTES,
       endpoints: {
         vllm: { baseUrl: primaryServer.url },
-        ollama: { baseUrl: secondaryServer.url },
+        gateway: { baseUrl: secondaryServer.url },
       },
       maxRetries: 1,
       baseRetryDelayMs: 5,
@@ -254,8 +254,8 @@ test("fallback chain never selects groq for PHI tasks, retries 429/503, and fall
     assert.equal(primaryHits, 2); // initial 429 + 1 retry -> 503 -> fallback
     assert.equal(secondaryHits, 1);
     assert.equal(sleepCalls.length, 1);
-    assert.equal(response.provider, "ollama");
-    assert.equal(response.model, "qwen2.5:7b");
+    assert.equal(response.provider, "gateway");
+    assert.equal(response.model, "Qwen/Qwen2.5-14B-Instruct");
     assert.equal(response.usedFallback, true);
   } finally {
     await primaryServer.close();

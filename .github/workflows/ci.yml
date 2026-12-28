@@ -59,7 +59,7 @@ jobs:
     # values/ranges/codes in normalization + per-type RapidOCR recall
     # floors (measured 2026-12-12 minus noise margin; see OCR_FLOORS in
     # tests/benchmarks/medi-clarity-in.mjs). The LLM stage needs a local
-    # Ollama and runs locally only (reported not-run in CI).
+    # Requires a self-hosted gateway endpoint and runs locally only (reported not-run in CI).
     name: medi-in ratchet
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -305,9 +305,10 @@ jobs:
           MONGO_URI: mongodb://127.0.0.1:27017/mediclarity_ci_dummy
           AUDIT_HASH_SECRET: ci-dummy-audit-hash-secret-32chars
           NEXT_PUBLIC_APP_URL: http://localhost:3000
-          # Boot gate: ollama is the self-hosted default and must name a model.
-          AI_PROVIDER: ollama
-          OLLAMA_MODEL: qwen2.5:7b
+          # Boot gate: gateway is the self-hosted default and must name its URL and model.
+          AI_PROVIDER: gateway
+          LLM_GATEWAY_BASE_URL: http://127.0.0.1:8000
+          LLM_GATEWAY_MODEL: Qwen/Qwen2.5-14B-Instruct
         run: |
           npm run start -- -p 3101 > /tmp/next-start.log 2>&1 &
           for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:3101/ && break; sleep 2; done

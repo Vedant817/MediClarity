@@ -582,7 +582,12 @@ export default {
     const instanceName = agentInstanceName(url.pathname);
     if (!instanceName) return json({ error: "not_found" }, 404);
     const origin = request.headers.get("origin");
-    if (origin !== env.ALLOWED_ORIGIN) return json({ error: "forbidden_origin" }, 403);
+    const allowedOrigins = env.ALLOWED_ORIGIN.split(",")
+      .map((entry) => entry.trim())
+      .filter(Boolean);
+    if (!origin || !allowedOrigins.includes(origin)) {
+      return json({ error: "forbidden_origin" }, 403);
+    }
     const token = connectionTokenFromRequest(request);
     if (!token) return unauthorized();
 

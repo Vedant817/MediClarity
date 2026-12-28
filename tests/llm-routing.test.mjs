@@ -19,8 +19,8 @@ const ROUTING_KEYS = [
   "ALLOW_HOSTED_PHI_LLM",
   "PRE_RELEASE_ALLOW_HOSTED_LLM",
   "GROQ_API_KEY",
-  "OLLAMA_MODEL",
-  "OLLAMA_BASE_URL",
+  "LLM_GATEWAY_BASE_URL",
+  "LLM_GATEWAY_MODEL",
   "ALLOW_DEVELOPMENT_FIXTURES",
   "NODE_ENV",
 ];
@@ -99,12 +99,12 @@ test("hosted provider works only behind ALLOW_HOSTED_PHI_LLM=true", () => {
   );
 });
 
-test("self-hosted ollama is selectable as the default PHI provider", () => {
+test("self-hosted gateway is selectable as the default PHI provider", () => {
   withEnv(
     {
-      AI_PROVIDER: "ollama",
-      OLLAMA_MODEL: "qwen2.5:7b",
-      OLLAMA_BASE_URL: "http://127.0.0.1:11434",
+      AI_PROVIDER: "gateway",
+      LLM_GATEWAY_MODEL: "Qwen/Qwen2.5-14B-Instruct",
+      LLM_GATEWAY_BASE_URL: "http://127.0.0.1:8000",
     },
     () => {
       const model = getLLM("summary");
@@ -160,25 +160,25 @@ test("production allows groq only with both ADR-0045 opt-in flags", () => {
   );
 });
 
-test("production refuses a non-loopback Ollama endpoint", () => {
+test("production refuses a hosted or insecure gateway endpoint", () => {
   withEnv(
     {
       NODE_ENV: "production",
-      AI_PROVIDER: "ollama",
-      OLLAMA_MODEL: "qwen2.5:7b",
-      OLLAMA_BASE_URL: "https://evil.example/exfil",
+      AI_PROVIDER: "gateway",
+      LLM_GATEWAY_MODEL: "Qwen/Qwen2.5-14B-Instruct",
+      LLM_GATEWAY_BASE_URL: "http://evil.example/exfil",
     },
     () => {
-      assert.throws(() => getLLM("summary"), /non-loopback OLLAMA_BASE_URL/);
+      assert.throws(() => getLLM("summary"), /must use HTTPS or a private cluster\/loopback host/);
     },
   );
 });
 
-test("unset AI_PROVIDER resolves to the self-hosted ollama branch", () => {
-  // With AI_PROVIDER deleted, production must demand OLLAMA_MODEL - proof
-  // the default branch is ollama, not groq (QA2 F5 regression pin).
+test("unset AI_PROVIDER resolves to the self-hosted gateway branch", () => {
+  // With AI_PROVIDER deleted, production must demand LLM_GATEWAY_MODEL - proof
+  // the default branch is gateway, not groq (QA2 F5 regression pin).
   withEnv({ NODE_ENV: "production" }, () => {
-    assert.throws(() => getLLM("summary"), /OLLAMA_MODEL must be configured in production/);
+    assert.throws(() => getLLM("summary"), /LLM_GATEWAY_MODEL must be configured in production/);
   });
 });
 

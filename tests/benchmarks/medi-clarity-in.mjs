@@ -5,7 +5,7 @@
 // Stages (each reported separately, each honest about what it ran):
 //   text      born-digital PDFs -> pdf.js text layer -> token/row scoring
 //   ocr       image twins -> RapidOCR sidecar (local venv; skipped loudly if absent)
-//   llm       extracted text -> extractStructuredLabs (local Ollama) -> normalize -> per-field scoring
+//   llm       extracted text -> extractStructuredLabs (configured provider) -> normalize -> per-field scoring
 //   normalize GT printed rows -> normalizeLab (deterministic; CI-runnable)
 //
 // Metrics per input type: name/value/unit/range/flag precision-recall-F1,
@@ -395,7 +395,7 @@ if (STAGES.includes("ocr")) {
   }
 }
 
-// ---- llm stage (local Ollama via extractStructuredLabs) ----
+// ---- llm stage (configured provider via extractStructuredLabs) ----
 if (STAGES.includes("llm")) {
   const byType = {};
   for (const [file, meta] of entries) {

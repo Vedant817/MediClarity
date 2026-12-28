@@ -6,22 +6,19 @@ observability in `deploy/compose/observability.yml` (unchanged P5 stack).
 
 ## Known limitations (read first — these are current facts, not TODOs)
 
-1. **No release image exists yet.** The repo has no `Dockerfile`; `web`/
-   `worker` reference `${MEDICLARITY_IMAGE:?}` (built by release
-   engineering, T9.10) and a placeholder `worker-entrypoint.js` (queue
-   runtime lands in T3.5). Compose/K8s config validates today; the app
-   tiers cannot boot until those land. Infra tiers (valkey, s3, ollama)
-   can run standalone.
-2. **Gateway runtime not wired.** `AI_PROVIDER` accepts only `ollama|groq`
-   in `src/lib/env.ts` (groq refused for PHI and unconditionally in
-   production). `vllm`, `litellm`, and `ocr-docling` are staged
-   infrastructure for T3.1; the app does not call them yet.
-3. **Production Ollama must be loopback.** `assertProductionReady`
-   refuses a non-loopback `OLLAMA_BASE_URL` in production. On a compose
-   host that means Ollama shares the app's network namespace (or runs on
-   the host); in Kubernetes it means a sidecar in the app pod or the
-   future gateway. A plain `http://ollama:11434` service URL works only
-   with `NODE_ENV=development` (the dev profile below).
+1. **Worker entrypoint pending.** The multi-stage `Dockerfile` builds
+   the `web` image (`NEXT_OUTPUT=standalone`), while `worker` still
+   references a placeholder `worker-entrypoint.js` (queue runtime lands
+   in T3.5). Compose/K8s config validates today; infra tiers (`valkey`,
+   `s3`) can run standalone.
+2. **Gateway runtime.** `AI_PROVIDER` accepts `gateway|groq` in
+   `src/lib/env.ts` (Ollama removed in `ADR-0046`; Groq refused in
+   production unless both `ADR-0045` pre-release opt-in flags are set).
+   `vllm` and `litellm` provide the OpenAI-compatible self-hosted
+   gateway target.
+3. **Production gateway endpoint check.** `assertAllowedGatewayUrl`
+   requires HTTPS or a private cluster/loopback host and blocks hosted
+   LLM APIs when `AI_PROVIDER=gateway` in production.
 4. **MongoDB is external.** `MONGO_URI` must point at operator-managed
    MongoDB; no database service ships in these manifests.
 5. **Images are not digest-pinned yet.** Pin every image by
@@ -87,17 +84,13 @@ any GPU/promotion claim. Run on the target host class, record the output
 in the change notes; do not paste secrets into tickets.
 
 ```bash
-docker compose --env-file "$DEPLOY_ENV" -f deploy/compose/docker-compose.yml --profile cpu config >/dev/null && echo CONFIG_OK
-docker compose --env-file "$DEPLOY_ENV" -f deploy/compose/docker-compose.yml --profile cpu up -d valkey s3 ollama
-docker compose --env-file "$DEPLOY_ENV" -f deploy/compose/docker-compose.yml --profile cpu ps
-# Expect: valkey/s3/ollama healthy (healthchecks in the compose file).
-curl -fsS http://127.0.0.1:11434/api/tags >/dev/null && echo OLLAMA_OK
+docker compose --env-file "$DEPLOY_ENV" -f deploy/compose/docker-compose.yml --profile gpu --profile litellm config >/dev/null && echo CONFIG_OK
+docker compose --env-file "$DEPLOY_ENV" -f deploy/compose/docker-compose.yml up -d valkey s3
+docker compose --env-file "$DEPLOY_ENV" -f deploy/compose/docker-compose.yml ps
+# Expect: valkey/s3 healthy (healthchecks in the compose file).
 # S3 check in-network (the path app tiers actually use; host-loopback curl
 # behaviour varies by Docker host platform - record what you observed):
 docker compose --env-file "$DEPLOY_ENV" -f deploy/compose/docker-compose.yml exec s3 wget -qO- http://127.0.0.1:8333/ | grep ListAllMyBucketsResult && echo S3_OK
-# Pull the configured model, then confirm it answers (no PHI in smoke prompts):
-docker compose --env-file "$DEPLOY_ENV" -f deploy/compose/docker-compose.yml exec ollama ollama pull "$OLLAMA_MODEL"
-curl -fsS http://127.0.0.1:11434/api/generate -d '{"model":"'"$OLLAMA_MODEL"'","prompt":"Reply with the single word: ok","stream":false}'
 ```
 
 Then, if a release image exists, add `web` and verify
@@ -120,11 +113,10 @@ model change is covered under "Model swap".
 
 ## Model swap
 
-1. Change exactly one variable: `OLLAMA_MODEL` (CPU) or `VLLM_MODEL`
+1. Change `LLM_GATEWAY_MODEL` / `VLLM_MODEL`
    (+ `--max-model-len`/`--gpu-memory-utilization` if the new model's
    context/memory budget differs — see `GPU_HOSTING.md`).
-2. Pull/restart only that tier:
-   `docker compose up -d ollama` (after `ollama pull <model>`) or
+2. Restart only the inference tier:
    `docker compose up -d vllm`; in Kubernetes edit `configmap.yaml` and
    `kubectl -n mediclarity rollout restart deploy/vllm`.
 3. Re-run the eval suites for extraction/summary quality before promoting

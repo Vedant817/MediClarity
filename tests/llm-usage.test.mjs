@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { extractTokenUsage, parseCostRates, computeCostUsdMicro } from "../src/lib/llm-usage.ts";
 
-test("extracts LangChain usage_metadata (Groq/Ollama normalized shape)", () => {
+test("extracts LangChain usage_metadata (Groq/gateway normalized shape)", () => {
   assert.deepEqual(
     extractTokenUsage({ usage_metadata: { input_tokens: 1200, output_tokens: 300 } }),
     { inputTokens: 1200, outputTokens: 300 },

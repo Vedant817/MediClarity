@@ -1,6 +1,6 @@
 // Pre-release ₹0 free-tier OpenAI-compatible API gateway presets & cooldown fallback.
 //
-// Keeps laptop GPU/RAM completely free (zero local Ollama weights required) while
+// Keeps laptop GPU/RAM completely free (zero local model weights required) while
 // enforcing Non-Negotiable N7 unconditionally:
 // - Hosted free-tier APIs (Groq, OpenRouter `:free`, Hugging Face Inference) are
 //   strictly for `dataClass: "synthetic" | "public"` in non-production environments.
@@ -165,7 +165,7 @@ export class FreeTierFallbackClient implements LlmClient {
         "free-tier-pool",
         dataClass,
         this.nodeEnv,
-        "Free-tier hosted API pool refuses dataClass='phi'; use self-hosted vLLM/Ollama or synthetic/public data.",
+        "Free-tier hosted API pool refuses dataClass='phi'; use self-hosted gateway or synthetic/public data.",
       );
     }
 

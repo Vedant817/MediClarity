@@ -10,7 +10,7 @@ MediClarity is health-information software: it explains lab documents and tracks
 
 ## Current stack
 
-Next.js 15, React 19, Clerk, MongoDB/Mongoose, Cloudinary (transitional PHI storage), Mistral OCR (transitional), Groq or Ollama for LLM paths (Groq is scheduled for removal from all PHI paths in P3), Stripe, Cloudflare Workers voice agent. Gemini, Pinecone, LangGraph, and blockchain are not part of the runtime. Target architecture (§5.2 of the playbook) adds Valkey/BullMQ, self-hosted open-weight inference behind a gateway, S3-compatible India-region storage, envelope encryption with per-tenant DEKs, and an append-only hash-chained audit log.
+Next.js 15, React 19, Clerk, MongoDB/Mongoose, Cloudinary (transitional PHI storage), Mistral OCR (transitional), self-hosted OpenAI-compatible gateway (`AI_PROVIDER=gateway`, default) or opt-in Groq (`ADR-0045` double opt-in with automatic PII scrubbing; Ollama removed in `ADR-0046`), Stripe, Cloudflare Workers voice agent. Gemini, Pinecone, LangGraph, Ollama, and blockchain are not part of the runtime. Target architecture (§5.2 of the playbook) adds Valkey/BullMQ, self-hosted open-weight inference behind a gateway, S3-compatible India-region storage, envelope encryption with per-tenant DEKs, and an append-only hash-chained audit log.
 
 ## Safety while editing (non-negotiable)
 

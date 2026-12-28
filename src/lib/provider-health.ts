@@ -57,8 +57,11 @@ export async function checkProviderHealth(fetchFn: typeof fetch = fetch): Promis
   const cacheable = fetchFn === fetch;
   const cacheKey = [
     serverEnv.AI_PROVIDER ?? "",
-    serverEnv.OLLAMA_MODEL ?? "",
-    serverEnv.OLLAMA_BASE_URL ?? "",
+    serverEnv.LLM_GATEWAY_BASE_URL ?? "",
+    serverEnv.VLLM_BASE_URL ?? "",
+    serverEnv.LLM_GATEWAY_MODEL ?? "",
+    serverEnv.ALLOW_HOSTED_PHI_LLM ?? "",
+    serverEnv.PRE_RELEASE_ALLOW_HOSTED_LLM ?? "",
     serverEnv.GROQ_MODEL ?? "",
     serverEnv.GROQ_EXTRACT_MODEL ?? "",
     serverEnv.GROQ_ENRICH_MODEL ?? "",
@@ -75,34 +78,11 @@ export async function checkProviderHealth(fetchFn: typeof fetch = fetch): Promis
 }
 
 async function runProviderHealthCheck(fetchFn: typeof fetch): Promise<ProviderHealth> {
-  const provider = (serverEnv.AI_PROVIDER || "ollama").trim().toLowerCase();
+  const provider = (serverEnv.AI_PROVIDER || "gateway").trim().toLowerCase();
   const reasons: string[] = [];
   const checkedAt = new Date().toISOString();
 
-  if (provider === "ollama") {
-    const base = (serverEnv.OLLAMA_BASE_URL?.trim() || "http://127.0.0.1:11434").replace(/\/$/, "");
-    const configuredModel = serverEnv.OLLAMA_MODEL?.trim();
-    const model = configuredModel || (serverEnv.NODE_ENV === "production" ? "" : "qwen2.5:7b");
-    if (!model) {
-      reasons.push("provider_unconfigured:OLLAMA_MODEL");
-    } else
-      try {
-        const res = await fetchJson(fetchFn, `${base}/api/tags`);
-        if (!res.ok) {
-          reasons.push(`provider_unreachable:${res.status}`);
-        } else {
-          const body = (await res.json()) as { models?: { name?: string }[] };
-          const names = (body.models ?? []).map((m) => m.name ?? "");
-          const present =
-            names.includes(model) ||
-            names.includes(`${model}:latest`) ||
-            (!model.includes(":") && names.some((n) => n.startsWith(`${model}:`)));
-          if (!present) reasons.push(`model_not_present:${model}`);
-        }
-      } catch {
-        reasons.push("provider_unreachable");
-      }
-  } else if (provider === "gateway") {
+  if (provider === "gateway") {
     const gatewayBase = (serverEnv.LLM_GATEWAY_BASE_URL || serverEnv.VLLM_BASE_URL || "").trim();
     if (!gatewayBase) {
       reasons.push("provider_unconfigured:LLM_GATEWAY_BASE_URL");
@@ -121,7 +101,9 @@ async function runProviderHealthCheck(fetchFn: typeof fetch): Promise<ProviderHe
       }
     }
   } else if (provider === "groq") {
-    if (serverEnv.NODE_ENV === "production") {
+    const preReleaseAllowed =
+      serverEnv.ALLOW_HOSTED_PHI_LLM && serverEnv.PRE_RELEASE_ALLOW_HOSTED_LLM;
+    if (serverEnv.NODE_ENV === "production" && !preReleaseAllowed) {
       reasons.push("provider_refused_in_production:groq");
     } else {
       const apiKey = serverEnv.GROQ_API_KEY?.trim();

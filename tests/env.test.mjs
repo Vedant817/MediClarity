@@ -23,8 +23,9 @@ const PROD = {
   CLERK_SECRET_KEY: "sk_test_" + "a".repeat(32),
   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_test_" + "b".repeat(24),
   AUDIT_HASH_SECRET: "c".repeat(48),
-  AI_PROVIDER: "ollama",
-  OLLAMA_MODEL: "qwen2.5:7b",
+  AI_PROVIDER: "gateway",
+  LLM_GATEWAY_BASE_URL: "http://127.0.0.1:8000",
+  LLM_GATEWAY_MODEL: "Qwen/Qwen2.5-14B-Instruct",
   VOICE_CAPABILITY_SECRET: "d".repeat(40),
   VOICE_SERVICE_SECRET: "e".repeat(40),
 };

@@ -19,7 +19,7 @@ export type LLMTask = (typeof LLM_TASKS)[number];
 
 export type LlmDataClass = "phi" | "synthetic" | "public";
 
-export type LlmProviderId = "gateway" | "vllm" | "ollama" | "groq" | "fixture";
+export type LlmProviderId = "gateway" | "vllm" | "groq" | "fixture";
 
 /**
  * Providers permitted to handle PHI (`dataClass === "phi"`).
@@ -28,7 +28,6 @@ export type LlmProviderId = "gateway" | "vllm" | "ollama" | "groq" | "fixture";
 export const PHI_ALLOWED_GATEWAY_PROVIDERS = [
   "gateway",
   "vllm",
-  "ollama",
   "fixture",
 ] as const satisfies readonly LlmProviderId[];
 

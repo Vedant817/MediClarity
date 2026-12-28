@@ -172,7 +172,7 @@ export function assertRegionEndpointMatch(
   const region = normalizeRegion(orgRegion, "orgRegion");
   if (typeof service !== "string" || !/^[a-z][a-z0-9_-]*$/iu.test(service) || service.length > 64) {
     throw new TypeError(
-      'service must be a label like "s3", "mongo", "ollama" (letters, digits, - or _)',
+      'service must be a label like "s3", "mongo", "gateway" (letters, digits, - or _)',
     );
   }
   if (typeof endpointUrl !== "string" || endpointUrl.trim().length === 0) {

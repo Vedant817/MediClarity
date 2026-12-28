@@ -30,19 +30,11 @@ const mongoUri = optionalTrimmed.refine(
  * production unconditionally - see gap B).
  *
  * Only providers the runtime can actually serve are listed: `getLLM()` in
- * src/lib/llm.ts serves `ollama` (on-box), `gateway` (self-hosted
- * OpenAI-compatible vLLM/LiteLLM endpoint), and non-production `groq`.
+ * src/lib/llm.ts serves `gateway` (self-hosted OpenAI-compatible
+ * vLLM/LiteLLM endpoint) and opt-in `groq` (see ADR-0045 for pre-release).
  */
-export const PHI_ALLOWED_PROVIDERS = ["groq", "ollama", "gateway"] as const;
+export const PHI_ALLOWED_PROVIDERS = ["gateway", "groq"] as const;
 
-/**
- * Production pin for the self-hosted endpoint (SysCrit [2/7] MAJOR-1):
- * "self-hosted" must be a network property, not a name check. In
- * production the Ollama endpoint must be loopback; anything else would
- * POST report text to an operator-supplied URL with no opt-in gate.
- * Non-production allows any host (staging boxes) - getLLM enforces the
- * production rule per call as well.
- */
 const BLOCKED_HOSTED_LLM_HOSTS = [
   "api.groq.com",
   "api.openai.com",
@@ -107,23 +99,6 @@ export function assertAllowedGatewayUrl(
     }
   }
 }
-
-export function assertLoopbackOllamaEndpoint(baseUrl: string): void {
-  let url: URL;
-  try {
-    url = new URL(baseUrl);
-  } catch {
-    throw new Error(`OLLAMA_BASE_URL is not a valid URL: ${baseUrl}`);
-  }
-  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
-  const loopback = host === "127.0.0.1" || host === "localhost" || host === "::1";
-  if (!loopback) {
-    throw new Error(
-      `Refusing non-loopback OLLAMA_BASE_URL in production (host: ${host}): PHI must stay on-box. ` +
-        "Point Ollama at loopback (or an explicitly private deployment you control).",
-    );
-  }
-}
 const serverSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -164,7 +139,7 @@ const serverSchema = z
       .transform((value) => value === "true"),
     // Opt-in Next.js output mode ("standalone" for the self-hosted Dockerfile, T9.10).
     NEXT_OUTPUT: z.enum(["standalone", ""]).optional(),
-    AI_PROVIDER: z.enum(PHI_ALLOWED_PROVIDERS).default("ollama"),
+    AI_PROVIDER: z.enum(PHI_ALLOWED_PROVIDERS).default("gateway"),
     // Hosted-LLM opt-in (Goal 2/7 gap B): PHI tasks refuse hosted providers
     // unless this is explicitly "true". Intended only for non-PHI, staging,
     // or synthetic runs; production additionally requires
@@ -226,8 +201,6 @@ const serverSchema = z
     GROQ_EXTRACT_MODEL: optionalString,
     GROQ_SUMMARY_MODEL: optionalString,
     GROQ_ENRICH_MODEL: optionalString,
-    OLLAMA_BASE_URL: optionalString,
-    OLLAMA_MODEL: optionalString,
     // Self-hosted OpenAI-compatible inference gateway (T3.1: vLLM / LiteLLM).
     LLM_GATEWAY_BASE_URL: optionalString,
     LLM_GATEWAY_FALLBACK_BASE_URL: optionalString,
@@ -510,22 +483,14 @@ export function assertProductionReady(source?: Record<string, string | undefined
         // getLLM enforces the same rule per call in every environment.
         throw new Error(
           "Unsafe production configuration: AI_PROVIDER=groq is refused in production - PHI must stay on the self-hosted provider. " +
-            "Use AI_PROVIDER=ollama. (ALLOW_HOSTED_PHI_LLM is a non-production synthetic/staging opt-in only; " +
+            "Use AI_PROVIDER=gateway. (ALLOW_HOSTED_PHI_LLM is a non-production synthetic/staging opt-in only; " +
             "limited pre-release additionally requires PRE_RELEASE_ALLOW_HOSTED_LLM=true per ADR-0045.)",
         );
       }
       console.warn(
         "[pre-release] AI_PROVIDER=groq enabled with egress PII scrubbing (ADR-0045). " +
-          "Move to self-hosted gateway/ollama (HA-016) before regulated production PHI.",
+          "Move to self-hosted gateway (HA-016) before regulated production PHI.",
       );
-    }
-    if (env.AI_PROVIDER === "ollama" && !env.OLLAMA_MODEL?.trim()) {
-      throw new Error(
-        "Incomplete production environment:\n- OLLAMA_MODEL is required when AI_PROVIDER=ollama (self-hosted default must name its model explicitly).",
-      );
-    }
-    if (env.AI_PROVIDER === "ollama") {
-      assertLoopbackOllamaEndpoint(env.OLLAMA_BASE_URL?.trim() || "http://127.0.0.1:11434");
     }
     if (env.KMS_PROVIDER === "local") {
       throw new Error(
@@ -559,9 +524,6 @@ export function assertProductionReady(source?: Record<string, string | undefined
           env.NODE_ENV,
           "LLM_GATEWAY_FALLBACK_BASE_URL",
         );
-      }
-      if (env.OLLAMA_BASE_URL?.trim()) {
-        assertAllowedGatewayUrl(env.OLLAMA_BASE_URL.trim(), env.NODE_ENV, "OLLAMA_BASE_URL");
       }
     }
     if (env.HEALTH_PROBE_SECRET && env.HEALTH_PROBE_SECRET.length < 16) {

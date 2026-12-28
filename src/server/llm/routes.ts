@@ -14,7 +14,7 @@ import {
 
 const VALID_TASKS = new Set<string>(LLM_TASKS);
 const VALID_DATA_CLASSES = new Set<string>(["phi", "synthetic", "public"]);
-const VALID_PROVIDERS = new Set<string>(["gateway", "vllm", "ollama", "groq", "fixture"]);
+const VALID_PROVIDERS = new Set<string>(["gateway", "vllm", "groq", "fixture"]);
 
 export const DEFAULT_LLM_ROUTES: Readonly<Record<LLMTask, LlmTaskRoute>> = {
   extract: {
@@ -24,7 +24,7 @@ export const DEFAULT_LLM_ROUTES: Readonly<Record<LLMTask, LlmTaskRoute>> = {
     temperature: 0,
     timeoutMs: 45_000,
     primary: { provider: "vllm", model: "Qwen/Qwen2.5-14B-Instruct" },
-    secondary: { provider: "ollama", model: "qwen2.5:7b" },
+    secondary: { provider: "gateway", model: "Qwen/Qwen2.5-14B-Instruct" },
   },
   enrich: {
     task: "enrich",
@@ -33,7 +33,7 @@ export const DEFAULT_LLM_ROUTES: Readonly<Record<LLMTask, LlmTaskRoute>> = {
     temperature: 0,
     timeoutMs: 30_000,
     primary: { provider: "vllm", model: "Qwen/Qwen2.5-14B-Instruct" },
-    secondary: { provider: "ollama", model: "qwen2.5:7b" },
+    secondary: { provider: "gateway", model: "Qwen/Qwen2.5-14B-Instruct" },
   },
   summary: {
     task: "summary",
@@ -42,7 +42,7 @@ export const DEFAULT_LLM_ROUTES: Readonly<Record<LLMTask, LlmTaskRoute>> = {
     temperature: 0.25,
     timeoutMs: 30_000,
     primary: { provider: "vllm", model: "Qwen/Qwen2.5-14B-Instruct" },
-    secondary: { provider: "ollama", model: "qwen2.5:7b" },
+    secondary: { provider: "gateway", model: "Qwen/Qwen2.5-14B-Instruct" },
   },
   visualize: {
     task: "visualize",
@@ -51,7 +51,7 @@ export const DEFAULT_LLM_ROUTES: Readonly<Record<LLMTask, LlmTaskRoute>> = {
     temperature: 0.1,
     timeoutMs: 20_000,
     primary: { provider: "vllm", model: "Qwen/Qwen2.5-14B-Instruct" },
-    secondary: { provider: "ollama", model: "qwen2.5:7b" },
+    secondary: { provider: "gateway", model: "Qwen/Qwen2.5-14B-Instruct" },
   },
   chat: {
     task: "chat",
@@ -60,7 +60,7 @@ export const DEFAULT_LLM_ROUTES: Readonly<Record<LLMTask, LlmTaskRoute>> = {
     temperature: 0.25,
     timeoutMs: 25_000,
     primary: { provider: "vllm", model: "Qwen/Qwen2.5-14B-Instruct" },
-    secondary: { provider: "ollama", model: "qwen2.5:7b" },
+    secondary: { provider: "gateway", model: "Qwen/Qwen2.5-14B-Instruct" },
   },
   triage: {
     task: "triage",
@@ -69,7 +69,7 @@ export const DEFAULT_LLM_ROUTES: Readonly<Record<LLMTask, LlmTaskRoute>> = {
     temperature: 0.1,
     timeoutMs: 20_000,
     primary: { provider: "vllm", model: "Qwen/Qwen2.5-14B-Instruct" },
-    secondary: { provider: "ollama", model: "qwen2.5:7b" },
+    secondary: { provider: "gateway", model: "Qwen/Qwen2.5-14B-Instruct" },
   },
   translate: {
     task: "translate",
@@ -78,7 +78,7 @@ export const DEFAULT_LLM_ROUTES: Readonly<Record<LLMTask, LlmTaskRoute>> = {
     temperature: 0.1,
     timeoutMs: 30_000,
     primary: { provider: "vllm", model: "Qwen/Qwen2.5-14B-Instruct" },
-    secondary: { provider: "ollama", model: "qwen2.5:7b" },
+    secondary: { provider: "gateway", model: "Qwen/Qwen2.5-14B-Instruct" },
   },
   scheduler: {
     task: "scheduler",
@@ -87,7 +87,7 @@ export const DEFAULT_LLM_ROUTES: Readonly<Record<LLMTask, LlmTaskRoute>> = {
     temperature: 0.4,
     timeoutMs: 25_000,
     primary: { provider: "vllm", model: "Qwen/Qwen2.5-14B-Instruct" },
-    secondary: { provider: "ollama", model: "qwen2.5:7b" },
+    secondary: { provider: "gateway", model: "Qwen/Qwen2.5-14B-Instruct" },
   },
   "follow-up": {
     task: "follow-up",
@@ -96,7 +96,7 @@ export const DEFAULT_LLM_ROUTES: Readonly<Record<LLMTask, LlmTaskRoute>> = {
     temperature: 0.3,
     timeoutMs: 20_000,
     primary: { provider: "vllm", model: "Qwen/Qwen2.5-14B-Instruct" },
-    secondary: { provider: "ollama", model: "qwen2.5:7b" },
+    secondary: { provider: "gateway", model: "Qwen/Qwen2.5-14B-Instruct" },
   },
 };
 

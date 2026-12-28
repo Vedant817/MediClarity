@@ -15,7 +15,7 @@ test("fixture ingest persists the same versioned settings on report and every me
   });
   process.env.MONGO_URI = db.getUri("pipeline");
   process.env.ALLOW_DEVELOPMENT_FIXTURES = "true";
-  process.env.AI_PROVIDER = "ollama";
+  process.env.AI_PROVIDER = "gateway";
   process.env.STORAGE_PROVIDER = "cloudinary";
   const { fixturesEnabled, fixtureDestroy } = await import("../../src/lib/fixtures.ts");
   assert.ok(fixturesEnabled());
