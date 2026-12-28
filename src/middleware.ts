@@ -85,7 +85,19 @@ const clerkProtected = clerkMiddleware(async (auth, req) => {
     }
     return;
   }
-  if (!unprotectedRoute(req) && !routeAuthenticatedApi(req)) await auth.protect();
+  // Protect the signed-in app surface and unclassified APIs only.
+  // Unknown page paths must fall through to the 404 page for everyone:
+  // protecting every non-public path sent signed-out visitors typing a
+  // bad URL (or following a stale link) to sign-in instead of a 404
+  // (live-QA find 2026-12-29, F-SU-56; flagged independently by
+  // TestSprite local runs). Classified APIs and public pages keep their
+  // existing in-route auth / self-gating behavior.
+  const { pathname } = req.nextUrl;
+  if (pathname.startsWith("/dashboard")) {
+    await auth.protect();
+  } else if (pathname.startsWith("/api") && !unprotectedRoute(req) && !routeAuthenticatedApi(req)) {
+    await auth.protect();
+  }
 
   // P5: one correlation id per request, shared by logs, traces and the
   // response the client sees. An inbound value is honoured only when it is a
