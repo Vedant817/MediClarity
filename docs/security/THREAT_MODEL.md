@@ -193,7 +193,7 @@ flowchart LR
   A6 -->|verification status and chain heads| A1
 ```
 
-`scripts/account/erase-user.mjs` and `scripts/migrate/run-renormalize.mjs` run outside the HTTP gate. `scripts/ops/backup.mjs` and `scripts/ops/restore.mjs` use `src/lib/backup.ts`. The dump covers Mongo collections, excluding external object bytes. Restore requires explicit confirmation and verifies each checksum before replacing that collection. A later failure can leave a partial restore. Gzip and a co-located checksum manifest provide neither confidentiality nor independent proof of origin.
+`scripts/account/erase-user.mjs` and `scripts/migrations/run-renormalize.mjs` run outside the HTTP gate. `scripts/ops/backup.mjs` and `scripts/ops/restore.mjs` use `src/lib/backup.ts`. The dump covers Mongo collections, excluding external object bytes. Restore requires explicit confirmation and verifies each checksum before replacing that collection. A later failure can leave a partial restore. Gzip and a co-located checksum manifest provide neither confidentiality nor independent proof of origin.
 
 | ID  | S                        | T                 | R               | I                 | D                       | E                        | Controls and tasks                                                                                                                  |
 | --- | ------------------------ | ----------------- | --------------- | ----------------- | ----------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |

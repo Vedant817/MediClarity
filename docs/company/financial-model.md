@@ -5,7 +5,7 @@ _Generated values below are the script's output for the committed inputs — **m
 
 ## Why JSON inputs (not YAML parsing in code)
 
-`docs/company/model-inputs.json` is the machine input because Node's built-in `JSON.parse` needs **zero new dependencies** and runs under plain `node --experimental-strip-types`. `docs/company/model-inputs.yaml` is a human-readable mirror of the same values — keep them in sync (edit JSON, re-mirror YAML, rerun script). No YAML parser was added to the repo.
+`docs/company/model-inputs.json` is the single machine and human source of truth because Node's built-in `JSON.parse` needs **zero new dependencies** and runs under plain `node --experimental-strip-types`. Edit JSON, then rerun the generator script. No YAML parser was added to the repo.
 
 ## Inputs: measured vs assumption
 

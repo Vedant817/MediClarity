@@ -1,7 +1,7 @@
 # Design system
 
 _Last updated: 2026-12-11. Tokens live in `src/app/globals.css`; the audit is
-`scripts/design-audit.mjs`; screenshots come from `scripts/screenshot.mjs`._
+`scripts/dev/design-audit.mjs`; screenshots come from `scripts/dev/screenshot.mjs`._
 
 ## Palette
 
@@ -52,7 +52,7 @@ amber for advisory, green for success. The theme is locked to light
 
 ## Audit matrix
 
-`node scripts/design-audit.mjs <url> [--static]` checks overflow, contrast,
+`node scripts/dev/design-audit.mjs <url> [--static]` checks overflow, contrast,
 tap targets, type sizes, heading structure, the mobile menu, keyboard focus
 visibility and shape/palette consistency.
 

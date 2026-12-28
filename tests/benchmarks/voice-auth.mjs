@@ -1,6 +1,6 @@
 // Voice capability benchmark: signed verification vs trusting the payload.
 //
-//   node --experimental-strip-types scripts/benchmark-voice-auth.mjs
+//   node --experimental-strip-types tests/benchmarks/voice-auth.mjs
 //
 // Accuracy = forgery resistance: how many forged tokens each approach accepts.
 // Latency is measured over the same tokens.

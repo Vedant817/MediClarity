@@ -5,7 +5,7 @@ import type { OrganId, OrganModelEntry } from "./types.ts";
  *
  * VERIFIED (meshStatus "local"): 9 organs from the Human Reference Atlas
  * 3D Reference Object Library (CC-BY 4.0), served from the HRA CDN with a
- * meshopt-optimized mirror in public/models (see scripts/fetch-anatomy-models.mjs).
+ * meshopt-optimized mirror in public/models (see scripts/dev/fetch-anatomy-models.mjs).
  * PENDING (meshStatus "pending"): stomach (NIH 3D 3DPX-021124, CC-BY, direct
  * download gated — placeholder until vendored), nose-sinus + thyroid (no
  * verified free mesh yet — placeholder, never a wrong-organ mesh).
@@ -13,7 +13,7 @@ import type { OrganId, OrganModelEntry } from "./types.ts";
  * meshStatus MUST mirror public/models/manifest.json (local <-> local,
  * gap/placeholder <-> pending). The viewer offers 3D only for "local".
  * Hotspot positions are snapped to the mesh front surface by
- * scripts/tune-anatomy-hotspots.mjs (raycast from +z); the viewer renders
+ * scripts/dev/tune-anatomy-hotspots.mjs (raycast from +z); the viewer renders
  * the pin inside the normalized model group so it tracks the mesh.
  */
 const HRA = "https://cdn.humanatlas.io/digital-objects/ref-organ";

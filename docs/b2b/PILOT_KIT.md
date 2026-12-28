@@ -6,7 +6,7 @@
 
 - **Sandbox environment:** synthetic, de-identified test reports only (never upload real patient documents during sandbox evaluation).
 - **Scoped sandbox API key:** prefix format `mc_sandbox_...` (server-issued; hashed at rest; revocable anytime in Settings → API Keys). Never commit keys to git or paste them into chat/tickets.
-- **Endpoints:** `POST /api/v1/structure`, `POST /api/v1/jobs`, `GET /api/v1/jobs/{id}`, `GET /api/v1/openapi.json` (validated via `scripts/openapi-check.mjs`).
+- **Endpoints:** `POST /api/v1/structure`, `POST /api/v1/jobs`, `GET /api/v1/jobs/{id}`, `GET /api/v1/openapi.json` (validated via `scripts/agent/openapi-check.mjs`).
 - **SDKs (local packages, pre-publish):** `sdks/ts/` (`@mediclarity/sdk`) and `sdks/python/` (`mediclarity-sdk`).
 - **Interoperability:** HL7 FHIR R4 `Observation` / `DiagnosticReport` `Bundle` builder (`src/lib/interop/fhir-bundle.ts`) and HL7 v2.x `ORU^R01` parser (`src/lib/interop/hl7-oru.ts`).
 - **Signed outbound webhooks:** `X-MediClarity-Signature: sha256=<hex>` over `<timestamp>.<rawBody>`, replay-window bounded to `±300s`.

@@ -11,7 +11,7 @@ import {
   buildRenormalizationUpdate,
   CURRENT_NORMALIZATION_VERSION,
   needsRenormalization,
-} from "../scripts/migrate/renormalize.mjs";
+} from "../scripts/migrations/renormalize.mjs";
 
 const fallback = new Date("2026-10-15T00:00:00.000Z");
 

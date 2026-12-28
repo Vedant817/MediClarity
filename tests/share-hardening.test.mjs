@@ -19,7 +19,7 @@ import {
   verifyShareUnlockCookie,
 } from "../src/lib/share-security.ts";
 import { buildDoctorPacket } from "../src/lib/doctor-packet.ts";
-import { pdfPages } from "../scripts/pdf-text.mjs";
+import { pdfPages } from "../scripts/dev/pdf-text.mjs";
 import {
   migrateLegacyShareTokens,
   planShareTokenMigration,
