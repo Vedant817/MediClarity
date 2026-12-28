@@ -11,6 +11,23 @@ import { serverEnv } from "./src/lib/env.ts";
 const isDevelopment = serverEnv.NODE_ENV === "development";
 
 const CLERK = ["https://*.clerk.accounts.dev", "https://clerk.com", "https://*.clerk.com"];
+
+// Voice agent WebSocket origin (live-QA find 2026-12-29): the agent
+// connects to wss://<worker> but connect-src never allowed it, so voice
+// sessions failed CSP before the mic prompt. Derive https+wss origins
+// from the configured worker URL; malformed/unset config adds nothing
+// (voice-auth fails closed at runtime with its own clear error).
+function voiceConnectSrc(): string {
+  const raw = serverEnv.CLOUDFLARE_VOICE_WORKER_URL?.trim();
+  if (!raw) return "";
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "https:") return "";
+    return ` ${url.origin} wss://${url.host}`;
+  } catch {
+    return "";
+  }
+}
 const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDevelopment ? " 'unsafe-eval'" : ""} https://*.clerk.accounts.dev https://clerk.com https://*.clerk.com https://challenges.cloudflare.com https://js.stripe.com https://checkout.razorpay.com`,
@@ -18,7 +35,7 @@ const contentSecurityPolicy = [
   "img-src 'self' data: blob: https://res.cloudinary.com https://img.clerk.com https://*.clerk.accounts.dev",
   "font-src 'self' data:",
   "media-src 'self' blob:",
-  `connect-src 'self' ${CLERK.join(" ")} https://api.stripe.com https://api.razorpay.com https://lumberjack.razorpay.com https://res.cloudinary.com https://challenges.cloudflare.com`,
+  `connect-src 'self' ${CLERK.join(" ")} https://api.stripe.com https://api.razorpay.com https://lumberjack.razorpay.com https://res.cloudinary.com https://challenges.cloudflare.com${voiceConnectSrc()}`,
   "worker-src 'self' blob:",
   "frame-src https://js.stripe.com https://hooks.stripe.com https://api.razorpay.com https://challenges.cloudflare.com",
   "object-src 'none'",
