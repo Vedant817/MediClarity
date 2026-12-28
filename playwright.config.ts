@@ -91,6 +91,10 @@ export default defineConfig({
       // starts on 3000 and the readiness check times out.
       PORT: String(port),
       NEXT_PUBLIC_APP_URL: baseURL,
+      ...(process.env.MONGO_URI ? { MONGO_URI: process.env.MONGO_URI } : {}),
+      ...(process.env.ALLOW_DEVELOPMENT_FIXTURES
+        ? { ALLOW_DEVELOPMENT_FIXTURES: process.env.ALLOW_DEVELOPMENT_FIXTURES }
+        : {}),
       ...(clerkPublishableKey ? { NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: clerkPublishableKey } : {}),
       ...(clerkSecretKey ? { CLERK_SECRET_KEY: clerkSecretKey } : {}),
     },

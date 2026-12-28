@@ -8,7 +8,7 @@ import { clerkClient } from "@clerk/nextjs/server";
 import { timingSafeEqual } from "node:crypto";
 import connectDB from "@/lib/db";
 import { serverEnv } from "@/lib/env";
-import { resendTransport } from "@/lib/email";
+import { resendTransport, resolveEmailConfig } from "@/lib/email";
 import { sweepRetestReminders } from "@/lib/retest-sweep";
 import { getAppUrl } from "@/lib/stripe";
 
@@ -32,9 +32,14 @@ export async function POST(request: Request) {
   if (!sameSecret(request.headers.get("x-reminder-secret"), secret)) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const apiKey = serverEnv.RESEND_API_KEY;
-  const from = serverEnv.EMAIL_FROM;
-  const transport = apiKey && from ? resendTransport({ apiKey, from }) : null;
+  const emailConfig = resolveEmailConfig({
+    apiKey: serverEnv.RESEND_API_KEY,
+    from: serverEnv.EMAIL_FROM,
+    nodeEnv: serverEnv.NODE_ENV,
+  });
+  const transport = emailConfig
+    ? resendTransport({ apiKey: emailConfig.apiKey, from: emailConfig.from })
+    : null;
 
   await connectDB();
   const result = await sweepRetestReminders({

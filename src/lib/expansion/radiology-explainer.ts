@@ -16,10 +16,73 @@ const CRITICAL_IMAGING_TERMS: ReadonlyArray<{ term: string; pattern: RegExp }> =
   { term: "aortic dissection", pattern: /\baortic\s+dissection\b/i },
   {
     term: "free intraperitoneal air",
-    pattern: /\bfree\s+(?:intraperitoneal\s+)?air\b|\bpneumoperitoneum\b/i,
+    pattern: /\bfree\s+(?:intraperitoneal\s+)?air\b|\bpneumoperitoneum\b|\bbowel\s+perforation\b/i,
   },
   { term: "midline shift", pattern: /\bmidline\s+shift\b/i },
+  {
+    term: "acute stroke / infarct",
+    pattern: /\bacute\s+(?:ischemic\s+|ischaemic\s+|hemorrhagic\s+)?(?:stroke|infarct)\b/i,
+  },
+  { term: "cauda equina compression", pattern: /\bcauda\s+equina\b/i },
+  { term: "ectopic pregnancy", pattern: /\bectopic\s+pregnancy\b/i },
+  { term: "deep vein thrombosis", pattern: /\bdeep\s+vein\s+thrombosis\b|\bacute\s+dvt\b/i },
+  { term: "orbital cellulitis", pattern: /\borbital\s+cellulitis\b/i },
 ];
+
+export interface RadiologySections {
+  readonly technique: string;
+  readonly comparison: string;
+  readonly findings: string;
+  readonly impression: string;
+  readonly recommendation: string;
+}
+
+const SECTION_HEADERS: ReadonlyArray<{ key: keyof RadiologySections; pattern: RegExp }> = [
+  { key: "technique", pattern: /^\s*(?:technique|protocol|study|examination)\s*[:\-]\s*/i },
+  { key: "comparison", pattern: /^\s*(?:comparison|prior\s+study)\s*[:\-]\s*/i },
+  { key: "findings", pattern: /^\s*(?:findings|observations)\s*[:\-]\s*/i },
+  { key: "impression", pattern: /^\s*(?:impression|opinion|conclusion|summary)\s*[:\-]\s*/i },
+  { key: "recommendation", pattern: /^\s*(?:recommendation|advice|note)\s*[:\-]\s*/i },
+];
+
+/**
+ * Deterministically split printed radiology report text into canonical
+ * DiagnosticReportImaging sections without inventing or summarizing content.
+ */
+export function splitRadiologySections(rawText: string): RadiologySections {
+  const sections: Record<keyof RadiologySections, string[]> = {
+    technique: [],
+    comparison: [],
+    findings: [],
+    impression: [],
+    recommendation: [],
+  };
+  let activeKey: keyof RadiologySections | null = null;
+  for (const rawLine of String(rawText ?? "").split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    let matchedHeader = false;
+    for (const header of SECTION_HEADERS) {
+      if (header.pattern.test(line)) {
+        activeKey = header.key;
+        const remainder = line.replace(header.pattern, "").trim();
+        if (remainder) sections[activeKey].push(remainder);
+        matchedHeader = true;
+        break;
+      }
+    }
+    if (!matchedHeader && activeKey) {
+      sections[activeKey].push(line);
+    }
+  }
+  return {
+    technique: sections.technique.join("\n"),
+    comparison: sections.comparison.join("\n"),
+    findings: sections.findings.join("\n"),
+    impression: sections.impression.join("\n"),
+    recommendation: sections.recommendation.join("\n"),
+  };
+}
 
 export interface RadiologyExplainInput {
   readonly enabled?: boolean;

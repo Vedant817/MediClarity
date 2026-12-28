@@ -67,9 +67,10 @@ test.describe("landing page", () => {
   test.skip(!clerkAvailable, needsClerk);
   test("leads with the chronic wedge and does not market parked features", async ({ page }) => {
     await page.goto("/");
-    // P6.1 scope freeze: the public page sells understand -> track -> share.
-    await expect(page.locator("h1")).toContainText(/understand your lab report/i);
-    await expect(page.locator("h1")).toContainText(/track it over time/i);
+    // P6.1 / landing redesign: hero leads with extract -> trend -> share.
+    await expect(page.locator("h1")).toContainText(/extract/i);
+    await expect(page.locator("h1")).toContainText(/trend/i);
+    await expect(page.locator("h1")).toContainText(/share with your doctor/i);
     const body = (await page.textContent("body")) ?? "";
     // Voice, 3D Explain, triage and appointment booking keep their routes but
     // are no longer marketed (the boundaries section may name them as limits).

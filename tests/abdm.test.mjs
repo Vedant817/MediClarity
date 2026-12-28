@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { test } from "node:test";
 
 import { AbdmAdapter, AbdmAdapterError, MockAbdmGateway } from "../src/lib/interop/abdm/client.ts";
+import { ABDM_HEALTH_INFO_TYPES } from "../src/lib/interop/abdm/types.ts";
 import {
   ABDM_CRYPTO_ALGORITHM,
   AbdmCryptoError,
@@ -10,6 +11,11 @@ import {
   encryptHealthInfoPayload,
   generateEcdhKeyPair,
 } from "../src/lib/interop/abdm/crypto.ts";
+
+test("ABDM_HEALTH_INFO_TYPES covers all 8 official HI types including Invoice", () => {
+  assert.equal(ABDM_HEALTH_INFO_TYPES.length, 8);
+  assert.ok(ABDM_HEALTH_INFO_TYPES.includes("Invoice"));
+});
 
 test("generates distinct X25519 keypairs and 32-byte nonces", () => {
   const kp1 = generateEcdhKeyPair();

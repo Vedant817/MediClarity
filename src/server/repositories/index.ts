@@ -1,7 +1,14 @@
 // T2.2: explicit tenant-scoped and audited system repositories.
 // Every route in `src/app/**` and `src/actions/**` accesses MongoDB solely
 // through these factories — never importing `@/models/*` directly.
+import { Types } from "mongoose";
+import type { EnvelopeCrypto } from "../crypto/index.ts";
 import { createTenantContext, type TenantContext } from "./context.ts";
+import {
+  createCollectionFieldTransform,
+  getEnvelopeCrypto,
+  isFieldEncryptionEnabled,
+} from "./encryption-hooks.ts";
 import { createScopedCollection } from "./scoped.ts";
 import {
   ApiJob,
@@ -44,35 +51,57 @@ export {
 } from "./context.ts";
 export { createScopedCollection, type ScopedCollection } from "./scoped.ts";
 export {
+  createCollectionFieldTransform,
   decryptPhiDocument,
   decryptPhiString,
   encryptPhiDocument,
   encryptPhiString,
+  encryptPhiUpdate,
   ENCRYPTED_PHI_FIELDS,
   getEnvelopeCrypto,
+  isCiphertext,
   isFieldEncryptionEnabled,
   phiAad,
   resetEnvelopeCryptoCache,
 } from "./encryption-hooks.ts";
 
+export interface TenantReposOptions {
+  /** Override envelope crypto instance (used by tests or custom KMS wiring). */
+  envelopeCrypto?: EnvelopeCrypto;
+}
+
 /**
  * Returns tenant-scoped collections bound to the server-derived `userId` (N6).
+ * When `options.envelopeCrypto` is passed or `KMS_PROVIDER` is configured, PHI
+ * fields listed in `ENCRYPTED_PHI_FIELDS` are transparently encrypted before
+ * write and decrypted on read (T2.4).
+ *
  * Owner field mappings match `docs/security/DATA_INVENTORY.md`:
  * - Appointment uses `patientId`
  * - VaultShare uses `ownerId`
  * - All other tenant collections use `userId`
  */
-export function tenantRepos(ctxOrUserId: TenantContext | string) {
+export function tenantRepos(ctxOrUserId: TenantContext | string, options?: TenantReposOptions) {
   const ctx = typeof ctxOrUserId === "string" ? createTenantContext(ctxOrUserId) : ctxOrUserId;
+  const overrideCrypto = options?.envelopeCrypto;
+  const encryptionActive = Boolean(overrideCrypto) || isFieldEncryptionEnabled();
+  const cryptoProvider = overrideCrypto ? () => overrideCrypto : () => getEnvelopeCrypto();
+  const txFor = (collection: string) =>
+    encryptionActive
+      ? createCollectionFieldTransform(collection, cryptoProvider, {
+          generateId: () => new Types.ObjectId(),
+        })
+      : undefined;
+
   return {
     ctx,
-    reports: createScopedCollection(Report, ctx, "userId"),
-    labs: createScopedCollection(LabResult, ctx, "userId"),
+    reports: createScopedCollection(Report, ctx, "userId", txFor("reports")),
+    labs: createScopedCollection(LabResult, ctx, "userId", txFor("labresults")),
     labCorrections: createScopedCollection(LabCorrection, ctx, "userId"),
     educationCards: createScopedCollection(EducationCard, ctx, "userId"),
-    appointments: createScopedCollection(Appointment, ctx, "patientId"),
-    medications: createScopedCollection(Medication, ctx, "userId"),
-    conversations: createScopedCollection(Conversation, ctx, "userId"),
+    appointments: createScopedCollection(Appointment, ctx, "patientId", txFor("appointments")),
+    medications: createScopedCollection(Medication, ctx, "userId", txFor("medications")),
+    conversations: createScopedCollection(Conversation, ctx, "userId", txFor("conversations")),
     reminders: createScopedCollection(RetestReminder, ctx, "userId"),
     shares: createScopedCollection(VaultShare, ctx, "ownerId"),
     labBrands: createScopedCollection(LabBrand, ctx, "userId"),
@@ -83,7 +112,7 @@ export function tenantRepos(ctxOrUserId: TenantContext | string) {
     apiJobs: createScopedCollection(ApiJob, ctx, "userId"),
     consents: createScopedCollection(ConsentRecord, ctx, "userId"),
     preferences: createScopedCollection(UserPreference, ctx, "userId"),
-    feedback: createScopedCollection(FeedbackReport, ctx, "userId"),
+    feedback: createScopedCollection(FeedbackReport, ctx, "userId", txFor("feedbackreports")),
     uploadSessions: createScopedCollection(UploadSession, ctx, "userId"),
     uploadChunks: createScopedCollection(UploadChunk, ctx, "userId"),
   };
