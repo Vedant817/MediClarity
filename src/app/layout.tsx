@@ -43,7 +43,7 @@ export default function RootLayout({
         <ThemeProvider>
           {serverEnv.NODE_ENV === "production" ? (
             <Script id="sw-register" strategy="afterInteractive">
-              {`if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){})})}`}
+              {`if("serviceWorker" in navigator){var swRegister=function(){navigator.serviceWorker.register("/sw.js").catch(function(){})};if(document.readyState==="complete"){swRegister()}else{window.addEventListener("load",swRegister)}}`}
             </Script>
           ) : null}
           <Script id="text-size-init" strategy="beforeInteractive">
