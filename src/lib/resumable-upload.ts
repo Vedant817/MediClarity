@@ -25,6 +25,7 @@ async function putChunk(url: string, body: Blob) {
 // Resume only identical prepared bytes. A new crop of the same original must
 // never inherit the first crop's chunks. No filename fallback in storage.
 export async function uploadViaChunks(prepared: File, onProgress: (percent: number) => void) {
+  if (prepared.size === 0) throw new Error("This file is empty. Choose a valid PDF or photo.");
   if (prepared.size > 15 * 1024 * 1024) throw new Error("Choose a file up to 15 MB.");
   let key: string;
   let hash: string;
@@ -60,6 +61,8 @@ export async function uploadViaChunks(prepared: File, onProgress: (percent: numb
         }),
         signal: AbortSignal.timeout(15000),
       });
+      if (created.status === 401)
+        throw new Error("Your session expired. Refresh the page and try again.");
       if (created.status === 429)
         throw new Error("Too many uploads in progress. Finish another upload or try again later.");
       if (!created.ok) throw new Error("Could not start your upload. Please try again.");

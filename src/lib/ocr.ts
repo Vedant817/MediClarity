@@ -72,6 +72,29 @@ export async function runOcrFromPdfUrl(pdfUrl: string): Promise<OcrResponse> {
  * vendor's file store and the OCR call uses the vendor's own signed URL, so an
  * untrusted URL is never handed to the vendor to fetch.
  */
+/** Raised when the OCR provider rejects a corrupt or unreadable file (HTTP 400/415/422). */
+export class OcrUnreadableDocumentError extends Error {
+  readonly code = "UNREADABLE_DOCUMENT";
+  constructor(
+    message = "This file could not be read. Try re-exporting it as a PDF or uploading a clear photo.",
+  ) {
+    super(message);
+    this.name = "OcrUnreadableDocumentError";
+  }
+}
+
+function rethrowIfUnreadableOcrError(error: unknown): never {
+  const status =
+    typeof error === "object" && error !== null
+      ? ((error as { statusCode?: unknown; status?: unknown }).statusCode ??
+        (error as { status?: unknown }).status)
+      : undefined;
+  if (status === 400 || status === 415 || status === 422) {
+    throw new OcrUnreadableDocumentError();
+  }
+  throw error;
+}
+
 export async function runOcrFromBytes(
   bytes: Uint8Array,
   kind: "pdf" | "image",
@@ -80,15 +103,22 @@ export async function runOcrFromBytes(
   if (fixturesEnabled()) return fixtureOcrResult() as unknown as OcrResponse;
 
   const client = mistralClient();
-  const uploaded = await client.files.upload({
-    file: { fileName, content: bytes },
-    // The SDK default is fine-tune, which the API now rejects; OCR files
-    // must be uploaded with the OCR purpose.
-    purpose: "ocr",
-  });
-  const signed = await client.files.getSignedUrl({ fileId: uploaded.id });
+  let uploaded: Awaited<ReturnType<typeof client.files.upload>>;
   try {
+    uploaded = await client.files.upload({
+      file: { fileName, content: bytes },
+      // The SDK default is fine-tune, which the API now rejects; OCR files
+      // must be uploaded with the OCR purpose.
+      purpose: "ocr",
+    });
+  } catch (error) {
+    rethrowIfUnreadableOcrError(error);
+  }
+  try {
+    const signed = await client.files.getSignedUrl({ fileId: uploaded.id });
     return await (kind === "pdf" ? runOcrFromPdfUrl(signed.url) : runOcrFromImageUrl(signed.url));
+  } catch (error) {
+    rethrowIfUnreadableOcrError(error);
   } finally {
     // Delete temporary OCR file from Mistral regardless of success or failure (N5/data minimization).
     await client.files.delete({ fileId: uploaded.id }).catch(() => {});

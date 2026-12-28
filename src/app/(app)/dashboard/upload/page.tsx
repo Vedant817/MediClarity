@@ -2,7 +2,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { uploadViaChunks } from "@/lib/resumable-upload";
 import { useRouter } from "next/navigation";
-import { Upload, File as FileIcon, CheckCircle, AlertCircle } from "lucide-react";
+import { Upload, File as FileIcon, CheckCircle, AlertCircle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -230,6 +230,14 @@ export default function UploadReportPage() {
     }
     if (next.length > 1 && next.some((file) => file.type === "application/pdf")) {
       toast.error("Upload one PDF at a time, or choose photos of one report.");
+      return;
+    }
+    if (next.some((file) => file.size === 0)) {
+      toast.error("This file is empty. Choose a valid PDF or photo.");
+      return;
+    }
+    if (next.some((file) => file.size > 15 * 1024 * 1024)) {
+      toast.error("Choose a file up to 15 MB.");
       return;
     }
     setFiles(next);
@@ -485,6 +493,20 @@ export default function UploadReportPage() {
                 </span>
                 {uploadStatus === "success" && <CheckCircle className="h-5 w-5 text-green-500" />}
                 {uploadStatus === "error" && <AlertCircle className="h-5 w-5 text-red-500" />}
+                <button
+                  type="button"
+                  disabled={uploading}
+                  aria-label="Remove selected file"
+                  onClick={() => {
+                    setFiles([]);
+                    setUploadStatus(null);
+                    setStatusMessage("");
+                    setQuotaExhausted(false);
+                  }}
+                  className="rounded p-1 text-brand-muted hover:bg-brand-line/40 hover:text-brand-pine disabled:opacity-50"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
               </div>
             )}
             {previewUrl && files.length === 1 && (

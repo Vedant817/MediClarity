@@ -10,7 +10,7 @@ import { Types } from "mongoose";
 import { setLlmUsageContext } from "@/lib/llm-usage";
 import { extractStructuredLabs } from "@/lib/lab-extraction";
 import { normalizeLabs } from "@/lib/labs";
-import { ocrSettings, runOcrFromBytes } from "@/lib/ocr";
+import { ocrSettings, OcrUnreadableDocumentError, runOcrFromBytes } from "@/lib/ocr";
 import { extractionSettings } from "@/lib/llm";
 import { extractionPromptVersion } from "@/lib/prompts/extract.v1";
 import { NORMALIZATION_VERSION } from "@/lib/labs";
@@ -585,6 +585,9 @@ export async function POST(request: Request) {
       );
     }
     if (error instanceof HeicDecodeUnavailableError) {
+      return Response.json({ error: error.message, code: error.code }, { status: 422 });
+    }
+    if (error instanceof OcrUnreadableDocumentError) {
       return Response.json({ error: error.message, code: error.code }, { status: 422 });
     }
     logger.error({ err: error }, "Server-owned report ingest failed");

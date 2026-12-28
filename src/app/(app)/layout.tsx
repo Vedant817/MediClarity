@@ -13,13 +13,16 @@
 // The layout is a Server Component (no "use client"), which is what makes the
 // server-side session available here at all.
 //
-// ADR-0028: no ClerkProvider here anymore. Identity for display comes
-// from the server session (requireUser) + the profile snapshot cookie
-// (getServerIdentity), handed to client pages via SessionIdentityProvider
-// — signed-in pages no longer download ClerkJS (~212KB measured).
-// ClerkProvider remains scoped to (auth) layouts, where the sign-in UI
-// itself needs it. Public pages never had it.
+// NOTE (2026-12-29 live QA-14): Clerk's `__session` JWT expires after 60s.
+// Without ClerkProvider mounted in (app), nothing refreshes `__session` in the
+// browser and every `fetch('/api/...')` call fails with 401 (`token-expired`)
+// once a signed-in user sits on a dashboard page for >60 seconds.
+// Keep ClerkProvider (telemetry off) scoped to (auth) and (app) so public
+// marketing pages still ship zero ClerkJS while signed-in sessions stay alive.
+// SessionIdentityProvider + profile snapshot cookie stay in place so initial
+// SSR render still needs no Clerk Backend API call.
 import type { ReactNode } from "react";
+import { ClerkProvider } from "@clerk/nextjs";
 import { requireUser, getServerIdentity } from "@/lib/page-auth";
 import AppToaster from "@/components/AppToaster";
 import { SessionIdentityProvider, ProfileSnapshotRefresher } from "@/components/SessionIdentity";
@@ -30,10 +33,12 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const { userId } = await requireUser("/dashboard");
   const identity = await getServerIdentity(userId);
   return (
-    <SessionIdentityProvider identity={identity}>
-      {children}
-      <ProfileSnapshotRefresher needed={!identity.profileSnapshotPresent} />
-      <AppToaster />
-    </SessionIdentityProvider>
+    <ClerkProvider telemetry={false}>
+      <SessionIdentityProvider identity={identity}>
+        {children}
+        <ProfileSnapshotRefresher needed={!identity.profileSnapshotPresent} />
+        <AppToaster />
+      </SessionIdentityProvider>
+    </ClerkProvider>
   );
 }

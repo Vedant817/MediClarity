@@ -38,7 +38,8 @@ export default function DashboardView({
       <header className="border-b bg-card px-6 py-4">
         <h1 className="text-xl font-semibold">Health Dashboard</h1>
         <p className="text-sm text-brand-muted">
-          Welcome back, {firstName || "there"}. Here is your latest health activity.
+          {firstName ? `Welcome back, ${firstName}.` : "Welcome back."} Here is your latest health
+          activity.
         </p>
       </header>
 
