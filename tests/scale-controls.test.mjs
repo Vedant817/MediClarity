@@ -488,6 +488,23 @@ test("assertRegionEndpointMatch rejects cross-region endpoints for an IN org", (
     () => assertRegionEndpointMatch("IN", "llm", "https://api.example.com:443/v1"),
     ResidencyMismatchError,
   );
+  // Spoofed attacker domains embedding region tokens or private-IP prefixes must fail closed.
+  assert.throws(
+    () => assertRegionEndpointMatch("IN", "s3", "https://evil.ap-south-1.attacker.com/reports"),
+    ResidencyMismatchError,
+  );
+  assert.throws(
+    () => assertRegionEndpointMatch("IN", "s3", "https://ap-south-1.amazonaws.com.evil.com/x"),
+    ResidencyMismatchError,
+  );
+  assert.throws(
+    () => assertRegionEndpointMatch("IN", "s3", "https://10.evil.com:9000/reports"),
+    ResidencyMismatchError,
+  );
+  assert.throws(
+    () => assertRegionEndpointMatch("IN", "s3", "https://192.168.evil.com:9000/reports"),
+    ResidencyMismatchError,
+  );
 });
 
 test("assertRegionEndpointMatch accepts loopback and internal cluster endpoints", () => {

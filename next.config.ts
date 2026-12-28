@@ -51,6 +51,9 @@ const nextConfig: NextConfig = {
   // build (diagnostic-measured 2026-12-25, ADR-0030). ESLint in
   // build stays (it covers unstaged files lint-staged cannot see).
   typescript: { ignoreBuildErrors: true },
+  // Opt-in standalone bundle for the self-hosted Dockerfile (T9.10).
+  // Leaves Vercel and default local builds unchanged.
+  ...(serverEnv.NEXT_OUTPUT === "standalone" ? { output: "standalone" as const } : {}),
   experimental: {
     // lucide-react's barrel module slows webpack resolution/parsing in
     // the compile phase; direct per-icon imports cut both (measured

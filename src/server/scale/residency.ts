@@ -49,15 +49,33 @@ export class ResidencyMismatchError extends Error {
   }
 }
 
+/**
+ * Trusted cloud provider suffixes where a region label immediately precedes
+ * the suffix (e.g. `s3.ap-south-1.amazonaws.com` or
+ * `storage.asia-south1.rep.googleapis.com`). Prevents spoofed domains like
+ * `evil.ap-south-1.attacker.com` from passing residency checks.
+ */
+export const DEFAULT_TRUSTED_CLOUD_SUFFIXES = [
+  ".amazonaws.com",
+  ".rep.googleapis.com",
+  ".googleapis.com",
+  ".cloudapp.azure.com",
+  ".blob.core.windows.net",
+  ".digitaloceanspaces.com",
+  ".mongodb.net",
+] as const;
+
 export interface RegionEndpointOptions {
   /**
    * Cell -> region-token allowlist replacing the default. Keys are
-   * case-insensitive org regions; tokens are matched against dot-separated
-   * hostname labels (case-insensitively).
+   * case-insensitive org regions; tokens are matched directly before a
+   * trusted cloud suffix (case-insensitively).
    */
   regionAllowlist?: Readonly<Record<string, readonly string[]>>;
   /** Extra internal hostname suffixes (dot-prefixed), e.g. ".corp". */
   internalHostSuffixes?: readonly string[];
+  /** Extra trusted cloud provider suffixes (dot-prefixed), e.g. ".mycloud.in". */
+  trustedCloudSuffixes?: readonly string[];
 }
 
 export interface RegionEndpointMatch {
@@ -68,15 +86,17 @@ export interface RegionEndpointMatch {
   matchedRule: "region_token" | "loopback_or_internal";
 }
 
-const PRIVATE_IPV4_PREFIXES = ["10.", "192.168."] as const;
-
 function isPrivateIpv4(hostname: string): boolean {
-  if (PRIVATE_IPV4_PREFIXES.some((prefix) => hostname.startsWith(prefix))) return true;
-  // 172.16.0.0/12 - second octet 16..31.
-  const parts = hostname.split(".");
-  if (parts.length !== 4 || parts[0] !== "172") return false;
-  const second = Number(parts[1]);
-  return Number.isInteger(second) && second >= 16 && second <= 31;
+  const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/u.exec(hostname);
+  if (!match) return false;
+  const octets = match.slice(1).map(Number);
+  if (octets.some((octet) => !Number.isInteger(octet) || octet < 0 || octet > 255)) {
+    return false;
+  }
+  const [a, b] = octets;
+  if (a === 10) return true;
+  if (a === 192 && b === 168) return true;
+  return a === 172 && b >= 16 && b <= 31;
 }
 
 /**
@@ -122,9 +142,19 @@ function normalizeAllowlist(
   return normalized;
 }
 
-function hostnameMatchesRegionToken(hostname: string, tokens: readonly string[]): boolean {
-  const labels = hostname.toLowerCase().split(".");
-  return tokens.some((token) => labels.includes(token));
+function hostnameMatchesRegionToken(
+  hostname: string,
+  tokens: readonly string[],
+  trustedCloudSuffixes: readonly string[],
+): boolean {
+  const host = hostname.toLowerCase();
+  for (const suffix of trustedCloudSuffixes) {
+    if (!host.endsWith(suffix)) continue;
+    const prefix = host.slice(0, -suffix.length);
+    const lastLabel = prefix.split(".").at(-1) ?? "";
+    if (tokens.includes(lastLabel)) return true;
+  }
+  return false;
 }
 
 /**
@@ -184,7 +214,16 @@ export function assertRegionEndpointMatch(
       `no residency allowlist configured for org region "${region}" (service "${service}", host "${hostname}"); refusing to guess`,
     );
   }
-  if (!hostnameMatchesRegionToken(hostname, tokens)) {
+  const extraCloudSuffixes = (options.trustedCloudSuffixes ?? []).map((suffix) => {
+    if (typeof suffix !== "string" || !suffix.startsWith(".") || suffix.trim() !== suffix) {
+      throw new TypeError(
+        'trustedCloudSuffixes entries must be dot-prefixed suffixes like ".mycloud.in"',
+      );
+    }
+    return suffix.toLowerCase();
+  });
+  const trustedCloudSuffixes = [...DEFAULT_TRUSTED_CLOUD_SUFFIXES, ...extraCloudSuffixes];
+  if (!hostnameMatchesRegionToken(hostname, tokens, trustedCloudSuffixes)) {
     throw new ResidencyMismatchError(
       `endpoint for service "${service}" in org region "${region}" must be in one of ` +
         `[${tokens.join(", ")}] or loopback/internal; got host "${hostname}"`,

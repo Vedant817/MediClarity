@@ -1,5 +1,6 @@
 "use client";
 import React, { useState, useEffect } from "react";
+import { toast } from "sonner";
 import { Button } from "./ui/button";
 import { stripMarkdownForSpeech } from "@/lib/summary-excerpt";
 
@@ -94,7 +95,7 @@ const TextToSpeechButton = ({ text, lang }: TextToSpeechButtonProps) => {
       // like `|---|---|` would otherwise be read as "dash dash dash".
       speak({ text: stripMarkdownForSpeech(text), voice: matchedVoice, lang: targetLang });
     } else if (!supported) {
-      alert("Sorry, your browser does not support text to speech.");
+      toast.error("Sorry, your browser does not support text to speech.");
     }
   };
 

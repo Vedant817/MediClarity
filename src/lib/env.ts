@@ -162,6 +162,8 @@ const serverSchema = z
       .enum(["true", "false"])
       .optional()
       .transform((value) => value === "true"),
+    // Opt-in Next.js output mode ("standalone" for the self-hosted Dockerfile, T9.10).
+    NEXT_OUTPUT: z.enum(["standalone", ""]).optional(),
     AI_PROVIDER: z.enum(PHI_ALLOWED_PROVIDERS).default("ollama"),
     // Hosted-LLM opt-in (Goal 2/7 gap B): PHI tasks refuse hosted providers
     // unless this is explicitly "true". Intended only for non-PHI, staging,
