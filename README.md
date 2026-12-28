@@ -66,16 +66,25 @@ The prior Gemini, Pinecone, and LangGraph paths have been removed from runtime d
 
 ## Repository layout
 
+Full guide: [`docs/architecture/REPOSITORY_STRUCTURE.md`](docs/architecture/REPOSITORY_STRUCTURE.md).
+
 ```
 src/app/(app)/dashboard/   Patient app routes
 src/app/api/               Next.js route handlers
-src/lib/                   Extraction, entitlements, FHIR, share, OCR, LLM
-src/models/                Mongoose schemas
-cloudflare/voice-agent/    Isolated voice Worker
+src/server/                Crypto, repositories, LLM gateway, OCR, scale, egress guard
+src/lib/                   Domain logic (extraction, entitlements, FHIR, share, OCR, LLM)
+src/models/                Mongoose schemas (access via src/server/repositories/)
+cloudflare/voice-agent/    Isolated Cloudflare voice Worker
+services/                  Standalone Python OCR services (ocr-docling/, ocr-paddleocr/)
+sdks/                      TypeScript and Python Lab API SDKs
+deploy/                    Docker Compose, Kubernetes manifests, env examples, observability
+config/                    Declarative routing config (llm-routes.yaml)
+eval/                      Gold/held-out evaluation harness (private/ gitignored)
 ml/                        Optional extraction LoRA starting point (not deployed)
-sample-reports/            Fixture index only; PDFs are local
-scripts/                   Anatomy fetch, provider seed, packet checks
-docs/                      Agent ledger (docs/agent/) and decisions (docs/adr/); architecture/, clinical/, security/ arrive with later playbook phases
+sample-reports/            Fixture index only; PDFs are local and gitignored
+scripts/                   Organized by domain (agent/, benchmarks/, dev/, migrations/, ops/, security/, seed/, account/, company/)
+tests/                     Unit, property, integration, security, e2e, and benchmark suites
+docs/                      ADRs, architecture, compliance, security, design, runbooks, agent ledger
 ```
 
 ## For agents
@@ -108,8 +117,8 @@ Do not commit `.env`, `.dev.vars`, real patient documents, OCR dumps, Playwright
 2. Node: use Node 24 (`.nvmrc`). Minimum supported is Node 22.13.1; the `test` script passes `--experimental-strip-types` so the tests' direct `.ts` imports run on both lines. Install with `npm install --legacy-peer-deps` while the current LangChain peer range requires it.
 3. Optional, once per clone: `git config blame.ignoreRevsFile .git-blame-ignore-revs` so the T0.3 Prettier reformatting commits are skipped by `git blame`. Formatting check: `npx prettier --check .`.
 4. Run `npm run dev`.
-5. Optional appointments: set `ALLOW_DEVELOPMENT_FIXTURES=true` (never in production) and seed providers with `npx tsx scripts/physicians.ts`.
-6. Optional 3D refresh: `node scripts/fetch-anatomy-models.mjs` (meshes are already vendored under `public/models/`).
+5. Optional appointments: set `ALLOW_DEVELOPMENT_FIXTURES=true` (never in production) and seed providers with `npx tsx scripts/seed/physicians.ts`.
+6. Optional 3D refresh: `node scripts/dev/fetch-anatomy-models.mjs` (meshes are already vendored under `public/models/`).
 
 Git hooks install automatically through `npm ci --legacy-peer-deps` (`prepare` runs Husky). After a dependencies-only installation that disabled lifecycle scripts, run `npm run prepare` once. Verify activation with `npm run hooks:doctor` (exit 0 means hooks are live); checking `git config --get core.hooksPath` alone is not enough, because the path is set even when the directory is missing.
 

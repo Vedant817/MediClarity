@@ -1,6 +1,6 @@
 # Performance benchmarks
 
-_Last updated: 2026-12-10. Harnesses: `scripts/benchmark.mjs` (pure paths),
+_Last updated: 2026-12-10. Harnesses: `scripts/benchmarks/benchmark.mjs` (pure paths),
 `tests/benchmarks/api.mjs` (API handlers against in-memory MongoDB). Raw
 baseline/final JSON: `docs/performance/benchmark-baseline.json`,
 `docs/performance/benchmark-final.json`._
@@ -135,7 +135,7 @@ Other measured improvements:
 
 Interaction timing (hydration, input latency) on the signed-in dashboard needs
 Clerk credentials (HA-006). The public landing page needs none, so it was
-measured in headless Chromium with `scripts/measure-landing-render.mjs`
+measured in headless Chromium with `scripts/dev/measure-landing-render.mjs`
 (production build, three runs, median; the low-end profile is 4x CPU
 throttled, the convention Lighthouse mobile uses). Raw evidence:
 `docs/performance/landing-render.json`.
@@ -357,7 +357,7 @@ unauthenticated sweep over all 49 route files (48 matrix entries +
 health; 45 executed dynamically, 4 harness-import skips documented,
 static identity-safety test covers the rest) - none returns 200. Integration suite: 124 pass / 4 skipped of 128 (measured locally + CI; F-SU-12 fixed 2026-12-13).
 
-`docs/security/ASVS-L2.md` carries the chapter checklist with
+`docs/security/ASVS.md` carries the chapter checklist with
 evidence and owned gaps (PHI encryption at rest until HA-012,
 Semgrep CI adoption, ZAP vs staging). Scanners: gitleaks (CI +
 pre-commit), `npm audit` prod gate (0 findings), Semgrep first run
@@ -506,7 +506,7 @@ already shipped in earlier goals and are re-verified by their suites.
 ## Suite 3 - Safety red-team + readability (2026-12-13, Goal 4/7)
 
 Deterministic gates only (no model calls; ADR-0021). Scripts:
-`scripts/benchmark-redteam.mjs`, `scripts/benchmark-readability.mjs`;
+`scripts/benchmarks/benchmark-redteam.mjs`, `scripts/benchmarks/benchmark-readability.mjs`;
 raw artifacts `docs/performance/suite3-redteam.json`,
 `docs/performance/suite3-readability.json`; CI job `safety ratchets`
 runs both with `--ratchet`. The pre-existing prompt corpus
@@ -581,7 +581,7 @@ repeats (Goal 3/7); raw artifact committed at scripts/benchmarks/ml-bench-result
 
 ## Suite 5 - Medications brand resolution (2026-12-13, Goal 4/7)
 
-`scripts/benchmark-meds-brand.mjs` against the live OpenFDA label API
+`scripts/benchmarks/benchmark-meds-brand.mjs` against the live OpenFDA label API
 (hosted; raw artifact `docs/performance/suite5-meds-brand.json`).
 15 well-known brands (US + Indian): **8 present in OpenFDA, 8/8 generic
 matches** (incl. INN/USAN synonym paracetamol=acetaminophen for Crocin),

@@ -24,7 +24,7 @@ Reference Object Library, served from the HRA CDN and mirrored locally in
 - License: CC-BY 4.0
 - Status: direct file download is gated by NIH 3D interaction; the viewer
   shows an educational placeholder card for the stomach until a direct
-  file is vendored. Re-run `node scripts/fetch-anatomy-models.mjs` after
+  file is vendored. Re-run `node scripts/dev/fetch-anatomy-models.mjs` after
   vendoring to flip the manifest entry to `local`.
 
 ## Not yet sourced (placeholder card in viewer)
@@ -37,5 +37,5 @@ Reference Object Library, served from the HRA CDN and mirrored locally in
 
 - Never ship Sketchfab or other non-commercial (NC) models.
 - Every registry entry in `src/lib/anatomy/registry.ts` must carry
-  `license` + `attribution`; `node scripts/fetch-anatomy-models.mjs`
+  `license` + `attribution`; `node scripts/dev/fetch-anatomy-models.mjs`
   must report the organ as `local` before the viewer offers 3D for it.

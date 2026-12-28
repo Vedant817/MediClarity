@@ -7,8 +7,8 @@
 // Why JSON and not YAML: Node's built-in JSON.parse needs no YAML parser
 // dependency, so this file runs with plain
 // `node --experimental-strip-types scripts/company/build-financial-model.ts`
-// and no installs. model-inputs.yaml is a human-readable mirror of the same
-// values; keep the two in sync.
+// and no installs. docs/company/model-inputs.json is the single source of
+// truth for model inputs.
 //
 // Run from the repo root:
 //   node --experimental-strip-types scripts/company/build-financial-model.ts

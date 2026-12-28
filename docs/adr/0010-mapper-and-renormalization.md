@@ -25,7 +25,7 @@ Standing rules:
 1. **Devanagari is a curated word table**, not transliteration: a small reviewed list bridges the common printings, and a word outside it stays Devanagari, matches nothing, and fails closed.
 2. **Local codes are `MC-UNMAPPED-<fnv1a32>`** — stable across case and whitespace, never LOINC-shaped, derived only from the normalized name (so they cannot carry patient data). The old `MC-LOCAL:<slug>-<fnv1a8>` scheme is retired.
 3. **`CURATED_LOINC` is retired.** `src/data/analytes.v1.json` is the only source of codes; `src/lib/loinc.ts` is reduced to the handoff (`codingForMapping`) plus the FHIR exit check (`isCuratedCodeFor`), so an old code cannot be presented as a standard concept on the way out.
-4. **Re-normalization replays from `original`.** `scripts/migrate/{renormalize,run-renormalize}.mjs` recompute derived fields from the stored printed row, are idempotent by `normalization.version`, dry-run by default, refuse production, and report rows that cannot be replayed instead of guessing. Derived fields are never edited directly.
+4. **Re-normalization replays from `original`.** `scripts/migrations/{renormalize,run-renormalize}.mjs` recompute derived fields from the stored printed row, are idempotent by `normalization.version`, dry-run by default, refuse production, and report rows that cannot be replayed instead of guessing. Derived fields are never edited directly.
 5. **Review states**: `provisional_unreviewed` | `double_checked` | `clinically_reviewed`. Only the last is clinical sign-off; the table's `review.status` maps onto it, and FHIR keeps printing the courtesy note for anything less.
 
 ## Alternatives considered

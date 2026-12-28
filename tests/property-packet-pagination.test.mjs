@@ -7,7 +7,7 @@ import fc from "fast-check";
 import { jsPDF } from "jspdf";
 
 import { buildDoctorPacket } from "../src/lib/doctor-packet.ts";
-import { pdfPages } from "../scripts/pdf-text.mjs";
+import { pdfPages } from "../scripts/dev/pdf-text.mjs";
 
 test("every page keeps the disclaimer and every row survives pagination", async () => {
   await fc.assert(

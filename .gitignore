@@ -78,6 +78,7 @@ next-env.d.ts
 *.safetensors
 *.gguf
 *.onnx
+*.traineddata
 
 # Agent worktrees and throwaway clones (one branch per task, built elsewhere).
 # Unanchored so a worktree directory at any depth is covered.

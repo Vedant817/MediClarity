@@ -50,5 +50,5 @@ the SLO in `docs/ops/SLO.md`.
 
 - An event with a property outside `EVENT_SPECS` is dropped before transport;
   a dashboard must never depend on such a property existing.
-- `docs/agent/TODO.md` tracks the events that are defined but not yet emitted
-  from their surfaces.
+- `docs/agent/PROGRESS.md` tracks the task ledger, including events that are
+  defined but not yet emitted from their surfaces.
