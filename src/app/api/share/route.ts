@@ -59,6 +59,9 @@ export async function POST(request: Request) {
     return upgradeRequired("share", "Sharing requires Pro");
   }
 
+  if (!/^[0-9a-fA-F]{24}$/.test(parsed.data.reportId)) {
+    return Response.json({ error: "Report not found" }, { status: 404 });
+  }
   await connectDB();
   const report = await tenantRepos(userId)
     .reports.findOne({ _id: parsed.data.reportId, userId })
@@ -144,6 +147,9 @@ export async function DELETE(request: Request) {
   const shareId = new URL(request.url).searchParams.get("id");
   if (!shareId) return Response.json({ error: "Share id is required" }, { status: 400 });
 
+  if (!/^[0-9a-fA-F]{24}$/.test(shareId)) {
+    return Response.json({ error: "Share not found" }, { status: 404 });
+  }
   await connectDB();
   const share = await tenantRepos(userId).shares.findOneAndUpdate(
     { _id: shareId, ownerId: userId, revokedAt: null },

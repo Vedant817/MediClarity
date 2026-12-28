@@ -17,7 +17,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { sessionId, summary, ocr } = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+    }
+    const { sessionId, summary, ocr } = body as {
+      sessionId?: unknown;
+      summary?: unknown;
+      ocr?: unknown;
+    };
     if (typeof sessionId !== "string" || !sessionId.trim() || sessionId.length > 128) {
       return NextResponse.json({ error: "Missing sessionId" }, { status: 400 });
     }
