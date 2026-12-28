@@ -74,6 +74,7 @@ Auto-generated skeleton from `src/app/api/**/route.ts` (66 routes). Edit careful
 | 64 | /src\app\api\share\verify\route.ts | POST | token+passcode | models/vaultShare | yes | yes | field | no | yes |
 | 65 | /src\app\api\voice\usage\route.ts | POST | service-hmac | models/voiceUsage | yes | no | field | no | yes |
 | 66 | /src\app\api\v1\hl7\route.ts | POST | api-key | — | no | yes | field | no | yes |
+| 67 | /src\app\api\appointments\route.ts | GET,POST,PATCH | yes | — (repositories) | yes | no | yes | no | yes |
 
 ## Legend
 

@@ -18,6 +18,7 @@ const SKIP_DIRS = new Set([
   "mc-wt",
   "dist",
   "build",
+  "mobile", // separate Expo project (ADR-0047): EXPO_PUBLIC_* reads are its config surface
 ]);
 const SOURCE_EXT = new Set([".ts", ".tsx", ".mjs", ".js", ".cjs"]);
 

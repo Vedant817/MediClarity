@@ -58,6 +58,7 @@ const routeAuthenticatedApi = createRouteMatcher([
   "/api/chat(.*)",
   "/api/chatbot(.*)",
   "/api/appointment/scheduler(.*)",
+  "/api/appointments(.*)", // REST twin of the appointment server actions (mobile, ADR-0047)
   "/api/labs",
   "/api/triage",
   "/api/visualize",
