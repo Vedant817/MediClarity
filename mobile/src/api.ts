@@ -4,6 +4,7 @@
 // client-supplied user ids (playbook N6). The server derives identity
 // via auth() exactly as it does for web cookies.
 import { Platform } from "react-native";
+import * as FileSystem from "expo-file-system/legacy";
 
 export function apiBaseUrl(): string {
   const fromEnv = process.env.EXPO_PUBLIC_API_URL?.trim();
@@ -28,8 +29,16 @@ export function setTokenProvider(fn: TokenProvider | null): void {
 }
 
 async function authHeaders(): Promise<Record<string, string>> {
-  const token = tokenProvider ? await tokenProvider().catch(() => null) : null;
-  return token ? { Authorization: `Bearer ${token}` } : {};
+  // Clerk restores the persisted session asynchronously after launch /
+  // JS reload; getToken() can transiently return null in that window
+  // (observed live-QA: dashboard 401 right after reload). Retry briefly
+  // before giving up so first paint doesn't flash "not authenticated".
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const token = tokenProvider ? await tokenProvider().catch(() => null) : null;
+    if (token) return { Authorization: `Bearer ${token}` };
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  return {};
 }
 
 export async function apiFetch<T = unknown>(path: string, init: RequestInit = {}): Promise<T> {
@@ -62,6 +71,12 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     }),
+  put: <T = unknown>(path: string, body: unknown) =>
+    apiFetch<T>(path, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
   patch: <T = unknown>(path: string, body: unknown) =>
     apiFetch<T>(path, {
       method: "PATCH",
@@ -76,16 +91,30 @@ export const api = {
     }),
 };
 
-// Multipart upload for reports (POST /api/reports/ingest). The file
-// object shape ({uri,name,type}) is React Native's FormData convention.
+// Multipart upload for reports (POST /api/reports/ingest) via the
+// native uploader: RN's JS FormData rejects {uri,name,type} parts
+// ("Unsupported FormDataPart implementation" — live-QA bug M-01), so
+// the file must go through expo-file-system's native multipart path.
 export async function uploadReportFile<T = unknown>(
   file: { uri: string; name: string; type: string },
   fields: { sourceLab?: string; sourceCountry?: string; reportDate?: string },
 ): Promise<T> {
-  const form = new FormData();
-  form.append("file", file as unknown as Blob);
-  if (fields.sourceLab?.trim()) form.append("sourceLab", fields.sourceLab.trim());
-  if (fields.sourceCountry?.trim()) form.append("sourceCountry", fields.sourceCountry.trim());
-  if (fields.reportDate?.trim()) form.append("reportDate", fields.reportDate.trim());
-  return apiFetch<T>("/api/reports/ingest", { method: "POST", body: form });
+  const parameters: Record<string, string> = {};
+  if (fields.sourceLab?.trim()) parameters.sourceLab = fields.sourceLab.trim();
+  if (fields.sourceCountry?.trim()) parameters.sourceCountry = fields.sourceCountry.trim();
+  if (fields.reportDate?.trim()) parameters.reportDate = fields.reportDate.trim();
+  const result = await FileSystem.uploadAsync(`${apiBaseUrl()}/api/reports/ingest`, file.uri, {
+    httpMethod: "POST",
+    uploadType: FileSystem.FileSystemUploadType.MULTIPART,
+    fieldName: "file",
+    mimeType: file.type,
+    parameters,
+    headers: await authHeaders(),
+  });
+  const payload = JSON.parse(result.body || "null") as
+    (Record<string, unknown> & { error?: string }) | null;
+  if (result.status < 200 || result.status >= 300) {
+    throw new ApiError(result.status, payload?.error || `Upload failed (${result.status})`);
+  }
+  return payload as T;
 }

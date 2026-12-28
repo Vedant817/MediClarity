@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { useRouter, type Href } from "expo-router";
 import { api, ApiError } from "../api";
-import { DISCLAIMER_RECORDS, colors, styles } from "../theme";
+import { DISCLAIMER_RECORDS, colors, plainTextSummary, styles } from "../theme";
 
 type Lab = {
   _id: string;
@@ -279,7 +279,7 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
 
       {typeof report?.summary === "string" && (
         <View style={styles.card}>
-          <Text style={styles.body}>{report.summary}</Text>
+          <Text style={styles.body}>{plainTextSummary(report.summary)}</Text>
         </View>
       )}
 

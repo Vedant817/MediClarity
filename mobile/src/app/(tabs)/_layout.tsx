@@ -8,6 +8,9 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: colors.brandDark,
         tabBarInactiveTintColor: colors.muted,
+        // Label-only tabs: the default icon font glyphs render as tofu
+        // boxes on stock Android emulators (live-QA polish, F-SU-62).
+        tabBarIcon: () => null,
       }}
     >
       <Tabs.Screen name="index" options={{ title: "Dashboard" }} />

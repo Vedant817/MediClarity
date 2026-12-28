@@ -5,6 +5,17 @@ export const DISCLAIMER_RECORDS =
   "For information only, not medical advice or diagnosis. Check each row against the original report. Ask a qualified clinician.";
 export const DISCLAIMER_AI =
   "For information only, not medical advice. A qualified clinician should interpret these results in your full clinical context.";
+// Summaries arrive as markdown (web renders them with a markdown
+// component). Mobile renders plain text, so strip the few markers the
+// generator emits instead of showing raw "##" / "**" to patients.
+export function plainTextSummary(markdown: string): string {
+  return markdown
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .trim();
+}
+
 export const EMERGENCY_SHORT =
   "If you feel unwell now (chest pain, trouble breathing, confusion, fainting), call 112 (India) or your local emergency number.";
 

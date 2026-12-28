@@ -12,7 +12,7 @@ import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter, type Href } from "expo-router";
 import { uploadReportFile } from "../api";
-import { DISCLAIMER_RECORDS, colors, styles } from "../theme";
+import { DISCLAIMER_RECORDS, colors, plainTextSummary, styles } from "../theme";
 
 type Picked = { uri: string; name: string; type: string };
 
@@ -104,7 +104,9 @@ export default function UploadScreen() {
         },
       );
       const summary = data?.report?.summary || data?.summary || "";
-      setSuccess(summary ? `Upload successful! ${summary}` : "Upload successful!");
+      setSuccess(
+        summary ? `Upload successful! ${plainTextSummary(summary)}` : "Upload successful!",
+      );
       setPicked(null);
     } catch (err) {
       setError(msg(err));

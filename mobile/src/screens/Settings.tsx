@@ -27,6 +27,31 @@ type Preferences = {
 };
 type ConsentEntry = { kind: string; granted?: boolean };
 
+// Mirrors the web settings CONSENT_LABELS (same kinds, labels, defaults:
+// granted unless a record says otherwise; essential_processing locked).
+const CONSENT_KINDS = [
+  {
+    kind: "essential_processing",
+    label: "Essential processing",
+    hint: "Account, uploads, reports and security logs needed to run MediClarity. Always on while your account exists.",
+  },
+  {
+    kind: "ai_processing",
+    label: "AI explanation",
+    hint: "Sending report text to the configured AI provider (self-hosted by default) to explain your reports.",
+  },
+  {
+    kind: "analytics",
+    label: "Anonymous analytics",
+    hint: "Usage events without health content, used to improve the product.",
+  },
+  {
+    kind: "marketing_email",
+    label: "Product email",
+    hint: "Not yet used — we send no marketing email today. This switch is recorded for when we do.",
+  },
+] as const;
+
 export default function SettingsScreen() {
   const { signOut } = useClerk();
   const [prefs, setPrefs] = useState<Preferences | null>(null);
@@ -70,7 +95,7 @@ export default function SettingsScreen() {
         textSize: merged.textSize,
         reportRetentionMonths: merged.reportRetentionMonths ?? null,
       };
-      const saved = await api.post<{ preferences: Preferences }>("/api/settings", payload);
+      const saved = await api.put<{ preferences: Preferences }>("/api/settings", payload);
       setPrefs(saved.preferences ?? payload);
       if (next.textSize) {
         await SecureStore.setItemAsync("mc-text-size", next.textSize).catch(() => undefined);
@@ -156,24 +181,33 @@ export default function SettingsScreen() {
       <View style={styles.card}>
         <Text style={styles.h2}>Privacy consent</Text>
         {consents === null && <ActivityIndicator color={colors.brand} />}
-        {(consents ?? []).map((c) => (
-          <View
-            key={c.kind}
-            style={{
-              flexDirection: "row",
-              justifyContent: "space-between",
-              alignItems: "center",
-              marginBottom: 8,
-            }}
-          >
-            <Text style={[styles.body, { flex: 1, paddingRight: 8 }]}>{c.kind}</Text>
-            <Switch
-              value={c.granted ?? false}
-              onValueChange={(v) => void toggleConsent(c.kind, v)}
-              trackColor={{ true: colors.brand }}
-            />
-          </View>
-        ))}
+        {CONSENT_KINDS.map(({ kind, label, hint }) => {
+          const entry = (consents ?? []).find((c) => c.kind === kind);
+          const locked = kind === "essential_processing";
+          const granted = locked ? true : (entry?.granted ?? true);
+          return (
+            <View
+              key={kind}
+              style={{
+                flexDirection: "row",
+                justifyContent: "space-between",
+                alignItems: "flex-start",
+                marginBottom: 12,
+              }}
+            >
+              <View style={{ flex: 1, paddingRight: 8 }}>
+                <Text style={styles.body}>{label}</Text>
+                <Text style={styles.muted}>{hint}</Text>
+              </View>
+              <Switch
+                value={granted}
+                disabled={locked}
+                onValueChange={(v) => void toggleConsent(kind, v)}
+                trackColor={{ true: colors.brand }}
+              />
+            </View>
+          );
+        })}
         <Text style={styles.muted}>
           Essential processing cannot be withdrawn while the account exists — delete the account to
           erase everything.

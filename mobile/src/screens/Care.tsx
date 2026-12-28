@@ -605,9 +605,9 @@ export function VoiceScreen() {
     setBusy(true);
     setText("");
     try {
-      const data = await api.post<Record<string, unknown>>("/api/voice/session", {});
+      const data = await api.post<{ sessionId?: string }>("/api/voice/session", {});
       setText(
-        `Voice session requested. Server response: ${JSON.stringify(data).slice(0, 300)}\n\nSpoken conversations currently run in the web app; use Record Chat here for typed questions.`,
+        `Voice session ready${data.sessionId ? ` (${data.sessionId})` : ""}. Spoken conversations currently run in the web app; use Record Chat here for typed questions.`,
       );
     } catch (e) {
       setText(
