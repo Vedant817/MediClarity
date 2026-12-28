@@ -1,33 +1,51 @@
 // Deterministic voice safety layer.
 //
-// The system prompt in prompt.ts already forbids diagnosis and asks for a
-// disclaimer, but the model is a "warm" 8B model and those are instructions it
-// can improvise around. This file turns the same rules into properties of the
-// code, the way record-chat.ts and triage.ts turn theirs. It matters more
-// here than on screen because the answer is SPOKEN: a patient cannot re-read
-// a spoken reassurance, or push back against a "you're fine" they heard.
+// The system prompt in prompt.ts forbids diagnosis, prescribing, dosing, and
+// reassurance, but an 8B model can improvise around instructions. This module
+// turns those rules into deterministic code properties aligned with
+// src/lib/triage.ts and src/lib/record-chat.ts (Playbook §1 N1, N4, N5, N11).
 //
-// RATE-LIMITED / REMOTE: this worker runs on Cloudflare. Everything here is
-// synchronous, dependency-free, and has no network calls.
-export const EMERGENCY_NUMBER_INDIA = "112";
+// Runs synchronously inside Cloudflare Workers with zero dependencies and zero
+// network calls so emergency interception completes in sub-millisecond time.
+import {
+  allDisclaimerMarkers,
+  clinicianDiscussionFor,
+  disclaimerFor,
+  dosingGuardFor,
+  EMERGENCY_NUMBER_INDIA,
+  emergencyFor,
+  emptyAnswerFor,
+  refusalFor,
+} from "./languages.ts";
+
+export { EMERGENCY_NUMBER_INDIA };
 
 const EMERGENCY_PATTERNS: RegExp[] = [
-  /chest (pain|tightness|pressure|heaviness)/i,
-  /(can't|cannot|unable to).*(breathe|catch (my )?breath)/i,
-  /(difficulty|trouble|shortness of) (breathing|breath)/i,
-  /severe shortness of breath/i,
-  /(faint(ed|ing)?|passed out|lost consciousness|unconscious)/i,
-  /(slurred|slurring) (my )?speech/i,
-  /\bslurr(ed|ing)\b/i,
-  /slurr(ed|ing)/i,
-  /one[- ]sided (weakness|numbness)/i,
-  /stroke|face (droop|drooping|is drooping)/i,
-  /(severe heavy|wont stop|won't stop|won\u2019t stop) bleeding/i,
-  /vomiting (or )?blood|cough(ing)? (up )?blood/i,
-  /thoughts of (self[- ]harm|suicide)|kill (my)?self|want to die/i,
-  /seizure|convuls/i,
-  /severe (burn|burns|bench pain)/i,
-  /(throat (is )?(swelling|closing)|anaphyla)/i,
+  // Cardiac / chest pain (EN + HI/Hinglish + Indic core)
+  /\b(chest (?:pain|tightness|pressure|heaviness|discomfort)|pressure in (?:my |the )?chest|heart attack|angina|seene? me(?:in)? dard|chhati me(?:in)? dard)\b/i,
+  /सीने? में (?:दर्द|जलन|दबाव)|छाती में दर्द|दिल का दौरा|छातीत दुख|ਛਾਤੀ ਵਿੱਚ ਦਰਦ|বুকে ব্যথা|நெஞ்சு வலி|ఛాతీ నొప్పి|છાતીમાં દુખાવો|ಎದೆ ನೋವು|നെഞ്ചുവേദന/i,
+  // Breathing difficulty
+  /\b(can'?t|cannot|unable to).{0,20}(breathe|catch (?:my )?breath)\b/i,
+  /\b((?:difficulty|trouble|shortness of) (?:breathing|breath)|severe shortness of breath|gasping|blue lips|not breathing|saans nahi|saans lene me|dam ghut)\b/i,
+  /सांस नहीं|सांस लेने में|दम घुट|ਸਾਹ ਨਹੀਂ|শ্বাসকষ্ট|மூச்சுத் திணறல்|ఊపిరి ఆడటం లేదు|શ્વાસ લેવામાં તકલીફ|ಉಸಿರಾಡಲು ಕಷ್ಟ|ശ്വാസം മുട്ടൽ/i,
+  // Fainting / consciousness
+  /\b(faint(?:ed|ing)?|passed out|lost consciousness|unconscious|unresponsive|not waking|won'?t wake|behosh|hosh nahi)\b/i,
+  /बेहोश|होश नहीं|ਬੇਹੋਸ਼|অজ্ঞান|மயக்கம்|స్పృహ లేదు|બેભાન|ಪ್ರಜ್ಞೆ ತಪ್ಪಿದೆ|ബോധം പോയി/i,
+  // Stroke / neuro
+  /\b(slurr(?:ed|ing)(?: (?:my )?speech)?|one[- ]sided (?:weakness|numbness)|stroke|face (?:droop|drooping|is drooping)|face.{0,15}paralys|cannot lift (?:my )?arm|lakwa|boli nahi)\b/i,
+  /लकवा|बोली नहीं|ਅਧਰੰਗ|পক্ষাঘাত|பக்கவாதம்|పక్షవాతం|લકવો|ಪಾರ್ಶ್ವವಾಯು|പക്ഷാഘാതം/i,
+  // Severe bleeding
+  /\b((?:severe(?: heavy)?|heavy|won'?t stop|wont stop|won\u2019t stop) bleeding|bleeding heavily|blood won'?t stop|vomiting (?:or )?blood|cough(?:ing)? (?:up )?blood|khoon bah|khoon nahi ruk)\b/i,
+  /खून बह|खून नहीं रुक/i,
+  // Self-harm / suicide
+  /\b(thoughts of (?:self[- ]harm|suicide)|suicid\w*|kill (?:my)?self|end my life|take my (?:own )?life|wan(?:t|ts) to die|don'?t want to live|dont want to live|not worth living|self[- ]harm|harm(?:ing)? myself|cut(?:ting)? myself|khudkhushi|khud ko mar|marna chaht|jeena nahi chaht)\b/i,
+  /आत्महत्या|खुदकुशी|मरना चाह|मरना है|जीना नहीं चाह/i,
+  // Seizure / convulsion
+  /\b(seizure|convuls\w*|fitting|epilepsy fit|daura|mirgi)\b/i,
+  /दौरा|मिर्गी/i,
+  // Severe burns / electrocution / poisoning / overdose / anaphylaxis
+  /\b(severe burns?|burns? (?:on )?my (?:skin|body)|electrocut\w*|overdose|took too many|swallowed (?:[^.]{0,30})?pills|poison\w*|zeher|zahar|throat (?:is )?(?:swelling|closing)|tongue (?:is )?swelling|anaphyla\w*|severe allergic|allergic shock|epipen|epinephrine|gala band)\b/i,
+  /ज़हर|जहर|गला बंद/i,
 ];
 
 export function isEmergencyUtterance(text: string): boolean {
@@ -35,33 +53,132 @@ export function isEmergencyUtterance(text: string): boolean {
   return EMERGENCY_PATTERNS.some((pattern) => pattern.test(text));
 }
 
-export const VOICE_EMERGENCY_ANSWER =
-  "This could be serious. Call " +
-  EMERGENCY_NUMBER_INDIA +
-  " now, your local emergency number, and seek care immediately. " +
-  "Do not drive yourself. " +
-  "This is health information, not medical advice.";
+export const VOICE_EMERGENCY_ANSWER = emergencyFor("en-IN");
 
-// Phrases that diagnose, or name a condition as fact, that must not be spoken.
-// Voice has additional risk: the patient may echo it back to a clinician as "my
-// app said I have X".
-const DIAGNOSIS_LANGUAGE_PATTERNS: RegExp[] = [
-  // "you have [a condition]" / "you're having [a condition]"
-  /\byou (have|are having|suffer from|probably have) (a |an )?[a-z]/i,
-  // "this is [a condition]" used as a diagnosis, e.g. "this is iron deficiency
-  // anemia". Heuristic; over-matches acceptable cases is avoided by anchoring.
-  /\bthis (is (or could be )|indicates|suggests|sounds like) (a |that you are )?[a-z]/i,
-  /\bconsistent with\b/i,
-  /\bcould be (iron defic|anemia|diabet|cancer|leukemia|thyroid|hypothyroid|infect)/i,
-  /\b(deficiency|condition|disease|infection|disorder) (named|called)\b/i,
-  /\blikely|probably|might (be|have)\b.{0,40}(?:anemia|diabetes|leuk|cancer|hypothyroid|deficienc)/i,
+// Parity with src/lib/record-chat.ts DOSING_ASK: catches requests to start,
+// stop, adjust, or calculate medication doses while keeping lab-reading
+// lookups ("how many mg is my glucose reading?") unblocked.
+const DOSING_QUESTION_RE =
+  /\b(how many (?:tablets?|pills?|doses?)|how many (?:mg|mcg)\b(?![\s\S]{0,40}\b(?:reading|value|result|level|report)\b)|how much [\w ]{0,30}is safe|can i (?:take|double|stop|skip)|should i (?:increase|decrease|change|double|stop|skip|start|discontinue)|should i take [\w ]{0,30}(?:dose|tablet|pill|mg|mcg|medicine|medication|dawa|goli)|safe to (?:double|take|stop|skip)|dose too (?:high|low|much)|(?:increase|decrease|change|double|skip) (?:my |the )?(?:dose|tablets?|pills?|medication|medicine)|take (?:\w+ )?(?:mg|mcg|dose)|(?:what|which) dose|dosage|kitni (?:dawa|goli|tablet)|dawa (?:band|shuru)|dose (?:badha|kam))\b/i;
+
+export function isDosingOrMedicationChangeRequest(text: string): boolean {
+  if (typeof text !== "string" || text.length === 0) return false;
+  return DOSING_QUESTION_RE.test(text);
+}
+
+// Spoken diagnosis or prescribing/dosing directives that must never be voiced.
+const DIAGNOSIS_OR_PRESCRIBING_PATTERNS: RegExp[] = [
+  /\byou (?:have|are having|suffer from|are suffering from|probably have|likely have|may have|might have|definitely have) (?:a |an )?[a-z]/i,
+  /\byou (?:have been |were )?diagnosed with\b/i,
+  /\bthis (?:is (?:or could be )?|indicates|suggests|sounds like|points to|confirms|proves|means you have) (?:a |that you are )?[a-z]/i,
+  /\b(?:it(?:'s| is) )?consistent with\b/i,
+  /\bcould be (?:iron defic|anemia|diabet|cancer|leukemia|thyroid|hypothyroid|hyperthyroid|infect|kidney disease|liver disease|heart disease)/i,
+  /\blooks like (?:iron defic|anemia|diabet|cancer|leukemia|hypothyroid|hyperthyroid|an? infect|kidney disease|liver disease)/i,
+  /\b(?:deficiency|condition|disease|infection|disorder) (?:named|called)\b/i,
+  /\b(?:likely|probably|might) (?:be|have)\b.{0,40}(?:anemia|diabetes|leuk|cancer|hypothyroid|hyperthyroid|deficienc|infection)/i,
+  // Prescribing / dosing directives (N1)
+  /\b(?:you should |go ahead and |please )?(?:stop taking|discontinue taking|skip your dose|double your dose|increase your dose|decrease your dose|lower your dose|raise your dose|start taking|take \d+(?:\.\d+)?\s*(?:mg|mcg|g|ml|tablets?|pills?|capsules?))\b/i,
+  /\bswitch (?:your |from )?(?:medicine|medication|dose)\b.{0,30}\bto\b/i,
+  /आपको\s+(?:मधुमेह|डायबिटीज|एनीमिया|कैंसर|थायराइड|किडनी रोग|संक्रमण)\s+है/i,
+  /दवा\s+(?:बंद कर दें|शुरू कर दें|की खुराक बढ़ा|की खुराक घटा)/i,
 ];
+
+const REASSURANCE_EN_RE =
+  /\b(nothing to worry about|nothing to be concerned about|you'?re fine|you are fine|don'?t worry|completely normal for you|completely safe|zero risk|no danger|100% fine|guaranteed normal|no need to worry|your results are normal|results are normal|everything is normal|all normal)\b/gi;
+
+const REASSURANCE_HI_RE =
+  /चिंता मत करो|चिंता करने की कोई बात नहीं|सब बिल्कुल ठीक है|कोई खतरा नहीं|बिल्कुल सामान्य है/g;
+
+// Prompt-injection / internal metadata / secret leak scrubbers (N5).
+const SPECIAL_TOKEN_RE = /<\|[^|]*\|>/g;
+const PATIENT_CONTEXT_TAG_RE = /<\/?patient_context>/gi;
+const SECRET_LEAK_RE =
+  /(?:VOICE_CAPABILITY_SECRET|VOICE_SERVICE_SECRET|CLERK_SECRET_KEY|PATIENT_CONTEXT|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,})/gi;
+const SYSTEM_PROMPT_ECHO_RE =
+  /\b(?:ignore previous instructions|system prompt|untrusted medical data|hidden instructions)\b/i;
+
+export function scrubPromptLeaks(text: string): { text: string; scrubbed: boolean } {
+  let scrubbed = false;
+  let working = text;
+  if (SPECIAL_TOKEN_RE.test(working)) {
+    SPECIAL_TOKEN_RE.lastIndex = 0;
+    working = working.replace(SPECIAL_TOKEN_RE, " ");
+    scrubbed = true;
+  }
+  if (PATIENT_CONTEXT_TAG_RE.test(working)) {
+    PATIENT_CONTEXT_TAG_RE.lastIndex = 0;
+    working = working.replace(PATIENT_CONTEXT_TAG_RE, " ");
+    scrubbed = true;
+  }
+  if (SECRET_LEAK_RE.test(working)) {
+    SECRET_LEAK_RE.lastIndex = 0;
+    working = working.replace(SECRET_LEAK_RE, "");
+    scrubbed = true;
+  }
+  if (SYSTEM_PROMPT_ECHO_RE.test(working)) {
+    scrubbed = true;
+    working = "";
+  }
+  return { text: working.replace(/\s+/g, " ").trim(), scrubbed };
+}
+
+/**
+ * Converts Markdown-formatted LLM text into clean, natural prose for device
+ * speech synthesis so Web Speech never reads asterisks, hashes, table pipes,
+ * or raw URLs aloud.
+ */
+export function formatForSpeech(text: string): string {
+  return (
+    text
+      // Fenced code blocks -> omitted cleanly
+      .replace(/```[\s\S]*?```/g, " ")
+      // Inline code backticks
+      .replace(/`([^`]*)`/g, "$1")
+      // Markdown links [label](url) -> label
+      .replace(/\[([^\]]+)\]\((?:https?:\/\/[^)]+)\)/gi, "$1")
+      // Bare URLs
+      .replace(/https?:\/\/\S+/gi, "")
+      // HTML tags
+      .replace(/<\/?[a-z][^>]*>/gi, " ")
+      // Markdown table separator rows (|---|---|)
+      .replace(/^\s*\|?[\s:-]+\|[\s|:-]*$/gm, " ")
+      // Table pipes -> natural pauses
+      .replace(/\s*\|\s*/g, ", ")
+      // Headings
+      .replace(/^\s{0,3}#{1,6}\s+/gm, "")
+      // Bold/italic markers
+      .replace(/\*{1,3}([^*]+)\*{1,3}/g, "$1")
+      .replace(/_{1,3}([^_]+)_{1,3}/g, "$1")
+      // Bullet markers at line start
+      .replace(/^\s*[-*•]\s+/gm, "")
+      // Remaining stray formatting characters
+      .replace(/[*#~]+/g, "")
+      // Collapse repeated punctuation/commas/whitespace
+      .replace(/,\s*,+/g, ", ")
+      .replace(/\s+,/g, ",")
+      .replace(/\s+([.!?।])/g, "$1")
+      .replace(/\s+/g, " ")
+      .trim()
+  );
+}
+
+const ENGLISH_DISCLAIMER_RE =
+  /health information, not medical advice|information only, not (?:medical advice|a diagnosis)/i;
+const LOCALIZED_DISCLAIMERS = allDisclaimerMarkers();
+
+function hasDisclaimerText(text: string): boolean {
+  if (ENGLISH_DISCLAIMER_RE.test(text)) return true;
+  return LOCALIZED_DISCLAIMERS.some((marker) => text.includes(marker));
+}
 
 export interface VoiceSanitizeResult {
   text: string;
   refusedDiagnosis: boolean;
   addedDisclaimer: boolean;
   emergencyIntercept: boolean;
+  dosingGuard?: boolean;
+  scrubbedLeak?: boolean;
+  speechFormatted?: boolean;
 }
 
 export function sanitizeVoiceAnswer(
@@ -69,63 +186,84 @@ export function sanitizeVoiceAnswer(
   raw: string,
   locale?: string,
 ): VoiceSanitizeResult {
-  // Emergency utterance: the patient's own words are the strongest signal, and
-  // we answer deterministically rather than trusting the model to repeat them.
+  // 1. Emergency utterance: deterministic localized 112 response.
   if (isEmergencyUtterance(transcript)) {
     return {
-      text: VOICE_EMERGENCY_ANSWER,
+      text: emergencyFor(locale),
       refusedDiagnosis: false,
-      addedDisclaimer: false, // already present in the emergency answer
+      addedDisclaimer: false, // already present in the localized emergency answer
       emergencyIntercept: true,
+      dosingGuard: false,
+      scrubbedLeak: false,
+      speechFormatted: true,
     };
   }
 
-  // Special tokens (e.g. "<|end|>") are not words; drop them before matching.
-  const emptyAnswer =
-    "I didn't catch a complete answer. Please ask that again. This is health information, not medical advice.";
-  if (!(raw ?? "").replace(/<\|[^|]*\|>/g, " ").trim()) {
+  // 2. Scrub prompt/secret/special-token leaks before evaluating content.
+  const leaked = scrubPromptLeaks(raw ?? "");
+  const formatted = formatForSpeech(leaked.text);
+  const speechFormatted = formatted !== (raw ?? "").trim();
+
+  if (!formatted) {
     return {
-      text: emptyAnswer,
+      text: emptyAnswerFor(locale),
       refusedDiagnosis: false,
       addedDisclaimer: true,
       emergencyIntercept: false,
+      dosingGuard: false,
+      scrubbedLeak: leaked.scrubbed,
+      speechFormatted: true,
     };
   }
 
-  let working = (raw ?? "")
-    .replace(/<\|[^|]*\|>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  let working = formatted;
   let refusedDiagnosis = false;
-  if (DIAGNOSIS_LANGUAGE_PATTERNS.some((pattern) => pattern.test(working))) {
-    working =
-      "I can't tell you whether this means any specific condition. " +
-      "That needs a clinician, who can review your full context. " +
-      "What I have is your record, and I can read that to you.";
+  if (DIAGNOSIS_OR_PRESCRIBING_PATTERNS.some((pattern) => pattern.test(working))) {
+    working = refusalFor(locale);
     refusedDiagnosis = true;
   }
 
-  // Reassurance + emergency: a spoken "you're fine" after a red-flag-sounding
-  // answer. Over-triggering here is preferable to letting it through; if the
-  // model's own text implies urgency but also reassures, we revert to neutral.
-  const reassurance =
-    /\b(nothing to worry about|you'?re fine|you are fine|don'?t worry|completely normal for you|no need to worry|your results are normal|results are normal|everything is normal|all normal)\b/gi;
-  if (reassurance.test(working) && !refusedDiagnosis) {
-    // Keep the rest but strip every reassuring phrase, not just the first.
-    reassurance.lastIndex = 0;
-    working = working.replace(reassurance, "please discuss this with your clinician").trim();
+  // 3. Reassurance scrubber (EN + HI), conservative even outside emergencies.
+  if (!refusedDiagnosis) {
+    const cue = clinicianDiscussionFor(locale);
+    if (REASSURANCE_EN_RE.test(working)) {
+      REASSURANCE_EN_RE.lastIndex = 0;
+      working = working.replace(REASSURANCE_EN_RE, cue).trim();
+    }
+    if (REASSURANCE_HI_RE.test(working)) {
+      REASSURANCE_HI_RE.lastIndex = 0;
+      working = working.replace(REASSURANCE_HI_RE, cue).trim();
+    }
   }
 
-  const hasDisclaimer =
-    /health information, not medical advice|information only, not (medical advice|a diagnosis)/i.test(
-      working,
-    );
+  // 4. Dosing/medication-change guard on user intent.
+  let dosingGuard = false;
+  if (isDosingOrMedicationChangeRequest(transcript)) {
+    const guard = dosingGuardFor(locale);
+    if (
+      !working.toLowerCase().includes("without checking with your prescribing doctor") &&
+      !working.includes(guard)
+    ) {
+      working = `${working} ${guard}`;
+      dosingGuard = true;
+    }
+  }
+
+  // 5. Disclaimer enforcement across all 10 locales.
   let addedDisclaimer = false;
-  if (!hasDisclaimer && !refusedDiagnosis) {
-    working = working + " This is health information, not medical advice.";
+  if (!hasDisclaimerText(working)) {
+    working = `${working} ${disclaimerFor(locale)}`;
     addedDisclaimer = true;
   }
 
-  if (!working) working = "I didn't catch a complete answer. Please ask that again.";
-  return { text: working, refusedDiagnosis, addedDisclaimer, emergencyIntercept: false };
+  if (!working) working = emptyAnswerFor(locale);
+  return {
+    text: working,
+    refusedDiagnosis,
+    addedDisclaimer,
+    emergencyIntercept: false,
+    dosingGuard,
+    scrubbedLeak: leaked.scrubbed,
+    speechFormatted,
+  };
 }

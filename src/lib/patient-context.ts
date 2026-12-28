@@ -7,12 +7,27 @@ import Report from "@/models/report";
 import Provider from "@/models/provider";
 import UserPreference from "@/models/userPreference";
 import { isFeatureEnabled } from "./features.ts";
+import {
+  getEnvelopeCrypto,
+  isCiphertext,
+  isFieldEncryptionEnabled,
+  phiAad,
+} from "../server/repositories/encryption-hooks.ts";
+
+import {
+  compactVoiceContext,
+  MAX_COMPACTED_CONTEXT_BYTES,
+  type VoiceContextPayload,
+} from "./patient-context-compact.ts";
+
+export { compactVoiceContext, MAX_COMPACTED_CONTEXT_BYTES, type VoiceContextPayload };
 
 const REPORT_LIMIT = 8;
 const LAB_LIMIT = 100;
 const MEDICATION_LIMIT = 50;
 const APPOINTMENT_LIMIT = 20;
 const SUMMARY_CHARACTER_LIMIT = 1_800;
+const CLERK_PROFILE_TIMEOUT_MS = 1_200;
 
 interface VoicePreferences {
   locale?: string;
@@ -26,31 +41,91 @@ function boundedText(value: unknown, maximum: number) {
   return normalized ? normalized.slice(0, maximum) : null;
 }
 
-export async function getPatientVoiceContext(userId: string, voiceLocale?: string) {
-  if (!userId) throw new Error("A user is required to load patient context");
+/**
+ * Safely decrypts T2.4 encrypted fields when KMS is enabled, and omits any
+ * undecryptable `v1.` ciphertext so raw ciphertext never reaches the voice LLM
+ * or is read aloud to a patient.
+ */
+async function resolveVoicePhiText(
+  value: unknown,
+  userId: string,
+  collection: string,
+  field: string,
+  docId: unknown,
+  maximum: number,
+): Promise<string | null> {
+  if (typeof value !== "string") return null;
+  if (!isCiphertext(value)) return boundedText(value, maximum);
+  if (!isFieldEncryptionEnabled() || docId === undefined || docId === null) return null;
+  try {
+    const plaintext = await getEnvelopeCrypto().decryptString(
+      userId,
+      value,
+      phiAad(userId, collection, field, String(docId)),
+    );
+    return boundedText(plaintext, maximum);
+  } catch {
+    return null;
+  }
+}
+
+async function fetchClerkDisplayName(userId: string): Promise<string | null> {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  try {
+    const profile = await Promise.race([
+      clerkClient()
+        .then((client) => client.users.getUser(userId))
+        .then((user) => ({ firstName: user.firstName, lastName: user.lastName })),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), CLERK_PROFILE_TIMEOUT_MS);
+      }),
+    ]);
+    if (!profile) return null;
+    return boundedText([profile.firstName, profile.lastName].filter(Boolean).join(" "), 100);
+  } catch {
+    return null;
+  } finally {
+    if (timer !== null) clearTimeout(timer);
+  }
+}
+
+function requireNonEmptyString(value: unknown, field: string): string {
+  if (typeof value !== "string" || value.length === 0) {
+    throw new TypeError(`${field} must be a non-empty string`);
+  }
+  return value;
+}
+
+export async function getPatientVoiceContext(
+  userId: string,
+  voiceLocale?: string,
+): Promise<VoiceContextPayload> {
+  if (typeof userId !== "string" || userId.length === 0) {
+    throw new Error("A user is required to load patient context");
+  }
+  const safeUserId = requireNonEmptyString(userId, "userId");
   await connectDB();
   const today = new Date().toISOString().slice(0, 10);
+  const medsEnabled = isFeatureEnabled("medications");
 
   const [
     reports,
     labs,
-    activeMedications,
     medicationHistory,
-    upcomingAppointments,
     appointmentHistory,
     preferences,
-    profile,
+    displayName,
     reportCount,
     labCount,
     medicationCount,
     appointmentCount,
   ] = await Promise.all([
-    Report.find({ userId })
-      .select({ summary: 1, reportDate: 1, createdAt: 1, sourceLab: 1, _id: 0 })
+    Report.find({ userId: { $eq: safeUserId } })
+      .select({ summary: 1, reportDate: 1, createdAt: 1, sourceLab: 1 })
       .sort({ reportDate: -1, createdAt: -1 })
       .limit(REPORT_LIMIT)
       .lean(),
-    LabResult.find({ userId })
+    LabResult.find({ userId: { $eq: safeUserId } })
       .select({
         canonicalName: 1,
         value: 1,
@@ -64,55 +139,68 @@ export async function getPatientVoiceContext(userId: string, voiceLocale?: strin
       .sort({ date: -1 })
       .limit(LAB_LIMIT)
       .lean(),
-    isFeatureEnabled("medications")
-      ? Medication.find({ userId, status: "active" })
-          .select({ name: 1, dose: 1, frequency: 1, startDate: 1, _id: 0 })
+    medsEnabled
+      ? Medication.find({ userId: { $eq: safeUserId } })
+          .select({ name: 1, dose: 1, frequency: 1, startDate: 1, endDate: 1, status: 1 })
           .sort({ updatedAt: -1 })
           .limit(MEDICATION_LIMIT)
           .lean()
       : Promise.resolve([]),
-    isFeatureEnabled("medications")
-      ? Medication.find({ userId })
-          .select({ name: 1, dose: 1, frequency: 1, startDate: 1, endDate: 1, status: 1, _id: 0 })
-          .sort({ updatedAt: -1 })
-          .limit(MEDICATION_LIMIT)
-          .lean()
-      : Promise.resolve([]),
-    Appointment.find({ patientId: userId, status: "scheduled", date: { $gte: today } })
-      .select({ providerId: 1, appointmentType: 1, date: 1, time: 1, status: 1, _id: 0 })
-      .sort({ date: 1, time: 1 })
-      .limit(APPOINTMENT_LIMIT)
-      .lean(),
-    Appointment.find({ patientId: userId })
+    Appointment.find({ patientId: { $eq: safeUserId } })
       .select({ providerId: 1, appointmentType: 1, date: 1, time: 1, status: 1, _id: 0 })
       .sort({ date: -1, time: -1 })
       .limit(APPOINTMENT_LIMIT)
       .lean(),
-    UserPreference.findOne({ userId })
+    UserPreference.findOne({ userId: { $eq: safeUserId } })
       .select({ locale: 1, regionProfile: 1, dateFormat: 1, _id: 0 })
       .lean<VoicePreferences | null>(),
-    clerkClient()
-      .then((client) => client.users.getUser(userId))
-      .then((user) => ({ firstName: user.firstName, lastName: user.lastName }))
-      .catch(() => null),
-    Report.countDocuments({ userId }),
-    LabResult.countDocuments({ userId }),
-    isFeatureEnabled("medications") ? Medication.countDocuments({ userId }) : Promise.resolve(0),
-    Appointment.countDocuments({ patientId: userId }),
+    fetchClerkDisplayName(safeUserId),
+    Report.countDocuments({ userId: { $eq: safeUserId } }),
+    LabResult.countDocuments({ userId: { $eq: safeUserId } }),
+    medsEnabled ? Medication.countDocuments({ userId: { $eq: safeUserId } }) : Promise.resolve(0),
+    Appointment.countDocuments({ patientId: { $eq: safeUserId } }),
   ]);
 
-  const displayName = profile
-    ? boundedText([profile.firstName, profile.lastName].filter(Boolean).join(" "), 100)
-    : null;
+  // Only issue separate filtered queries when history exceeded the cap, cutting
+  // 2 redundant MongoDB round-trips for typical patients.
+  const [extraActiveMeds, extraUpcomingAppts] = await Promise.all([
+    medsEnabled && medicationCount > MEDICATION_LIMIT
+      ? Medication.find({ userId: { $eq: safeUserId }, status: { $eq: "active" } })
+          .select({ name: 1, dose: 1, frequency: 1, startDate: 1 })
+          .sort({ updatedAt: -1 })
+          .limit(MEDICATION_LIMIT)
+          .lean()
+      : Promise.resolve(null),
+    appointmentCount > APPOINTMENT_LIMIT
+      ? Appointment.find({
+          patientId: { $eq: safeUserId },
+          status: { $eq: "scheduled" },
+          date: { $gte: today },
+        })
+          .select({ providerId: 1, appointmentType: 1, date: 1, time: 1, status: 1, _id: 0 })
+          .sort({ date: 1, time: 1 })
+          .limit(APPOINTMENT_LIMIT)
+          .lean()
+      : Promise.resolve(null),
+  ]);
+
+  const activeMedsRaw =
+    extraActiveMeds ?? medicationHistory.filter((medication) => medication.status === "active");
+  const upcomingApptsRaw =
+    extraUpcomingAppts ??
+    appointmentHistory
+      .filter((appointment) => appointment.status === "scheduled" && appointment.date >= today)
+      .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+
   const providerIds = [
     ...new Set(
-      [...upcomingAppointments, ...appointmentHistory]
+      [...upcomingApptsRaw, ...appointmentHistory]
         .map((appointment) => appointment.providerId)
-        .filter(Boolean),
+        .filter((id): id is string => typeof id === "string" && id.length > 0),
     ),
   ];
   const providers = providerIds.length
-    ? await Provider.find({ id: { $in: providerIds } })
+    ? await Provider.find({ id: { $in: providerIds.map((id) => String(id)) } })
         .select({ id: 1, name: 1, specialty: 1, _id: 0 })
         .lean()
     : [];
@@ -128,7 +216,56 @@ export async function getPatientVoiceContext(userId: string, voiceLocale?: strin
     };
   };
 
-  return {
+  const [resolvedReports, resolvedMedHistory, resolvedActiveMeds] = await Promise.all([
+    Promise.all(
+      reports.map(async (report) => ({
+        summary: await resolveVoicePhiText(
+          report.summary,
+          userId,
+          "reports",
+          "summary",
+          report._id,
+          SUMMARY_CHARACTER_LIMIT,
+        ),
+        reportDate: report.reportDate?.toISOString() ?? report.createdAt?.toISOString() ?? null,
+        sourceLab: boundedText(report.sourceLab, 160),
+      })),
+    ),
+    Promise.all(
+      medicationHistory.map(async (medication) => ({
+        name: await resolveVoicePhiText(
+          medication.name,
+          userId,
+          "medications",
+          "name",
+          medication._id,
+          200,
+        ),
+        dose: boundedText(medication.dose, 100),
+        frequency: boundedText(medication.frequency, 160),
+        startDate: medication.startDate?.toISOString() ?? null,
+        endDate: medication.endDate?.toISOString() ?? null,
+        status: medication.status,
+      })),
+    ),
+    Promise.all(
+      activeMedsRaw.map(async (medication) => ({
+        name: await resolveVoicePhiText(
+          medication.name,
+          userId,
+          "medications",
+          "name",
+          medication._id,
+          200,
+        ),
+        dose: boundedText(medication.dose, 100),
+        frequency: boundedText(medication.frequency, 160),
+        startDate: medication.startDate?.toISOString() ?? null,
+      })),
+    ),
+  ]);
+
+  return compactVoiceContext({
     generatedAt: new Date().toISOString(),
     displayName,
     preferences: {
@@ -136,11 +273,7 @@ export async function getPatientVoiceContext(userId: string, voiceLocale?: strin
       regionProfile: preferences?.regionProfile ?? "GLOBAL",
       dateFormat: preferences?.dateFormat ?? "YYYY-MM-DD",
     },
-    recentReports: reports.map((report) => ({
-      summary: boundedText(report.summary, SUMMARY_CHARACTER_LIMIT),
-      reportDate: report.reportDate?.toISOString() ?? report.createdAt?.toISOString() ?? null,
-      sourceLab: boundedText(report.sourceLab, 160),
-    })),
+    recentReports: resolvedReports,
     recentLabs: labs.map((lab) => ({
       test: boundedText(lab.canonicalName, 160),
       value: lab.value,
@@ -153,24 +286,12 @@ export async function getPatientVoiceContext(userId: string, voiceLocale?: strin
       date: lab.date.toISOString(),
     })),
     recordCounts: { reportCount, labCount, medicationCount, appointmentCount },
-    medicationHistory: medicationHistory.map((medication) => ({
-      name: boundedText(medication.name, 200),
-      dose: boundedText(medication.dose, 100),
-      frequency: boundedText(medication.frequency, 160),
-      startDate: medication.startDate?.toISOString() ?? null,
-      endDate: medication.endDate?.toISOString() ?? null,
-      status: medication.status,
-    })),
-    activeMedications: activeMedications.map((medication) => ({
-      name: boundedText(medication.name, 200),
-      dose: boundedText(medication.dose, 100),
-      frequency: boundedText(medication.frequency, 160),
-      startDate: medication.startDate?.toISOString() ?? null,
-    })),
+    medicationHistory: resolvedMedHistory,
+    activeMedications: resolvedActiveMeds,
     appointmentHistory: appointmentHistory.map((appointment) => ({
       ...appointmentDetails(appointment),
       status: boundedText(appointment.status, 40),
     })),
-    upcomingAppointments: upcomingAppointments.map(appointmentDetails),
-  };
+    upcomingAppointments: upcomingApptsRaw.map(appointmentDetails),
+  });
 }

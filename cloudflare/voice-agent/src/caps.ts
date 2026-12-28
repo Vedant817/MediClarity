@@ -187,26 +187,39 @@ export async function postVoiceUsageReport(
 ): Promise<boolean> {
   const endpoint = new URL("/api/voice/usage", env.NEXT_ORIGIN);
   const body = JSON.stringify(payload);
-  const timestamp = Math.floor(Date.now() / 1000).toString();
-  const nonce = crypto.randomUUID();
-  const signed = await signServiceRequest(env.VOICE_SERVICE_SECRET, {
-    timestamp,
-    nonce,
-    method: "POST",
-    pathname: endpoint.pathname,
-    body,
-  });
-  const response = await fetchImpl(endpoint, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-request-id": crypto.randomUUID(),
-      "x-voice-timestamp": timestamp,
-      "x-voice-nonce": nonce,
-      "x-voice-signature": signed.signature,
-    },
-    body,
-    signal: AbortSignal.timeout(5_000),
-  });
-  return response.ok;
+
+  for (let attempt = 0; attempt <= 2; attempt += 1) {
+    const timestamp = Math.floor(Date.now() / 1000).toString();
+    const nonce = crypto.randomUUID();
+    const signed = await signServiceRequest(env.VOICE_SERVICE_SECRET, {
+      timestamp,
+      nonce,
+      method: "POST",
+      pathname: endpoint.pathname,
+      body,
+    });
+    try {
+      const response = await fetchImpl(endpoint, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-request-id": crypto.randomUUID(),
+          "x-voice-timestamp": timestamp,
+          "x-voice-nonce": nonce,
+          "x-voice-signature": signed.signature,
+        },
+        body,
+        redirect: "error",
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (response.ok) return true;
+      const retryable =
+        response.status === 408 || response.status === 429 || response.status >= 500;
+      if (!retryable || attempt === 2) return false;
+    } catch {
+      if (attempt === 2) return false;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 150 * (attempt + 1)));
+  }
+  return false;
 }

@@ -150,6 +150,25 @@ describe("voice cap controller", () => {
     expect(headers["x-voice-signature"]).toMatch(/^[a-f0-9]{64}$/);
   });
 
+  it("retries transient 503 errors when reporting voice usage", async () => {
+    let calls = 0;
+    const fetchMock = vi.fn(async () => {
+      calls += 1;
+      if (calls === 1) return new Response("retry", { status: 503 });
+      return Response.json({ ok: true });
+    });
+    const ok = await postVoiceUsageReport(
+      {
+        NEXT_ORIGIN: "https://app.mediclarity.example",
+        VOICE_SERVICE_SECRET: "service-test-secret-with-at-least-32-bytes",
+      },
+      { sessionId: "session_1234567890", userId: "user_1", durationSeconds: 30, ended: false },
+      fetchMock as unknown as typeof fetch,
+    );
+    expect(ok).toBe(true);
+    expect(calls).toBe(2);
+  });
+
   it("verifies capability tokens with optional maxSec and previousSecret rotation", async () => {
     const encoder = new TextEncoder();
     const b64u = (v: Uint8Array | string) => {

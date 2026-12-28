@@ -6,14 +6,17 @@ import {
   AlertCircle,
   Bot,
   CircleStop,
+  Headphones,
   HeartPulse,
   LoaderCircle,
   Languages,
   Mic,
   MicOff,
   RefreshCw,
+  RotateCcw,
   Send,
   ShieldAlert,
+  Square,
   Volume2,
   Wind,
 } from "lucide-react";
@@ -31,7 +34,7 @@ import {
   type VoiceLocale,
   voiceLocaleForPreference,
 } from "@/config/voice-languages";
-import { speechWatchdogMs } from "@/lib/speech-timing";
+import { speechWatchdogMs, splitSpeechChunks } from "@/lib/speech-timing";
 
 type VoiceSession = {
   host: string;
@@ -40,6 +43,7 @@ type VoiceSession = {
   expiresAt: number;
   agent?: string;
   locale: VoiceLocale;
+  maxSeconds?: number;
 };
 
 const stateCopy: Record<VoiceStatus, { label: string; detail: string }> = {
@@ -57,17 +61,33 @@ const stateCopy: Record<VoiceStatus, { label: string; detail: string }> = {
   },
   speaking: {
     label: "Speaking",
-    detail: "You can interrupt at any time—just start talking.",
+    detail: "Press Stop speaking (or Esc) to interrupt, or enable Headphones for voice barge-in.",
   },
 };
 
+const CAP_REASON_COPY: Record<string, string> = {
+  max_duration:
+    "This voice session reached its maximum length. Start a new session to continue asking questions.",
+  idle_timeout:
+    "This voice session ended after a quiet period to save your voice minutes. Start a new session anytime.",
+  quota_exhausted: "You have used this month's voice minutes limit.",
+};
+
 const waveform = [0.45, 0.72, 0.38, 0.88, 0.58, 1, 0.64, 0.82, 0.42, 0.7, 0.5];
+const MAX_SPOKEN_MESSAGE_IDS = 200;
 
 function normalizeHost(host: string) {
   return host
     .replace(/^https?:\/\//, "")
     .replace(/^wss?:\/\//, "")
     .replace(/\/$/, "");
+}
+
+function formatCountdown(seconds: number): string {
+  const clamped = Math.max(0, Math.floor(seconds));
+  const mins = Math.floor(clamped / 60);
+  const secs = clamped % 60;
+  return `${mins}:${String(secs).padStart(2, "0")}`;
 }
 
 function getSession(value: unknown): VoiceSession {
@@ -80,9 +100,8 @@ function getSession(value: unknown): VoiceSession {
     sessionId?: unknown;
     capabilityToken?: unknown;
     expiresAt?: unknown;
+    maxSeconds?: unknown;
   };
-  // Accept the session endpoint's explicit security vocabulary while retaining
-  // the host/name/token shape used directly by the Cloudflare client.
   const host = typeof candidate.host === "string" ? candidate.host : candidate.workerUrl;
   const name = typeof candidate.name === "string" ? candidate.name : candidate.sessionId;
   const token = typeof candidate.token === "string" ? candidate.token : candidate.capabilityToken;
@@ -106,6 +125,13 @@ function getSession(value: unknown): VoiceSession {
   ) {
     throw new Error("The voice session returned an unsupported language.");
   }
+  const maxSeconds =
+    typeof candidate.maxSeconds === "number" &&
+    Number.isFinite(candidate.maxSeconds) &&
+    candidate.maxSeconds > 0
+      ? Math.floor(candidate.maxSeconds)
+      : undefined;
+
   return {
     host: normalizeHost(host),
     name,
@@ -113,7 +139,22 @@ function getSession(value: unknown): VoiceSession {
     expiresAt,
     agent: candidate.agent,
     locale: (candidate.locale as VoiceLocale | undefined) ?? "en-IN",
+    maxSeconds,
   };
+}
+
+function releaseSessionLeaseKeepalive(sessionId: string): void {
+  try {
+    void fetch("/api/voice/session", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessionId }),
+      credentials: "same-origin",
+      keepalive: true,
+    }).catch(() => undefined);
+  } catch {
+    // Best-effort cleanup on unload.
+  }
 }
 
 export default function PatientVoiceAgent() {
@@ -123,30 +164,38 @@ export default function PatientVoiceAgent() {
   const [selectedLocale, setSelectedLocale] = useState<VoiceLocale>("en-IN");
   const [startRequested, setStartRequested] = useState(false);
   const [noiseMode, setNoiseMode] = useState<"standard" | "noisy">("standard");
+  const [headphonesMode, setHeadphonesMode] = useState(false);
   const [browserSpeaking, setBrowserSpeaking] = useState(false);
   const [deviceVoiceAvailable, setDeviceVoiceAvailable] = useState<boolean | null>(null);
-  // Per-language device-voice availability (null = voices not loaded yet).
-  // Languages without a device voice still work for transcript + typed input;
-  // only spoken replies need an installed voice.
   const [voiceSupport, setVoiceSupport] = useState<Record<string, boolean> | null>(null);
   const [text, setText] = useState("");
   const [localError, setLocalError] = useState<string | null>(null);
+  const [capNotice, setCapNotice] = useState<string | null>(null);
   const [reconnectNotice, setReconnectNotice] = useState(false);
+  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
+
   const transcriptEndRef = useRef<HTMLDivElement>(null);
   const spokenMessageIdsRef = useRef(new Set<string>());
+  const lastSpokenRef = useRef<{ text: string; locale: VoiceLocale } | null>(null);
   const browserInterruptChunksRef = useRef(0);
   const isMutedRef = useRef(false);
   const mutedForTtsRef = useRef(false);
   const toggleMuteRef = useRef<() => void>(() => undefined);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const speechQueueIdRef = useRef(0);
   const ttsWatchdogRef = useRef<number | null>(null);
   const speakingPollRef = useRef<number | null>(null);
   const renewedSessionRef = useRef<string | null>(null);
+  const localeUserSelectedRef = useRef(false);
+  const activeSessionIdRef = useRef<string | null>(null);
+
+  activeSessionIdRef.current = session?.name ?? null;
 
   const loadSession = useCallback(async (locale: VoiceLocale, startAfterConnect = false) => {
     setIsLoadingSession(true);
     setSessionError(null);
     setLocalError(null);
+    setCapNotice(null);
 
     try {
       const response = await fetch("/api/voice/session", {
@@ -166,10 +215,14 @@ export default function PatientVoiceAgent() {
         throw new Error(message);
       }
 
-      setSession(getSession(payload));
+      const nextSession = getSession(payload);
+      renewedSessionRef.current = null;
+      setSession(nextSession);
+      setRemainingSeconds(nextSession.maxSeconds ?? null);
       setStartRequested(startAfterConnect);
     } catch (error) {
       setSession(null);
+      setRemainingSeconds(null);
       setSessionError(
         error instanceof Error ? error.message : "Could not connect to the voice service.",
       );
@@ -181,7 +234,11 @@ export default function PatientVoiceAgent() {
   useEffect(() => {
     void fetch("/api/settings", { cache: "no-store", credentials: "same-origin" })
       .then((response) => (response.ok ? response.json() : null))
-      .then((data) => setSelectedLocale(voiceLocaleForPreference(data?.preferences?.locale)))
+      .then((data) => {
+        if (!localeUserSelectedRef.current) {
+          setSelectedLocale(voiceLocaleForPreference(data?.preferences?.locale));
+        }
+      })
       .catch(() => undefined);
   }, []);
 
@@ -217,21 +274,37 @@ export default function PatientVoiceAgent() {
   });
 
   useEffect(() => {
+    if (!session || !connected || session.maxSeconds === undefined) return;
+    setRemainingSeconds(session.maxSeconds);
+    const interval = window.setInterval(() => {
+      setRemainingSeconds((prev) => (prev !== null && prev > 0 ? prev - 1 : prev));
+    }, 1_000);
+    return () => window.clearInterval(interval);
+  }, [connected, session]);
+
+  // Release the session lease on tab hide/close so refresh doesn't trigger 409.
+  useEffect(() => {
+    const handlePageHide = () => {
+      const id = activeSessionIdRef.current;
+      if (id) releaseSessionLeaseKeepalive(id);
+    };
+    window.addEventListener("pagehide", handlePageHide);
+    return () => window.removeEventListener("pagehide", handlePageHide);
+  }, []);
+
+  useEffect(() => {
     if (!session || connected) return;
 
-    // PartySocket reconnects with its original query string. Once the short-lived
-    // capability expires, a Worker restart would otherwise retry that credential
-    // forever and produce a stream of 401 responses.
     const renew = () => {
       if (renewedSessionRef.current === session.name) return;
       renewedSessionRef.current = session.name;
       const resumeCall = startRequested || status !== "idle";
-      void loadSession(selectedLocale, resumeCall);
+      void loadSession(session.locale, resumeCall);
     };
     const delay = Math.max(0, session.expiresAt - Date.now() + 1_000);
     const timeout = window.setTimeout(renew, delay);
     return () => window.clearTimeout(timeout);
-  }, [connected, loadSession, selectedLocale, session, startRequested, status]);
+  }, [connected, loadSession, session, startRequested, status]);
 
   isMutedRef.current = isMuted;
   toggleMuteRef.current = toggleMute;
@@ -254,6 +327,92 @@ export default function PatientVoiceAgent() {
     mutedForTtsRef.current = false;
     if (isMutedRef.current) toggleMuteRef.current();
   }, [clearTtsTimers]);
+
+  const stopSpeaking = useCallback(
+    (notifyWorker = true) => {
+      speechQueueIdRef.current += 1;
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      releaseTtsMute();
+      if (notifyWorker) sendJSON({ type: "interrupt" });
+    },
+    [releaseTtsMute, sendJSON],
+  );
+
+  const speakChunks = useCallback(
+    (spokenText: string, locale: VoiceLocale) => {
+      if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
+        setLocalError(
+          "This device does not provide speech output. You can continue using the visible transcript and typed input.",
+        );
+        return;
+      }
+      const chunks = splitSpeechChunks(spokenText.slice(0, 6_000));
+      if (chunks.length === 0) return;
+
+      const queueId = speechQueueIdRef.current + 1;
+      speechQueueIdRef.current = queueId;
+      window.speechSynthesis.cancel();
+      clearTtsTimers();
+
+      const voices = window.speechSynthesis.getVoices();
+      const lowerLocale = locale.toLowerCase();
+      const baseLang = lowerLocale.split("-")[0];
+      const preferredVoice =
+        voices.find((voice) => voice.lang.toLowerCase() === lowerLocale) ??
+        voices.find((voice) => voice.lang.toLowerCase().split("-")[0] === baseLang) ??
+        null;
+
+      const playIndex = (index: number) => {
+        if (queueId !== speechQueueIdRef.current) return;
+        if (index >= chunks.length) {
+          releaseTtsMute();
+          return;
+        }
+        const chunk = chunks[index];
+        const utterance = new SpeechSynthesisUtterance(chunk);
+        utteranceRef.current = utterance;
+        utterance.lang = locale;
+        utterance.rate = 1.02;
+        utterance.voice = preferredVoice;
+        utterance.onstart = () => {
+          if (queueId !== speechQueueIdRef.current) return;
+          setBrowserSpeaking(true);
+          if (!headphonesMode && !mutedForTtsRef.current && !isMutedRef.current) {
+            mutedForTtsRef.current = true;
+            toggleMuteRef.current();
+          }
+          if (speakingPollRef.current !== null) window.clearInterval(speakingPollRef.current);
+          speakingPollRef.current = window.setInterval(() => {
+            if (
+              queueId === speechQueueIdRef.current &&
+              !window.speechSynthesis.speaking &&
+              !window.speechSynthesis.pending
+            ) {
+              playIndex(index + 1);
+            }
+          }, 400);
+        };
+        utterance.onend = () => {
+          if (queueId !== speechQueueIdRef.current) return;
+          clearTtsTimers();
+          playIndex(index + 1);
+        };
+        utterance.onerror = () => {
+          if (queueId !== speechQueueIdRef.current) return;
+          releaseTtsMute();
+        };
+        window.speechSynthesis.speak(utterance);
+        ttsWatchdogRef.current = window.setTimeout(() => {
+          if (queueId !== speechQueueIdRef.current) return;
+          window.speechSynthesis.cancel();
+          playIndex(index + 1);
+        }, speechWatchdogMs(chunk));
+      };
+
+      playIndex(0);
+    },
+    [clearTtsTimers, headphonesMode, releaseTtsMute],
+  );
 
   useEffect(() => {
     transcriptEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -309,60 +468,47 @@ export default function PatientVoiceAgent() {
   useEffect(() => {
     if (!lastCustomMessage || typeof lastCustomMessage !== "object") return;
     const message = lastCustomMessage as Record<string, unknown>;
+
+    // Handle server-initiated session cap stops cleanly instead of silent disconnect.
+    if (message.type === "voice_cap_reached") {
+      const reason = typeof message.reason === "string" ? message.reason : "max_duration";
+      stopSpeaking(false);
+      setCapNotice(CAP_REASON_COPY[reason] ?? CAP_REASON_COPY.max_duration);
+      const id = activeSessionIdRef.current;
+      endCall();
+      if (id) releaseSessionLeaseKeepalive(id);
+      setSession(null);
+      setRemainingSeconds(null);
+      setStartRequested(false);
+      return;
+    }
+
+    const expectedLocale = session?.locale ?? selectedLocale;
     if (
       message.type !== "browser_tts" ||
       typeof message.id !== "string" ||
       typeof message.text !== "string" ||
-      message.locale !== selectedLocale ||
+      message.locale !== expectedLocale ||
       spokenMessageIdsRef.current.has(message.id)
-    )
-      return;
-    spokenMessageIdsRef.current.add(message.id);
-    if (spokenMessageIdsRef.current.size > 200) spokenMessageIdsRef.current.clear();
-    if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
-      setLocalError(
-        "This device does not provide speech output. You can continue using the visible transcript and typed input.",
-      );
+    ) {
       return;
     }
-    const spoken = message.text.slice(0, 6_000);
-    window.speechSynthesis.cancel();
-    clearTtsTimers();
-    const utterance = new SpeechSynthesisUtterance(spoken);
-    utteranceRef.current = utterance;
-    utterance.lang = selectedLocale;
-    utterance.rate = 1.02;
-    const language = selectedLocale.toLowerCase().split("-")[0];
-    utterance.voice =
-      window.speechSynthesis
-        .getVoices()
-        .find((voice) => voice.lang.toLowerCase() === selectedLocale.toLowerCase()) ??
-      window.speechSynthesis
-        .getVoices()
-        .find((voice) => voice.lang.toLowerCase().split("-")[0] === language) ??
-      null;
-    utterance.onstart = () => {
-      setBrowserSpeaking(true);
-      if (!mutedForTtsRef.current && !isMutedRef.current) {
-        mutedForTtsRef.current = true;
-        toggleMuteRef.current();
-      }
-      if (speakingPollRef.current !== null) window.clearInterval(speakingPollRef.current);
-      speakingPollRef.current = window.setInterval(() => {
-        if (!window.speechSynthesis.speaking && !window.speechSynthesis.pending) releaseTtsMute();
-      }, 400);
-    };
-    utterance.onend = () => releaseTtsMute();
-    utterance.onerror = () => releaseTtsMute();
-    window.speechSynthesis.speak(utterance);
-    ttsWatchdogRef.current = window.setTimeout(() => {
-      window.speechSynthesis.cancel();
-      releaseTtsMute();
-    }, speechWatchdogMs(spoken));
-  }, [clearTtsTimers, lastCustomMessage, releaseTtsMute, selectedLocale]);
 
+    // Bounded FIFO deduplication (preserves recent IDs instead of wiping all).
+    spokenMessageIdsRef.current.add(message.id);
+    if (spokenMessageIdsRef.current.size > MAX_SPOKEN_MESSAGE_IDS) {
+      const oldest = spokenMessageIdsRef.current.values().next().value;
+      if (typeof oldest === "string") spokenMessageIdsRef.current.delete(oldest);
+    }
+
+    lastSpokenRef.current = { text: message.text, locale: expectedLocale };
+    speakChunks(message.text, expectedLocale);
+  }, [endCall, lastCustomMessage, selectedLocale, session?.locale, speakChunks, stopSpeaking]);
+
+  // Hands-free voice barge-in works cleanly when headphones mode is enabled
+  // (speaker echo is absent so the mic stays open while AI speaks).
   useEffect(() => {
-    if (!browserSpeaking || mutedForTtsRef.current || isMuted) {
+    if (!headphonesMode || !browserSpeaking || mutedForTtsRef.current || isMuted) {
       browserInterruptChunksRef.current = 0;
       return;
     }
@@ -371,13 +517,25 @@ export default function PatientVoiceAgent() {
       audioLevel > threshold ? browserInterruptChunksRef.current + 1 : 0;
     if (browserInterruptChunksRef.current < (noiseMode === "noisy" ? 8 : 6)) return;
     browserInterruptChunksRef.current = 0;
-    window.speechSynthesis.cancel();
-    releaseTtsMute();
-    sendJSON({ type: "interrupt" });
-  }, [audioLevel, browserSpeaking, isMuted, noiseMode, releaseTtsMute, sendJSON]);
+    stopSpeaking(true);
+  }, [audioLevel, browserSpeaking, headphonesMode, isMuted, noiseMode, stopSpeaking]);
+
+  // Escape key immediately interrupts active speech for effortless barge-in.
+  useEffect(() => {
+    if (!browserSpeaking) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        stopSpeaking(true);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [browserSpeaking, stopSpeaking]);
 
   useEffect(
     () => () => {
+      speechQueueIdRef.current += 1;
       clearTtsTimers();
       if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     },
@@ -386,6 +544,7 @@ export default function PatientVoiceAgent() {
 
   const beginCall = async () => {
     setLocalError(null);
+    setCapNotice(null);
     if (!session) {
       await loadSession(selectedLocale, true);
       return;
@@ -404,10 +563,12 @@ export default function PatientVoiceAgent() {
   };
 
   const finishCall = () => {
-    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-    releaseTtsMute();
+    const id = activeSessionIdRef.current;
+    stopSpeaking(false);
     endCall();
+    if (id) releaseSessionLeaseKeepalive(id);
     setSession(null);
+    setRemainingSeconds(null);
     setStartRequested(false);
   };
 
@@ -415,8 +576,15 @@ export default function PatientVoiceAgent() {
     event.preventDefault();
     const nextText = text.trim();
     if (!nextText || !connected) return;
+    if (browserSpeaking) stopSpeaking(true);
     sendText(nextText);
     setText("");
+  };
+
+  const replayLast = () => {
+    const last = lastSpokenRef.current;
+    if (!last) return;
+    speakChunks(last.text, last.locale);
   };
 
   const effectiveStatus: VoiceStatus = browserSpeaking ? "speaking" : status;
@@ -448,7 +616,7 @@ export default function PatientVoiceAgent() {
                 Ask about saved reports, lab trends, medications, or upcoming visits.
               </p>
             </div>
-            <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:flex-initial">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2 sm:flex-initial">
               <label className="flex min-w-0 items-center gap-2 text-xs font-medium text-brand-ink-soft">
                 <Languages className="hidden h-4 w-4 text-brand-teal sm:block" aria-hidden="true" />
                 <span className="sr-only">Spoken language</span>
@@ -466,8 +634,10 @@ export default function PatientVoiceAgent() {
                 <Select
                   value={selectedLocale}
                   onValueChange={(value) => {
+                    localeUserSelectedRef.current = true;
                     setSelectedLocale(value as VoiceLocale);
                     setSession(null);
+                    setRemainingSeconds(null);
                     setSessionError(null);
                   }}
                   disabled={active || isLoadingSession}
@@ -510,12 +680,33 @@ export default function PatientVoiceAgent() {
                   </SelectContent>
                 </Select>
               </label>
+              <Button
+                type="button"
+                size="sm"
+                variant={headphonesMode ? "default" : "outline"}
+                className={
+                  headphonesMode
+                    ? "h-8 rounded-md bg-brand-teal px-2.5 text-white hover:bg-brand-teal-deep"
+                    : "h-8 rounded-md border-brand-line px-2.5 text-brand-ink-soft"
+                }
+                aria-pressed={headphonesMode}
+                onClick={() => setHeadphonesMode((prev) => !prev)}
+                title="When wearing headphones, keeps mic open during speech so you can interrupt with your voice"
+              >
+                <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Headphones</span>
+              </Button>
               <div className="hidden items-center gap-2 border-l border-brand-line pl-3 font-mono text-[10px] uppercase tracking-wide text-brand-muted xl:flex">
                 <span
                   className={`h-2 w-2 rounded-full ${connected ? "bg-emerald-500" : "bg-brand-line"}`}
                   aria-hidden="true"
                 />
                 {connected ? "Connected" : "Not connected"}
+                {connected && remainingSeconds !== null && (
+                  <span className="ml-1 text-brand-teal-deep">
+                    · {formatCountdown(remainingSeconds)}
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -530,7 +721,7 @@ export default function PatientVoiceAgent() {
                 }`}
                 aria-label={`${currentState.label}. Microphone level ${Math.round(audioLevel * 100)} percent.`}
               >
-                <div className="relative flex h-16 w-16 items-center justify-center gap-0.5 rounded-full bg-[#173b38] px-3 sm:h-20 sm:w-20 sm:gap-1 sm:px-4 lg:h-24 lg:w-24">
+                <div className="relative flex h-16 w-16 items-center justify-center gap-0.5 rounded-full bg-brand-pine px-3 sm:h-20 sm:w-20 sm:gap-1 sm:px-4 lg:h-24 lg:w-24">
                   {waveform.map((scale, index) => {
                     const liveHeight = active
                       ? Math.max(10, 14 + audioLevel * 38 * scale)
@@ -565,7 +756,7 @@ export default function PatientVoiceAgent() {
               <div className="mt-3 flex flex-wrap justify-center gap-2 sm:mt-4">
                 {!active ? (
                   <Button
-                    className="h-10 rounded-md bg-[#173b38] px-5 text-white hover:bg-[#245b56]"
+                    className="h-10 rounded-md bg-brand-pine px-5 text-white hover:bg-brand-teal-deep"
                     onClick={() => void beginCall()}
                     disabled={isLoadingSession || startRequested}
                   >
@@ -576,6 +767,15 @@ export default function PatientVoiceAgent() {
                   </Button>
                 ) : (
                   <>
+                    {browserSpeaking && (
+                      <Button
+                        variant="outline"
+                        className="h-10 rounded-md border-brand-teal px-4 text-brand-teal-deep"
+                        onClick={() => stopSpeaking(true)}
+                      >
+                        <Square className="h-3.5 w-3.5" /> Stop speaking
+                      </Button>
+                    )}
                     <Button
                       variant="outline"
                       className="h-10 rounded-md border-brand-line px-4"
@@ -585,8 +785,18 @@ export default function PatientVoiceAgent() {
                       {isMuted ? <MicOff /> : <Mic />}
                       {isMuted ? "Unmute" : "Mute"}
                     </Button>
+                    {lastSpokenRef.current && !browserSpeaking && (
+                      <Button
+                        variant="outline"
+                        className="h-10 rounded-md border-brand-line px-3"
+                        onClick={replayLast}
+                        aria-label="Repeat last spoken reply"
+                      >
+                        <RotateCcw className="h-4 w-4" /> Repeat
+                      </Button>
+                    )}
                     <Button
-                      className="h-10 rounded-md bg-[#173b38] px-4 text-white hover:bg-[#245b56]"
+                      className="h-10 rounded-md bg-brand-pine px-4 text-white hover:bg-brand-teal-deep"
                       onClick={finishCall}
                     >
                       <CircleStop /> End session
@@ -595,7 +805,7 @@ export default function PatientVoiceAgent() {
                 )}
               </div>
 
-              {isMuted && active && (
+              {isMuted && active && !mutedForTtsRef.current && (
                 <p
                   className="mt-2 flex items-center gap-2 text-xs font-medium text-amber-700"
                   role="status"
@@ -651,10 +861,10 @@ export default function PatientVoiceAgent() {
                         className={`flex ${fromPatient ? "justify-end" : "justify-start"}`}
                       >
                         <div
-                          lang={selectedLocale}
+                          lang={session?.locale ?? selectedLocale}
                           className={`max-w-[88%] rounded-lg px-3 py-2 text-sm leading-5 ${
                             fromPatient
-                              ? "rounded-br-sm bg-[#245b56] text-white"
+                              ? "rounded-br-sm bg-brand-teal-deep text-white"
                               : "rounded-bl-sm border border-brand-line bg-brand-paper text-brand-ink-soft"
                           }`}
                         >
@@ -702,7 +912,7 @@ export default function PatientVoiceAgent() {
                 <Button
                   type="submit"
                   size="icon"
-                  className="rounded-md bg-[#173b38] hover:bg-[#245b56]"
+                  className="rounded-md bg-brand-pine hover:bg-brand-teal-deep"
                   disabled={!connected || !text.trim()}
                   aria-label="Send typed question"
                 >
@@ -713,28 +923,28 @@ export default function PatientVoiceAgent() {
           </div>
         </div>
 
-        {(displayError || reconnectNotice) && (
+        {(displayError || capNotice || reconnectNotice) && (
           <div
-            className={`flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2 text-xs ${displayError ? "border-rose-200 bg-rose-50 text-rose-900" : "border-sky-200 bg-sky-50 text-sky-900"}`}
+            className={`flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2 text-xs ${displayError ? "border-rose-200 bg-rose-50 text-rose-900" : capNotice ? "border-amber-200 bg-amber-50 text-amber-900" : "border-sky-200 bg-sky-50 text-sky-900"}`}
             role="status"
           >
             <span className="flex items-center gap-2">
-              {displayError ? (
+              {displayError || capNotice ? (
                 <AlertCircle className="h-4 w-4" />
               ) : (
                 <RefreshCw className="h-4 w-4" />
               )}
-              {displayError || "The secure voice channel reconnected."}
+              {displayError || capNotice || "The secure voice channel reconnected."}
             </span>
-            {displayError && (
+            {(displayError || capNotice) && (
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
                 className="bg-card"
-                onClick={() => void loadSession(selectedLocale)}
+                onClick={() => void loadSession(selectedLocale, true)}
               >
-                <RefreshCw /> Try again
+                <RefreshCw /> {capNotice ? "Start new session" : "Try again"}
               </Button>
             )}
           </div>
@@ -757,8 +967,8 @@ export default function PatientVoiceAgent() {
               aria-hidden="true"
             />
             <p>
-              <strong className="text-brand-pine">Not for emergencies.</strong> Call local emergency
-              services for immediate danger.
+              <strong className="text-brand-pine">Not for emergencies.</strong> Call 112 (India) or
+              local emergency services for immediate danger.
             </p>
           </div>
         </footer>
