@@ -10,11 +10,15 @@ import {
   TranslationIntegrityError,
   buildInsuranceDocumentPacket,
   buildRadiologyExplanation,
+  classifyInvoiceLineKind,
   formatWhatsAppReportNotice,
   isDosingOrPrescribingRequest,
   isWhatsAppOptOutMessage,
   maskClinicalTokens,
   restoreAndVerifyClinicalTokens,
+  splitRadiologySections,
+  structureCultureAstRows,
+  structureDischargeSummary,
   structurePrescriptionLines,
   summarizeDescriptiveTrend,
   verifyWhatsAppSignature,
@@ -57,6 +61,14 @@ test("all P10 expansion flags default to false and entrypoints fail closed", () 
   );
   assert.throws(
     () => buildInsuranceDocumentPacket([{ sourceReportId: "r1", description: "CBC" }]),
+    ExpansionFeatureDisabledError,
+  );
+  assert.throws(
+    () => structureDischargeSummary("Discharge Summary"),
+    ExpansionFeatureDisabledError,
+  );
+  assert.throws(
+    () => structureCultureAstRows([{ organism: "E. coli", antibiotic: "Amikacin" }]),
     ExpansionFeatureDisabledError,
   );
 });
@@ -209,4 +221,91 @@ test("insurance packet structures verbatim with provenance and no coverage adjud
   assert.equal(packet.medicalNecessityAssessment, "not_performed");
   assert.deepEqual(packet.sourceReportIds, ["rpt_1"]);
   assert.match(packet.disclaimer, /For information only, not medical advice/i);
+});
+
+test("Tier 1 upgrades: radiology sections, Rx human verify & LASA, invoice dedup, discharge split, culture AST", () => {
+  const sections = splitRadiologySections(
+    "Technique: PA view.\nFindings: Lung fields clear.\nImpression: No acute cauda equina compression.",
+  );
+  assert.equal(sections.technique, "PA view.");
+  assert.equal(sections.findings, "Lung fields clear.");
+  assert.match(sections.impression, /cauda equina/i);
+  const rad = buildRadiologyExplanation({
+    enabled: true,
+    impressionText: sections.impression,
+    plainLanguageExplanation: "The report mentions a spine-related phrase requiring review.",
+  });
+  assert.equal(rad.hasRedFlagTerm, true);
+  assert.match(rad.urgentCopy ?? "", /112/);
+
+  const rx = structurePrescriptionLines(
+    [{ printedName: "Azithral 500", handwrittenDraft: true, confidence: 0.72 }],
+    { enabled: true },
+  );
+  assert.equal(rx.requiresUserConfirmation, true);
+  assert.ok(rx.lines[0].verificationReasons.includes("handwritten_draft"));
+  assert.ok(rx.lines[0].verificationReasons.includes("low_ocr_confidence"));
+  assert.ok(rx.lines[0].verificationReasons.includes("lasa_similar_name"));
+  assert.ok(rx.lines[0].lasaWarnings.length >= 1);
+
+  assert.equal(classifyInvoiceLineKind("Grand Total"), "total");
+  assert.equal(classifyInvoiceLineKind("SGST 9%"), "tax");
+  const inv = buildInsuranceDocumentPacket(
+    [
+      { sourceReportId: "inv_1", description: "Lab panel", printedAmount: 1000, currency: "INR" },
+      { sourceReportId: "inv_1", description: "Subtotal", printedAmount: 1000, currency: "INR" },
+      { sourceReportId: "inv_1", description: "CGST", printedAmount: 90, currency: "INR" },
+      { sourceReportId: "inv_1", description: "Grand Total", printedAmount: 1090, currency: "INR" },
+      { sourceReportId: "inv_1", description: "Grand Total", printedAmount: 1090, currency: "INR" },
+    ],
+    { enabled: true },
+  );
+  assert.equal(inv.abdmHiType, "Invoice");
+  assert.equal(inv.duplicateLinesDetected, 1);
+  assert.equal(inv.computedNonSummarySum, 1090);
+
+  const dis = structureDischargeSummary(
+    [
+      "Date of Admission: 2026-02-01",
+      "Date of Discharge: 2026-02-04",
+      "Inpatient Medications:",
+      "- Inj. Ceftriaxone 1g IV",
+      "Discharge Medications:",
+      "- Tab. Cefixime 200mg BD x 5 days",
+      "- Tab. Paracetamol (stopped)",
+      "Follow-up:",
+      "- Review in OPD after 7 days",
+      "Warning signs:",
+      "- High fever or breathing difficulty",
+    ].join("\n"),
+    { enabled: true },
+  );
+  assert.equal(dis.admittedAt, "2026-02-01");
+  assert.equal(dis.dischargedAt, "2026-02-04");
+  assert.equal(dis.takeHomeDischargeMeds.length, 1);
+  assert.match(dis.takeHomeDischargeMeds[0].rawText, /Cefixime/);
+  assert.equal(dis.discontinuedInpatientMeds.length, 2);
+  assert.match(dis.urgentCopy ?? "", /112/);
+
+  assert.throws(
+    () => structureCultureAstRows([{ antibiotic: "Amikacin" }], { enabled: true }),
+    /organism/i,
+  );
+  const ast = structureCultureAstRows(
+    [
+      {
+        organism: "E. coli",
+        antibiotic: "Amikacin",
+        printedInterpretation: "S",
+        printedMic: "<=2",
+      },
+      { organism: "E. coli", antibiotic: "Meropenem" },
+    ],
+    { enabled: true },
+  );
+  assert.deepEqual(ast.organisms, ["E. coli"]);
+  assert.equal(ast.rows[0].interpretation, "S");
+  assert.equal(ast.rows[1].interpretation, "UNKNOWN");
+  assert.equal(ast.rows[1].printedInterpretation, "not provided by the lab");
+  assert.match(ast.disclaimer, /For information only, not medical advice\./);
 });

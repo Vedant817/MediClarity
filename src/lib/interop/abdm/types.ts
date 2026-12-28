@@ -7,14 +7,18 @@
 
 export type AbdmConsentStatus = "REQUESTED" | "GRANTED" | "DENIED" | "REVOKED" | "EXPIRED";
 
-export type AbdmHealthInfoType =
-  | "DiagnosticReport"
-  | "OPConsultation"
-  | "DischargeSummary"
-  | "Prescription"
-  | "ImmunizationRecord"
-  | "HealthDocumentRecord"
-  | "WellnessRecord";
+export const ABDM_HEALTH_INFO_TYPES = [
+  "DiagnosticReport",
+  "OPConsultation",
+  "DischargeSummary",
+  "Prescription",
+  "ImmunizationRecord",
+  "HealthDocumentRecord",
+  "WellnessRecord",
+  "Invoice",
+] as const;
+
+export type AbdmHealthInfoType = (typeof ABDM_HEALTH_INFO_TYPES)[number];
 
 export type AbdmKeyMaterial = {
   cryptoAlg: "ECDH";

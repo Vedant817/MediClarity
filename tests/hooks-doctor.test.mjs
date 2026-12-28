@@ -12,8 +12,15 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const doctor = join(root, "scripts", "agent", "hooks-doctor.mjs");
 
-function runDoctor(target) {
-  return spawnSync(process.execPath, [doctor, target], { encoding: "utf8" });
+function runDoctor(target, isolated = false) {
+  const env = isolated
+    ? {
+        ...process.env,
+        GIT_CONFIG_NOSYSTEM: "1",
+        GIT_CONFIG_GLOBAL: join(target, "empty-config"),
+      }
+    : process.env;
+  return spawnSync(process.execPath, [doctor, target], { encoding: "utf8", env });
 }
 
 function scratchGit(scratch, ...args) {
@@ -42,7 +49,7 @@ test("hooks:doctor fails when the configured hooks directory is missing", () => 
     assert.equal(scratchGit(scratch, "init", "--quiet").status, 0);
     assert.equal(scratchGit(scratch, "config", "core.hooksPath", ".husky/_").status, 0);
     // Deliberately no .husky/_ here: this is the silent-bypass state.
-    const result = runDoctor(scratch);
+    const result = runDoctor(scratch, true);
     assert.equal(result.status, 1);
     assert.match(result.stderr, /hooks:doctor FAILED/);
     assert.match(result.stderr, /npm run prepare/);
@@ -60,7 +67,7 @@ test("hooks:doctor fails when core.hooksPath is unset", () => {
   const scratch = mkdtempSync(join(tmpdir(), "mediclarity doctor "));
   try {
     assert.equal(scratchGit(scratch, "init", "--quiet").status, 0);
-    const result = runDoctor(scratch);
+    const result = runDoctor(scratch, true);
     assert.equal(result.status, 1);
     assert.match(result.stderr, /core\.hooksPath is not set/);
   } finally {

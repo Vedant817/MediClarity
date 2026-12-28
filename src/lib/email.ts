@@ -19,6 +19,31 @@ export type EmailTransport = {
 
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
 
+/**
+ * Resend free-tier sandbox sender for pre-release non-production testing.
+ * Avoids requiring a paid custom domain until production launch (HA-009).
+ * In production, a verified `EMAIL_FROM` domain is still required.
+ */
+export const RESEND_DEV_SANDBOX_FROM = "MediClarity <onboarding@resend.dev>";
+
+export function resolveEmailConfig(options: {
+  apiKey?: string | null;
+  from?: string | null;
+  nodeEnv?: string | null;
+}): { apiKey: string; from: string; usingSandboxSender: boolean } | null {
+  const apiKey = options.apiKey?.trim();
+  if (!apiKey) return null;
+  const configuredFrom = options.from?.trim();
+  if (configuredFrom) {
+    return { apiKey, from: configuredFrom, usingSandboxSender: false };
+  }
+  const env = (options.nodeEnv ?? "development").trim().toLowerCase();
+  if (env !== "production") {
+    return { apiKey, from: RESEND_DEV_SANDBOX_FROM, usingSandboxSender: true };
+  }
+  return null;
+}
+
 /** Resend's REST API; one JSON POST per message. */
 export function resendTransport(options: {
   apiKey: string;

@@ -6,3 +6,5 @@ export * from "./radiology-explainer.ts";
 export * from "./prescription-explainer.ts";
 export * from "./trend-insights.ts";
 export * from "./insurance-packet.ts";
+export * from "./discharge-summary.ts";
+export * from "./culture-ast.ts";

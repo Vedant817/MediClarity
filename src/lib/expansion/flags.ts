@@ -7,6 +7,8 @@ export const EXPANSION_FEATURE_NAMES = [
   "prescriptionExplainer",
   "trendInsights",
   "insurancePacket",
+  "dischargeSummary",
+  "cultureAst",
 ] as const;
 
 export type ExpansionFeatureName = (typeof EXPANSION_FEATURE_NAMES)[number];
@@ -20,6 +22,8 @@ export const DEFAULT_EXPANSION_FLAGS: Readonly<Record<ExpansionFeatureName, bool
     prescriptionExplainer: false,
     trendInsights: false,
     insurancePacket: false,
+    dischargeSummary: false,
+    cultureAst: false,
   });
 
 export class ExpansionFeatureDisabledError extends Error {

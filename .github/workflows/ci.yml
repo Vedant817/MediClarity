@@ -196,6 +196,16 @@ jobs:
     # there; pin the last supported image for the browser job.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-gitleaks
@@ -222,6 +232,8 @@ jobs:
         env:
           NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
           CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+          MONGO_URI: mongodb://127.0.0.1:27017/mediclarity_e2e
+          ALLOW_DEVELOPMENT_FIXTURES: "true"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

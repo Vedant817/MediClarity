@@ -19,6 +19,8 @@ import {
 } from "./context.ts";
 
 export type FieldTransform = {
+  /** Generate a document `_id` before encryption when caller omits one, binding AAD to the persisted id. */
+  generateId?: () => unknown;
   /** Transform a document before writing to MongoDB (e.g., encrypt PHI). */
   beforeWrite?: (
     ctx: TenantContext,
@@ -148,32 +150,148 @@ function sanitizeUpdate<T>(ownerField: string, update: UpdateQuery<T>): UpdateQu
   return copy as UpdateQuery<T>;
 }
 
+function applyAfterReadResult(
+  ctx: TenantContext,
+  afterRead: NonNullable<FieldTransform["afterRead"]>,
+  result: unknown,
+): Promise<unknown> {
+  if (result === null || result === undefined) return Promise.resolve(result);
+  if (Array.isArray(result)) {
+    return Promise.all(
+      result.map((item) =>
+        item && typeof item === "object" ? afterRead(ctx, item as Record<string, unknown>) : item,
+      ),
+    );
+  }
+  if (typeof result === "object") {
+    return Promise.resolve(afterRead(ctx, result as Record<string, unknown>));
+  }
+  return Promise.resolve(result);
+}
+
+/**
+ * Wrap a Mongoose Query in a Proxy that preserves all chainable query methods
+ * (`.select()`, `.sort()`, `.limit()`, `.lean()`, etc.) while transparently
+ * running `fieldTransform.afterRead` when awaited (`.then()` / `.exec()`).
+ */
+function wrapQueryWithAfterRead<Q>(
+  query: Q,
+  ctx: TenantContext,
+  afterRead: NonNullable<FieldTransform["afterRead"]>,
+): Q {
+  if (!query || typeof query !== "object") return query;
+  const target = query as Record<PropertyKey, unknown>;
+  const proxy = new Proxy(target, {
+    get(obj, prop, receiver) {
+      if (prop === "exec") {
+        const origExec = Reflect.get(obj, prop, obj);
+        if (typeof origExec !== "function") return origExec;
+        return async (...args: unknown[]) => {
+          const result = await origExec.apply(obj, args);
+          return applyAfterReadResult(ctx, afterRead, result);
+        };
+      }
+      if (prop === "then") {
+        const origExec = Reflect.get(obj, "exec", obj);
+        const origThen = Reflect.get(obj, "then", obj);
+        const promise =
+          typeof origExec === "function"
+            ? Promise.resolve()
+                .then(() => origExec.call(obj))
+                .then((result) => applyAfterReadResult(ctx, afterRead, result))
+            : typeof origThen === "function"
+              ? new Promise((resolve, reject) => origThen.call(obj, resolve, reject)).then(
+                  (result) => applyAfterReadResult(ctx, afterRead, result),
+                )
+              : Promise.resolve(obj);
+        return promise.then.bind(promise);
+      }
+      if (prop === "catch") {
+        const origExec = Reflect.get(obj, "exec", obj);
+        const promise =
+          typeof origExec === "function"
+            ? Promise.resolve()
+                .then(() => origExec.call(obj))
+                .then((result) => applyAfterReadResult(ctx, afterRead, result))
+            : Promise.resolve(obj);
+        return promise.catch.bind(promise);
+      }
+      if (prop === "finally") {
+        const origExec = Reflect.get(obj, "exec", obj);
+        const promise =
+          typeof origExec === "function"
+            ? Promise.resolve()
+                .then(() => origExec.call(obj))
+                .then((result) => applyAfterReadResult(ctx, afterRead, result))
+            : Promise.resolve(obj);
+        return promise.finally.bind(promise);
+      }
+      const value = Reflect.get(obj, prop, obj);
+      if (typeof value !== "function") return value;
+      return (...args: unknown[]) => {
+        const next = value.apply(obj, args);
+        return next === obj ? receiver : next;
+      };
+    },
+  });
+  return proxy as Q;
+}
+
+async function prepareWriteDoc(
+  ctx: TenantContext,
+  ownerField: string,
+  doc: Record<string, unknown>,
+  fieldTransform?: FieldTransform,
+): Promise<Record<string, unknown>> {
+  const owned = withTenantOwner(ctx, ownerField, doc);
+  if (!fieldTransform?.beforeWrite) return owned;
+  const withId =
+    owned._id === undefined && fieldTransform.generateId
+      ? { ...owned, _id: fieldTransform.generateId() }
+      : owned;
+  return await fieldTransform.beforeWrite(ctx, withId);
+}
+
 export function createScopedCollection<T>(
   model: Model<T>,
   ctx: TenantContext,
   ownerField: string,
+  fieldTransform?: FieldTransform,
 ): ScopedCollection<T> {
   const valid = assertTenantContext(ctx);
   const scope = (filter?: Record<string, unknown>) =>
     withTenantFilter(valid, ownerField, filter) as never;
+  const afterRead = fieldTransform?.afterRead;
+  const wrapRead = <Q>(query: Q): Q =>
+    afterRead ? wrapQueryWithAfterRead(query, valid, afterRead) : query;
 
   return {
     ownerField,
-    find: (filter) => model.find(scope(filter)),
-    findOne: (filter) => model.findOne(scope(filter)),
-    findById: (id) => model.findOne(scope({ _id: id })),
+    find: (filter) => wrapRead(model.find(scope(filter))),
+    findOne: (filter) => wrapRead(model.findOne(scope(filter))),
+    findById: (id) => wrapRead(model.findOne(scope({ _id: id }))),
     countDocuments: (filter) => model.countDocuments(scope(filter)),
     exists: (filter) => model.exists(scope(filter)),
     distinct: (field, filter) => model.distinct(field, scope(filter)),
     create: (doc) =>
-      model.create(withTenantOwner(valid, ownerField, doc) as never) as unknown as Promise<
-        HydratedDocument<T>
-      >,
+      fieldTransform?.beforeWrite
+        ? prepareWriteDoc(valid, ownerField, doc, fieldTransform).then((prepared) =>
+            model.create(prepared as never),
+          )
+        : (model.create(withTenantOwner(valid, ownerField, doc) as never) as unknown as Promise<
+            HydratedDocument<T>
+          >),
     insertMany: (docs, options) =>
-      model.insertMany(
-        docs.map((doc) => withTenantOwner(valid, ownerField, doc)) as never,
-        options as never,
-      ) as unknown as Promise<Array<HydratedDocument<T>>>,
+      fieldTransform?.beforeWrite
+        ? (Promise.all(
+            docs.map((doc) => prepareWriteDoc(valid, ownerField, doc, fieldTransform)),
+          ).then((preparedDocs) =>
+            model.insertMany(preparedDocs as never, options as never),
+          ) as unknown as Promise<Array<HydratedDocument<T>>>)
+        : (model.insertMany(
+            docs.map((doc) => withTenantOwner(valid, ownerField, doc)) as never,
+            options as never,
+          ) as unknown as Promise<Array<HydratedDocument<T>>>),
     updateOne: (filter, update, options) =>
       model.updateOne(scope(filter), sanitizeUpdate(ownerField, update), options as never),
     updateMany: (filter, update, options) =>
@@ -183,16 +301,16 @@ export function createScopedCollection<T>(
       update: UpdateQuery<T>,
       options?: QueryOptions<T>,
     ) =>
-      model.findOneAndUpdate(
-        scope(filter),
-        sanitizeUpdate(ownerField, update),
-        options,
+      wrapRead(
+        model.findOneAndUpdate(scope(filter), sanitizeUpdate(ownerField, update), options),
       )) as ScopedCollection<T>["findOneAndUpdate"],
     findOneAndDelete: (filter, options) =>
-      model.findOneAndDelete(scope(filter), options) as Query<
-        HydratedDocument<T> | null,
-        HydratedDocument<T>
-      >,
+      wrapRead(
+        model.findOneAndDelete(scope(filter), options) as Query<
+          HydratedDocument<T> | null,
+          HydratedDocument<T>
+        >,
+      ),
     deleteOne: (filter) => model.deleteOne(scope(filter)),
     deleteMany: (filter) => model.deleteMany(scope(filter)),
     aggregate: <R = unknown>(pipeline: PipelineStage[]) => {

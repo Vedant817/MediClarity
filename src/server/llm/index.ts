@@ -40,6 +40,20 @@ export {
 } from "./prompt-guard.ts";
 export type { PromptInjectionSignalResult } from "./prompt-guard.ts";
 
+export {
+  FREE_TIER_API_PRESETS,
+  FreeTierFallbackClient,
+  FreeTierPoolExhaustedError,
+  buildFreeTierDevClient,
+} from "./free-tier.ts";
+export type {
+  BuildFreeTierPoolConfig,
+  FreeTierFallbackClientOptions,
+  FreeTierPreset,
+  FreeTierPresetId,
+  FreeTierProviderSlot,
+} from "./free-tier.ts";
+
 export { DEFAULT_LLM_ROUTES, parseLlmRoutesYaml } from "./routes.ts";
 
 export { LLM_TASKS, PHI_ALLOWED_GATEWAY_PROVIDERS } from "./types.ts";
