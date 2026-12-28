@@ -396,4 +396,41 @@ describe("multilingual speech safety", () => {
     expect(pcm16Rms(silence)).toBe(0);
     expect(pcm16Rms(speech)).toBeGreaterThan(0.3);
   });
+
+  it("bypasses confirmation prompts on low-confidence emergency utterances", async () => {
+    const run = vi.fn();
+    const { session, uttered, socket } = await openNovaSession(run);
+    speakInto(session);
+    socket.emit(novaResult("I have chest pain", 0.58));
+    await vi.waitFor(() => expect(uttered).toHaveBeenCalledWith("I have chest pain"));
+    expect(parseVoiceConfirmation(uttered.mock.calls[0][0])).toBeNull();
+    session.close();
+  });
+
+  it("deduplicates identical trailing Nova segments across is_final and speech_final", async () => {
+    const run = vi.fn();
+    const { session, uttered, socket } = await openNovaSession(run);
+    speakInto(session);
+    socket.emit({
+      type: "Results",
+      speech_final: false,
+      is_final: true,
+      channel: { alternatives: [{ transcript: "What is my HbA1c", confidence: 0.94 }] },
+    });
+    socket.emit(novaResult("What is my HbA1c", 0.94, true));
+    await vi.waitFor(() => expect(uttered).toHaveBeenCalledWith("What is my HbA1c"));
+    session.close();
+  });
+
+  it("handles 600 streamed PCM frames in bounded memory without stalling", async () => {
+    const run = vi.fn();
+    const { session, socket } = await openNovaSession(run);
+    const frame = new Int16Array(1_600).fill(6_000).buffer;
+    const start = performance.now();
+    for (let i = 0; i < 600; i += 1) session.feed(frame);
+    const elapsedMs = performance.now() - start;
+    expect(elapsedMs).toBeLessThan(1_000);
+    socket.emit(novaResult("What is my latest glucose?", 0.95));
+    session.close();
+  });
 });

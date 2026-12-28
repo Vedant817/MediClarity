@@ -3,17 +3,22 @@ import { whisperLanguage, type VoiceLocale } from "./languages";
 import type { PatientContext } from "./patient-context";
 import {
   isHallucinatedLabDump,
+  isHallucinatedWhisperPhrase,
   looksLikeWordSalad,
   pcm16Rms,
   spokenRequestScore,
 } from "./transcript-filter";
+import { isEmergencyUtterance } from "./voice-safety";
 
 const SAMPLE_RATE = 16_000;
 const MIN_SPEECH_MS = 180;
 const END_SILENCE_MS = 800;
 const MAX_UTTERANCE_MS = 25_000;
 const PRE_ROLL_MS = 240;
-const TRANSCRIBE_RETRY_MS = 600;
+const TRANSCRIBE_RETRY_MS = 450;
+const NOVA_CONNECT_TIMEOUT_MS = 5_000;
+const MAX_RETRY_ATTEMPTS = 2;
+const MAX_BUFFER_BYTES = SAMPLE_RATE * 2 * 15;
 const MAX_PROMPT_CHARACTERS = 800;
 const MAX_KEYTERMS = 32;
 export const NOVA_CONFIDENCE_THRESHOLD = 0.78;
@@ -165,9 +170,24 @@ export function resolveNovaTranscript(
 ): string {
   const novaText = nova.transcript.trim();
   const whisperText = whisper.trim();
+  const confidence = nova.confidence;
+
+  // Life-safety bypass: never delay a likely emergency utterance behind a
+  // confirmation prompt or Whisper re-transcription when Nova already heard
+  // speech above the noise floor.
+  if (
+    novaText &&
+    isEmergencyUtterance(novaText) &&
+    (confidence === undefined || confidence >= NOVA_NO_SPEECH_CONFIDENCE)
+  ) {
+    return novaText;
+  }
+  if (whisperText && isEmergencyUtterance(whisperText)) {
+    return whisperText;
+  }
+
   const novaScore = spokenRequestScore(novaText);
   const whisperScore = spokenRequestScore(whisperText);
-  const confidence = nova.confidence;
   const substantial = (novaText.match(/\p{L}{2,}/gu) ?? []).length >= 4;
   const novaUsable =
     novaScore >= 4 ||
@@ -356,18 +376,24 @@ async function transcribeWithRetry(
   initialPrompt: string,
   signal: AbortSignal,
 ) {
-  try {
-    return await transcribeWhisper(ai, locale, audio, initialPrompt, signal);
-  } catch (error) {
-    if (!retryableAiError(error)) throw error;
-    console.warn("voice.transcribe_retry", {
-      ...aiErrorMetadata(error),
-      audioBytes: audio.byteLength,
-      audioMs: Math.round((audio.byteLength / 2 / SAMPLE_RATE) * 1_000),
-    });
-    await abortableDelay(TRANSCRIBE_RETRY_MS, signal);
-    return transcribeWhisper(ai, locale, audio, initialPrompt, signal);
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= MAX_RETRY_ATTEMPTS; attempt += 1) {
+    try {
+      return await transcribeWhisper(ai, locale, audio, initialPrompt, signal);
+    } catch (error) {
+      lastError = error;
+      if (attempt >= MAX_RETRY_ATTEMPTS || !retryableAiError(error)) throw error;
+      const backoffMs = TRANSCRIBE_RETRY_MS * (attempt + 1);
+      console.warn("voice.transcribe_retry", {
+        attempt: attempt + 1,
+        ...aiErrorMetadata(error),
+        audioBytes: audio.byteLength,
+        audioMs: Math.round((audio.byteLength / 2 / SAMPLE_RATE) * 1_000),
+      });
+      await abortableDelay(backoffMs, signal);
+    }
   }
+  throw lastError;
 }
 
 interface NovaAlternative {
@@ -451,6 +477,8 @@ class NovaStreamingSession implements TranscriberSession {
   private readonly abortController = new AbortController();
   private readonly pendingChunks: ArrayBuffer[] = [];
   private readonly utteranceChunks: ArrayBuffer[] = [];
+  private pendingBytes = 0;
+  private utteranceBytes = 0;
   private ws: NovaSocket | null = null;
   private fallback: WhisperVadSession | null = null;
   private connected = false;
@@ -477,20 +505,32 @@ class NovaStreamingSession implements TranscriberSession {
       return;
     }
     this.utteranceChunks.push(copy);
-    let buffered = this.utteranceChunks.reduce((total, item) => total + item.byteLength, 0);
-    while (buffered > SAMPLE_RATE * 2 * 15 && this.utteranceChunks.length > 1) {
+    this.utteranceBytes += copy.byteLength;
+    // O(1) amortized sliding window cap (avoids O(n) reduce on every PCM frame).
+    while (this.utteranceBytes > MAX_BUFFER_BYTES && this.utteranceChunks.length > 1) {
       const removed = this.utteranceChunks.shift();
-      if (removed) buffered -= removed.byteLength;
+      if (removed) this.utteranceBytes -= removed.byteLength;
     }
-    if (this.connected && this.ws) this.ws.send(copy);
-    else this.pendingChunks.push(copy);
+    if (this.connected && this.ws) {
+      this.ws.send(copy);
+    } else {
+      this.pendingChunks.push(copy);
+      this.pendingBytes += copy.byteLength;
+      while (this.pendingBytes > MAX_BUFFER_BYTES && this.pendingChunks.length > 1) {
+        const removed = this.pendingChunks.shift();
+        if (removed) this.pendingBytes -= removed.byteLength;
+      }
+    }
   }
 
   close(): void {
     this.closed = true;
     this.abortController.abort();
     this.pendingChunks.length = 0;
+    this.pendingBytes = 0;
     this.utteranceChunks.length = 0;
+    this.utteranceBytes = 0;
+    this.finalizedSegments.length = 0;
     this.fallback?.close();
     if (this.ws) {
       try {
@@ -504,6 +544,7 @@ class NovaStreamingSession implements TranscriberSession {
   }
 
   private async connect(): Promise<void> {
+    let connectTimer: ReturnType<typeof setTimeout> | null = null;
     try {
       const input: Record<string, unknown> = {
         encoding: "linear16",
@@ -520,11 +561,24 @@ class NovaStreamingSession implements TranscriberSession {
         mip_opt_out: "true",
       };
       if (this.keyterms.length) input.keyterm = this.keyterms;
-      const response = (await this.ai.run(
-        "@cf/deepgram/nova-3",
-        input as unknown as Ai_Cf_Deepgram_Nova_3_Input,
-        { websocket: true } as Record<string, unknown>,
-      )) as { webSocket?: NovaSocket };
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        connectTimer = setTimeout(
+          () => reject(new Error("Nova-3 websocket connect timeout")),
+          NOVA_CONNECT_TIMEOUT_MS,
+        );
+      });
+      const response = (await Promise.race([
+        this.ai.run(
+          "@cf/deepgram/nova-3",
+          input as unknown as Ai_Cf_Deepgram_Nova_3_Input,
+          { websocket: true } as Record<string, unknown>,
+        ),
+        timeoutPromise,
+      ])) as { webSocket?: NovaSocket };
+      if (connectTimer !== null) {
+        clearTimeout(connectTimer);
+        connectTimer = null;
+      }
       if (this.closed) {
         response.webSocket?.accept();
         response.webSocket?.close();
@@ -546,7 +600,9 @@ class NovaStreamingSession implements TranscriberSession {
       });
       for (const chunk of this.pendingChunks) ws.send(chunk);
       this.pendingChunks.length = 0;
+      this.pendingBytes = 0;
     } catch (error) {
+      if (connectTimer !== null) clearTimeout(connectTimer);
       if (this.closed || isAbortError(error)) return;
       console.warn("voice.nova_fallback", { reason: "provider_error", ...aiErrorMetadata(error) });
       this.useWhisperFallback("provider_error");
@@ -560,6 +616,15 @@ class NovaStreamingSession implements TranscriberSession {
     const queued = this.utteranceChunks.length ? this.utteranceChunks : this.pendingChunks;
     for (const chunk of queued) this.fallback.feed(chunk);
     this.pendingChunks.length = 0;
+    this.pendingBytes = 0;
+  }
+
+  private appendSegment(segment: string): void {
+    const trimmed = segment.trim();
+    if (!trimmed) return;
+    // Dedupe identical trailing segments emitted across is_final / speech_final frames.
+    if (this.finalizedSegments[this.finalizedSegments.length - 1] === trimmed) return;
+    this.finalizedSegments.push(trimmed);
   }
 
   private handleMessage(event: { data?: unknown }): void {
@@ -575,7 +640,7 @@ class NovaStreamingSession implements TranscriberSession {
       }
       if (parsed.kind === "interim" && parsed.transcript) {
         this.heardSpeech = true;
-        if (parsed.isFinal) this.finalizedSegments.push(parsed.transcript);
+        if (parsed.isFinal) this.appendSegment(parsed.transcript);
         const display = this.finalizedSegments.length
           ? `${this.finalizedSegments.join(" ")} ${parsed.isFinal ? "" : parsed.transcript}`.trim()
           : parsed.transcript;
@@ -583,10 +648,11 @@ class NovaStreamingSession implements TranscriberSession {
         return;
       }
       if (parsed.kind === "final") {
-        if (parsed.transcript) this.finalizedSegments.push(parsed.transcript);
+        if (parsed.transcript) this.appendSegment(parsed.transcript);
         const transcript = this.finalizedSegments.join(" ").trim() || parsed.transcript;
         this.finalizedSegments = [];
         const chunks = this.utteranceChunks.splice(0);
+        this.utteranceBytes = 0;
         this.pending = this.pending.then(() =>
           this.finishUtterance(transcript, parsed.confidence, chunks),
         );
@@ -710,7 +776,10 @@ class WhisperVadSession implements TranscriberSession {
           this.initialPrompt,
           this.abortController.signal,
         );
-        const transcript = spokenRequestScore(whisper) >= 4 ? whisper : voiceRepeatTranscript();
+        const usable =
+          !isHallucinatedWhisperPhrase(whisper) &&
+          (isEmergencyUtterance(whisper) || spokenRequestScore(whisper) >= 4);
+        const transcript = usable ? whisper : voiceRepeatTranscript();
         if (!this.closed && transcript) this.options.onUtterance?.(transcript);
       } catch (error: unknown) {
         if (this.closed || isAbortError(error)) return;

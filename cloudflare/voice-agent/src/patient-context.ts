@@ -82,7 +82,11 @@ export async function signServiceRequest(
 function text(value: unknown, max = 500): string | undefined {
   if (typeof value !== "string") return undefined;
   const cleaned = value
-    .replace(/[\u0000-\u001F\u007F]/g, " ")
+    // Strip control chars, zero-width marks, bidi overrides, and delimiter tokens.
+    .replace(/[\u0000-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, " ")
+    .replace(/<\/?patient_context>/gi, " ")
+    .replace(/<\|[^|]*\|>/g, " ")
+    .replace(/\s+/g, " ")
     .trim()
     .slice(0, max);
   return cleaned || undefined;
@@ -234,44 +238,111 @@ export function normalizePatientContext(value: unknown): PatientContext {
   };
 }
 
+export interface PatientContextLimits {
+  maxSeconds?: number;
+  idleTimeoutSeconds?: number;
+  remainingSeconds?: number;
+}
+
+function parseLimits(value: unknown): PatientContextLimits | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const raw = value as Record<string, unknown>;
+  const safePositiveInt = (v: unknown) =>
+    typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.floor(v) : undefined;
+  const maxSeconds = safePositiveInt(raw.maxSeconds);
+  const idleTimeoutSeconds = safePositiveInt(raw.idleTimeoutSeconds);
+  const remainingSeconds = safePositiveInt(raw.remainingSeconds);
+  if (
+    maxSeconds === undefined &&
+    idleTimeoutSeconds === undefined &&
+    remainingSeconds === undefined
+  ) {
+    return undefined;
+  }
+  return { maxSeconds, idleTimeoutSeconds, remainingSeconds };
+}
+
+function isRetryableContextStatus(status: number): boolean {
+  return status === 408 || status === 429 || status === 502 || status === 503 || status === 504;
+}
+
+export async function fetchPatientContextWithLimits(
+  env: PatientContextEnv,
+  identity: { sessionId: string; capabilityToken: string },
+  signal?: AbortSignal,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ patientContext: PatientContext; limits?: PatientContextLimits }> {
+  const endpoint = new URL("/api/voice/context", env.NEXT_ORIGIN);
+  const body = JSON.stringify(identity);
+
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= 1; attempt += 1) {
+    const timestamp = Math.floor(Date.now() / 1000).toString();
+    const nonce = crypto.randomUUID();
+    const signed = await signServiceRequest(env.VOICE_SERVICE_SECRET, {
+      timestamp,
+      nonce,
+      method: "POST",
+      pathname: endpoint.pathname,
+      body,
+    });
+    const timeout = AbortSignal.timeout(5_000);
+    const combinedSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
+    try {
+      const response = await fetchImpl(endpoint, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          // P5: correlate the worker's call with the web app's logs and traces.
+          "x-request-id": crypto.randomUUID(),
+          "x-voice-timestamp": timestamp,
+          "x-voice-nonce": nonce,
+          "x-voice-signature": signed.signature,
+        },
+        body,
+        redirect: "error",
+        signal: combinedSignal,
+      });
+      if (!response.ok) {
+        const err = new Error(`patient context request failed (${response.status})`);
+        if (attempt === 0 && isRetryableContextStatus(response.status) && !signal?.aborted) {
+          lastError = err;
+          continue;
+        }
+        throw err;
+      }
+      const declaredLength = Number(response.headers.get("content-length") ?? "0");
+      if (declaredLength > MAX_CONTEXT_BYTES) throw new Error("patient context response too large");
+      const raw = await response.text();
+      if (encoder.encode(raw).byteLength > MAX_CONTEXT_BYTES) {
+        throw new Error("patient context response too large");
+      }
+      const parsed = JSON.parse(raw) as {
+        sessionId?: unknown;
+        patientContext?: unknown;
+        limits?: unknown;
+      };
+      if (parsed.sessionId !== identity.sessionId) {
+        throw new Error("patient context session mismatch");
+      }
+      return {
+        patientContext: normalizePatientContext(parsed.patientContext),
+        limits: parseLimits(parsed.limits),
+      };
+    } catch (error) {
+      lastError = error;
+      if (attempt >= 1 || signal?.aborted) throw error;
+      if (error instanceof Error && /too large|session mismatch/.test(error.message)) throw error;
+    }
+  }
+  throw lastError;
+}
+
 export async function fetchPatientContext(
   env: PatientContextEnv,
   identity: { sessionId: string; capabilityToken: string },
   signal?: AbortSignal,
 ): Promise<PatientContext> {
-  const endpoint = new URL("/api/voice/context", env.NEXT_ORIGIN);
-  const body = JSON.stringify(identity);
-  const timestamp = Math.floor(Date.now() / 1000).toString();
-  const nonce = crypto.randomUUID();
-  const signed = await signServiceRequest(env.VOICE_SERVICE_SECRET, {
-    timestamp,
-    nonce,
-    method: "POST",
-    pathname: endpoint.pathname,
-    body,
-  });
-  const timeout = AbortSignal.timeout(5000);
-  const combinedSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      // P5: correlate the worker's call with the web app's logs and traces.
-      "x-request-id": crypto.randomUUID(),
-      "x-voice-timestamp": timestamp,
-      "x-voice-nonce": nonce,
-      "x-voice-signature": signed.signature,
-    },
-    body,
-    signal: combinedSignal,
-  });
-  if (!response.ok) throw new Error(`patient context request failed (${response.status})`);
-  const declaredLength = Number(response.headers.get("content-length") ?? "0");
-  if (declaredLength > MAX_CONTEXT_BYTES) throw new Error("patient context response too large");
-  const raw = await response.text();
-  if (encoder.encode(raw).byteLength > MAX_CONTEXT_BYTES)
-    throw new Error("patient context response too large");
-  const parsed = JSON.parse(raw) as { sessionId?: unknown; patientContext?: unknown };
-  if (parsed.sessionId !== identity.sessionId) throw new Error("patient context session mismatch");
-  return normalizePatientContext(parsed.patientContext);
+  const { patientContext } = await fetchPatientContextWithLimits(env, identity, signal);
+  return patientContext;
 }

@@ -9,18 +9,23 @@ import {
   VoiceSessionCapController,
   type CapStopReason,
 } from "./caps";
-import { fetchPatientContext, type PatientContext } from "./patient-context";
+import { fetchPatientContextWithLimits, type PatientContext } from "./patient-context";
 import { buildClinicalSystemPrompt } from "./prompt";
 import { cleanVoiceTranscript } from "./transcript-filter";
 import {
   confirmationFor,
+  detectTurnControlIntent,
+  emergencyFor,
+  emptyAnswerFor,
   greetingFor,
   isVoiceLocale,
+  notInRecordFor,
   repeatFor,
+  sessionExpiredFor,
   type VoiceLocale,
 } from "./languages";
 import { generateVoiceAnswer, repairSpokenTranscript } from "./workers-ai-llm";
-import { sanitizeVoiceAnswer } from "./voice-safety";
+import { isEmergencyUtterance, sanitizeVoiceAnswer } from "./voice-safety";
 import {
   buildMedicalKeyterms,
   buildMedicalTranscriptionPrompt,
@@ -44,6 +49,7 @@ interface AppEnv extends Env {
   VOICE_CAPABILITY_SECRET: string;
   VOICE_CAPABILITY_SECRET_PREVIOUS?: string;
   VOICE_SERVICE_SECRET: string;
+  VOICE_SERVICE_SECRET_PREVIOUS?: string;
 }
 
 class PatientAgentBase extends Agent<AppEnv> {}
@@ -51,11 +57,29 @@ class PatientAgentBase extends Agent<AppEnv> {}
 const VoiceAgent = withVoice(PatientAgentBase, { historyLimit: 24, maxMessageCount: 500 });
 
 const CAP_CHECK_INTERVAL_MS = 5_000;
+const USAGE_HEARTBEAT_INTERVAL_MS = 60_000;
+
+const RECORD_SPECIFIC_QUERY_RE =
+  /\b(my (?:latest |recent |last )?(?:labs?|reports?|results?|medications?|medicines?|meds|appointments?|hemoglobin|hba1c|tsh|glucose|cholesterol|creatinine)|what (?:was|were|is|are) my\b|when is my\b|list my\b|show my\b)/iu;
+
+export function isRecordEmpty(context: PatientContext): boolean {
+  return (
+    context.recordCounts.reportCount === 0 &&
+    context.recordCounts.labCount === 0 &&
+    context.recordCounts.medicationCount === 0 &&
+    context.recordCounts.appointmentCount === 0 &&
+    context.recentReports.length === 0 &&
+    context.recentLabs.length === 0 &&
+    context.activeMedications.length === 0 &&
+    context.upcomingAppointments.length === 0
+  );
+}
 
 export class PatientVoiceAgent extends VoiceAgent {
   private patientContext: PatientContext | null = null;
   private capController: VoiceSessionCapController | null = null;
   private capTimer: ReturnType<typeof setInterval> | null = null;
+  private lastHeartbeatAtMs = 0;
   private usageEndedSent = false;
   private interrupted = false;
   private pendingHeardConfirmation: string | null = null;
@@ -77,6 +101,62 @@ export class PatientVoiceAgent extends VoiceAgent {
       started_at INTEGER NOT NULL,
       reported_seconds INTEGER NOT NULL DEFAULT 0
     )`;
+    this.sql`CREATE TABLE IF NOT EXISTS patient_session_state (
+      singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+      pending_confirmation TEXT,
+      last_assistant_text TEXT,
+      session_ended INTEGER NOT NULL DEFAULT 0
+    )`;
+  }
+
+  private getSessionState(): {
+    pendingConfirmation: string | null;
+    lastAssistantText: string | null;
+    sessionEnded: boolean;
+  } {
+    const row = this.sql<{
+      pending_confirmation: string | null;
+      last_assistant_text: string | null;
+      session_ended: number;
+    }>`SELECT pending_confirmation, last_assistant_text, session_ended FROM patient_session_state WHERE singleton = 1`[0];
+    if (!row) {
+      return { pendingConfirmation: null, lastAssistantText: null, sessionEnded: false };
+    }
+    return {
+      pendingConfirmation: row.pending_confirmation ?? null,
+      lastAssistantText: row.last_assistant_text ?? null,
+      sessionEnded: row.session_ended === 1,
+    };
+  }
+
+  private setPendingConfirmation(heard: string | null): void {
+    this
+      .sql`INSERT INTO patient_session_state (singleton, pending_confirmation, last_assistant_text, session_ended)
+      VALUES (1, ${heard}, NULL, 0)
+      ON CONFLICT(singleton) DO UPDATE SET pending_confirmation = excluded.pending_confirmation`;
+  }
+
+  private setLastAssistantText(text: string): void {
+    const clipped = text.slice(0, 6_000);
+    this
+      .sql`INSERT INTO patient_session_state (singleton, pending_confirmation, last_assistant_text, session_ended)
+      VALUES (1, NULL, ${clipped}, 0)
+      ON CONFLICT(singleton) DO UPDATE SET last_assistant_text = excluded.last_assistant_text`;
+  }
+
+  private markSessionEndedInDb(): void {
+    this
+      .sql`INSERT INTO patient_session_state (singleton, pending_confirmation, last_assistant_text, session_ended)
+      VALUES (1, NULL, NULL, 1)
+      ON CONFLICT(singleton) DO UPDATE SET
+        pending_confirmation = NULL,
+        last_assistant_text = NULL,
+        session_ended = 1`;
+  }
+
+  private wipePatientContextSnapshot(): void {
+    this.patientContext = null;
+    this.sql`DELETE FROM patient_session_context WHERE singleton = 1`;
   }
 
   prepareSession(
@@ -84,13 +164,19 @@ export class PatientVoiceAgent extends VoiceAgent {
     patientContext: PatientContext,
     caps?: SessionCapsInput,
   ): void {
-    if (!identity.userId || identity.sessionId !== this.name)
+    if (!identity.userId || identity.sessionId !== this.name) {
       throw new Error("invalid session identity");
+    }
+    const state = this.getSessionState();
+    if (state.sessionEnded) {
+      throw new Error("session has already ended");
+    }
     const existing = this.sql<{
       user_id: string;
     }>`SELECT user_id FROM patient_session_context WHERE singleton = 1`[0];
-    if (existing && existing.user_id !== identity.userId)
+    if (existing && existing.user_id !== identity.userId) {
       throw new Error("session identity cannot change");
+    }
     const serialized = JSON.stringify(patientContext);
     const now = Date.now();
     this
@@ -136,15 +222,23 @@ export class PatientVoiceAgent extends VoiceAgent {
       startedAtMs: startedAt,
       reportedSeconds,
     });
+    this.lastHeartbeatAtMs = now;
     this.usageEndedSent = false;
   }
 
   private loadIdentity(): AgentProps | null {
-    const row = this.sql<{ user_id: string; session_id: string }>`
+    const contextRow = this.sql<{ user_id: string; session_id: string }>`
       SELECT user_id, session_id FROM patient_session_context WHERE singleton = 1
     `[0];
-    if (!row || row.session_id !== this.name) return null;
-    return { userId: row.user_id, sessionId: row.session_id };
+    if (contextRow && contextRow.session_id === this.name) {
+      return { userId: contextRow.user_id, sessionId: contextRow.session_id };
+    }
+    // Fallback to caps table so final usage reports still fire after context wipe.
+    const capsRow = this.sql<{ user_id: string; session_id: string }>`
+      SELECT user_id, session_id FROM patient_session_caps WHERE singleton = 1
+    `[0];
+    if (!capsRow || capsRow.session_id !== this.name) return null;
+    return { userId: capsRow.user_id, sessionId: capsRow.session_id };
   }
 
   private loadCapController(): VoiceSessionCapController {
@@ -179,22 +273,27 @@ export class PatientVoiceAgent extends VoiceAgent {
     }
   }
 
-  private async flushUsageReport(ended: boolean): Promise<void> {
-    if (ended && this.usageEndedSent) return;
+  private async flushUsageReport(ended: boolean): Promise<boolean> {
+    if (ended && this.usageEndedSent) return true;
     const identity = this.loadIdentity();
-    if (!identity) return;
+    if (!identity) return false;
     const caps = this.loadCapController();
     const payload = caps.buildUsagePayload(identity, { ended });
-    if (ended) this.usageEndedSent = true;
+    if (!ended && payload.durationSeconds <= 0) return true;
     try {
       const ok = await postVoiceUsageReport(this.env, payload);
       if (ok) {
         caps.markUsageReported(payload.durationSeconds);
         this
           .sql`UPDATE patient_session_caps SET reported_seconds = ${caps.getReportedSeconds()} WHERE singleton = 1`;
+        if (ended) this.usageEndedSent = true;
+      } else {
+        console.warn("voice.usage_report_unacknowledged", { ended });
       }
+      return ok;
     } catch {
-      console.error("voice.usage_report_failed");
+      console.error("voice.usage_report_failed", { ended });
+      return false;
     }
   }
 
@@ -208,6 +307,8 @@ export class PatientVoiceAgent extends VoiceAgent {
       // Connection may already be closing.
     }
     await this.flushUsageReport(true);
+    this.wipePatientContextSnapshot();
+    this.markSessionEndedInDb();
     try {
       connection.close(1000, reason);
     } catch {
@@ -217,6 +318,7 @@ export class PatientVoiceAgent extends VoiceAgent {
 
   private loadPatientContext(): PatientContext | null {
     if (this.patientContext) return this.patientContext;
+    if (this.getSessionState().sessionEnded) return null;
     const row = this.sql<{ session_id: string; context_json: string }>`
       SELECT session_id, context_json FROM patient_session_context WHERE singleton = 1
     `[0];
@@ -246,24 +348,34 @@ export class PatientVoiceAgent extends VoiceAgent {
   }
 
   async beforeCallStart(_connection: Connection): Promise<boolean> {
+    if (this.getSessionState().sessionEnded) return false;
     if (this.loadPatientContext() === null) return false;
     const status = this.loadCapController().check(Date.now());
     return status.allowed;
   }
 
   async onCallStart(connection: Connection): Promise<void> {
+    const now = Date.now();
     const caps = this.loadCapController();
-    caps.recordActivity(Date.now());
+    caps.recordActivity(now);
+    this.lastHeartbeatAtMs = now;
     this.clearCapTimer();
     this.capTimer = setInterval(() => {
-      const status = caps.check(Date.now());
+      const tick = Date.now();
+      const status = caps.check(tick);
       if (!status.allowed && status.reason) {
         void this.terminateForCap(connection, status.reason);
+        return;
+      }
+      if (tick - this.lastHeartbeatAtMs >= USAGE_HEARTBEAT_INTERVAL_MS) {
+        this.lastHeartbeatAtMs = tick;
+        void this.flushUsageReport(false);
       }
     }, CAP_CHECK_INTERVAL_MS);
 
-    const name = this.loadPatientContext()?.displayName;
-    await this.speak(connection, greetingFor(this.voiceLocale(), name));
+    const greeting = greetingFor(this.voiceLocale(), this.loadPatientContext()?.displayName);
+    this.setLastAssistantText(greeting);
+    await this.speak(connection, greeting);
   }
 
   async afterTranscribe(transcript: string, connection: Connection): Promise<string | null> {
@@ -299,60 +411,131 @@ export class PatientVoiceAgent extends VoiceAgent {
   }
 
   async onTurn(transcript: string, context: VoiceTurnContext) {
+    const locale = this.voiceLocale();
+    // 1. Sub-millisecond emergency intercept BEFORE any cap/LLM work.
+    if (isEmergencyUtterance(transcript)) {
+      const urgent = emergencyFor(locale);
+      this.setPendingConfirmation(null);
+      this.setLastAssistantText(urgent);
+      return urgent;
+    }
+
+    const state = this.getSessionState();
+    if (state.sessionEnded) {
+      return sessionExpiredFor(locale);
+    }
+
     const caps = this.loadCapController();
     const status = caps.check(Date.now());
     if (!status.allowed) {
       await this.flushUsageReport(true);
-      return "This voice session has reached its time limit. Please start a new session if you have more questions.";
+      this.wipePatientContextSnapshot();
+      this.markSessionEndedInDb();
+      return sessionExpiredFor(locale);
     }
     caps.recordActivity(Date.now());
 
     const patientContext = this.loadPatientContext();
     if (!patientContext) {
-      return "I can't securely load your record right now. Please try again later. If this is urgent, contact local emergency services.";
+      return `I can't securely load your record right now. Please try again later. ${emergencyFor(locale)}`;
     }
+
     try {
       const wasInterrupted = this.interrupted;
       this.interrupted = false;
+
+      // 2. Low-confidence confirmation prompt (persisted across DO hibernation).
       const heard = this.pendingHeardConfirmation;
       this.pendingHeardConfirmation = null;
-      if (heard) return confirmationFor(this.voiceLocale(), heard);
+      if (heard) {
+        if (isEmergencyUtterance(heard)) {
+          const urgent = emergencyFor(locale);
+          this.setPendingConfirmation(null);
+          this.setLastAssistantText(urgent);
+          return urgent;
+        }
+        this.setPendingConfirmation(heard);
+        const prompt = confirmationFor(locale, heard);
+        this.setLastAssistantText(prompt);
+        return prompt;
+      }
+
+      // 3. Deterministic turn control: repeat, confirm_yes, confirm_no(+correction).
+      const control = detectTurnControlIntent(transcript, Boolean(state.pendingConfirmation));
+      let effectiveTranscript = transcript;
+      if (control.kind === "repeat") {
+        return state.lastAssistantText ?? repeatFor(locale);
+      }
+      if (control.kind === "confirm_yes" && state.pendingConfirmation) {
+        effectiveTranscript = state.pendingConfirmation;
+        this.setPendingConfirmation(null);
+      } else if (control.kind === "confirm_no") {
+        this.setPendingConfirmation(null);
+        if (!control.correction) {
+          return repeatFor(locale);
+        }
+        effectiveTranscript = control.correction;
+      } else if (state.pendingConfirmation) {
+        // Patient asked a brand new question instead of saying yes/no.
+        this.setPendingConfirmation(null);
+      }
+
+      // Re-check emergency on confirmed/corrected transcript (0 LLM calls).
+      if (isEmergencyUtterance(effectiveTranscript)) {
+        const urgent = emergencyFor(locale);
+        this.setLastAssistantText(urgent);
+        return urgent;
+      }
+
       const maxTurnMs = Math.min(30_000, Math.max(1_000, status.remainingSeconds * 1000));
       const turnSignal = AbortSignal.any([context.signal, AbortSignal.timeout(maxTurnMs)]);
       const repaired = await repairSpokenTranscript(
         this.env.AI,
-        transcript,
+        effectiveTranscript,
         buildMedicalKeyterms(patientContext),
         turnSignal,
       );
-      // If the patient's transcript names a red flag, the answer is known
-      // deterministically — the model is not consulted. This mirrors triage.ts:
-      // it keeps the most time-critical path free of network latency and keeps
-      // the model from being able to downgrade an emergency.
-      const repairedForSafety = repaired === transcript ? transcript : `${transcript}\n${repaired}`;
+
+      // Re-check emergency after repair BEFORE invoking the answer LLM.
+      const repairedForSafety =
+        repaired === effectiveTranscript
+          ? effectiveTranscript
+          : `${effectiveTranscript}\n${repaired}`;
+      if (isEmergencyUtterance(repairedForSafety)) {
+        const urgent = emergencyFor(locale);
+        this.setLastAssistantText(urgent);
+        return urgent;
+      }
+
+      // Fast-path empty-record response: prevents hallucinated labs/meds.
+      if (isRecordEmpty(patientContext) && RECORD_SPECIFIC_QUERY_RE.test(repaired)) {
+        const emptyRecordReply = notInRecordFor(locale);
+        this.setLastAssistantText(emptyRecordReply);
+        return emptyRecordReply;
+      }
+
       const candidate = await generateVoiceAnswer(
         this.env.AI,
-        buildClinicalSystemPrompt(patientContext, this.voiceLocale(), wasInterrupted),
+        buildClinicalSystemPrompt(patientContext, locale, wasInterrupted),
         context.messages.map((message) => ({
           role: message.role as "user" | "assistant",
           content: message.content,
         })),
-        repaired === transcript
-          ? transcript
-          : `Speech-to-text heard: ${transcript}\nInterpreted request: ${repaired}`,
+        repaired === effectiveTranscript
+          ? effectiveTranscript
+          : `Speech-to-text heard: ${effectiveTranscript}\nInterpreted request: ${repaired}`,
         turnSignal,
       );
       if (context.signal.aborted) return "";
-      if (!candidate) return "I didn't catch a complete answer. Please ask that again.";
+      if (!candidate) return emptyAnswerFor(locale);
       caps.recordActivity(Date.now());
-      // Deterministic safety layer: emergency interception, anti-diagnosis,
-      // reassurance removal, disclaimer enforcement.
-      const safety = sanitizeVoiceAnswer(repairedForSafety, candidate, this.voiceLocale());
+      const safety = sanitizeVoiceAnswer(repairedForSafety, candidate, locale);
+      this.setLastAssistantText(safety.text);
       return safety.text;
     } catch {
       if (context.signal.aborted) return "";
       console.error("voice.turn_failed");
-      return "I had trouble answering just then. Please say that again.";
+      return emptyAnswerFor(locale);
     }
   }
 
@@ -369,6 +552,9 @@ export class PatientVoiceAgent extends VoiceAgent {
     this.pendingHeardConfirmation = null;
     this.loadCapController().markEnded("client_ended");
     await this.flushUsageReport(true);
+    // Delete the PHI snapshot immediately on call end (README & DPDP minimization).
+    this.wipePatientContextSnapshot();
+    this.markSessionEndedInDb();
     console.info("voice.call_ended");
   }
 }
@@ -411,15 +597,19 @@ export default {
     }
     if (instanceName !== claims.sid) return unauthorized();
 
-    let patientContext: PatientContext;
     try {
-      patientContext = await fetchPatientContext(env, {
+      const { patientContext, limits } = await fetchPatientContextWithLimits(env, {
         sessionId: claims.sid,
         capabilityToken: token,
       });
       const agent = await getAgentByName(env.PatientVoiceAgent, claims.sid);
       await agent.prepareSession({ userId: claims.sub, sessionId: claims.sid }, patientContext, {
-        maxSeconds: claims.maxSec,
+        maxSeconds:
+          limits?.maxSeconds !== undefined && claims.maxSec !== undefined
+            ? Math.min(claims.maxSec, limits.maxSeconds)
+            : (limits?.maxSeconds ?? claims.maxSec),
+        idleTimeoutSeconds: limits?.idleTimeoutSeconds,
+        remainingSeconds: limits?.remainingSeconds,
       });
     } catch {
       console.error("voice.connection_rejected", { reason: "context_unavailable" });
