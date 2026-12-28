@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Brain,
   FileText,
@@ -156,15 +156,47 @@ const MobileNavLink = ({
 const SideBar = ({ labs = false }: { labs?: boolean }) => {
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
+  const moreButtonRef = useRef<HTMLButtonElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
     setMoreOpen(false);
   }, [pathname]);
 
   useEffect(() => {
-    if (!moreOpen) return;
+    if (!moreOpen) {
+      if (wasOpenRef.current) {
+        wasOpenRef.current = false;
+        moreButtonRef.current?.focus();
+      }
+      return;
+    }
+    wasOpenRef.current = true;
+    closeButtonRef.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMoreOpen(false);
+      if (event.key === "Escape") {
+        setMoreOpen(false);
+        return;
+      }
+      if (event.key === "Tab" && dialogRef.current) {
+        const focusable = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -221,6 +253,7 @@ const SideBar = ({ labs = false }: { labs?: boolean }) => {
             onClick={() => setMoreOpen(false)}
           />
           <div
+            ref={dialogRef}
             id="mobile-more-menu"
             role="dialog"
             aria-modal="true"
@@ -237,6 +270,7 @@ const SideBar = ({ labs = false }: { labs?: boolean }) => {
                 <span>MediClarity</span>
               </Link>
               <button
+                ref={closeButtonRef}
                 type="button"
                 aria-label="Close navigation menu"
                 onClick={() => setMoreOpen(false)}
@@ -284,10 +318,11 @@ const SideBar = ({ labs = false }: { labs?: boolean }) => {
           />
         ))}
         <button
+          ref={moreButtonRef}
           type="button"
           aria-label="More pages"
           aria-expanded={moreOpen}
-          aria-controls="mobile-more-menu"
+          aria-controls={moreOpen ? "mobile-more-menu" : undefined}
           onClick={() => setMoreOpen((open) => !open)}
           className="block min-w-0 focus-visible:outline-2 focus-visible:outline-brand-teal"
         >

@@ -272,6 +272,7 @@ export function getLLM(task: LLMTask = "chat"): ChatModel {
     // ADR-0045: scrub direct identifiers (email, phone, Aadhaar, ABHA, PAN) and
     // block secret leakage before any prompt leaves the server for Groq, keeping
     // report/appointment dates intact and restoring placeholders strictly in memory.
+    // Spread `res` so `usage_metadata` reaches withLlmTrace() and recordLlmUsage().
     const scrubbedAdapter: ChatModel = {
       async invoke(input: unknown) {
         const session = createEgressScrubSession();
@@ -280,7 +281,7 @@ export function getLLM(task: LLMTask = "chat"): ChatModel {
         const text = llmContentToText(res.content);
         const restored =
           session.tokenToValue.size > 0 ? restoreFromEgressSession(text, session) : text;
-        return { content: restored };
+        return { ...res, content: restored };
       },
     };
     return withLlmTrace(scrubbedAdapter, { task, model, promptVersion: PROMPT_VERSIONS[task] });
@@ -344,14 +345,61 @@ export function getLLM(task: LLMTask = "chat"): ChatModel {
   throw new Error(`Unsupported AI_PROVIDER "${provider}". Use "gateway" or "groq".`);
 }
 
-function scrubLlmInput(input: unknown, session: EgressScrubSession): unknown {
+function scrubMessageContent(content: unknown, session: EgressScrubSession): unknown {
+  if (typeof content === "string") {
+    return scrubForExternalApi(content, { redactDates: false }, session).sanitizedText;
+  }
+  if (Array.isArray(content)) {
+    return content.map((part) => {
+      if (typeof part === "string") {
+        return scrubForExternalApi(part, { redactDates: false }, session).sanitizedText;
+      }
+      if (
+        part &&
+        typeof part === "object" &&
+        "text" in part &&
+        typeof (part as { text?: unknown }).text === "string"
+      ) {
+        return {
+          ...part,
+          text: scrubForExternalApi(
+            (part as { text: string }).text,
+            { redactDates: false },
+            session,
+          ).sanitizedText,
+        };
+      }
+      throw new Error(
+        "Unsupported LLM message content part rejected before external egress (ADR-0045).",
+      );
+    });
+  }
+  throw new Error("Unsupported LLM message content rejected before external egress (ADR-0045).");
+}
+
+/** @internal Exported for ADR-0045 egress-scrubbing unit tests. */
+export function scrubLlmInput(input: unknown, session: EgressScrubSession): unknown {
   if (typeof input === "string") {
     return scrubForExternalApi(input, { redactDates: false }, session).sanitizedText;
   }
-  if (!Array.isArray(input)) return input;
+  if (
+    input &&
+    typeof input === "object" &&
+    "toChatMessages" in input &&
+    typeof (input as { toChatMessages?: unknown }).toChatMessages === "function"
+  ) {
+    return scrubLlmInput((input as { toChatMessages: () => unknown[] }).toChatMessages(), session);
+  }
+  if (!Array.isArray(input)) {
+    throw new Error("Unsupported LLM input shape rejected before external egress (ADR-0045).");
+  }
   return input.map((item) => {
     if (typeof item === "string") {
       return scrubForExternalApi(item, { redactDates: false }, session).sanitizedText;
+    }
+    if (Array.isArray(item) && item.length === 2 && typeof item[0] === "string") {
+      const [rawRole, rawContent] = item as [string, unknown];
+      return [rawRole, scrubMessageContent(rawContent, session)];
     }
     if (item && typeof item === "object" && "content" in item) {
       const msg = item as {
@@ -360,38 +408,13 @@ function scrubLlmInput(input: unknown, session: EgressScrubSession): unknown {
         type?: unknown;
         role?: unknown;
       };
-      const scrubbedContent =
-        typeof msg.content === "string"
-          ? scrubForExternalApi(msg.content, { redactDates: false }, session).sanitizedText
-          : Array.isArray(msg.content)
-            ? msg.content.map((part) => {
-                if (typeof part === "string") {
-                  return scrubForExternalApi(part, { redactDates: false }, session).sanitizedText;
-                }
-                if (
-                  part &&
-                  typeof part === "object" &&
-                  "text" in part &&
-                  typeof (part as { text?: unknown }).text === "string"
-                ) {
-                  return {
-                    ...part,
-                    text: scrubForExternalApi(
-                      (part as { text: string }).text,
-                      { redactDates: false },
-                      session,
-                    ).sanitizedText,
-                  };
-                }
-                return part;
-              })
-            : msg.content;
+      const scrubbedContent = scrubMessageContent(msg.content, session);
       const kind = String(msg._getType?.() ?? msg.role ?? msg.type ?? "user").toLowerCase();
       const role =
         kind === "system" ? "system" : kind === "ai" || kind === "assistant" ? "assistant" : "user";
       return { role, content: scrubbedContent };
     }
-    return item;
+    throw new Error("Unsupported LLM message shape rejected before external egress (ADR-0045).");
   });
 }
 

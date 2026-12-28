@@ -546,6 +546,20 @@ export class PatientVoiceAgent extends VoiceAgent {
     console.info("voice.turn_interrupted");
   }
 
+  async onClose(_connection: Connection): Promise<void> {
+    this.clearCapTimer();
+    this.interrupted = false;
+    this.pendingHeardConfirmation = null;
+    // Wipe the PHI snapshot synchronously on disconnect (even abrupt drops without end_call).
+    // Do not call markSessionEndedInDb() here so brief network drops can reconnect via
+    // fetch()->prepareSession() while the short-lived capability token is still valid.
+    this.wipePatientContextSnapshot();
+    if (!this.getSessionState().sessionEnded && !this.usageEndedSent) {
+      await this.flushUsageReport(false);
+    }
+    console.info("voice.connection_closed");
+  }
+
   async onCallEnd(_connection: Connection): Promise<void> {
     this.clearCapTimer();
     this.interrupted = false;

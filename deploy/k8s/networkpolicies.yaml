@@ -80,6 +80,13 @@ spec:
     - to:
         - podSelector:
             matchLabels:
+              app: vllm
+      ports:
+        - protocol: TCP
+          port: 8000
+    - to:
+        - podSelector:
+            matchLabels:
               app: ocr
       ports:
         - protocol: TCP
@@ -162,6 +169,13 @@ spec:
     - to:
         - podSelector:
             matchLabels:
+              app: vllm
+      ports:
+        - protocol: TCP
+          port: 8000
+    - to:
+        - podSelector:
+            matchLabels:
               app: ocr
       ports:
         - protocol: TCP
@@ -225,6 +239,12 @@ spec:
         - podSelector:
             matchLabels:
               app: gateway
+        - podSelector:
+            matchLabels:
+              app: web
+        - podSelector:
+            matchLabels:
+              app: worker
       ports:
         - protocol: TCP
           port: 8000

@@ -54,6 +54,22 @@ test("production refuses to boot without the required keys", () => {
   assert.throws(() => assertProductionReady(missing), /MONGO_URI is required in production/);
 });
 
+test("production groq double opt-in still requires GROQ_MODEL", () => {
+  assert.throws(
+    () =>
+      assertProductionReady(
+        clean({
+          AI_PROVIDER: "groq",
+          ALLOW_HOSTED_PHI_LLM: "true",
+          PRE_RELEASE_ALLOW_HOSTED_LLM: "true",
+          GROQ_API_KEY: "gsk_" + "x".repeat(32),
+          GROQ_MODEL: undefined,
+        }),
+      ),
+    /AI_PROVIDER=groq is refused in production/,
+  );
+});
+
 test("production refuses ALLOW_DEVELOPMENT_FIXTURES", () => {
   assert.throws(
     () => assertProductionReady(clean({ ALLOW_DEVELOPMENT_FIXTURES: "true" })),

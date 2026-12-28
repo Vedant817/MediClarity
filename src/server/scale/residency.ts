@@ -89,6 +89,9 @@ export interface RegionEndpointMatch {
 function isPrivateIpv4(hostname: string): boolean {
   const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/u.exec(hostname);
   if (!match) return false;
+  // Reject leading-zero octets (e.g. `010.0.0.1`) that octal-capable resolvers
+  // could map to a public IP (`8.0.0.1`) after passing a decimal check.
+  if (match.slice(1).some((part) => /^0\d/u.test(part))) return false;
   const octets = match.slice(1).map(Number);
   if (octets.some((octet) => !Number.isInteger(octet) || octet < 0 || octet > 255)) {
     return false;

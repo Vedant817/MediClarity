@@ -48,7 +48,7 @@ const PROCESSORS = [
     role: "Voice STT/TTS & short-lived session transport",
     dataClass: "D4 (voice session audio & Durable Object SQLite context)",
     status:
-      "Transitional; session context snapshot wiped on call end/cap (PR #12); voice caps & secret rotation enforced (T2.16/T2.17)",
+      "Transitional; session context snapshot wiped on call end, disconnect, or cap; voice caps & secret rotation enforced (T2.16/T2.17)",
   },
   {
     name: "Stripe / Razorpay",

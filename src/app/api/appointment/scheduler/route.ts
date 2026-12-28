@@ -77,16 +77,23 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Messages must be an array" }, { status: 400 });
   }
   // Never accept client-supplied `system` role messages (CodeQL #18: prompt injection).
-  const safeMessages = messages.filter(
-    (msg): msg is IMessage =>
-      Boolean(msg) &&
-      typeof msg === "object" &&
-      (msg as { role?: unknown }).role !== "system" &&
-      ((msg as { role?: unknown }).role === "user" ||
-        (msg as { role?: unknown }).role === "assistant") &&
-      typeof (msg as { content?: unknown }).content === "string" &&
-      (msg as { content: string }).content.length <= 4_000,
-  );
+  const safeMessages: IMessage[] = [];
+  for (const msg of messages) {
+    if (
+      !msg ||
+      typeof msg !== "object" ||
+      (msg as { role?: unknown }).role === "system" ||
+      ((msg as { role?: unknown }).role !== "user" &&
+        (msg as { role?: unknown }).role !== "assistant") ||
+      typeof (msg as { content?: unknown }).content !== "string"
+    ) {
+      continue;
+    }
+    if ((msg as { content: string }).content.length > 4_000) {
+      return NextResponse.json({ error: "Message exceeds maximum length" }, { status: 400 });
+    }
+    safeMessages.push(msg as IMessage);
+  }
   if (safeMessages.length === 0) {
     return NextResponse.json({ error: "At least one valid message is required" }, { status: 400 });
   }

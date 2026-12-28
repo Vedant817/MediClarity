@@ -10,5 +10,5 @@ import type { ReactNode } from "react";
 import { ClerkProvider } from "@clerk/nextjs";
 
 export default function AuthGroupLayout({ children }: { children: ReactNode }) {
-  return <ClerkProvider>{children}</ClerkProvider>;
+  return <ClerkProvider telemetry={false}>{children}</ClerkProvider>;
 }

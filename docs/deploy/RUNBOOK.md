@@ -116,9 +116,10 @@ model change is covered under "Model swap".
 1. Change `LLM_GATEWAY_MODEL` / `VLLM_MODEL`
    (+ `--max-model-len`/`--gpu-memory-utilization` if the new model's
    context/memory budget differs — see `GPU_HOSTING.md`).
-2. Restart only the inference tier:
-   `docker compose up -d vllm`; in Kubernetes edit `configmap.yaml` and
-   `kubectl -n mediclarity rollout restart deploy/vllm`.
+2. Restart the inference tier **and** the app tiers so `LLM_GATEWAY_MODEL`
+   reloads everywhere:
+   `docker compose up -d vllm web worker`; in Kubernetes edit
+   `configmap.yaml`, then `kubectl -n mediclarity rollout restart deploy/vllm deploy/web deploy/worker`.
 3. Re-run the eval suites for extraction/summary quality before promoting
    the change to production traffic. A quantization or context change is
    a model change for eval purposes.

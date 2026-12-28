@@ -21,9 +21,9 @@ export default function AuthShell({ title, children }: { title: string; children
           <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-brand-mint">
             For the tests you repeat
           </p>
-          <h1 className="mt-4 text-4xl font-semibold leading-tight tracking-tight">
+          <p className="mt-4 text-4xl font-semibold leading-tight tracking-tight">
             Understand your lab report. Track it over time.
-          </h1>
+          </p>
           <p className="mt-4 leading-7 text-brand-mint">
             Structured results, trends across retests, and a clean summary you can share with your
             doctor.
@@ -42,7 +42,7 @@ export default function AuthShell({ title, children }: { title: string; children
           MediClarity
         </div>
         <div className="w-full max-w-md rounded-2xl border border-brand-line bg-brand-surface p-6 shadow-sm">
-          <h2 className="mb-4 text-xl font-semibold text-brand-pine">{title}</h2>
+          <h2 className="sr-only">{title}</h2>
           {children}
         </div>
         <p className="max-w-md text-center text-xs text-brand-muted">

@@ -87,5 +87,10 @@ export async function runOcrFromBytes(
     purpose: "ocr",
   });
   const signed = await client.files.getSignedUrl({ fileId: uploaded.id });
-  return kind === "pdf" ? runOcrFromPdfUrl(signed.url) : runOcrFromImageUrl(signed.url);
+  try {
+    return await (kind === "pdf" ? runOcrFromPdfUrl(signed.url) : runOcrFromImageUrl(signed.url));
+  } finally {
+    // Delete temporary OCR file from Mistral regardless of success or failure (N5/data minimization).
+    await client.files.delete({ fileId: uploaded.id }).catch(() => {});
+  }
 }

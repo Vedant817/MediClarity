@@ -75,7 +75,6 @@ export async function POST(req: NextRequest) {
     }
 
     const { text, metadata } = parsed.data;
-    if (isAiTaskKilled("summary")) throw new AiProviderKilledError("summary");
     if (isAiTaskKilled("extract")) throw new AiProviderKilledError("extract");
     const entitlements = await getEntitlements(userId);
     await consumeAiBudget(userId, 2);

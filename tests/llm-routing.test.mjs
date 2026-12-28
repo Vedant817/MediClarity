@@ -7,7 +7,9 @@ import {
   isTransientLLMError,
   isRateLimitError,
   rateLimitDelayMs,
+  scrubLlmInput,
 } from "../src/lib/llm.ts";
+import { createEgressScrubSession } from "../src/server/security/egress-guard.ts";
 
 const ROUTING_KEYS = [
   "GROQ_MODEL",
@@ -174,6 +176,21 @@ test("production refuses a hosted or insecure gateway endpoint", () => {
   );
 });
 
+test("production allows bare Compose/K8s service hostname for gateway", () => {
+  withEnv(
+    {
+      NODE_ENV: "production",
+      AI_PROVIDER: "gateway",
+      LLM_GATEWAY_MODEL: "Qwen/Qwen2.5-14B-Instruct",
+      LLM_GATEWAY_BASE_URL: "http://vllm:8000",
+    },
+    () => {
+      const model = getLLM("summary");
+      assert.equal(typeof model.invoke, "function");
+    },
+  );
+});
+
 test("unset AI_PROVIDER resolves to the self-hosted gateway branch", () => {
   // With AI_PROVIDER deleted, production must demand LLM_GATEWAY_MODEL - proof
   // the default branch is gateway, not groq (QA2 F5 regression pin).
@@ -250,4 +267,35 @@ test("invokeWithRetry retries transient 5xx failures", async () => {
   );
   assert.equal(result, "ok");
   assert.equal(attempts, 2);
+});
+
+test("scrubLlmInput scrubs strings, tuples, multimodal text, and PromptValues fail-closed", () => {
+  const session = createEgressScrubSession();
+  const tupleResult = scrubLlmInput(
+    [
+      ["human", "Email me at patient@example.com"],
+      ["user", [{ type: "text", text: "Phone +91 9876543210" }]],
+    ],
+    session,
+  );
+  assert.ok(Array.isArray(tupleResult));
+  assert.ok(!JSON.stringify(tupleResult).includes("patient@example.com"));
+  assert.ok(!JSON.stringify(tupleResult).includes("9876543210"));
+
+  const promptValue = {
+    toChatMessages: () => [{ role: "user", content: "Report for patient@example.com" }],
+  };
+  const pvResult = scrubLlmInput(promptValue, session);
+  assert.ok(!JSON.stringify(pvResult).includes("patient@example.com"));
+
+  assert.throws(
+    () => scrubLlmInput({ raw: "patient@example.com" }, session),
+    /Unsupported LLM input/,
+  );
+  assert.throws(() => scrubLlmInput([{ foo: "bar" }], session), /Unsupported LLM message/);
+  assert.throws(
+    () =>
+      scrubLlmInput([{ role: "user", content: [{ type: "image_url", url: "data:x" }] }], session),
+    /Unsupported LLM message content part/,
+  );
 });

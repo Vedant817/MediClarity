@@ -38,7 +38,11 @@ x-app-environment: &app-environment
   S3_REGION: ${S3_REGION:-ap-south-1}
   AI_PROVIDER: ${AI_PROVIDER:-gateway}
   LLM_GATEWAY_BASE_URL: ${LLM_GATEWAY_BASE_URL:-http://vllm:8000}
-  LLM_GATEWAY_MODEL: ${LLM_GATEWAY_MODEL:?LLM_GATEWAY_MODEL is required when AI_PROVIDER=gateway}
+  LLM_GATEWAY_MODEL: ${LLM_GATEWAY_MODEL:-}
+  ALLOW_HOSTED_PHI_LLM: ${ALLOW_HOSTED_PHI_LLM:-false}
+  PRE_RELEASE_ALLOW_HOSTED_LLM: ${PRE_RELEASE_ALLOW_HOSTED_LLM:-false}
+  GROQ_API_KEY: ${GROQ_API_KEY:-}
+  GROQ_MODEL: ${GROQ_MODEL:-}
 
 x-no-new-privileges: &no-new-privileges
   restart: unless-stopped
@@ -49,7 +53,7 @@ x-no-new-privileges: &no-new-privileges
 
 services:
   web:
-    image: ${MEDICLARITY_IMAGE:?MEDICLARITY_IMAGE must name the built release image (no Dockerfile in repo yet, T9.10)}
+    image: ${MEDICLARITY_IMAGE:?MEDICLARITY_IMAGE must name the built release image (built from repo Dockerfile)}
     user: "10001:10001"
     command: ["node", "server.js"]
     environment:
@@ -86,10 +90,10 @@ services:
           cpus: "0.5"
           memory: 512M
     <<: *no-new-privileges
-    networks: [edge, app]
+    networks: [edge, app, inference]
 
   worker:
-    image: ${MEDICLARITY_IMAGE:?MEDICLARITY_IMAGE must name the built release image (no Dockerfile in repo yet, T9.10)}
+    image: ${MEDICLARITY_IMAGE:?MEDICLARITY_IMAGE must name the built release image (built from repo Dockerfile)}
     user: "10001:10001"
     # PLACEHOLDER until the T3.5 queue entrypoint lands (no such file today).
     command: ["node", "${MEDICLARITY_WORKER_ENTRYPOINT:-worker-entrypoint.js}"]
@@ -110,7 +114,7 @@ services:
           cpus: "0.5"
           memory: 512M
     <<: *no-new-privileges
-    networks: [app]
+    networks: [app, inference]
 
   valkey:
     image: valkey/valkey:8
@@ -140,7 +144,7 @@ services:
           cpus: "1.0"
           memory: 1G
     <<: *no-new-privileges
-    networks: [app]
+    networks: [app, inference]
 
   # Self-hosted S3-compatible object storage (SeaweedFS, Apache-2.0).
   # Any S3-compatible store can replace this service: set S3_ENDPOINT to it

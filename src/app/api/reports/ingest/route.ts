@@ -278,8 +278,9 @@ export async function POST(request: Request) {
     // Per-user AI budget + consent gate (Goal 6/7): consumed BEFORE any
     // vendor processing (OCR/extraction/summary) and AFTER quota reservation
     // so over-quota users never burn AI budget (finally releases quota on error).
+    // Only `extract` halts ingestion; if only `summary` is killed, settleSummary
+    // degrades cleanly to the flagged deterministic summary.
     if (isAiTaskKilled("extract")) throw new AiProviderKilledError("extract");
-    if (isAiTaskKilled("summary")) throw new AiProviderKilledError("summary");
     await consumeAiBudget(userId, 2);
 
     upload = await uploadReport(file, bytes);

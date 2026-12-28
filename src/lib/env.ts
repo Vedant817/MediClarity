@@ -52,12 +52,14 @@ function isPrivateOrLocalGatewayHost(host: string): boolean {
     host === "localhost" ||
     host === "::1" ||
     host.endsWith(".internal") ||
-    host.endsWith(".cluster.local")
+    host.endsWith(".cluster.local") ||
+    (!host.includes(".") && /^[a-z][a-z0-9-]*$/i.test(host))
   ) {
     return true;
   }
   const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
   if (!m) return false;
+  if (m.slice(1).some((part) => /^0\d/.test(part))) return false;
   const a = Number(m[1]);
   const b = Number(m[2]);
   return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
@@ -475,16 +477,19 @@ export function assertProductionReady(source?: Record<string, string | undefined
     }
     if (env.AI_PROVIDER === "groq") {
       const preReleaseAllowed =
-        env.ALLOW_HOSTED_PHI_LLM && env.PRE_RELEASE_ALLOW_HOSTED_LLM && Boolean(env.GROQ_API_KEY);
+        env.ALLOW_HOSTED_PHI_LLM &&
+        env.PRE_RELEASE_ALLOW_HOSTED_LLM &&
+        Boolean(env.GROQ_API_KEY) &&
+        Boolean(env.GROQ_MODEL?.trim());
       if (!preReleaseAllowed) {
         // Fail closed at boot (production): hosted inference is refused in
         // production unless BOTH ALLOW_HOSTED_PHI_LLM=true and
-        // PRE_RELEASE_ALLOW_HOSTED_LLM=true are set with GROQ_API_KEY (ADR-0045).
-        // getLLM enforces the same rule per call in every environment.
+        // PRE_RELEASE_ALLOW_HOSTED_LLM=true are set with GROQ_API_KEY and
+        // GROQ_MODEL (ADR-0045). getLLM enforces the same rule per call.
         throw new Error(
           "Unsafe production configuration: AI_PROVIDER=groq is refused in production - PHI must stay on the self-hosted provider. " +
             "Use AI_PROVIDER=gateway. (ALLOW_HOSTED_PHI_LLM is a non-production synthetic/staging opt-in only; " +
-            "limited pre-release additionally requires PRE_RELEASE_ALLOW_HOSTED_LLM=true per ADR-0045.)",
+            "limited pre-release additionally requires PRE_RELEASE_ALLOW_HOSTED_LLM=true, GROQ_API_KEY, and GROQ_MODEL per ADR-0045.)",
         );
       }
       console.warn(

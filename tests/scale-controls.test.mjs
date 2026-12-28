@@ -505,6 +505,11 @@ test("assertRegionEndpointMatch rejects cross-region endpoints for an IN org", (
     () => assertRegionEndpointMatch("IN", "s3", "https://192.168.evil.com:9000/reports"),
     ResidencyMismatchError,
   );
+  // Leading-zero IPv4 octets (octal ambiguity: 010.0.0.1 -> 8.0.0.1) must fail closed.
+  assert.throws(
+    () => assertRegionEndpointMatch("IN", "mongo", "mongodb://010.0.0.1:27017/app"),
+    ResidencyMismatchError,
+  );
 });
 
 test("assertRegionEndpointMatch accepts loopback and internal cluster endpoints", () => {
