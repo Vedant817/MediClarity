@@ -70,6 +70,12 @@ const nextConfig: NextConfig = {
   // tracing boundary so production bundles cannot accidentally include parent
   // workspace files.
   outputFileTracingRoot: process.cwd(),
+  // Guarantee Vercel serverless traces the pdf.js worker file used by
+  // extractPdfTextLayer() for born-digital PDFs (live QA-18).
+  outputFileTracingIncludes: {
+    "/api/reports/ingest": ["./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"],
+    "/api/v1/structure": ["./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"],
+  },
   webpack(config) {
     // pdf.js client worker as a static asset URL. Next's default asset
     // rules do not cover .mjs, so importing the worker file otherwise
@@ -93,7 +99,11 @@ const nextConfig: NextConfig = {
   },
   // P5 T5.3: the OTel SDK must load as a real Node package (it reads the
   // runtime environment and patches modules); bundling it breaks both.
+  // Live QA-18: pdfjs-dist must also stay external so its fake worker resolves
+  // pdfjs-dist/legacy/build/pdf.worker.mjs on Vercel instead of failing inside
+  // a webpack server chunk and degrading every born-digital PDF to OCR.
   serverExternalPackages: [
+    "pdfjs-dist",
     "@opentelemetry/sdk-node",
     "@opentelemetry/sdk-metrics",
     "@opentelemetry/exporter-trace-otlp-http",

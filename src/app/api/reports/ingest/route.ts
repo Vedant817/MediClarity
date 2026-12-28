@@ -10,7 +10,12 @@ import { Types } from "mongoose";
 import { setLlmUsageContext } from "@/lib/llm-usage";
 import { extractStructuredLabs } from "@/lib/lab-extraction";
 import { normalizeLabs } from "@/lib/labs";
-import { ocrSettings, OcrUnreadableDocumentError, runOcrFromBytes } from "@/lib/ocr";
+import {
+  ocrSettings,
+  OcrUnavailableError,
+  OcrUnreadableDocumentError,
+  runOcrFromBytes,
+} from "@/lib/ocr";
 import { extractionSettings } from "@/lib/llm";
 import { extractionPromptVersion } from "@/lib/prompts/extract.v1";
 import { NORMALIZATION_VERSION } from "@/lib/labs";
@@ -589,6 +594,31 @@ export async function POST(request: Request) {
     }
     if (error instanceof OcrUnreadableDocumentError) {
       return Response.json({ error: error.message, code: error.code }, { status: 422 });
+    }
+    if (error instanceof OcrUnavailableError) {
+      return Response.json({ error: error.message, code: error.code }, { status: 503 });
+    }
+    // Cloudinary rejects corrupt/truncated PDFs and images with { http_code: 400 } (live QA-16).
+    const storageHttpCode =
+      typeof error === "object" && error !== null
+        ? (error as { http_code?: unknown }).http_code
+        : undefined;
+    const storageMessage =
+      typeof error === "object" && error !== null && "message" in error
+        ? String((error as { message?: unknown }).message ?? "")
+        : "";
+    if (
+      storageHttpCode === 400 &&
+      /invalid pdf|invalid image|corrupt|unsupported|decode/i.test(storageMessage)
+    ) {
+      return Response.json(
+        {
+          error:
+            "This file could not be read. Try re-exporting it as a PDF or uploading a clear photo.",
+          code: "UNREADABLE_DOCUMENT",
+        },
+        { status: 422 },
+      );
     }
     logger.error({ err: error }, "Server-owned report ingest failed");
     void track("report_failed", { errorClass: errorClassOf(error) }, { distinctId: userId });

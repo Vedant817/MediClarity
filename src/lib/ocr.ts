@@ -83,6 +83,17 @@ export class OcrUnreadableDocumentError extends Error {
   }
 }
 
+/** Raised when the OCR provider is out of budget/quota or temporarily unavailable (HTTP 402/429/503). */
+export class OcrUnavailableError extends Error {
+  readonly code = "OCR_UNAVAILABLE";
+  constructor(
+    message = "OCR for scanned PDFs and photos is temporarily unavailable. Born-digital PDFs with selectable text still work.",
+  ) {
+    super(message);
+    this.name = "OcrUnavailableError";
+  }
+}
+
 function rethrowIfUnreadableOcrError(error: unknown): never {
   const status =
     typeof error === "object" && error !== null
@@ -91,6 +102,9 @@ function rethrowIfUnreadableOcrError(error: unknown): never {
       : undefined;
   if (status === 400 || status === 415 || status === 422) {
     throw new OcrUnreadableDocumentError();
+  }
+  if (status === 402 || status === 429 || status === 503) {
+    throw new OcrUnavailableError();
   }
   throw error;
 }
