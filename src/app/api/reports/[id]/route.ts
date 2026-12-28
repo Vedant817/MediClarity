@@ -13,8 +13,11 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    await connectDB();
     const params = await context.params;
+    if (!/^[0-9a-fA-F]{24}$/.test(params.id)) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+    await connectDB();
     // Projected reads (Goal 7 perf): the reports page is the only consumer
     // and uses a fixed field subset; shipping full docs (normalization
     // internals, LOINC review state, visualizations, storage ids) on every

@@ -9,10 +9,12 @@ import {
   AiProviderKilledError,
   getLLM,
   invokeWithRetry,
+  isAiTaskKilled,
   isTransientLLMError,
   llmContentToText,
 } from "@/lib/llm";
 import { AiBudgetExceededError, AiConsentWithdrawnError, consumeAiBudget } from "@/lib/ai-budget";
+import { rateLimit } from "@/lib/rate-limit";
 import { getAvailability, getAvailabilityWindow } from "@/lib/availability";
 import { appointmentTypeIds } from "@/lib/data";
 import { clinicClock, formatSlotTimeLabel, upcomingAppointmentDates } from "@/lib/appointment-slot";
@@ -58,10 +60,35 @@ export async function POST(req: NextRequest) {
   if (!userId) {
     return NextResponse.json({ error: "User not authenticated" }, { status: 401 });
   }
+  const limit = rateLimit(`scheduler:${userId}`, { capacity: 30, refillPerMinute: 30 });
+  if (!limit.ok) {
+    return NextResponse.json(
+      { error: "Too many messages. Please wait a moment and try again.", code: "RATE_LIMITED" },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+    );
+  }
 
-  const { messages, conversationId } = await req.json();
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== "object") {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+  }
+  const { messages, conversationId } = body as { messages?: unknown; conversationId?: unknown };
   if (!Array.isArray(messages)) {
     return NextResponse.json({ error: "Messages must be an array" }, { status: 400 });
+  }
+  // Never accept client-supplied `system` role messages (CodeQL #18: prompt injection).
+  const safeMessages = messages.filter(
+    (msg): msg is IMessage =>
+      Boolean(msg) &&
+      typeof msg === "object" &&
+      (msg as { role?: unknown }).role !== "system" &&
+      ((msg as { role?: unknown }).role === "user" ||
+        (msg as { role?: unknown }).role === "assistant") &&
+      typeof (msg as { content?: unknown }).content === "string" &&
+      (msg as { content: string }).content.length <= 4_000,
+  );
+  if (safeMessages.length === 0) {
+    return NextResponse.json({ error: "At least one valid message is required" }, { status: 400 });
   }
 
   await connectDB();
@@ -80,7 +107,7 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  const newUserMessages = messages.filter(
+  const newUserMessages = safeMessages.filter(
     (msg: IMessage) =>
       !conversation.messages.some(
         (existingMsg: IMessage) =>
@@ -199,17 +226,19 @@ ${formattedSlots || "None"}
         `;
 
   try {
+    if (isAiTaskKilled("scheduler")) throw new AiProviderKilledError("scheduler");
     await consumeAiBudget(userId, 1);
     const model = getLLM("scheduler");
 
     const recentConversationMessages = boundedSchedulerMessages(conversation.messages);
     const langchainMessages = [
       new SystemMessage(systemInstruction),
-      ...recentConversationMessages.map((msg) => {
-        if (msg.role === "assistant") return new AIMessage(msg.content);
-        if (msg.role === "system") return new SystemMessage(msg.content);
-        return new HumanMessage(msg.content);
-      }),
+      ...recentConversationMessages
+        .filter((msg) => msg.role === "user" || msg.role === "assistant")
+        .map((msg) => {
+          if (msg.role === "assistant") return new AIMessage(msg.content);
+          return new HumanMessage(msg.content);
+        }),
     ];
 
     // Resolve the model response before committing HTTP headers. This lets

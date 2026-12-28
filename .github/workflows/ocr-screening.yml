@@ -18,6 +18,9 @@ on:
         type: choice
         options: [all, paddle, docling, sroie, surya, stitch]
 
+permissions:
+  contents: read
+
 jobs:
   paddle-screen:
     name: paddleocr screening

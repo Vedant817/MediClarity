@@ -49,10 +49,12 @@ Every patient-data feature and its default processor. "Egress" means PHI
 
 The hosted-LLM opt-in (`ALLOW_HOSTED_PHI_LLM=true` + `AI_PROVIDER=groq`)
 exists for non-PHI, staging, and synthetic runs and benchmark comparisons.
-Production boot and `getLLM` refuse Groq **unconditionally** in
-production - the opt-in flag does not waive production. Outside
-production, `getLLM` refuses PHI tasks when the flag is absent
-(tests/llm-routing.test.mjs).
+Production boot and `getLLM` refuse Groq **unless both**
+`ALLOW_HOSTED_PHI_LLM=true` **and** `PRE_RELEASE_ALLOW_HOSTED_LLM=true` are
+explicitly set alongside `GROQ_API_KEY` (ADR-0045, time-boxed pre-release
+early-access mode with automatic egress PII scrubbing and loud boot warning).
+Outside production, `getLLM` refuses PHI tasks when `ALLOW_HOSTED_PHI_LLM` is
+absent (tests/llm-routing.test.mjs).
 
 ## Telemetry processors (P5)
 

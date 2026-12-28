@@ -86,6 +86,7 @@ Numbered, append-only, never deleted. A superseded ADR is marked as such and sta
 | [adr/0042-reject-blood-adopt-verification-patterns.md](adr/0042-reject-blood-adopt-verification-patterns.md)                     | Reject pre-alpha `anomalyco/blood` runtime; adopt shrinking property tests, `test:changed`, and Lab API speedups.  |
 | [adr/0043-multimodal-report-types-and-oss-stack.md](adr/0043-multimodal-report-types-and-oss-stack.md)                           | Proposed strategy for X-ray/DICOM, ECG, pathology, Rx, discharge, and OSS license boundaries (research only).      |
 | [adr/0044-data-platform-scale-plan.md](adr/0044-data-platform-scale-plan.md)                                                     | Data platform scale plan: stay on MongoDB with sharding/archival triggers vs PostgreSQL migration.                 |
+| [adr/0045-pre-release-free-tier-hosted-llm.md](adr/0045-pre-release-free-tier-hosted-llm.md)                                     | Double-gated pre-release hosted LLM mode (Groq free tier) with automatic egress PII scrubbing.                     |
 | [research/MULTI_MODAL_REPORTS_AND_OPEN_SOURCE.md](research/MULTI_MODAL_REPORTS_AND_OPEN_SOURCE.md)                               | Live-verified catalog of 15 medical report types, 28+ OSS repos/licenses, architecture, and phased rollout plan.   |
 
 ## Adding documentation

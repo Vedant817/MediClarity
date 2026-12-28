@@ -22,12 +22,10 @@ import LabValue from "@/components/LabValue";
 import PaywallCard from "@/components/PaywallCard";
 import type { GatedFeature } from "@/lib/paywall";
 import AiDisclaimer from "@/components/AiDisclaimer";
-// Bundled worker asset URL (F-SU-30): a bare package specifier inside
-// `new URL(..., import.meta.url)` is NOT treated as an asset reference by
-// webpack and 404s in production. The worker file is emitted as a static
-// asset via the explicit webpack rule in next.config.ts (Next's default
-// asset rules do not cover .mjs, so `?url` alone has no default export).
-import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.mjs";
+// Served from /public/pdf.worker.mjs (synced by scripts/ops/sync-pdf-worker.mjs
+// on predev/prebuild) so the source-highlight canvas works identically under
+// Turbopack dev (e2e) and Webpack production builds without bundler-only rules.
+const PDF_WORKER_URL = "/pdf.worker.mjs";
 
 // Three.js and its loaders are heavy and only needed on the visual tab, so
 // they load on demand instead of in the route's initial chunk.
@@ -117,7 +115,7 @@ function SourcePanel({ lab, fileUrl }: { lab: Lab; fileUrl: string }) {
           getDocument(a: { url: string }): { promise: Promise<PdfDoc> };
         };
         const pdfjs = (await import("pdfjs-dist/legacy/build/pdf.mjs")) as unknown as PdfJs;
-        pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+        pdfjs.GlobalWorkerOptions.workerSrc = PDF_WORKER_URL;
         const doc = await pdfjs.getDocument({ url: fileUrl }).promise;
         const page = await doc.getPage(span.page);
         const viewport1 = page.getViewport({ scale: 1 });

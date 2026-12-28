@@ -87,7 +87,7 @@ export async function PATCH(request: Request) {
       { status: 402 },
     );
   const input = z
-    .object({ id: z.string().min(1), status: z.enum(["active", "stopped"]) })
+    .object({ id: z.string().regex(/^[0-9a-fA-F]{24}$/), status: z.enum(["active", "stopped"]) })
     .safeParse(await request.json().catch(() => null));
   if (!input.success) return Response.json({ error: "Invalid update" }, { status: 400 });
   await connectDB();

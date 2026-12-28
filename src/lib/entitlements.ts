@@ -78,7 +78,8 @@ export async function getEntitlements(userId: string): Promise<Entitlements> {
 
   try {
     await connectDB();
-    const subscription = await Subscription.findOne({ userId }).lean<{
+    const safeUserId = String(userId);
+    const subscription = await Subscription.findOne({ userId: { $eq: safeUserId } }).lean<{
       plan?: BillingPlan;
       status?: string;
       currentPeriodEnd?: Date;

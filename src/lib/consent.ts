@@ -57,7 +57,10 @@ export async function recordConsent(
 /** Latest state per kind; kinds never captured read as not granted. */
 export async function getConsentState(userId: string): Promise<ConsentStateEntry[]> {
   await connectDB();
-  const records = await ConsentRecord.find({ userId }).sort({ kind: 1, capturedAt: -1 }).lean();
+  if (typeof userId !== "string" || !userId) throw new TypeError("userId must be a string");
+  const records = await ConsentRecord.find({ userId: { $eq: userId } })
+    .sort({ kind: 1, capturedAt: -1 })
+    .lean();
   const latest = new Map<string, ConsentStateEntry>();
   for (const record of records) {
     if (!latest.has(record.kind)) {
@@ -78,8 +81,11 @@ export async function getConsentState(userId: string): Promise<ConsentStateEntry
  * predate capture still work until the user makes a choice).
  */
 export async function consentWithdrawn(userId: string, kind: ConsentKind): Promise<boolean> {
+  if (typeof userId !== "string" || !userId) throw new TypeError("userId must be a string");
   await connectDB();
-  const record = await ConsentRecord.findOne({ userId, kind }).sort({ capturedAt: -1 }).lean();
+  const record = await ConsentRecord.findOne({ userId: { $eq: userId }, kind: { $eq: kind } })
+    .sort({ capturedAt: -1 })
+    .lean();
   return Boolean(record && !record.granted && record.version === CONSENT_POLICY_VERSION);
 }
 
@@ -90,7 +96,10 @@ export async function consentWithdrawn(userId: string, kind: ConsentKind): Promi
  * explicit withdrawal via consentWithdrawn.)
  */
 export async function hasConsent(userId: string, kind: ConsentKind): Promise<boolean> {
+  if (typeof userId !== "string" || !userId) throw new TypeError("userId must be a string");
   await connectDB();
-  const record = await ConsentRecord.findOne({ userId, kind }).sort({ capturedAt: -1 }).lean();
+  const record = await ConsentRecord.findOne({ userId: { $eq: userId }, kind: { $eq: kind } })
+    .sort({ capturedAt: -1 })
+    .lean();
   return Boolean(record?.granted && record.version === CONSENT_POLICY_VERSION);
 }

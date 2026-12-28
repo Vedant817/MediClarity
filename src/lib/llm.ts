@@ -9,6 +9,12 @@ import {
   type LlmMessage,
   type LlmRoutesTable,
 } from "../server/llm/index.ts";
+import {
+  createEgressScrubSession,
+  restoreFromEgressSession,
+  scrubForExternalApi,
+  type EgressScrubSession,
+} from "../server/security/egress-guard.ts";
 
 export type LLMTask =
   | "extract"
@@ -221,20 +227,21 @@ export function getLLM(task: LLMTask = "chat"): ChatModel {
   if (isAiTaskKilled(task)) throw new AiProviderKilledError(task);
   const provider = (serverEnv.AI_PROVIDER || "ollama").trim().toLowerCase();
 
-  // Gap B (Goal 2/7) + SysCrit hardening: every LLM task here processes
-  // user health data. The refusal is evaluated BEFORE the fixtures
-  // short-circuit so configuration honesty never depends on which
-  // substitute is serving. Hosted inference is refused unless explicitly
-  // opted in for non-PHI/staging/synthetic runs - and refused in
-  // production unconditionally (the flag does not waive production).
+  // Gap B (Goal 2/7) + SysCrit hardening + ADR-0045:
+  // Hosted inference is refused unless explicitly opted in for non-PHI/staging
+  // runs. In production, ALLOW_HOSTED_PHI_LLM alone does NOT waive the refusal;
+  // only the explicit double-key pre-release mode (ALLOW_HOSTED_PHI_LLM=true
+  // AND PRE_RELEASE_ALLOW_HOSTED_LLM=true) allows Groq with automatic egress
+  // PII scrubbing and in-memory restoration.
   if (provider === "groq") {
     if (serverEnv.NODE_ENV === "production") {
-      throw new Error(
-        `Refusing hosted provider "groq" in production for task "${task}": PHI stays on the self-hosted provider (AI_PROVIDER=ollama). ` +
-          "ALLOW_HOSTED_PHI_LLM is a non-production synthetic/staging opt-in only.",
-      );
-    }
-    if (!serverEnv.ALLOW_HOSTED_PHI_LLM) {
+      if (!serverEnv.ALLOW_HOSTED_PHI_LLM || !serverEnv.PRE_RELEASE_ALLOW_HOSTED_LLM) {
+        throw new Error(
+          `Refusing hosted provider "groq" in production for task "${task}": PHI stays on the self-hosted provider (AI_PROVIDER=ollama). ` +
+            "ALLOW_HOSTED_PHI_LLM is a non-production synthetic/staging opt-in only (limited pre-release also requires PRE_RELEASE_ALLOW_HOSTED_LLM=true per ADR-0045).",
+        );
+      }
+    } else if (!serverEnv.ALLOW_HOSTED_PHI_LLM) {
       throw new Error(
         `Refusing to send PHI to hosted provider "groq" for task "${task}". ` +
           "Self-hosted LLM is the default (AI_PROVIDER=ollama). For non-PHI/staging/synthetic runs only, " +
@@ -263,15 +270,27 @@ export function getLLM(task: LLMTask = "chat"): ChatModel {
     }
 
     const model = groqModelForTask(task);
-    return withLlmTrace(
-      new ChatGroq({
-        apiKey,
-        model,
-        temperature: options.temperature,
-        maxTokens: options.maxTokens,
-      }) as unknown as ChatModel,
-      { task, model, promptVersion: PROMPT_VERSIONS[task] },
-    );
+    const groqClient = new ChatGroq({
+      apiKey,
+      model,
+      temperature: options.temperature,
+      maxTokens: options.maxTokens,
+    }) as unknown as ChatModel;
+    // ADR-0045: scrub direct identifiers (email, phone, Aadhaar, ABHA, PAN) and
+    // block secret leakage before any prompt leaves the server for Groq, keeping
+    // report/appointment dates intact and restoring placeholders strictly in memory.
+    const scrubbedAdapter: ChatModel = {
+      async invoke(input: unknown) {
+        const session = createEgressScrubSession();
+        const sanitized = scrubLlmInput(input, session);
+        const res = await groqClient.invoke(sanitized);
+        const text = llmContentToText(res.content);
+        const restored =
+          session.tokenToValue.size > 0 ? restoreFromEgressSession(text, session) : text;
+        return { content: restored };
+      },
+    };
+    return withLlmTrace(scrubbedAdapter, { task, model, promptVersion: PROMPT_VERSIONS[task] });
   }
 
   if (provider === "ollama") {
@@ -356,6 +375,57 @@ export function getLLM(task: LLMTask = "chat"): ChatModel {
   }
 
   throw new Error(`Unsupported AI_PROVIDER "${provider}". Use "ollama", "gateway", or "groq".`);
+}
+
+function scrubLlmInput(input: unknown, session: EgressScrubSession): unknown {
+  if (typeof input === "string") {
+    return scrubForExternalApi(input, { redactDates: false }, session).sanitizedText;
+  }
+  if (!Array.isArray(input)) return input;
+  return input.map((item) => {
+    if (typeof item === "string") {
+      return scrubForExternalApi(item, { redactDates: false }, session).sanitizedText;
+    }
+    if (item && typeof item === "object" && "content" in item) {
+      const msg = item as {
+        content: unknown;
+        _getType?: () => string;
+        type?: unknown;
+        role?: unknown;
+      };
+      const scrubbedContent =
+        typeof msg.content === "string"
+          ? scrubForExternalApi(msg.content, { redactDates: false }, session).sanitizedText
+          : Array.isArray(msg.content)
+            ? msg.content.map((part) => {
+                if (typeof part === "string") {
+                  return scrubForExternalApi(part, { redactDates: false }, session).sanitizedText;
+                }
+                if (
+                  part &&
+                  typeof part === "object" &&
+                  "text" in part &&
+                  typeof (part as { text?: unknown }).text === "string"
+                ) {
+                  return {
+                    ...part,
+                    text: scrubForExternalApi(
+                      (part as { text: string }).text,
+                      { redactDates: false },
+                      session,
+                    ).sanitizedText,
+                  };
+                }
+                return part;
+              })
+            : msg.content;
+      const kind = String(msg._getType?.() ?? msg.role ?? msg.type ?? "user").toLowerCase();
+      const role =
+        kind === "system" ? "system" : kind === "ai" || kind === "assistant" ? "assistant" : "user";
+      return { role, content: scrubbedContent };
+    }
+    return item;
+  });
 }
 
 /** Normalize LangChain provider output without leaking provider-specific shapes. */

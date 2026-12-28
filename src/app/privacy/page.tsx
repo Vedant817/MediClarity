@@ -13,7 +13,7 @@ export default function PrivacyPage() {
           </p>
           <h1 className="mt-3 text-4xl font-semibold">How report data is handled</h1>
           <p className="mt-3 text-sm text-brand-muted">
-            Last updated 13 December 2026. Have qualified counsel review this notice for every
+            Last updated 28 December 2026. Have qualified counsel review this notice for every
             launch region before accepting customers.
           </p>
         </div>
@@ -30,16 +30,19 @@ export default function PrivacyPage() {
           <p>
             The hosted application can send data to Clerk for authentication; document storage
             (Cloudinary by default, or an S3-compatible store such as MinIO/S3 when configured — the
-            S3 path is the intended production configuration); Mistral for OCR; Groq for hosted
-            open-weight generation when explicitly enabled (the default keeps generation on a
-            self-hosted model); MongoDB for persistence; Stripe and Razorpay for payments; and
-            Cloudflare Workers AI for voice-agent inference, speech recognition, and session
-            processing. Usage analytics go to PostHog (pseudonymized, allowlisted events only —
-            never health content), error reports to our Sentry-compatible tracker (scrubbed of
-            health content), and transactional email via Resend. Spoken responses use the
-            speech-synthesis voice provided by the patient&apos;s browser or operating system. An
-            Ollama deployment can keep text generation within customer-controlled infrastructure,
-            but the other processors remain unless separately replaced.
+            S3 path is the intended production configuration); Mistral for OCR (bytes uploaded
+            directly to its OCR files endpoint when needed); Groq for hosted open-weight generation
+            when explicitly enabled (self-hosted models remain the default; limited pre-release mode
+            requires both opt-in flags and automatically strips direct identifiers like emails,
+            phone numbers, Aadhaar, ABHA, and PAN before sending — see ADR-0045); MongoDB for
+            persistence; Stripe and Razorpay for payments; and Cloudflare Workers AI for voice-agent
+            inference, speech recognition, and session processing. Usage analytics go to PostHog
+            (pseudonymized, allowlisted events only — never health content), error reports to our
+            Sentry-compatible tracker (scrubbed of health content), and transactional email via
+            Resend. Spoken responses use the speech-synthesis voice provided by the patient&apos;s
+            browser or operating system. An Ollama deployment can keep text generation within
+            customer-controlled infrastructure, but the other processors remain unless separately
+            replaced.
           </p>
         </section>
         <section className="space-y-3">
@@ -48,11 +51,12 @@ export default function PrivacyPage() {
             Voice processing starts only after you press the start button. During a session,
             microphone audio is transcribed and relevant account health records are supplied to the
             voice assistant as a bounded snapshot stored in the session&apos;s Cloudflare Durable
-            Object. That snapshot and completed conversation turns remain in the Durable Object
-            until the session store&apos;s retention policy removes them (operator-configured; if
-            none is configured they may persist indefinitely) — account deletion in the main app
-            does not reach into Durable Objects, so voice-session data can outlive account deletion.
-            Raw microphone audio is not intentionally stored by MediClarity application code.
+            Object. MediClarity wipes that snapshot when a call ends or hits its session limit, and
+            completed conversation turns remain in the Durable Object until the session store&apos;s
+            retention policy removes them — account deletion in the main app does not reach into
+            Durable Objects, so orphaned transcripts from crashed sessions can outlive deletion
+            until retention clears them. Raw microphone audio is not intentionally stored by
+            MediClarity application code.
           </p>
         </section>
         <section className="space-y-3">

@@ -13,8 +13,8 @@ export default function TermsPage() {
           </p>
           <h1 className="mt-3 text-4xl font-semibold">Service boundaries</h1>
           <p className="mt-3 text-sm text-brand-muted">
-            Last updated 1 September 2026. This draft is an implementation placeholder and requires
-            legal review before commercial launch.
+            Last updated 28 December 2026. Launch draft — requires legal review before commercial
+            launch.
           </p>
         </div>
         <section className="space-y-3">
@@ -37,8 +37,8 @@ export default function TermsPage() {
           <h2 className="text-xl font-semibold">Plans and billing</h2>
           <p>
             Free usage is limited to three saved reports per UTC calendar month. Paid features
-            require an active Stripe subscription. Lab usage fees are metered per successfully
-            processed report when configured.
+            require an active Stripe (USD) or Razorpay (INR/UPI) subscription. Lab usage fees are
+            metered per successfully processed report when configured.
           </p>
         </section>
         <section className="space-y-3">

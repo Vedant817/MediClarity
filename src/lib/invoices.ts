@@ -20,8 +20,14 @@ export async function recordInvoice(snapshot: InvoiceSnapshot): Promise<void> {
   await connectDB();
   const { isUserErased } = await import("./account-deletion.ts");
   if (await isUserErased(snapshot.userId)) return;
+  if (typeof snapshot.provider !== "string" || typeof snapshot.providerInvoiceId !== "string") {
+    throw new TypeError("Invalid invoice key");
+  }
   await Invoice.findOneAndUpdate(
-    { provider: snapshot.provider, providerInvoiceId: snapshot.providerInvoiceId },
+    {
+      provider: { $eq: snapshot.provider },
+      providerInvoiceId: { $eq: snapshot.providerInvoiceId },
+    },
     {
       $set: {
         userId: snapshot.userId,

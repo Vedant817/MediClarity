@@ -165,8 +165,16 @@ const serverSchema = z
     AI_PROVIDER: z.enum(PHI_ALLOWED_PROVIDERS).default("ollama"),
     // Hosted-LLM opt-in (Goal 2/7 gap B): PHI tasks refuse hosted providers
     // unless this is explicitly "true". Intended only for non-PHI, staging,
-    // or synthetic runs - never as a production PHI path.
+    // or synthetic runs; production additionally requires
+    // PRE_RELEASE_ALLOW_HOSTED_LLM=true (ADR-0045).
     ALLOW_HOSTED_PHI_LLM: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((value) => value === "true"),
+    // Explicit second key for limited pre-release / early-access deployments
+    // using Groq free tier with automatic egress PII scrubbing (ADR-0045).
+    // Never satisfies regulated production PHI requirements (HA-016).
+    PRE_RELEASE_ALLOW_HOSTED_LLM: z
       .enum(["true", "false"])
       .optional()
       .transform((value) => value === "true"),
@@ -491,13 +499,22 @@ export function assertProductionReady(source?: Record<string, string | undefined
       );
     }
     if (env.AI_PROVIDER === "groq") {
-      // Fail closed at boot (production): hosted inference is refused in
-      // production unconditionally - ALLOW_HOSTED_PHI_LLM exists for
-      // non-production synthetic/staging runs only and does not waive this.
-      // getLLM enforces the same rule per call in every environment.
-      throw new Error(
-        "Unsafe production configuration: AI_PROVIDER=groq is refused in production - PHI must stay on the self-hosted provider. " +
-          "Use AI_PROVIDER=ollama. (ALLOW_HOSTED_PHI_LLM is a non-production synthetic/staging opt-in only.)",
+      const preReleaseAllowed =
+        env.ALLOW_HOSTED_PHI_LLM && env.PRE_RELEASE_ALLOW_HOSTED_LLM && Boolean(env.GROQ_API_KEY);
+      if (!preReleaseAllowed) {
+        // Fail closed at boot (production): hosted inference is refused in
+        // production unless BOTH ALLOW_HOSTED_PHI_LLM=true and
+        // PRE_RELEASE_ALLOW_HOSTED_LLM=true are set with GROQ_API_KEY (ADR-0045).
+        // getLLM enforces the same rule per call in every environment.
+        throw new Error(
+          "Unsafe production configuration: AI_PROVIDER=groq is refused in production - PHI must stay on the self-hosted provider. " +
+            "Use AI_PROVIDER=ollama. (ALLOW_HOSTED_PHI_LLM is a non-production synthetic/staging opt-in only; " +
+            "limited pre-release additionally requires PRE_RELEASE_ALLOW_HOSTED_LLM=true per ADR-0045.)",
+        );
+      }
+      console.warn(
+        "[pre-release] AI_PROVIDER=groq enabled with egress PII scrubbing (ADR-0045). " +
+          "Move to self-hosted gateway/ollama (HA-016) before regulated production PHI.",
       );
     }
     if (env.AI_PROVIDER === "ollama" && !env.OLLAMA_MODEL?.trim()) {

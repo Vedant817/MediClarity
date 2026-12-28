@@ -10,7 +10,7 @@ import { Types } from "mongoose";
 import { setLlmUsageContext } from "@/lib/llm-usage";
 import { extractStructuredLabs } from "@/lib/lab-extraction";
 import { normalizeLabs } from "@/lib/labs";
-import { ocrSettings, runOcrFromImageUrl, runOcrFromPdfUrl } from "@/lib/ocr";
+import { ocrSettings, runOcrFromBytes } from "@/lib/ocr";
 import { extractionSettings } from "@/lib/llm";
 import { extractionPromptVersion } from "@/lib/prompts/extract.v1";
 import { NORMALIZATION_VERSION } from "@/lib/labs";
@@ -42,7 +42,7 @@ import {
   sensitivityFlagsFromText,
 } from "@/lib/report-signals";
 import { assembleUploadSession } from "@/lib/upload-session";
-import { AiProviderKilledError } from "@/lib/llm";
+import { AiProviderKilledError, isAiTaskKilled } from "@/lib/llm";
 import { AiBudgetExceededError, AiConsentWithdrawnError, consumeAiBudget } from "@/lib/ai-budget";
 import { rateLimit } from "@/lib/rate-limit";
 import { tenantRepos } from "@/server/repositories";
@@ -67,6 +67,8 @@ type CloudinaryUpload = {
   secure_url: string;
   public_id: string;
   resource_type: string;
+  storedBytes: Uint8Array;
+  storedMime: string;
 };
 
 type OcrPage = { markdown?: string; text?: string };
@@ -101,6 +103,8 @@ async function uploadReport(file: File, bytes: Uint8Array): Promise<CloudinaryUp
     secure_url: result.secure_url,
     public_id: result.public_id,
     resource_type: result.resource_type,
+    storedBytes,
+    storedMime,
   };
 }
 
@@ -241,12 +245,7 @@ export async function POST(request: Request) {
     .select("_id")
     .lean();
   if (existingReport) {
-    if (sessionId) {
-      await Promise.allSettled([
-        tenantRepos(userId).uploadChunks.deleteMany({ sessionId, userId }),
-        tenantRepos(userId).uploadSessions.deleteOne({ _id: sessionId, userId }),
-      ]);
-    }
+    await cleanupSession();
     return Response.json({
       duplicate: true,
       // Both keys: success shape uses report.id, duplicate historically
@@ -255,38 +254,6 @@ export async function POST(request: Request) {
       reportId: String(existingReport._id),
       message: "This report is already in your account.",
     });
-  }
-
-  // Per-user AI budget + consent gate (Goal 6/7): consumed BEFORE any
-  // vendor processing (OCR/extraction/summary) so a withdrawal or an
-  // exhausted budget means the file truly was not processed. Mapped
-  // here directly (outside the main try) with session cleanup, so the
-  // coded human responses stay reachable (QA2 Goal6 O1 regression).
-  try {
-    await consumeAiBudget(userId, 2);
-  } catch (error) {
-    await cleanupSession();
-    if (error instanceof AiConsentWithdrawnError) {
-      return Response.json(
-        {
-          error:
-            "AI processing is turned off in your privacy settings. Your file was not processed — turn AI processing back on in Settings to upload reports.",
-          code: error.code,
-        },
-        { status: 403 },
-      );
-    }
-    if (error instanceof AiBudgetExceededError) {
-      return Response.json(
-        {
-          error:
-            "You have reached this month's AI processing limit. Your earlier reports remain available.",
-          code: error.code,
-        },
-        { status: 429 },
-      );
-    }
-    throw error;
   }
 
   let reservation: ReportQuotaReservation | null = null;
@@ -308,20 +275,34 @@ export async function POST(request: Request) {
       );
     }
 
+    // Per-user AI budget + consent gate (Goal 6/7): consumed BEFORE any
+    // vendor processing (OCR/extraction/summary) and AFTER quota reservation
+    // so over-quota users never burn AI budget (finally releases quota on error).
+    if (isAiTaskKilled("extract")) throw new AiProviderKilledError("extract");
+    if (isAiTaskKilled("summary")) throw new AiProviderKilledError("summary");
+    await consumeAiBudget(userId, 2);
+
     upload = await uploadReport(file, bytes);
 
     // A born-digital PDF already carries its text: read it in-house and skip
-    // the vision OCR vendor. Scans and photos have no usable layer and keep
-    // the OCR path.
+    // the vision OCR vendor. Scans and photos pass EXIF-stripped bytes directly
+    // to Mistral's files endpoint so private/authenticated storage URLs never
+    // need to be fetched externally by the OCR vendor.
     const textLayer = preLayer;
     let fullText: string;
     if (textLayer?.usable) {
       fullText = textLayer.text;
     } else {
-      const ocr =
-        file.type === "application/pdf"
-          ? await runOcrFromPdfUrl(upload.secure_url)
-          : await runOcrFromImageUrl(upload.secure_url);
+      const ocrKind = upload.storedMime === "application/pdf" ? "pdf" : "image";
+      const ocrExt =
+        upload.storedMime === "application/pdf"
+          ? "pdf"
+          : upload.storedMime === "image/png"
+            ? "png"
+            : upload.storedMime === "image/webp"
+              ? "webp"
+              : "jpg";
+      const ocr = await runOcrFromBytes(upload.storedBytes, ocrKind, `report.${ocrExt}`);
       fullText = ((ocr.pages ?? []) as OcrPage[])
         .map((page) => page.markdown || page.text || "")
         .join("\n\n")

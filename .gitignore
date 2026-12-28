@@ -104,3 +104,6 @@ ml/predictions.jsonl
 
 # ESLint incremental cache (local)
 .eslintcache
+
+# Generated from node_modules/pdfjs-dist by scripts/ops/sync-pdf-worker.mjs
+/public/pdf.worker.mjs

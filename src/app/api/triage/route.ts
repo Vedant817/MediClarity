@@ -1,6 +1,6 @@
 import { logger } from "@/lib/logger";
 import { auth } from "@clerk/nextjs/server";
-import { AiProviderKilledError, getLLM } from "@/lib/llm";
+import { AiProviderKilledError, getLLM, isAiTaskKilled } from "@/lib/llm";
 import { AiBudgetExceededError, AiConsentWithdrawnError, consumeAiBudget } from "@/lib/ai-budget";
 import { rateLimit } from "@/lib/rate-limit";
 import {
@@ -71,6 +71,7 @@ The disclaimer must state that this is information only, not medical advice or d
   }
 
   try {
+    if (isAiTaskKilled("triage")) throw new AiProviderKilledError("triage");
     await consumeAiBudget(userId, 1);
     const result = await getLLM("triage").invoke(prompt);
     const parsed = triageResultSchema.parse(jsonObject(responseText(result.content)));

@@ -17,6 +17,7 @@ const ROUTING_KEYS = [
   "GROQ_CHAT_MODEL",
   "AI_PROVIDER",
   "ALLOW_HOSTED_PHI_LLM",
+  "PRE_RELEASE_ALLOW_HOSTED_LLM",
   "GROQ_API_KEY",
   "OLLAMA_MODEL",
   "OLLAMA_BASE_URL",
@@ -123,6 +124,38 @@ test("production refuses the hosted provider even with the opt-in flag", () => {
     },
     () => {
       assert.throws(() => getLLM("extract"), /hosted provider "groq" in production/);
+    },
+  );
+});
+
+test("production refuses the hosted provider with PRE_RELEASE_ALLOW_HOSTED_LLM alone", () => {
+  withEnv(
+    {
+      NODE_ENV: "production",
+      AI_PROVIDER: "groq",
+      GROQ_API_KEY: "test-key",
+      GROQ_MODEL: "openai/gpt-oss-20b",
+      PRE_RELEASE_ALLOW_HOSTED_LLM: "true",
+    },
+    () => {
+      assert.throws(() => getLLM("extract"), /hosted provider "groq" in production/);
+    },
+  );
+});
+
+test("production allows groq only with both ADR-0045 opt-in flags", () => {
+  withEnv(
+    {
+      NODE_ENV: "production",
+      AI_PROVIDER: "groq",
+      GROQ_API_KEY: "test-key",
+      GROQ_MODEL: "openai/gpt-oss-20b",
+      ALLOW_HOSTED_PHI_LLM: "true",
+      PRE_RELEASE_ALLOW_HOSTED_LLM: "true",
+    },
+    () => {
+      const model = getLLM("extract");
+      assert.equal(typeof model.invoke, "function");
     },
   );
 });

@@ -405,7 +405,7 @@ const CURATION = [
     localCode: "MC-HCO3",
     canonicalName: "Bicarbonate",
     displayName: "Bicarbonate (CO2)",
-    aliases: ["bicarbonate", "hco3", "hco3-", "total co2", "co2 total", "carbon dioxide"],
+    aliases: ["bicarbonate", "hco3", "hco3-", "total co2", "co2 total"],
     specimen: "serum_or_plasma",
     scale: "Qn",
     ucumUnit: "mmol/L",
@@ -579,7 +579,7 @@ const CURATION = [
     ucumUnit: "pmol/L",
     displayUnitIN: "pmol/L",
     criticalUnit: "pmol/L",
-    note: "Mayo calls free T4 >=7.8 ng/dL in adults under 50; that bound needs ng/dL support, which the conversions layer (T4.4) has not added yet. Codes: 14920-3 ([Moles/volume], used here because the table reports pmol/L); the mass/volume concept is 3024-7.",
+    note: "Mayo calls free T4 >=7.8 ng/dL in adults under 50 (ng/dl to pmol/L conversion added in T4.4; adult critical bound awaits HA-007 clinical sign-off). Codes: 14920-3 ([Moles/volume], used here because the table reports pmol/L); the mass/volume concept is 3024-7.",
   },
   {
     slug: "ft3",

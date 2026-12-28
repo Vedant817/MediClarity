@@ -3,7 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import { AIMessage, HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
-import { AiProviderKilledError, getLLM, llmContentToText } from "@/lib/llm";
+import { AiProviderKilledError, getLLM, isAiTaskKilled, llmContentToText } from "@/lib/llm";
 import { AiBudgetExceededError, AiConsentWithdrawnError, consumeAiBudget } from "@/lib/ai-budget";
 import { rateLimit } from "@/lib/rate-limit";
 import { DIAGNOSIS_REFUSAL } from "@/lib/chat-safety";
@@ -49,7 +49,15 @@ export async function POST(req: Request) {
       );
     }
 
-    const { sessionId, userMessage, endSession } = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+    }
+    const { sessionId, userMessage, endSession } = body as {
+      sessionId?: unknown;
+      userMessage?: unknown;
+      endSession?: unknown;
+    };
     if (typeof sessionId !== "string" || !sessionId.trim() || sessionId.length > 128) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
@@ -286,6 +294,7 @@ export async function POST(req: Request) {
       .map((result) => `${result.title}:\n${result.lines.map((line) => `- ${line}`).join("\n")}`)
       .join("\n\n");
 
+    if (isAiTaskKilled("chat")) throw new AiProviderKilledError("chat");
     await consumeAiBudget(userId, 1);
     const model = getLLM("chat");
     const history = compactChatHistory(conversation.messages).map((message) =>

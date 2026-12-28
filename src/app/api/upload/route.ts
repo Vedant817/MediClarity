@@ -6,7 +6,6 @@ import { getReportQuota, quotaExceededResponse } from "@/lib/report-quota";
 import {
   HeicDecodeUnavailableError,
   MAX_UPLOAD_BODY_BYTES,
-  safeUploadFileName,
   stripImageMetadata,
   validateReportFile,
 } from "@/lib/upload-security";
@@ -19,15 +18,16 @@ interface CloudinaryResponse {
   error?: Error;
 }
 
-const uploadToCloudinary = (fileUri: string, fileName: string): Promise<CloudinaryResponse> => {
+const uploadToCloudinary = (fileUri: string): Promise<CloudinaryResponse> => {
   return new Promise((resolve, reject) => {
     uploader
       .upload(fileUri, {
         invalidate: true,
         resource_type: "auto",
-        filename_override: fileName,
         folder: "med_insight",
-        use_filename: true,
+        type: "authenticated",
+        use_filename: false,
+        unique_filename: true,
       })
       .then((result: UploadResult) => {
         resolve({ success: true, result });
@@ -95,8 +95,7 @@ export async function POST(req: NextRequest) {
 
     const fileUri = `data:${mimeType};${encoding},${base64Data}`;
 
-    const storedName = safeUploadFileName(file.name).replace(/\.(heic|heif)$/i, ".jpg");
-    const res = await uploadToCloudinary(fileUri, storedName);
+    const res = await uploadToCloudinary(fileUri);
 
     if (res.success && res.result) {
       return NextResponse.json({
