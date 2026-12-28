@@ -39,14 +39,31 @@ export async function POST(request: Request) {
       { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
     );
   }
+  const input = triageInputSchema.safeParse(await request.json().catch(() => null));
+  if (!input.success) return Response.json({ error: "Invalid triage input" }, { status: 400 });
+
+  // Escalation is decided by the input, not by the model - and not by
+  // the paywall. A red-flag description must return emergency copy on
+  // every plan: gating this behind Pro would tell a free user with
+  // chest pain to upgrade instead of calling emergency services.
+  // (Found in live QA 2026-12-29: free-plan triage returned 402 for
+  // "chest pain, breathlessness".) The deterministic path is also
+  // model-free, so it costs no budget and no network latency.
+  const emergency = deterministicEmergencyResponse(input.data);
+  if (emergency) {
+    return Response.json({
+      ...emergency,
+      rulesetVersion: TRIAGE_RULESET_VERSION,
+      source: "deterministic-red-flag",
+    });
+  }
+
   if (!(await getEntitlements(userId)).triage) {
     return Response.json(
       { error: "Care direction requires Pro", upgradeUrl: "/pricing" },
       { status: 402 },
     );
   }
-  const input = triageInputSchema.safeParse(await request.json().catch(() => null));
-  if (!input.success) return Response.json({ error: "Invalid triage input" }, { status: 400 });
 
   const prompt = `You are a conservative health triage assistant, not a doctor. Never diagnose or say the user has a disease.
 Return JSON only with: urgency (low|medium|high), timeframe, specialist, redFlags (string[]), selfCare (string[]), disclaimer.
@@ -57,18 +74,8 @@ Age: ${input.data.age ?? "not provided"}; sex: ${input.data.sex ?? "not provided
 Abnormal lab labels: ${JSON.stringify(input.data.abnormalLabs)}
 The disclaimer must state that this is information only, not medical advice or diagnosis.`;
 
-  // Escalation is decided by the input, not by the model. When a red flag is
-  // present the answer is already known, so the model is not called at all:
-  // that keeps the most time-critical path in the product free of network
-  // latency and of any chance the model changes the urgency downward.
-  const emergency = deterministicEmergencyResponse(input.data);
-  if (emergency) {
-    return Response.json({
-      ...emergency,
-      rulesetVersion: TRIAGE_RULESET_VERSION,
-      source: "deterministic-red-flag",
-    });
-  }
+  // (Red-flag escalation already returned above, before the paywall
+  // and before any model call.)
 
   try {
     if (isAiTaskKilled("triage")) throw new AiProviderKilledError("triage");
