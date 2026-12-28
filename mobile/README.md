@@ -19,6 +19,13 @@ npm install --legacy-peer-deps   # @clerk/expo v4 peer ranges need it on SDK 58
 npx expo run:android             # builds the dev client, installs, launches + Metro
 ```
 
+Windows note (measured 2026-12-29): CMake codegen paths exceed the
+260-char limit from a deep checkout path (`...Downloads\mediclarity\mobile\...`),
+failing the native build. Build from a short path instead (copy `mobile/`
+to e.g. `C:\m`, build there) or enable long paths machine-wide
+(`LongPathsEnabled=1`). Copies must include packages' `build/` outputs —
+never exclude by the bare name `build` when syncing `node_modules`.
+
 The Android emulator reaches the dev backend at `http://10.0.2.2:3101`
 (the app default when `EXPO_PUBLIC_API_URL` is unset on Android).
 
