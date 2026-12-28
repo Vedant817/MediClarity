@@ -33,6 +33,11 @@ export default function EnhancedAppointmentFlow({ providers }: { providers: Prov
   } = useAppointmentStore();
   const [availableTimes, setAvailableTimes] = useState<Array<{ value: string; label: string }>>([]);
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
+  // Availability "seek" resolves a fully-booked requested day to the next
+  // open day. The date box updates, but without copy the user books a
+  // different day than the one they picked (live-QA find 2026-12-29,
+  // F-SU-55: picked 2026-12-30, silently booked 2026-12-31).
+  const [dateShiftNotice, setDateShiftNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!selectedProvider || !selectedDate) {
@@ -58,7 +63,19 @@ export default function EnhancedAppointmentFlow({ providers }: { providers: Prov
       })
       .then((data) => {
         const resolvedDate = data.date && data.date !== selectedDate ? data.date : selectedDate;
-        if (data.date && data.date !== selectedDate) setSelectedDate(data.date);
+        if (data.date && data.date !== selectedDate) {
+          setSelectedDate(data.date);
+          const pretty = (iso: string) => {
+            const [y, m, d] = iso.split("-").map(Number);
+            return new Date(y, (m ?? 1) - 1, d ?? 1).toLocaleDateString("en-IN", {
+              day: "numeric",
+              month: "short",
+            });
+          };
+          setDateShiftNotice(
+            `No slots on ${pretty(selectedDate)} — showing ${pretty(data.date)}, the next day this doctor is available. Change the date to search from another day.`,
+          );
+        }
         setAvailableTimes(
           (data.availability[resolvedDate]?.timeSlots ?? [])
             .filter((slot) => slot.available)
@@ -73,7 +90,7 @@ export default function EnhancedAppointmentFlow({ providers }: { providers: Prov
       })
       .finally(() => setAvailabilityLoading(false));
     return () => controller.abort();
-  }, [selectedDate, selectedProvider, setSelectedTime]);
+  }, [selectedDate, selectedProvider, setSelectedTime, setSelectedDate]);
 
   useEffect(() => {
     if (state?.success) {
@@ -114,15 +131,26 @@ export default function EnhancedAppointmentFlow({ providers }: { providers: Prov
               type="date"
               className="w-full border rounded p-2"
               value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
+              onChange={(e) => {
+                setSelectedDate(e.target.value);
+                setDateShiftNotice(null);
+              }}
               min={appointmentDateInTimeZone()}
             />
+            {dateShiftNotice ? (
+              <p className="mt-1 text-sm text-amber-700" role="status">
+                {dateShiftNotice}
+              </p>
+            ) : null}
           </div>
           <div>
             <label className="block text-sm font-medium mb-1">Physician</label>
             <NativeSelect
               value={selectedProvider || ""}
-              onValueChange={setSelectedProvider}
+              onValueChange={(value) => {
+                setSelectedProvider(value);
+                setDateShiftNotice(null);
+              }}
               ariaLabel="Physician"
               className="w-full"
               placeholder="Select a physician"
