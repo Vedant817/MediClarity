@@ -95,7 +95,10 @@ export async function POST(req: NextRequest) {
 
   const repos = tenantRepos(userId);
   let conversation;
-  if (conversationId) {
+  if (conversationId !== undefined && conversationId !== null && conversationId !== "") {
+    if (typeof conversationId !== "string" || !/^[a-f0-9]{24}$/i.test(conversationId)) {
+      return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
+    }
     conversation = await repos.conversations.findOne({ _id: conversationId, kind: "appointment" });
     if (!conversation) {
       return NextResponse.json({ error: "Conversation not found" }, { status: 404 });

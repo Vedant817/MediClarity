@@ -121,6 +121,8 @@ export async function DELETE(request: Request) {
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
   const id = new URL(request.url).searchParams.get("id");
   if (!id) return Response.json({ error: "Key id is required" }, { status: 400 });
+  if (!/^[a-f0-9]{24}$/i.test(id))
+    return Response.json({ error: "Key not found" }, { status: 404 });
   await connectDB();
   const key = await tenantRepos(userId).apiKeys.findOneAndUpdate(
     { _id: id, userId, revokedAt: null },

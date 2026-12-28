@@ -63,7 +63,11 @@ test.describe("signed-in dashboard", () => {
       timeout: DETAIL_TIMEOUT,
     });
 
-    await page.getByRole("link", { name: "Settings" }).first().click();
+    const settingsLink = page.getByRole("link", { name: "Settings" }).first();
+    if (!(await settingsLink.isVisible())) {
+      await page.getByRole("button", { name: "More pages" }).click();
+    }
+    await settingsLink.click();
     await expect(page).toHaveURL(/\/dashboard\/settings$/, { timeout: DETAIL_TIMEOUT });
     await expect(page.locator("h1")).toContainText(/Settings/i, {
       timeout: DETAIL_TIMEOUT,

@@ -1,5 +1,5 @@
 "use client";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   Brain,
   FileText,
@@ -16,6 +16,8 @@ import {
   KeyRound,
   Building2,
   Mic2,
+  Menu,
+  X,
   Loader2,
   type LucideIcon,
 } from "lucide-react";
@@ -80,16 +82,19 @@ const SidebarNavLink = ({
   active,
   icon,
   label,
+  onClick,
 }: {
   href: string;
   active: boolean;
   icon: LucideIcon;
   label: string;
+  onClick?: () => void;
 }) => {
   return (
     <Link
       href={href}
       prefetch={false}
+      onClick={onClick}
       aria-current={active ? "page" : undefined}
       className="block rounded-md focus-visible:outline-2 focus-visible:outline-brand-teal"
     >
@@ -150,6 +155,20 @@ const MobileNavLink = ({
 
 const SideBar = ({ labs = false }: { labs?: boolean }) => {
   const pathname = usePathname();
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  useEffect(() => {
+    setMoreOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMoreOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [moreOpen]);
 
   const isActive = (path: string) => {
     return path === "/dashboard"
@@ -159,6 +178,9 @@ const SideBar = ({ labs = false }: { labs?: boolean }) => {
 
   const groups = navGroupsFor(labs);
   const mobileLinks = mobileLinksFor(labs);
+  const moreActive =
+    !mobileLinks.some((link) => isActive(link.href)) &&
+    groups.some((group) => group.links.some((link) => isActive(link.href)));
 
   return (
     <>
@@ -190,9 +212,66 @@ const SideBar = ({ labs = false }: { labs?: boolean }) => {
           ))}
         </nav>
       </aside>
+      {moreOpen && (
+        <>
+          <button
+            type="button"
+            aria-label="Close navigation menu"
+            className="fixed inset-0 z-40 bg-black/40 md:hidden"
+            onClick={() => setMoreOpen(false)}
+          />
+          <div
+            id="mobile-more-menu"
+            role="dialog"
+            aria-modal="true"
+            aria-label="All dashboard pages"
+            className="fixed inset-x-0 bottom-14 z-50 max-h-[75vh] overflow-y-auto rounded-t-xl border-t bg-card p-4 shadow-xl md:hidden"
+          >
+            <div className="mb-3 flex items-center justify-between border-b pb-2">
+              <Link
+                href="/"
+                onClick={() => setMoreOpen(false)}
+                className="flex items-center gap-2 font-bold"
+              >
+                <Brain className="h-5 w-5 text-brand-teal" aria-hidden="true" />
+                <span>MediClarity</span>
+              </Link>
+              <button
+                type="button"
+                aria-label="Close navigation menu"
+                onClick={() => setMoreOpen(false)}
+                className="rounded-md p-1.5 text-brand-muted hover:bg-muted focus-visible:outline-2 focus-visible:outline-brand-teal"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <nav className="space-y-4" aria-label="All dashboard pages">
+              {groups.map((group) => (
+                <div key={group.label}>
+                  <p className="mb-1.5 px-3 font-mono text-[10px] uppercase tracking-wider text-brand-muted">
+                    {group.label}
+                  </p>
+                  <div className="space-y-1">
+                    {group.links.map((link) => (
+                      <SidebarNavLink
+                        key={link.href}
+                        href={link.href}
+                        active={isActive(link.href)}
+                        icon={ICONS[link.href] ?? FileText}
+                        label={link.label}
+                        onClick={() => setMoreOpen(false)}
+                      />
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </nav>
+          </div>
+        </>
+      )}
       <nav
         className="fixed inset-x-0 bottom-0 z-50 grid border-t bg-card md:hidden"
-        style={{ gridTemplateColumns: `repeat(${mobileLinks.length}, minmax(0, 1fr))` }}
+        style={{ gridTemplateColumns: `repeat(${mobileLinks.length + 1}, minmax(0, 1fr))` }}
         aria-label="Dashboard navigation"
       >
         {mobileLinks.map((link) => (
@@ -204,6 +283,27 @@ const SideBar = ({ labs = false }: { labs?: boolean }) => {
             label={link.label}
           />
         ))}
+        <button
+          type="button"
+          aria-label="More pages"
+          aria-expanded={moreOpen}
+          aria-controls="mobile-more-menu"
+          onClick={() => setMoreOpen((open) => !open)}
+          className="block min-w-0 focus-visible:outline-2 focus-visible:outline-brand-teal"
+        >
+          <span
+            className={`flex min-w-0 flex-col items-center gap-1 px-1 py-2 text-[10px] ${moreOpen || moreActive ? "text-brand-teal" : "text-brand-muted"}`}
+          >
+            {moreOpen ? (
+              <X className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Menu className="h-4 w-4" aria-hidden="true" />
+            )}
+            <span className="truncate" aria-hidden="true">
+              More
+            </span>
+          </span>
+        </button>
       </nav>
     </>
   );

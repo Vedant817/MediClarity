@@ -6,6 +6,8 @@ import { auth } from "@clerk/nextjs/server";
 import { retireConsumedProposalMessages } from "@/lib/scheduler-context";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
+const OBJECT_ID_RE = /^[a-f0-9]{24}$/i;
+
 export async function GET(req: NextRequest) {
   if (!isFeatureEnabled("appointments")) return featureDisabledResponse("appointments");
   const { userId } = await auth();
@@ -14,6 +16,9 @@ export async function GET(req: NextRequest) {
 
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (conversationId && !OBJECT_ID_RE.test(conversationId)) {
+    return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
   }
 
   await connectDB();
@@ -70,6 +75,8 @@ export async function DELETE(req: NextRequest) {
   const conversationId = new URL(req.url).searchParams.get("conversationId");
   if (!conversationId)
     return NextResponse.json({ error: "conversationId is required" }, { status: 400 });
+  if (!OBJECT_ID_RE.test(conversationId))
+    return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
   await connectDB();
   const deleted = await tenantRepos(userId).conversations.deleteOne({
     _id: conversationId,
@@ -86,22 +93,33 @@ export async function POST(req: NextRequest) {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const body = (await req.json()) as {
-    conversationId?: string;
-    kind?: "booking" | "reschedule";
-    providerId?: string;
-    date?: string;
-    time?: string;
-    summary?: string;
+  const rawBody = await req.json().catch(() => null);
+  if (!rawBody || typeof rawBody !== "object") {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+  }
+  const body = rawBody as {
+    conversationId?: unknown;
+    kind?: unknown;
+    providerId?: unknown;
+    date?: unknown;
+    time?: unknown;
+    summary?: unknown;
   };
   if (
-    !body.conversationId ||
-    !body.summary?.trim() ||
+    typeof body.conversationId !== "string" ||
+    typeof body.summary !== "string" ||
+    !body.summary.trim() ||
+    typeof body.providerId !== "string" ||
     !body.providerId ||
+    typeof body.date !== "string" ||
     !body.date ||
+    typeof body.time !== "string" ||
     !body.time
   ) {
     return NextResponse.json({ error: "A completed booking summary is required" }, { status: 400 });
+  }
+  if (!OBJECT_ID_RE.test(body.conversationId)) {
+    return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
   }
 
   await connectDB();
