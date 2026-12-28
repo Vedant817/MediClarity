@@ -24,7 +24,7 @@ export function labToFhirObservation(lab: NormalizedLab) {
 
   const note = [
     `Source: ${lab.sourceLab || lab.source}. Name/LOINC mappings are candidate normalizations and should be validated by the receiving clinical system.`,
-    unreviewed ? "The assigned code is transcribed but unreviewed." : "",
+    unreviewed ? "The assigned code has not been clinically reviewed." : "",
     legacyLoinc
       ? `A previously assigned code (${legacyLoinc}) is not in the current curated table and is not emitted as a standard code; this record should be re-normalized.`
       : "",

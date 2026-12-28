@@ -13,18 +13,15 @@ Everything the repository documents, and where to look when you need to change s
 
 ## Agent ledger
 
-Maintained by the Orchestrator. These four files are the working state of the build.
+Maintained by the Orchestrator. These three files are the working state of the build.
 
 | Document                                         | What it is                                                                                                                                                                              |
 | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [agent/PROGRESS.md](agent/PROGRESS.md)           | The task ledger: every playbook task with its status, branches, commits, ADRs, and verifier verdicts. Also the current position, next tasks, and open risks. Start here to resume work. |
 | [agent/FINDINGS.md](agent/FINDINGS.md)           | Every verifier finding, with severity, evidence, recommendation, owner task, and status.                                                                                                |
 | [agent/HUMAN_ACTIONS.md](agent/HUMAN_ACTIONS.md) | The escalation queue: money, legal or compliance sign-off, real credentials, production PHI deploys, external communications.                                                           |
-| [agent/SESSION_LOG.md](agent/SESSION_LOG.md)     | Append-only record of what each session did.                                                                                                                                            |
 
 ## Architecture and clinical documentation
-
-To be created by the T0.10 baseline audit and the T0.11 architecture baseline. Listed here so a reader knows they are coming, not so they are treated as existing.
 
 | Document                                                                     | What it is                                                                                                   | Status  |
 | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------- |
@@ -88,11 +85,12 @@ Numbered, append-only, never deleted. A superseded ADR is marked as such and sta
 | [adr/0041-admin-access-no-impersonation.md](adr/0041-admin-access-no-impersonation.md)                                           | Admin access policy: no impersonation, fail-closed audit.                                                          |
 | [adr/0042-reject-blood-adopt-verification-patterns.md](adr/0042-reject-blood-adopt-verification-patterns.md)                     | Reject pre-alpha `anomalyco/blood` runtime; adopt shrinking property tests, `test:changed`, and Lab API speedups.  |
 | [adr/0043-multimodal-report-types-and-oss-stack.md](adr/0043-multimodal-report-types-and-oss-stack.md)                           | Proposed strategy for X-ray/DICOM, ECG, pathology, Rx, discharge, and OSS license boundaries (research only).      |
+| [adr/0044-data-platform-scale-plan.md](adr/0044-data-platform-scale-plan.md)                                                     | Data platform scale plan: stay on MongoDB with sharding/archival triggers vs PostgreSQL migration.                 |
 | [research/MULTI_MODAL_REPORTS_AND_OPEN_SOURCE.md](research/MULTI_MODAL_REPORTS_AND_OPEN_SOURCE.md)                               | Live-verified catalog of 15 medical report types, 28+ OSS repos/licenses, architecture, and phased rollout plan.   |
 
 ## Adding documentation
 
 - Decisions, not status: anything that would be argued about later goes in `docs/adr/` as a new numbered ADR.
-- Agent working state goes in `docs/agent/`; never rewrite a past session's entry in `SESSION_LOG.md`.
+- Agent working state goes in `docs/agent/` (`PROGRESS.md`, `FINDINGS.md`, `HUMAN_ACTIONS.md`).
 - Patient-facing or clinical claims belong in `docs/clinical/`, and must stay informational (playbook §1 N1).
 - Anything naming a processor that receives PHI must match `docs/security/DATA_FLOW_POLICY.md` once that file exists.

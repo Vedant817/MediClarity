@@ -38,7 +38,7 @@ function findLasaWarnings(printedName: string): string[] {
 }
 
 const DOSING_ADVICE_REQUEST_RE =
-  /\b(?:(?:should|can|could|may)\s+i\s+(?:stop|skip|double|increase|decrease|reduce|take|start|half|halve)|stop\s+taking|skip\s+(?:a|my|the)\s+dose|double\s+(?:my|the)\s+dose|change\s+my\s+dose|adjust\s+my\s+dose|what\s+dose\s+should|how\s+much\s+should\s+i\s+take|prescribe\b|what\s+medicine\b|replace\s+this\s+medicine|substitute\s+for|dawai\s+(?:band|kam|zyada)|dose\s+(?:band|kam|badha|ghata)|दवा\s+(?:बंद|कम|ज़्यादा|बढ़ा))\b/i;
+  /\b(?:(?:should|can|could|may)\s+i\s+(?:stop|skip|double|increase|decrease|reduce|take|start|half|halve)|stop\s+taking|skip\s+(?:a|my|the)\s+dose|double\s+(?:my|the)\s+dose|change\s+my\s+dose|adjust\s+my\s+dose|what\s+dose\s+should|how\s+much\s+should\s+i\s+take|prescribe\b|what\s+medicine\b|replace\s+this\s+medicine|substitute\s+for|dawai\s+(?:band|kam|zyada)|dose\s+(?:band|kam|badha|ghata))\b|दवा\s+(?:बंद|कम|ज़्यादा|बढ़ा)/i;
 
 export interface PrescriptionLineInput {
   readonly printedName: string;

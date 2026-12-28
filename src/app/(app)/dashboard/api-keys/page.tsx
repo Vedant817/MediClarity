@@ -12,11 +12,41 @@ type KeyRecord = {
   quota: number;
   monthlyUsage: number;
   usageMonth: string;
+  sandbox?: boolean;
   lastUsedAt?: string;
+};
+
+type UsageSummary = {
+  activeKeys: number;
+  maxKeys: number;
+  totalMonthlyUsage: number;
+  totalQuota: number;
+  remainingQuota: number;
+  requestsPerMinute: number;
+};
+
+type JobRecord = {
+  _id: string;
+  status: "queued" | "processing" | "completed" | "failed";
+  sandbox?: boolean;
+  sourceLab?: string;
+  callbackAttempts: number;
+  errorCode?: string;
+  createdAt: string;
+  completedAt?: string;
+};
+
+const JOB_STATUS_CLASSES: Record<JobRecord["status"], string> = {
+  queued: "border-brand-line bg-brand-paper text-brand-ink-soft",
+  processing: "border-sky-200 bg-sky-50 text-sky-900",
+  completed: "border-emerald-200 bg-emerald-50 text-emerald-900",
+  failed: "border-rose-200 bg-rose-50 text-rose-900",
 };
 
 export default function ApiKeysPage() {
   const [keys, setKeys] = useState<KeyRecord[]>([]);
+  const [summary, setSummary] = useState<UsageSummary | null>(null);
+  const [recentJobs, setRecentJobs] = useState<JobRecord[]>([]);
   const [name, setName] = useState("");
   const [createdKey, setCreatedKey] = useState("");
   const [error, setError] = useState("");
@@ -24,8 +54,13 @@ export default function ApiKeysPage() {
   const refresh = useCallback(async () => {
     const response = await fetch("/api/api-keys");
     const data = await response.json();
-    if (response.ok) setKeys(data.keys);
-    else setError(data.error || "API keys could not be loaded");
+    if (response.ok) {
+      setKeys(data.keys ?? []);
+      setSummary(data.summary ?? null);
+      setRecentJobs(data.recentJobs ?? []);
+    } else {
+      setError(data.error || "API keys could not be loaded");
+    }
   }, []);
   useEffect(() => {
     void refresh();
@@ -57,21 +92,64 @@ export default function ApiKeysPage() {
     if (response.ok) await refresh();
   }
 
+  const usagePercent =
+    summary && summary.totalQuota > 0
+      ? Math.min(100, Math.round((summary.totalMonthlyUsage / summary.totalQuota) * 100))
+      : 0;
+
   return (
     <main className="mx-auto max-w-5xl space-y-6 p-4 md:p-8">
       <header className="border-l-4 border-brand-teal pl-5">
         <p className="font-mono text-xs uppercase tracking-[0.2em] text-brand-teal">
           Lab Structure API
         </p>
-        <h1 className="mt-2 text-3xl font-semibold">API keys and usage</h1>
+        <h1 className="mt-2 text-3xl font-semibold">Developer dashboard</h1>
         <p className="mt-2 text-brand-muted">
-          Turn a public report URL into normalized rows and FHIR Observations.
+          Manage API keys, monitor monthly quota usage, and inspect recent async job statuses.
         </p>
       </header>
       {error && (
         <p className="border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800" role="alert">
           {error}
         </p>
+      )}
+      {summary && (
+        <section className="grid gap-4 sm:grid-cols-3" aria-label="API usage summary">
+          <article className="border border-brand-line bg-card p-5 shadow-sm">
+            <p className="font-mono text-xs uppercase tracking-wider text-brand-muted">
+              Active keys
+            </p>
+            <p className="mt-2 text-2xl font-semibold text-brand-pine">
+              {summary.activeKeys} / {summary.maxKeys}
+            </p>
+          </article>
+          <article className="border border-brand-line bg-card p-5 shadow-sm">
+            <p className="font-mono text-xs uppercase tracking-wider text-brand-muted">
+              Monthly usage
+            </p>
+            <p className="mt-2 text-2xl font-semibold text-brand-pine">
+              {summary.totalMonthlyUsage} / {summary.totalQuota}
+            </p>
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-brand-mint">
+              <div
+                className="h-full bg-brand-teal"
+                style={{ width: `${usagePercent}%` }}
+                aria-hidden="true"
+              />
+            </div>
+          </article>
+          <article className="border border-brand-line bg-card p-5 shadow-sm">
+            <p className="font-mono text-xs uppercase tracking-wider text-brand-muted">
+              Rate limit
+            </p>
+            <p className="mt-2 text-2xl font-semibold text-brand-pine">
+              {summary.requestsPerMinute} req/min
+            </p>
+            <p className="mt-1 text-xs text-brand-muted">
+              {summary.remainingQuota} remaining this month
+            </p>
+          </article>
+        </section>
       )}
       <form
         onSubmit={create}
@@ -108,7 +186,14 @@ export default function ApiKeysPage() {
         {keys.map((key) => (
           <article key={key._id} className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
             <div className="min-w-0 flex-1">
-              <h2 className="font-semibold">{key.name}</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-semibold">{key.name}</h2>
+                {key.sandbox && (
+                  <span className="rounded-full border border-brand-line bg-brand-paper px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-brand-muted">
+                    Sandbox
+                  </span>
+                )}
+              </div>
               <p className="break-words font-mono text-xs text-brand-muted">
                 {key.prefix}… · {key.monthlyUsage}/{key.quota} requests in {key.usageMonth}
               </p>
@@ -121,6 +206,59 @@ export default function ApiKeysPage() {
         ))}
         {keys.length === 0 && !error && (
           <p className="p-8 text-center text-brand-muted">No active API keys.</p>
+        )}
+      </section>
+      <section
+        className="border border-brand-line bg-card shadow-sm"
+        aria-labelledby="recent-jobs-heading"
+      >
+        <div className="border-b border-brand-line px-5 py-3">
+          <h2 id="recent-jobs-heading" className="text-sm font-semibold text-brand-pine">
+            Recent async jobs
+          </h2>
+          <p className="text-xs text-brand-muted">
+            Status metadata only (last 15 jobs). Document URLs and extracted values are omitted.
+          </p>
+        </div>
+        {recentJobs.length === 0 ? (
+          <p className="p-6 text-center text-sm text-brand-muted">No async jobs submitted yet.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-brand-line bg-brand-paper font-mono uppercase tracking-wider text-brand-muted">
+                <tr>
+                  <th className="px-4 py-2.5">Status</th>
+                  <th className="px-4 py-2.5">Mode</th>
+                  <th className="px-4 py-2.5">Source lab</th>
+                  <th className="px-4 py-2.5">Callbacks</th>
+                  <th className="px-4 py-2.5">Error</th>
+                  <th className="px-4 py-2.5">Created</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-brand-line">
+                {recentJobs.map((job) => (
+                  <tr key={job._id}>
+                    <td className="px-4 py-2.5">
+                      <span
+                        className={`inline-block rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider ${JOB_STATUS_CLASSES[job.status]}`}
+                      >
+                        {job.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2.5 text-brand-ink-soft">
+                      {job.sandbox ? "Sandbox" : "Live"}
+                    </td>
+                    <td className="px-4 py-2.5 text-brand-ink-soft">{job.sourceLab || "—"}</td>
+                    <td className="px-4 py-2.5 text-brand-ink-soft">{job.callbackAttempts}</td>
+                    <td className="px-4 py-2.5 font-mono text-rose-800">{job.errorCode || "—"}</td>
+                    <td className="px-4 py-2.5 text-brand-muted">
+                      {new Date(job.createdAt).toLocaleString()}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
       <section className="border border-brand-pine bg-brand-pine p-5 text-brand-cream">
