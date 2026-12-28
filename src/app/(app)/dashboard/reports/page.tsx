@@ -266,7 +266,11 @@ export default function ReportsPage() {
     const data = await response.json();
     if (response.status === 402) {
       // The server is the enforcer; the card is the cosmetic gate (T6.2).
+      // The card renders at page top, behind this dialog, so also set the
+      // in-dialog error — without it a Share click appears to do nothing
+      // (live-QA find 2026-12-29, F-SU-54).
       setPaywall("share");
+      setActionError("Sharing requires Pro. Upgrade to create expiring share links.");
       return;
     }
     if (!response.ok) {
@@ -297,7 +301,12 @@ export default function ReportsPage() {
   const downloadDoctorPacket = async () => {
     if (!selectedReport) return;
     if (plan === "free" && reports.length >= 2) {
+      // Same hidden-feedback flaw as Share (F-SU-54): the paywall card
+      // renders behind this dialog, so mirror the message in-dialog.
       setPaywall("packet");
+      setActionError(
+        "Doctor packets are part of Pro for records with more than one report. Upgrade to unlock.",
+      );
       return;
     }
     const { jsPDF } = await import("jspdf");
