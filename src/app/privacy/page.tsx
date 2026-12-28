@@ -52,11 +52,12 @@ export default function PrivacyPage() {
             microphone audio is transcribed and relevant account health records are supplied to the
             voice assistant as a bounded snapshot stored in the session&apos;s Cloudflare Durable
             Object. MediClarity wipes that snapshot when a call ends, disconnects, or hits its
-            session limit, and completed conversation turns remain in the Durable Object until the
-            session store&apos;s retention policy removes them — account deletion in the main app
-            does not reach into Durable Objects, so orphaned transcripts from crashed sessions can
-            outlive deletion until retention clears them. Raw microphone audio is not intentionally
-            stored by MediClarity application code.
+            session limit, and completed conversation turns remain bounded in the Durable Object
+            (trimmed to the most recent 500 messages by the voice runtime, with no automatic
+            time-based expiry yet) until removed by an operator — account deletion in the main app
+            does not reach into Durable Objects, so orphaned transcripts from ended or crashed
+            sessions can outlive deletion until operator cleanup removes them. Raw microphone audio
+            is not intentionally stored by MediClarity application code.
           </p>
         </section>
         <section className="space-y-3">

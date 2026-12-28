@@ -286,7 +286,11 @@ test("scrubLlmInput scrubs strings, tuples, multimodal text, and PromptValues fa
     toChatMessages: () => [{ role: "user", content: "Report for patient@example.com" }],
   };
   const pvResult = scrubLlmInput(promptValue, session);
-  assert.ok(!JSON.stringify(pvResult).includes("patient@example.com"));
+  assert.ok(Array.isArray(pvResult));
+  assert.equal(pvResult.length, 1);
+  assert.equal(pvResult[0].role, "user");
+  assert.ok(typeof pvResult[0].content === "string");
+  assert.ok(!pvResult[0].content.includes("patient@example.com"));
 
   assert.throws(
     () => scrubLlmInput({ raw: "patient@example.com" }, session),

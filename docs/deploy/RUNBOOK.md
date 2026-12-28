@@ -119,7 +119,8 @@ model change is covered under "Model swap".
 2. Restart the inference tier **and** the app tiers so `LLM_GATEWAY_MODEL`
    reloads everywhere:
    `docker compose up -d vllm web worker`; in Kubernetes edit
-   `configmap.yaml`, then `kubectl -n mediclarity rollout restart deploy/vllm deploy/web deploy/worker`.
+   `configmap.yaml`, run `kubectl apply -k deploy/k8s/`, and then run
+   `kubectl -n mediclarity rollout restart deploy/vllm deploy/web deploy/worker`.
 3. Re-run the eval suites for extraction/summary quality before promoting
    the change to production traffic. A quantization or context change is
    a model change for eval purposes.

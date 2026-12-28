@@ -83,6 +83,7 @@ export class PatientVoiceAgent extends VoiceAgent {
   private usageEndedSent = false;
   private interrupted = false;
   private pendingHeardConfirmation: string | null = null;
+  private activeConnectionId: string | null = null;
 
   onStart(): void {
     this.sql`CREATE TABLE IF NOT EXISTS patient_session_context (
@@ -298,6 +299,9 @@ export class PatientVoiceAgent extends VoiceAgent {
   }
 
   private async terminateForCap(connection: Connection, reason: CapStopReason): Promise<void> {
+    if (this.activeConnectionId === connection.id) {
+      this.activeConnectionId = null;
+    }
     this.clearCapTimer();
     const caps = this.loadCapController();
     caps.markEnded(reason);
@@ -356,6 +360,7 @@ export class PatientVoiceAgent extends VoiceAgent {
 
   async onCallStart(connection: Connection): Promise<void> {
     const now = Date.now();
+    this.activeConnectionId = connection.id;
     const caps = this.loadCapController();
     caps.recordActivity(now);
     this.lastHeartbeatAtMs = now;
@@ -546,7 +551,12 @@ export class PatientVoiceAgent extends VoiceAgent {
     console.info("voice.turn_interrupted");
   }
 
-  async onClose(_connection: Connection): Promise<void> {
+  async onClose(connection: Connection): Promise<void> {
+    // Ignore stale close events when a replacement connection already owns this session.
+    if (this.activeConnectionId && this.activeConnectionId !== connection.id) {
+      return;
+    }
+    this.activeConnectionId = null;
     this.clearCapTimer();
     this.interrupted = false;
     this.pendingHeardConfirmation = null;
@@ -560,7 +570,11 @@ export class PatientVoiceAgent extends VoiceAgent {
     console.info("voice.connection_closed");
   }
 
-  async onCallEnd(_connection: Connection): Promise<void> {
+  async onCallEnd(connection: Connection): Promise<void> {
+    if (this.activeConnectionId && this.activeConnectionId !== connection.id) {
+      return;
+    }
+    this.activeConnectionId = null;
     this.clearCapTimer();
     this.interrupted = false;
     this.pendingHeardConfirmation = null;

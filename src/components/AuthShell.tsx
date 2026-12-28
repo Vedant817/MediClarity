@@ -41,7 +41,7 @@ export default function AuthShell({ title, children }: { title: string; children
           </span>
           MediClarity
         </div>
-        <div className="w-full max-w-md rounded-2xl border border-brand-line bg-brand-surface p-6 shadow-sm">
+        <div className="flex w-full max-w-md justify-center">
           <h2 className="sr-only">{title}</h2>
           {children}
         </div>

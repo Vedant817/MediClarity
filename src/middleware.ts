@@ -30,6 +30,10 @@ const unprotectedRoute = createRouteMatcher([
   // with a timestamped, single-use HMAC request inside the route.
   "/api/voice/context",
   "/api/voice/usage",
+  // Secret-authenticated cron sweeps and signed one-click email unsubscribe.
+  "/api/cron/retention",
+  "/api/reminders/sweep",
+  "/api/reminders/unsubscribe",
   // Liveness/provider-readiness probe for uptime monitors; returns no user
   // data (provider status + machine-readable degradation reasons only).
   "/api/health",
@@ -38,6 +42,12 @@ const unprotectedRoute = createRouteMatcher([
 // These APIs enforce Clerk auth in the route itself so callers receive a
 // machine-readable 401 instead of a middleware rewrite to a 404 page.
 const routeAuthenticatedApi = createRouteMatcher([
+  "/api/account(.*)",
+  "/api/admin(.*)",
+  "/api/feedback",
+  "/api/onboarding",
+  "/api/reminders(.*)",
+  "/api/uploads/sessions(.*)",
   "/api/user-data",
   "/api/upload",
   "/api/ocr",
