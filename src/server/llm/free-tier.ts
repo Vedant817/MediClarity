@@ -9,6 +9,8 @@
 // - Every outbound message is passed through `scrubForExternalApi` first so raw
 //   secrets are blocked and accidental PII is replaced with ephemeral placeholders.
 import {
+  createEgressScrubSession,
+  restoreFromEgressSession,
   scrubForExternalApi,
   SecretEgressBlockedError,
   type EgressScrubOptions,
@@ -167,13 +169,13 @@ export class FreeTierFallbackClient implements LlmClient {
       );
     }
 
-    // Scrub every message before egress; restore ephemeral placeholders on response.
-    const restorers: Array<(text: string) => string> = [];
-    const safeMessages: LlmMessage[] = request.messages.map((msg) => {
-      const scrubbed = scrubForExternalApi(msg.content, this.scrubOptions);
-      if (scrubbed.tokenMapSize > 0) restorers.push((t) => scrubbed.restore(t));
-      return { ...msg, content: scrubbed.sanitizedText };
-    });
+    // Share one ephemeral scrub session across all messages so placeholder IDs
+    // never collide between system/user/assistant turns.
+    const scrubSession = createEgressScrubSession();
+    const safeMessages: LlmMessage[] = request.messages.map((msg) => ({
+      ...msg,
+      content: scrubForExternalApi(msg.content, this.scrubOptions, scrubSession).sanitizedText,
+    }));
 
     const nowMs = this.now();
     const attempted: string[] = [];
@@ -192,10 +194,10 @@ export class FreeTierFallbackClient implements LlmClient {
           tenantCtx: request.tenantCtx,
         });
         this.recordSuccess(slot.id);
-        let content = response.content;
-        for (const restore of restorers) {
-          content = restore(content);
-        }
+        const content =
+          scrubSession.tokenToValue.size > 0
+            ? restoreFromEgressSession(response.content, scrubSession)
+            : response.content;
         return { ...response, content };
       } catch (err) {
         if (err instanceof SecretEgressBlockedError || err instanceof DisallowedPhiProviderError) {

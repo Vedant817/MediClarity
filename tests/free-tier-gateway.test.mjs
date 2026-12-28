@@ -116,17 +116,50 @@ test("FreeTierFallbackClient scrubs PII, blocks secrets, and cools down 429 prov
   );
   assert.equal(groqCalls, 0);
 
-  // First call: groq hits 429 (cools down 30s), falls back to openrouter; email scrubbed & restored.
+  // First call: groq hits 429 (cools down 30s), falls back to openrouter; distinct emails across
+  // messages must receive distinct placeholders and restore without colliding.
   const r1 = await pool.complete({
     task: "summary",
     model: "m",
     tenantCtx: { dataClass: "synthetic" },
-    messages: [{ role: "user", content: "Contact demo@example.org for HbA1c 6.1%" }],
+    messages: [
+      { role: "system", content: "Support contact: ops@example.org" },
+      { role: "user", content: "Contact demo@example.org for HbA1c 6.1%" },
+    ],
   });
   assert.equal(groqCalls, 1);
   assert.equal(orCalls, 1);
-  assert.equal(seen[1][1].includes("demo@example.org"), false);
-  assert.ok(r1.content.includes("demo@example.org"));
+  assert.equal(seen[1][1].includes("ops@example.org"), false);
+  // Restore works cleanly on both distinct placeholders.
+  const multiEchoPool = new FreeTierFallbackClient({
+    nodeEnv: "development",
+    providers: [
+      {
+        id: "openrouter",
+        defaultModel: "m2",
+        client: {
+          complete: async (req) => ({
+            content: `${req.messages[0].content} | ${req.messages[1].content}`,
+            model: "m2",
+            provider: "gateway",
+            usage: USAGE,
+            latencyMs: 2,
+          }),
+        },
+      },
+    ],
+  });
+  const rMulti = await multiEchoPool.complete({
+    task: "summary",
+    model: "m2",
+    tenantCtx: { dataClass: "synthetic" },
+    messages: [
+      { role: "system", content: "ops@example.org" },
+      { role: "user", content: "demo@example.org" },
+    ],
+  });
+  assert.equal(rMulti.content, "ops@example.org | demo@example.org");
+  assert.ok(r1.content.includes("ops@example.org"));
 
   // Second call within 30s skips groq immediately without making a wasted HTTP call.
   nowMs += 5_000;

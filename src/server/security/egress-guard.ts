@@ -125,38 +125,65 @@ export interface EgressScrubResult {
   restore(responseText: string): string;
 }
 
+export interface EgressScrubSession {
+  readonly valueToToken: Map<string, string>;
+  readonly tokenToValue: Map<string, string>;
+  readonly countsByKind: Record<string, number>;
+  readonly nextTokenIndexByKind: Record<string, number>;
+}
+
+export function createEgressScrubSession(): EgressScrubSession {
+  return {
+    valueToToken: new Map(),
+    tokenToValue: new Map(),
+    countsByKind: {},
+    nextTokenIndexByKind: {},
+  };
+}
+
+export function restoreFromEgressSession(
+  responseText: string,
+  session: EgressScrubSession,
+): string {
+  let restored = responseText;
+  for (const [token, original] of session.tokenToValue.entries()) {
+    restored = restored.replaceAll(token, original);
+  }
+  return restored;
+}
+
 /**
  * Scrub PII and block secret leakage before sending text to an external
- * non-PHI / dev API. Keeps an ephemeral in-memory map for reversible display.
+ * non-PHI / dev API. Pass a shared `session` across multiple messages in one
+ * request so placeholder IDs (`[PII_EMAIL_1]`, `[PII_EMAIL_2]`) never collide.
  */
 export function scrubForExternalApi(
   text: string,
   options: EgressScrubOptions = {},
+  session: EgressScrubSession = createEgressScrubSession(),
 ): EgressScrubResult {
   const input = typeof text === "string" ? text : "";
   if (options.blockSecrets !== false) {
     assertNoSecretsInEgress(input);
   }
 
-  const valueToToken = new Map<string, string>();
-  const tokenToValue = new Map<string, string>();
-  const countsByKind: Record<string, number> = {};
   let replacementsCount = 0;
 
   const replaceWithToken = (kind: string, match: string): string => {
     const cacheKey = `${kind}:${match.toLowerCase()}`;
-    const existing = valueToToken.get(cacheKey);
+    const existing = session.valueToToken.get(cacheKey);
     if (existing) {
       replacementsCount += 1;
-      countsByKind[kind] = (countsByKind[kind] ?? 0) + 1;
+      session.countsByKind[kind] = (session.countsByKind[kind] ?? 0) + 1;
       return existing;
     }
-    const nextIdx = (countsByKind[kind] ?? 0) + 1;
+    const nextIdx = (session.nextTokenIndexByKind[kind] ?? 0) + 1;
+    session.nextTokenIndexByKind[kind] = nextIdx;
     const token = `[PII_${kind}_${nextIdx}]`;
-    valueToToken.set(cacheKey, token);
-    tokenToValue.set(token, match);
+    session.valueToToken.set(cacheKey, token);
+    session.tokenToValue.set(token, match);
     replacementsCount += 1;
-    countsByKind[kind] = nextIdx;
+    session.countsByKind[kind] = (session.countsByKind[kind] ?? 0) + 1;
     return token;
   };
 
@@ -197,11 +224,11 @@ export function scrubForExternalApi(
   return {
     sanitizedText: out,
     replacementsCount,
-    countsByKind: Object.freeze({ ...countsByKind }),
-    tokenMapSize: tokenToValue.size,
+    countsByKind: Object.freeze({ ...session.countsByKind }),
+    tokenMapSize: session.tokenToValue.size,
     restore(responseText: string): string {
       let restored = responseText;
-      for (const [token, original] of tokenToValue.entries()) {
+      for (const [token, original] of session.tokenToValue.entries()) {
         restored = restored.replaceAll(token, original);
       }
       return restored;
