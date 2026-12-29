@@ -1,20 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  ScrollView,
-  Switch,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, Alert, Linking, ScrollView, Switch, Text, View } from "react-native";
 import { useClerk } from "@clerk/expo";
-import * as SecureStore from "expo-secure-store";
-import { api, ApiError } from "../api";
-import { DISCLAIMER_RECORDS, colors, styles } from "../theme";
+import { useRouter, type Href } from "expo-router";
+import { api, apiBaseUrl, ApiError } from "../api";
+import { Banner, Button, Disclaimer, Field, ScreenHeader, SelectChip } from "../components/ui";
+import { useTextSize } from "../text-size";
+import { DISCLAIMER_RECORDS, WEB_APP_URL, colors, fonts, radius, styles } from "../theme";
+
+// Read version from package.json so Settings never drifts from the build.
+import packageJson from "../../package.json";
+
+const APP_VERSION: string = packageJson.version ?? "1.0.0";
 
 function errText(err: unknown): string {
-  return err instanceof ApiError ? err.message : String(err);
+  return err instanceof ApiError ? err.message : "Something went wrong. Please try again.";
 }
 
 type Preferences = {
@@ -26,6 +25,15 @@ type Preferences = {
   reportRetentionMonths?: number | null;
 };
 type ConsentEntry = { kind: string; granted?: boolean };
+
+const PREF_DEFAULTS = {
+  locale: "en",
+  regionProfile: "GLOBAL",
+  dateFormat: "YYYY-MM-DD",
+  labs: false,
+  textSize: "standard",
+  reportRetentionMonths: null as number | null,
+};
 
 // Mirrors the web settings CONSENT_LABELS (same kinds, labels, defaults:
 // granted unless a record says otherwise; essential_processing locked).
@@ -54,221 +62,447 @@ const CONSENT_KINDS = [
 
 export default function SettingsScreen() {
   const { signOut } = useClerk();
+  const router = useRouter();
+  const { scale, setTextSize } = useTextSize();
   const [prefs, setPrefs] = useState<Preferences | null>(null);
+  const [prefsFailed, setPrefsFailed] = useState(false);
   const [consents, setConsents] = useState<ConsentEntry[] | null>(null);
+  const [consentsFailed, setConsentsFailed] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [savingPrefs, setSavingPrefs] = useState(false);
+  const [savingConsentKind, setSavingConsentKind] = useState<string | null>(null);
   const [deleteText, setDeleteText] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [exportInfo, setExportInfo] = useState("");
+  const [exportBusy, setExportBusy] = useState(false);
+  const [feedbackCategory, setFeedbackCategory] = useState<"bug" | "feedback" | "other">("bug");
+  const [feedbackMessage, setFeedbackMessage] = useState("");
+  const [feedbackBusy, setFeedbackBusy] = useState(false);
+  const [feedbackNotice, setFeedbackNotice] = useState("");
 
   const load = useCallback(async () => {
     setError("");
-    try {
-      const [settings, consentData] = await Promise.all([
-        api.get<{ preferences: Preferences }>("/api/settings"),
-        api.get<{ consents: ConsentEntry[] }>("/api/account/consent"),
-      ]);
-      setPrefs(settings.preferences ?? {});
-      setConsents(consentData.consents ?? []);
-    } catch (e) {
-      setError(errText(e));
+    setPrefsFailed(false);
+    setConsentsFailed(false);
+    const [settingsRes, consentRes] = await Promise.allSettled([
+      api.get<{ preferences: Preferences }>("/api/settings"),
+      api.get<{ consents: ConsentEntry[] }>("/api/account/consent"),
+    ]);
+
+    if (settingsRes.status === "fulfilled") {
+      const merged = { ...PREF_DEFAULTS, ...(settingsRes.value.preferences ?? {}) };
+      setPrefs(merged);
+      if (merged.textSize === "large" || merged.textSize === "standard") {
+        setTextSize(merged.textSize);
+      }
+    } else {
+      setPrefsFailed(true);
+      setError(errText(settingsRes.reason));
     }
-  }, []);
+
+    if (consentRes.status === "fulfilled") {
+      setConsents(consentRes.value.consents ?? []);
+    } else {
+      setConsentsFailed(true);
+      if (settingsRes.status === "fulfilled") {
+        setError(errText(consentRes.reason));
+      }
+    }
+  }, [setTextSize]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
   async function savePrefs(next: Preferences) {
+    if (!prefs || prefsFailed) return;
     setError("");
     setNotice("");
+    setSavingPrefs(true);
     try {
-      const merged = { ...(prefs ?? {}), ...next };
-      // preferenceSchema requires these three enums; fall back to the
-      // same defaults the web settings form uses when unset locally.
+      const merged = { ...PREF_DEFAULTS, ...prefs, ...next };
       const payload: Preferences = {
-        locale: merged.locale || "en",
-        regionProfile: merged.regionProfile || "global",
-        dateFormat: merged.dateFormat || "DD/MM/YYYY",
-        labs: merged.labs,
-        textSize: merged.textSize,
+        locale: merged.locale,
+        // Server enum is uppercase ("GLOBAL" | "IN" | "US" | "EU" | "GCC").
+        regionProfile: String(merged.regionProfile || "GLOBAL").toUpperCase(),
+        dateFormat: merged.dateFormat,
+        labs: Boolean(merged.labs),
+        textSize: merged.textSize === "large" ? "large" : "standard",
         reportRetentionMonths: merged.reportRetentionMonths ?? null,
       };
       const saved = await api.put<{ preferences: Preferences }>("/api/settings", payload);
-      setPrefs(saved.preferences ?? payload);
-      if (next.textSize) {
-        await SecureStore.setItemAsync("mc-text-size", next.textSize).catch(() => undefined);
+      const result = { ...PREF_DEFAULTS, ...(saved.preferences ?? payload) };
+      setPrefs(result);
+      if (result.textSize === "large" || result.textSize === "standard") {
+        setTextSize(result.textSize);
       }
       setNotice("Preferences saved.");
     } catch (e) {
       setError(errText(e));
+    } finally {
+      setSavingPrefs(false);
     }
   }
 
-  async function toggleConsent(kind: string, granted: boolean) {
+  async function commitConsent(kind: string, granted: boolean) {
     setError("");
     setNotice("");
+    setSavingConsentKind(kind);
+    // Optimistically update, revert by reloading on failure.
+    setConsents((prev) => [...(prev ?? []).filter((c) => c.kind !== kind), { kind, granted }]);
     try {
       await api.post("/api/account/consent", { kind, granted });
+      setNotice(granted ? "Consent saved." : "Consent withdrawn.");
       await load();
     } catch (e) {
       setError(errText(e));
       await load();
+    } finally {
+      setSavingConsentKind(null);
     }
   }
 
-  async function downloadExport() {
+  function toggleConsent(kind: string, granted: boolean) {
+    if (consents === null || consentsFailed || savingConsentKind !== null) return;
+    if (kind === "ai_processing" && !granted) {
+      Alert.alert(
+        "Withdraw AI explanation consent?",
+        "Report summaries, chat, Live Camera + Voice, and care direction will stop working until you turn this back on. Your existing reports stay readable.",
+        [
+          { text: "Keep on", style: "cancel" },
+          {
+            text: "Withdraw",
+            style: "destructive",
+            onPress: () => void commitConsent(kind, false),
+          },
+        ],
+      );
+      return;
+    }
+    void commitConsent(kind, granted);
+  }
+
+  async function checkExportSummary() {
     setError("");
     setExportInfo("");
+    setExportBusy(true);
     try {
-      const data = await api.get<Record<string, unknown>>("/api/account/export");
-      const reports = Array.isArray(data.reports) ? data.reports.length : 0;
-      setExportInfo(
-        `Export ready: ${reports} report(s), exported at ${String(data.exportedAt ?? "")}. ` +
-          `Sections: ${Object.keys(data).length}. Credential hashes are never included. ` +
-          `Open the web app's Settings to download the JSON file.`,
-      );
+      const data = await api.get<{
+        summary?: boolean;
+        counts?: Record<string, number>;
+        reports?: unknown[];
+      }>("/api/account/export?summary=1");
+      if (data.counts && typeof data.counts === "object") {
+        const reports = data.counts.reports ?? 0;
+        const labs = data.counts.labResults ?? 0;
+        const meds = data.counts.medications ?? 0;
+        const appts = data.counts.appointments ?? 0;
+        setExportInfo(
+          `Your export is ready: ${reports} report(s), ${labs} lab result(s), ${meds} medicine(s), ${appts} appointment(s). ` +
+            "Credential hashes are never included. Use the button below to download the full JSON file in your browser.",
+        );
+      } else {
+        const reports = Array.isArray(data.reports) ? data.reports.length : 0;
+        setExportInfo(
+          `Your export is ready: ${reports} report(s), ${Object.keys(data).length} section(s). ` +
+            "Credential hashes are never included. Use the button below to download the full JSON file in your browser.",
+        );
+      }
     } catch (e) {
       setError(errText(e));
+    } finally {
+      setExportBusy(false);
+    }
+  }
+
+  async function sendFeedback() {
+    const trimmed = feedbackMessage.trim();
+    if (trimmed.length < 10) {
+      setFeedbackNotice("Please write at least 10 characters.");
+      return;
+    }
+    setFeedbackBusy(true);
+    setFeedbackNotice("");
+    try {
+      await api.post("/api/feedback", {
+        category: feedbackCategory,
+        message: trimmed,
+        page: "mobile-app",
+      });
+      setFeedbackMessage("");
+      setFeedbackNotice("Thanks — we received your feedback.");
+    } catch (e) {
+      setFeedbackNotice(errText(e));
+    } finally {
+      setFeedbackBusy(false);
     }
   }
 
   async function deleteAccount() {
-    if (deleteText !== "DELETE") return;
+    if (deleteText !== "DELETE" || deleting) return;
     setDeleting(true);
     setError("");
     try {
-      await api.delete("/api/account", { confirm: "DELETE" });
-      await signOut();
+      const result = await api.delete<{
+        failures?: unknown[];
+        accountDeleted?: boolean;
+      }>("/api/account", { confirm: "DELETE" });
+      const finishSignOut = async () => {
+        await signOut().catch(() => undefined);
+        router.replace("/(auth)/sign-in" as Href);
+      };
+      if ((result.failures?.length ?? 0) > 0 || result.accountDeleted === false) {
+        Alert.alert(
+          "Account deletion started",
+          "Your sign-in has been removed, and our operators have a record to finish clearing remaining data.",
+          [{ text: "OK", onPress: () => void finishSignOut() }],
+          { cancelable: false },
+        );
+        return;
+      }
+      await finishSignOut();
     } catch (e) {
       setDeleting(false);
       setError(errText(e));
     }
   }
 
+  const bodySize = Math.round(15 * scale);
+  const bodyLine = Math.round(22 * scale);
+
   return (
-    <ScrollView style={styles.screen} keyboardShouldPersistTaps="handled">
-      <Text style={styles.h1}>Settings</Text>
-      {!!error && <Text style={styles.error}>{error}</Text>}
-      {!!notice && (
-        <Text style={[styles.body, { color: colors.brandDark, marginBottom: 8 }]}>{notice}</Text>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.bg }}
+      contentContainerStyle={{ padding: 18, paddingBottom: 44 }}
+      keyboardShouldPersistTaps="handled"
+    >
+      <ScreenHeader title="Settings" subtitle="Privacy, consent and your data." />
+      {!!error && (
+        <View style={{ marginBottom: 12 }}>
+          <Banner tone="danger">{error}</Banner>
+          {(prefsFailed || consentsFailed) && (
+            <Button label="Retry loading settings" variant="ghost" onPress={() => void load()} />
+          )}
+        </View>
       )}
+      {!!notice && <Banner tone="ok">{notice}</Banner>}
 
       <View style={styles.card}>
         <Text style={styles.h2}>Text size</Text>
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          {["standard", "large"].map((size) => (
-            <TouchableOpacity
-              key={size}
-              style={[
-                styles.buttonGhost,
-                { marginBottom: 0, opacity: prefs?.textSize === size ? 1 : 0.55 },
-              ]}
-              onPress={() => void savePrefs({ textSize: size })}
-            >
-              <Text style={styles.buttonGhostText}>
-                {size === "large" ? "Large (easier to read)" : "Standard"}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+        {prefs === null && !prefsFailed ? (
+          <ActivityIndicator
+            color={colors.brand}
+            style={{ alignSelf: "flex-start", marginVertical: 8 }}
+          />
+        ) : prefsFailed ? (
+          <Text style={styles.muted}>
+            Could not load saved preferences. Retry above before changing text size.
+          </Text>
+        ) : (
+          <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+            {["standard", "large"].map((size) => (
+              <SelectChip
+                key={size}
+                label={size === "large" ? "Large (easier to read)" : "Standard"}
+                active={(prefs?.textSize ?? "standard") === size}
+                onPress={() => {
+                  if (!savingPrefs) void savePrefs({ textSize: size });
+                }}
+              />
+            ))}
+          </View>
+        )}
         <Text style={[styles.muted, { marginTop: 8 }]}>
-          Larger text makes all text bigger everywhere (saved to your account).
+          Larger text makes reading easier across the app (saved to your account).
         </Text>
       </View>
 
       <View style={styles.card}>
         <Text style={styles.h2}>Privacy consent</Text>
-        {consents === null && <ActivityIndicator color={colors.brand} />}
-        {CONSENT_KINDS.map(({ kind, label, hint }) => {
-          const entry = (consents ?? []).find((c) => c.kind === kind);
-          const locked = kind === "essential_processing";
-          const granted = locked ? true : (entry?.granted ?? true);
-          return (
-            <View
-              key={kind}
-              style={{
-                flexDirection: "row",
-                justifyContent: "space-between",
-                alignItems: "flex-start",
-                marginBottom: 12,
-              }}
-            >
-              <View style={{ flex: 1, paddingRight: 8 }}>
-                <Text style={styles.body}>{label}</Text>
-                <Text style={styles.muted}>{hint}</Text>
-              </View>
-              <Switch
-                value={granted}
-                disabled={locked}
-                onValueChange={(v) => void toggleConsent(kind, v)}
-                trackColor={{ true: colors.brand }}
-              />
-            </View>
-          );
-        })}
-        <Text style={styles.muted}>
-          Essential processing cannot be withdrawn while the account exists — delete the account to
-          erase everything.
-        </Text>
+        {consents === null && !consentsFailed ? (
+          <ActivityIndicator
+            color={colors.brand}
+            style={{ alignSelf: "flex-start", marginVertical: 8 }}
+          />
+        ) : consentsFailed ? (
+          <Text style={styles.muted}>
+            We couldn&apos;t load your privacy choices. Retry above so we never show outdated
+            switches.
+          </Text>
+        ) : (
+          <>
+            {CONSENT_KINDS.map(({ kind, label, hint }) => {
+              const entry = (consents ?? []).find((c) => c.kind === kind);
+              const locked = kind === "essential_processing";
+              const granted = locked ? true : (entry?.granted ?? true);
+              return (
+                <View
+                  key={kind}
+                  style={{
+                    flexDirection: "row",
+                    justifyContent: "space-between",
+                    alignItems: "flex-start",
+                    marginBottom: 12,
+                  }}
+                >
+                  <View style={{ flex: 1, paddingRight: 10 }}>
+                    <Text style={[styles.body, { fontSize: bodySize, lineHeight: bodyLine }]}>
+                      {label}
+                    </Text>
+                    <Text style={styles.muted}>{hint}</Text>
+                  </View>
+                  <Switch
+                    accessibilityLabel={label}
+                    value={granted}
+                    disabled={locked || savingConsentKind !== null}
+                    onValueChange={(v) => toggleConsent(kind, v)}
+                    trackColor={{ true: colors.brand, false: colors.track }}
+                    thumbColor="#fff"
+                  />
+                </View>
+              );
+            })}
+            <Text style={styles.muted}>
+              Essential processing cannot be withdrawn while the account exists — delete the account
+              to erase everything.
+            </Text>
+          </>
+        )}
       </View>
 
       <View style={styles.card}>
         <Text style={styles.h2}>Your data</Text>
-        <Text style={styles.body}>
+        <Text style={[styles.body, { fontSize: bodySize, lineHeight: bodyLine }]}>
           A single JSON file with your reports (up to 1,000 per export), results, corrections,
-          conversations, medications, billing profile, invoices, credits, settings, consents and
-          more. Password and share-token hashes are never exported.
+          conversations, medications, settings and consents. Credential hashes are never exported.
         </Text>
-        {!!exportInfo && <Text style={[styles.muted, { marginTop: 8 }]}>{exportInfo}</Text>}
-        <TouchableOpacity style={[styles.button, { marginTop: 10 }]} onPress={downloadExport}>
-          <Text style={styles.buttonText}>Download my data (JSON)</Text>
-        </TouchableOpacity>
+        {!!exportInfo && (
+          <Text style={[styles.muted, { marginTop: 10, marginBottom: 4 }]}>{exportInfo}</Text>
+        )}
+        <Button
+          label={exportBusy ? "Checking export…" : "Check export summary"}
+          loading={exportBusy}
+          variant="ghost"
+          onPress={checkExportSummary}
+          style={{ marginTop: 12 }}
+        />
+        <Button
+          label="Download JSON on web"
+          onPress={() =>
+            void Linking.openURL(`${WEB_APP_URL}/dashboard/settings`).catch(() => undefined)
+          }
+          style={{ marginBottom: 0 }}
+        />
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.h2}>Send feedback or report a bug</Text>
+        <Text style={[styles.muted, { marginBottom: 10 }]}>
+          Please don&apos;t include lab values or health details — tell us what happened in the app.
+        </Text>
+        <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+          {(
+            [
+              ["bug", "Bug"],
+              ["feedback", "Feedback"],
+              ["other", "Other"],
+            ] as const
+          ).map(([id, label]) => (
+            <SelectChip
+              key={id}
+              label={label}
+              active={feedbackCategory === id}
+              onPress={() => setFeedbackCategory(id)}
+            />
+          ))}
+        </View>
+        <Field
+          value={feedbackMessage}
+          onChangeText={setFeedbackMessage}
+          placeholder="What happened? What did you expect?"
+          maxLength={2000}
+          multiline
+          numberOfLines={3}
+        />
+        <Text style={[styles.muted, { marginTop: -8, marginBottom: 8, fontSize: 12 }]}>
+          {feedbackMessage.trim().length < 10
+            ? `Enter at least 10 characters (${feedbackMessage.trim().length}/10).`
+            : `${feedbackMessage.length}/2000 characters`}
+        </Text>
+        {!!feedbackNotice && (
+          <Text style={[styles.muted, { marginBottom: 8, color: colors.brandDark }]}>
+            {feedbackNotice}
+          </Text>
+        )}
+        <Button
+          label={feedbackBusy ? "Sending…" : "Send feedback"}
+          loading={feedbackBusy}
+          disabled={feedbackMessage.trim().length < 10}
+          onPress={sendFeedback}
+          style={{ marginBottom: 0 }}
+        />
       </View>
 
       <View style={styles.card}>
         <Text style={styles.h2}>Session</Text>
-        <TouchableOpacity
-          style={styles.buttonGhost}
+        <Button
+          label="Log out"
+          variant="ghost"
+          style={{ marginBottom: 0 }}
           onPress={async () => {
             await signOut().catch(() => undefined);
+            router.replace("/(auth)/sign-in" as Href);
           }}
-        >
-          <Text style={styles.buttonGhostText}>Log out</Text>
-        </TouchableOpacity>
+        />
       </View>
 
-      <View style={[styles.card, { borderColor: "#f3b8b8" }]}>
+      <View
+        style={[
+          styles.card,
+          {
+            borderColor: colors.dangerLine,
+            backgroundColor: colors.dangerTint,
+            borderRadius: radius.xl,
+          },
+        ]}
+      >
         <Text style={[styles.h2, { color: colors.danger }]}>Delete your account permanently</Text>
-        <Text style={styles.body}>
+        <Text style={[styles.body, { fontSize: bodySize, lineHeight: bodyLine }]}>
           Deletes your sign-in, every report file, results, conversations, billing profile, invoices
           and settings, and cancels any paid subscription. This cannot be undone. Type DELETE to
           confirm.
         </Text>
-        <TextInput
-          style={[styles.input, { marginTop: 10 }]}
-          value={deleteText}
-          onChangeText={setDeleteText}
-          placeholder="DELETE"
-          autoCapitalize="characters"
-        />
-        <TouchableOpacity
-          style={[
-            styles.button,
-            {
-              backgroundColor: colors.danger,
-              opacity: deleteText === "DELETE" && !deleting ? 1 : 0.5,
-            },
-          ]}
+        <View style={{ marginTop: 12 }}>
+          <Field
+            value={deleteText}
+            onChangeText={setDeleteText}
+            placeholder="DELETE"
+            autoCapitalize="characters"
+          />
+        </View>
+        <Button
+          label={deleting ? "Deleting…" : "Delete my account"}
+          variant="danger"
+          loading={deleting}
+          disabled={deleteText !== "DELETE"}
           onPress={deleteAccount}
-          disabled={deleteText !== "DELETE" || deleting}
-        >
-          <Text style={styles.buttonText}>{deleting ? "Deleting…" : "Delete my account"}</Text>
-        </TouchableOpacity>
+          style={{ marginBottom: 0 }}
+        />
       </View>
 
-      <Text style={[styles.muted, { marginTop: 8 }]}>{DISCLAIMER_RECORDS}</Text>
+      <Text
+        style={{
+          fontFamily: fonts.body,
+          fontSize: 12,
+          color: colors.faint,
+          textAlign: "center",
+          marginTop: 6,
+        }}
+      >
+        MediClarity v{APP_VERSION} · {apiBaseUrl().replace(/^https?:\/\//, "")}
+      </Text>
+      <Disclaimer text={DISCLAIMER_RECORDS} />
     </ScrollView>
   );
 }
