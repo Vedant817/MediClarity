@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { dayInTimeZone } from "@/lib/trend-series";
 
 type TrendPoint = {
@@ -52,6 +53,7 @@ export default function TrendChart({
   const ordered = [...points].sort(
     (a, b) => new Date(a.date).valueOf() - new Date(b.date).valueOf(),
   );
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   if (ordered.length < 2) {
     return (
       <div className="grid h-64 place-items-center rounded-lg border border-dashed text-sm text-brand-muted">
@@ -59,6 +61,8 @@ export default function TrendChart({
       </div>
     );
   }
+  const activePoint =
+    ordered.find((point) => point.id === selectedId) ?? ordered[ordered.length - 1];
 
   const allValues = ordered.flatMap((point) =>
     [point.value, point.refMin, point.refMax].filter((value): value is number => value != null),
@@ -124,12 +128,36 @@ export default function TrendChart({
             point.original && point.original.value !== point.value
               ? ` · printed ${point.original.value} ${point.original.unit ?? ""}`
               : "";
+          const label = `${day(point.date)}: ${point.value} ${unit ?? ""}${printed}`;
+          const isSelected = point.id === activePoint.id;
           return (
-            <g key={point.id}>
+            <g
+              key={point.id}
+              role="button"
+              tabIndex={0}
+              aria-label={label}
+              onClick={() => setSelectedId(point.id)}
+              onFocus={() => setSelectedId(point.id)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  setSelectedId(point.id);
+                }
+              }}
+              className="cursor-pointer focus:outline-none"
+            >
               <circle
                 cx={x(index)}
                 cy={y(point.value)}
-                r="6"
+                r={isSelected ? "10" : "8"}
+                fill="transparent"
+              />
+              <circle
+                cx={x(index)}
+                cy={y(point.value)}
+                r={isSelected ? "7.5" : "6"}
+                stroke={isSelected ? "#102c2a" : "none"}
+                strokeWidth={isSelected ? "2" : "0"}
                 fill={
                   point.flag === "normal"
                     ? "#0d9488"
@@ -138,13 +166,13 @@ export default function TrendChart({
                       : "#dc2626"
                 }
               >
-                <title>{`${day(point.date)}: ${point.value} ${unit ?? ""}${printed}`}</title>
+                <title>{label}</title>
               </circle>
               <text
                 x={x(index)}
                 y={height - 18}
                 textAnchor="middle"
-                className="fill-brand-muted text-[10px]"
+                className="fill-brand-muted text-xs"
               >
                 {monthLabel(point.date)}
               </text>
@@ -155,6 +183,15 @@ export default function TrendChart({
           {unit ?? "value"}
         </text>
       </svg>
+      <p className="mt-2 text-xs text-brand-muted" role="status" aria-live="polite">
+        Selected: <span className="font-medium text-brand-pine">{day(activePoint.date)}</span> ·{" "}
+        <span className="font-mono">
+          {activePoint.value} {unit ?? ""}
+        </span>
+        {activePoint.refMin != null || activePoint.refMax != null
+          ? ` · printed range ${activePoint.refMin ?? "–"}–${activePoint.refMax ?? "–"}`
+          : " · range not provided"}
+      </p>
     </div>
   );
 }

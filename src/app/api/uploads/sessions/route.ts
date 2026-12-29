@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import connectDB from "@/lib/db";
 import { auth } from "@clerk/nextjs/server";
-import { MAX_REPORT_BYTES } from "@/lib/upload-security";
+import { allowedMimeTypes, MAX_REPORT_BYTES } from "@/lib/upload-security";
 import { tenantRepos } from "@/server/repositories";
 import { UPLOAD_SESSION_TTL_MS } from "@/lib/upload-session";
 
@@ -29,6 +29,12 @@ export async function POST(request: Request) {
     if (!parsed.success) {
       return NextResponse.json(
         { error: "Invalid upload session", details: parsed.error.flatten() },
+        { status: 400 },
+      );
+    }
+    if (!allowedMimeTypes.has(parsed.data.mimeType.toLowerCase())) {
+      return NextResponse.json(
+        { error: "Only PDF, JPEG, PNG, WebP, HEIC or HEIF reports are supported" },
         { status: 400 },
       );
     }

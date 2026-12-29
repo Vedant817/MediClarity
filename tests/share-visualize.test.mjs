@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { resolvePublicVisualizations } from "../src/lib/anatomy/share-visualize.ts";
 
-test("uses cached owner suggestions when present", () => {
+test("never publishes private or obsolete owner evidence", () => {
   const out = resolvePublicVisualizations(
     {
       summary: "unrelated text",
@@ -27,8 +27,15 @@ test("uses cached owner suggestions when present", () => {
     },
     [],
   );
-  assert.equal(out.length, 1);
-  assert.equal(out[0].organId, "kidney");
+  assert.deepEqual(out, []);
+  const [fromSummary] = resolvePublicVisualizations({ summary: "Pancreatic tail" }, []);
+  assert.equal(fromSummary.organId, "pancreas");
+  assert.equal(fromSummary.subRegion, null);
+});
+test("a right-only kidney mention suppresses a left model even on shares", () => {
+  const [s] = resolvePublicVisualizations({ summary: "Right kidney cortex lesion." }, []);
+  assert.equal(s.laterality, "right");
+  assert.equal(s.subRegion, null);
 });
 
 test("falls back to deterministic mapping without cached data", () => {

@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useSessionIdentity } from "@/components/SessionIdentity";
 import { toast } from "sonner";
@@ -101,6 +102,18 @@ function SourcePanel({ lab, fileUrl }: { lab: Lab; fileUrl: string }) {
     if (!span) return;
     let cancelled = false;
     (async () => {
+      let doc: {
+        getPage(
+          n: number,
+        ): Promise<{
+          getViewport(a: { scale: number }): { width: number; height: number };
+          render(a: {
+            canvasContext: CanvasRenderingContext2D;
+            viewport: { width: number; height: number };
+          }): { promise: Promise<void> };
+        }>;
+        destroy(): Promise<void>;
+      } | null = null;
       try {
         type PdfViewport = { width: number; height: number };
         type PdfPage = {
@@ -116,7 +129,8 @@ function SourcePanel({ lab, fileUrl }: { lab: Lab; fileUrl: string }) {
         };
         const pdfjs = (await import("pdfjs-dist/legacy/build/pdf.mjs")) as unknown as PdfJs;
         pdfjs.GlobalWorkerOptions.workerSrc = PDF_WORKER_URL;
-        const doc = await pdfjs.getDocument({ url: fileUrl }).promise;
+        doc = await pdfjs.getDocument({ url: fileUrl }).promise;
+        if (cancelled) return;
         const page = await doc.getPage(span.page);
         const viewport1 = page.getViewport({ scale: 1 });
         const viewport = page.getViewport({ scale: 2 });
@@ -128,12 +142,13 @@ function SourcePanel({ lab, fileUrl }: { lab: Lab; fileUrl: string }) {
         if (!ctx) throw new Error("canvas unavailable");
         await page.render({ canvasContext: ctx, viewport }).promise;
         if (!cancelled) setPagePoints({ w: viewport1.width, h: viewport1.height });
-        await doc.destroy();
       } catch {
         if (!cancelled)
           setRenderError(
             "The PDF page could not be rendered here — the exact source text is shown above.",
           );
+      } finally {
+        await doc?.destroy().catch(() => {});
       }
     })();
     return () => {
@@ -201,6 +216,15 @@ export default function ReportsPage() {
     unit: "",
   });
   const [editSaving, setEditSaving] = useState(false);
+  const [actionBusy, setActionBusy] = useState<"share" | "pdf" | "fhir" | null>(null);
+  const openAbortRef = useRef<AbortController | null>(null);
+  const openReqIdRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      openAbortRef.current?.abort();
+    };
+  }, []);
 
   async function saveLabCorrection(lab: Lab) {
     if (!selectedReport) return;
@@ -247,59 +271,99 @@ export default function ReportsPage() {
   }
 
   const openReport = async (report: Report) => {
+    openAbortRef.current?.abort();
+    const controller = new AbortController();
+    openAbortRef.current = controller;
+    const reqId = ++openReqIdRef.current;
     setSelectedReport(report);
     setShareUrl("");
     setActionError("");
     setDialogTab("summary");
-    const response = await fetch(`/api/reports/${encodeURIComponent(report._id)}`);
-    if (response.ok) setSelectedReport((await response.json()).report);
+    setEditingLabId(null);
+    setSourceLabId(null);
+    setEditDraft({ value: "", unit: "" });
+    try {
+      const response = await fetch(`/api/reports/${encodeURIComponent(report._id)}`, {
+        signal: controller.signal,
+      });
+      if (reqId !== openReqIdRef.current) return;
+      if (!response.ok) {
+        setActionError("We couldn't load the full report details. Please try again.");
+        return;
+      }
+      const data = await response.json();
+      if (reqId !== openReqIdRef.current) return;
+      if (data?.report) setSelectedReport(data.report);
+    } catch (error) {
+      if ((error as { name?: string })?.name === "AbortError") return;
+      if (reqId !== openReqIdRef.current) return;
+      setActionError(
+        "We couldn't load the full report details. Check your connection and try again.",
+      );
+    }
   };
 
   const createShare = async () => {
-    if (!selectedReport) return;
+    if (!selectedReport || actionBusy) return;
+    setActionBusy("share");
     setActionError("");
-    const response = await fetch("/api/share", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ reportId: selectedReport._id, email: shareEmail, expiresInDays: 7 }),
-    });
-    const data = await response.json();
-    if (response.status === 402) {
-      // The server is the enforcer; the card is the cosmetic gate (T6.2).
-      // The card renders at page top, behind this dialog, so also set the
-      // in-dialog error — without it a Share click appears to do nothing
-      // (live-QA find 2026-12-29, F-SU-54).
-      setPaywall("share");
-      setActionError("Sharing requires Pro. Upgrade to create expiring share links.");
-      return;
+    try {
+      const response = await fetch("/api/share", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reportId: selectedReport._id, email: shareEmail, expiresInDays: 7 }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.status === 402) {
+        // The server is the enforcer; the card is the cosmetic gate (T6.2).
+        // The card renders at page top, behind this dialog, so also set the
+        // in-dialog error — without it a Share click appears to do nothing
+        // (live-QA find 2026-12-29, F-SU-54).
+        setPaywall("share");
+        setActionError("Sharing requires Pro. Upgrade to create expiring share links.");
+        return;
+      }
+      if (!response.ok || typeof data.url !== "string") {
+        setActionError(data.error || "Share link could not be created");
+        return;
+      }
+      setShareUrl(data.url);
+    } catch {
+      setActionError("Share link could not be created. Check your connection and try again.");
+    } finally {
+      setActionBusy(null);
     }
-    if (!response.ok) {
-      setActionError(data.error || "Share link could not be created");
-      return;
-    }
-    setShareUrl(data.url);
   };
 
   const downloadFhir = async () => {
-    if (!selectedReport) return;
-    const response = await fetch(`/api/reports/${encodeURIComponent(selectedReport._id)}/fhir`);
-    if (!response.ok) {
-      setActionError("FHIR export could not be created");
-      return;
+    if (!selectedReport || actionBusy) return;
+    setActionBusy("fhir");
+    setActionError("");
+    try {
+      const response = await fetch(`/api/reports/${encodeURIComponent(selectedReport._id)}/fhir`);
+      if (!response.ok) {
+        setActionError("FHIR export could not be created");
+        return;
+      }
+      const blob = new Blob([JSON.stringify(await response.json(), null, 2)], {
+        type: "application/fhir+json",
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `mediclarity-${selectedReport._id}.fhir.json`;
+      anchor.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setActionError("FHIR export could not be created. Check your connection and try again.");
+    } finally {
+      setActionBusy(null);
     }
-    const blob = new Blob([JSON.stringify(await response.json(), null, 2)], {
-      type: "application/fhir+json",
-    });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `mediclarity-${selectedReport._id}.fhir.json`;
-    anchor.click();
-    URL.revokeObjectURL(url);
   };
 
   const downloadDoctorPacket = async () => {
-    if (!selectedReport) return;
+    if (!selectedReport || actionBusy) return;
+    setActionError("");
     if (plan === "free" && reports.length >= 2) {
       // Same hidden-feedback flaw as Share (F-SU-54): the paywall card
       // renders behind this dialog, so mirror the message in-dialog.
@@ -309,83 +373,94 @@ export default function ReportsPage() {
       );
       return;
     }
-    const { jsPDF } = await import("jspdf");
-    const { buildDoctorPacket } = await import("@/lib/doctor-packet");
-    // History powers the trends-at-a-glance table and the source list. A
-    // free user without trends gets an empty list and the packet still builds.
-    const history = await fetch("/api/labs")
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data) => data?.labs ?? [])
-      .catch(() => []);
-    const pdf = new jsPDF({ unit: "pt", format: "a4" });
-    // Packet needs the FULL summary; list rows carry only an excerpt,
-    // so fetch the detail first if it has not landed yet.
-    let packetSummary = selectedReport.summary;
-    if (!packetSummary) {
-      const detail = await fetch(`/api/reports/${encodeURIComponent(selectedReport._id)}`)
+    setActionBusy("pdf");
+    try {
+      const { jsPDF } = await import("jspdf");
+      const { buildDoctorPacket } = await import("@/lib/doctor-packet");
+      // History powers the trends-at-a-glance table and the source list. A
+      // free user without trends gets an empty list and the packet still builds.
+      const history = await fetch("/api/labs")
         .then((response) => (response.ok ? response.json() : null))
-        .catch(() => null);
-      packetSummary = detail?.report?.summary ?? selectedReport.summaryExcerpt ?? "";
-    }
-    buildDoctorPacket(pdf, {
-      createdAt: selectedReport.createdAt,
-      patientName: user?.fullName ?? null,
-      summary: packetSummary ?? "",
-      summaryDegraded: selectedReport.summaryDegraded ?? false,
-      labs: (selectedReport.labs ?? []).map((lab) => ({
-        canonicalName: lab.canonicalName ?? null,
-        test: lab.test,
-        value:
-          (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected"
-            ? lab.value
-            : (lab.original?.value ?? lab.value),
-        unit:
-          (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected"
-            ? (lab.unit ?? null)
-            : (lab.original?.unit ?? lab.unit ?? null),
-        refMin: lab.original?.refMin ?? lab.refMin ?? null,
-        refMax: lab.original?.refMax ?? lab.refMax ?? null,
-        flag: lab.flag,
-        labMarkedCritical: lab.labMarkedCritical ?? null,
-        sourceLab: lab.sourceLab ?? null,
-        source: lab.source ?? null,
-      })),
-      history: history.map(
-        (lab: {
-          canonicalName?: string | null;
-          test: string;
-          value: number;
-          unit?: string | null;
-          refMin?: number | null;
-          refMax?: number | null;
-          flag: string;
-          date: string;
-          sourceLab?: string | null;
-          source?: string | null;
-          original?: { value?: number; unit?: string | null } | null;
-          confidence?: string | null;
-          correctionCount?: number | null;
-        }) => ({
-          canonicalName: lab.canonicalName ?? null,
-          test: lab.test,
-          value:
-            (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected"
-              ? lab.value
-              : (lab.original?.value ?? lab.value),
-          unit:
-            (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected"
-              ? (lab.unit ?? null)
-              : (lab.original?.unit ?? lab.unit ?? null),
-          refMin: lab.refMin ?? null,
-          refMax: lab.refMax ?? null,
-          flag: lab.flag,
-          date: lab.date,
-          sourceLab: lab.sourceLab ?? null,
-          source: lab.source ?? null,
+        .then((data) => data?.labs ?? [])
+        .catch(() => []);
+      const pdf = new jsPDF({ unit: "pt", format: "a4" });
+      // Packet needs the FULL summary and labs; list rows carry only an excerpt,
+      // so fetch the detail first if either has not landed yet.
+      let fullReport: Report = selectedReport;
+      if (!selectedReport.summary || !selectedReport.labs) {
+        const detail = await fetch(`/api/reports/${encodeURIComponent(selectedReport._id)}`)
+          .then((response) => (response.ok ? response.json() : null))
+          .catch(() => null);
+        if (detail?.report) {
+          fullReport = detail.report as Report;
+          setSelectedReport((cur) => (cur?._id === fullReport._id ? fullReport : cur));
+        }
+      }
+      buildDoctorPacket(pdf, {
+        createdAt: fullReport.createdAt,
+        patientName: user?.fullName ?? null,
+        summary: fullReport.summary ?? fullReport.summaryExcerpt ?? "",
+        summaryDegraded: fullReport.summaryDegraded ?? false,
+        labs: (fullReport.labs ?? []).map((lab) => {
+          const isCorrected = (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected";
+          return {
+            canonicalName: lab.canonicalName ?? null,
+            test: lab.test,
+            value: isCorrected ? lab.value : (lab.original?.value ?? lab.value),
+            unit: isCorrected ? (lab.unit ?? null) : (lab.original?.unit ?? lab.unit ?? null),
+            refMin: isCorrected
+              ? (lab.refMin ?? null)
+              : (lab.original?.refMin ?? lab.refMin ?? null),
+            refMax: isCorrected
+              ? (lab.refMax ?? null)
+              : (lab.original?.refMax ?? lab.refMax ?? null),
+            flag: lab.flag,
+            labMarkedCritical: lab.labMarkedCritical ?? null,
+            sourceLab: lab.sourceLab ?? null,
+            source: lab.source ?? null,
+          };
         }),
-      ),
-    });
-    pdf.save(`mediclarity-doctor-packet-${selectedReport._id}.pdf`);
+        history: history.map(
+          (lab: {
+            canonicalName?: string | null;
+            test: string;
+            value: number;
+            unit?: string | null;
+            refMin?: number | null;
+            refMax?: number | null;
+            flag: string;
+            date: string;
+            sourceLab?: string | null;
+            source?: string | null;
+            original?: { value?: number; unit?: string | null } | null;
+            confidence?: string | null;
+            correctionCount?: number | null;
+          }) => ({
+            canonicalName: lab.canonicalName ?? null,
+            test: lab.test,
+            value:
+              (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected"
+                ? lab.value
+                : (lab.original?.value ?? lab.value),
+            unit:
+              (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected"
+                ? (lab.unit ?? null)
+                : (lab.original?.unit ?? lab.unit ?? null),
+            refMin: lab.refMin ?? null,
+            refMax: lab.refMax ?? null,
+            flag: lab.flag,
+            date: lab.date,
+            sourceLab: lab.sourceLab ?? null,
+            source: lab.source ?? null,
+          }),
+        ),
+      });
+      pdf.save(`mediclarity-doctor-packet-${selectedReport._id}.pdf`);
+    } catch {
+      setActionError("Doctor packet PDF could not be generated. Please try again.");
+    } finally {
+      setActionBusy(null);
+    }
   };
 
   // A rejected fetch must never strand the page on skeletons forever
@@ -416,7 +491,7 @@ export default function ReportsPage() {
 
   return (
     <>
-      <ScrollArea className="h-screen w-full overflow-hidden">
+      <ScrollArea className="h-dvh w-full overflow-hidden">
         <div className="container mx-auto p-4">
           {paywall ? (
             <PaywallCard className="mb-6" feature={paywall} onDismiss={() => setPaywall(null)} />
@@ -493,6 +568,9 @@ export default function ReportsPage() {
                   <p className="text-sm text-muted-foreground">
                     Upload your first report to get started
                   </p>
+                  <Button asChild className="mt-4 bg-brand-teal hover:bg-brand-teal-deep">
+                    <Link href="/dashboard/upload">Upload a report</Link>
+                  </Button>
                 </Card>
               )}
             </div>
@@ -503,12 +581,13 @@ export default function ReportsPage() {
         open={!!selectedReport}
         onOpenChange={(open) => {
           if (!open) {
+            openAbortRef.current?.abort();
             setSelectedReport(null);
             setDialogTab("summary");
           }
         }}
       >
-        <DialogContent className="flex max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-6xl flex-col overflow-hidden sm:max-w-6xl">
+        <DialogContent className="flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-6xl flex-col overflow-hidden sm:max-w-6xl">
           <DialogHeader>
             <DialogTitle className="text-2xl font-bold mb-2">📝 Report Details</DialogTitle>
           </DialogHeader>
@@ -518,7 +597,7 @@ export default function ReportsPage() {
               className="flex min-h-0 flex-1 flex-col space-y-4 text-sm"
             >
               <a
-                href={selectedReport.fileUrl}
+                href={`/api/reports/${encodeURIComponent(selectedReport._id)}/file`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-brand-teal hover:underline font-bold text-lg"
@@ -666,7 +745,11 @@ export default function ReportsPage() {
                                 </td>
                                 <td className="px-4 py-2 font-mono text-brand-muted">
                                   {formatReferenceRange(
-                                    lab.original
+                                    lab.original &&
+                                      !(
+                                        (lab.correctionCount ?? 0) > 0 ||
+                                        lab.confidence === "corrected"
+                                      )
                                       ? {
                                           ...lab,
                                           refMin: lab.original.refMin ?? lab.refMin,
@@ -763,7 +846,7 @@ export default function ReportsPage() {
                       {sourceLabId && selectedReport.labs?.some((l) => l._id === sourceLabId) ? (
                         <SourcePanel
                           lab={selectedReport.labs!.find((l) => l._id === sourceLabId)!}
-                          fileUrl={`/api/reports/${selectedReport._id}/file`}
+                          fileUrl={`/api/reports/${encodeURIComponent(selectedReport._id)}/file`}
                         />
                       ) : null}
                     </div>
@@ -830,17 +913,21 @@ export default function ReportsPage() {
                     placeholder="Doctor or family email (optional)"
                     type="email"
                   />
-                  <Button variant="outline" onClick={createShare}>
+                  <Button variant="outline" onClick={createShare} disabled={Boolean(actionBusy)}>
                     <Share2 className="mr-2 h-4 w-4" />
-                    Share 7 days
+                    {actionBusy === "share" ? "Creating…" : "Share 7 days"}
                   </Button>
-                  <Button variant="outline" onClick={downloadDoctorPacket}>
+                  <Button
+                    variant="outline"
+                    onClick={downloadDoctorPacket}
+                    disabled={Boolean(actionBusy)}
+                  >
                     <Download className="mr-2 h-4 w-4" />
-                    Doctor PDF
+                    {actionBusy === "pdf" ? "Building…" : "Doctor PDF"}
                   </Button>
-                  <Button variant="outline" onClick={downloadFhir}>
+                  <Button variant="outline" onClick={downloadFhir} disabled={Boolean(actionBusy)}>
                     <Braces className="mr-2 h-4 w-4" />
-                    FHIR
+                    {actionBusy === "fhir" ? "Exporting…" : "FHIR"}
                   </Button>
                 </div>
                 {shareUrl && (
@@ -849,7 +936,12 @@ export default function ReportsPage() {
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => navigator.clipboard.writeText(shareUrl)}
+                      onClick={() => {
+                        navigator.clipboard
+                          .writeText(shareUrl)
+                          .then(() => toast.success("Share link copied"))
+                          .catch(() => toast.error("Could not copy link"));
+                      }}
                       aria-label="Copy share link"
                     >
                       <Copy className="h-4 w-4" aria-hidden="true" />

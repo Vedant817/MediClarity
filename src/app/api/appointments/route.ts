@@ -10,6 +10,7 @@ import {
 } from "@/lib/appointment-slot";
 import { getAvailability } from "@/lib/availability";
 import { PATIENT_SETTABLE_STATUSES } from "@/lib/appointments";
+import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 import { appointmentTypeIds } from "@/lib/data";
 
 // REST twin of the server actions in src/actions/appointment.ts for
@@ -26,12 +27,12 @@ const createSchema = z.object({
     .string()
     .transform(normalizeAppointmentTime)
     .refine(isCanonicalAppointmentTime, "Time must be one of the available appointment slots"),
-  reason: z.string().min(10),
-  preVisitRequirements: z.array(z.string()).optional(),
+  reason: z.string().trim().min(10).max(500),
+  preVisitRequirements: z.array(z.string().max(200)).max(20).optional(),
 });
 
 const patchSchema = z.object({
-  id: z.string().min(1),
+  id: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid appointment id"),
   status: z.enum(PATIENT_SETTABLE_STATUSES).optional(),
   date: z
     .string()
@@ -49,6 +50,7 @@ function zodMessage(error: z.ZodError): string {
 }
 
 export async function GET() {
+  if (!isFeatureEnabled("appointments")) return featureDisabledResponse("appointments");
   const { userId } = await auth();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
   await connectDB();
@@ -62,6 +64,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (!isFeatureEnabled("appointments")) return featureDisabledResponse("appointments");
   const { userId } = await auth();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
   const parsed = createSchema.safeParse(await request.json().catch(() => null));
@@ -99,6 +102,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+  if (!isFeatureEnabled("appointments")) return featureDisabledResponse("appointments");
   const { userId } = await auth();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
   const parsed = patchSchema.safeParse(await request.json().catch(() => null));
@@ -159,10 +163,15 @@ export async function PATCH(request: Request) {
         { status: 409 },
       );
     }
-    appointment.date = date!;
-    appointment.time = time!;
-    await appointment.save();
-    return Response.json({ appointment });
+    const rescheduled = await repos.appointments.findOneAndUpdate(
+      { _id: id, status: "scheduled" },
+      { $set: { date: date!, time: time! } },
+      { new: true },
+    );
+    if (!rescheduled) {
+      return Response.json({ error: "Only scheduled visits can be rescheduled." }, { status: 409 });
+    }
+    return Response.json({ appointment: rescheduled });
   } catch (error) {
     logger.error({ err: error }, "Appointment update error (REST):");
     if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) {

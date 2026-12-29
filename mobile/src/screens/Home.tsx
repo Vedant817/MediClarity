@@ -1,15 +1,54 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator,
+  FlatList,
+  Linking,
+  RefreshControl,
   ScrollView,
+  Share,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
-import { useRouter, type Href } from "expo-router";
-import { api, ApiError } from "../api";
-import { DISCLAIMER_RECORDS, colors, plainTextSummary, styles } from "../theme";
+import { useUser } from "@clerk/expo";
+import { useFocusEffect, useRouter, type Href } from "expo-router";
+import {
+  CalendarDays,
+  Camera,
+  ChevronLeft,
+  ChevronRight,
+  FileText,
+  MessageCircle,
+  Search,
+  Sparkles,
+  Upload,
+} from "lucide-react-native";
+import { api, ApiError, safeUpgradeUrl } from "../api";
+import {
+  Banner,
+  Button,
+  Disclaimer,
+  EmptyState,
+  Enter,
+  Field,
+  FlagChip,
+  IconBadge,
+  PressScale,
+  ProgressBar,
+  ScreenHeader,
+  Skeleton,
+  hapticSuccess,
+} from "../components/ui";
+import { useTextSize } from "../text-size";
+import {
+  DISCLAIMER_RECORDS,
+  WEB_APP_URL,
+  colors,
+  flagPalette,
+  fonts,
+  plainTextSummary,
+  radius,
+  shadowCard,
+} from "../theme";
 
 type Lab = {
   _id: string;
@@ -17,122 +56,546 @@ type Lab = {
   canonicalName?: string | null;
   value?: number | string;
   unit?: string | null;
+  original?: {
+    value?: number | string;
+    unit?: string | null;
+    refMin?: number | null;
+    refMax?: number | null;
+  } | null;
   flag?: string;
+  flagAsPrinted?: string | null;
+  flagDiscrepancy?: boolean;
   refMin?: number | null;
   refMax?: number | null;
   refText?: string | null;
+  referenceRangeSource?: string | null;
   confidence?: string;
   correctionCount?: number;
+  unitConflict?: boolean;
   labMarkedCritical?: boolean | null;
   sourceSpan?: { quote?: string; page?: number } | null;
 };
+type EducationCard = { _id: string; title?: string; summary?: string };
+type CriticalItem = { _id: string | null; directive: string; level?: string };
 type ReportSummaryRow = {
   _id: string;
   summaryExcerpt?: string | null;
   summary?: string | null;
+  sourceLab?: string | null;
+  reportDate?: string | null;
   createdAt?: string;
 };
 type UserData = {
   recentReports?: ReportSummaryRow[];
   upcomingAppointments?: Array<Record<string, unknown>>;
+  metrics?: {
+    totalReports?: number;
+    activeAppointments?: number;
+    completedAppointments?: number;
+  };
   latestAbnormalLabs?: Lab[];
-  reportQuota?: { used?: number; limit?: number } | null;
+  reportQuota?: { used?: number; limit?: number | null } | null;
   plan?: string | null;
   activeMedicationCount?: number;
 };
 
-function flagColor(flag?: string): string {
-  if (flag === "low" || flag === "high") return colors.danger;
-  if (flag === "normal") return colors.brandDark;
-  return colors.muted;
+const SENSITIVITY_LABELS: Record<string, string> = {
+  pregnancy_mentioned: "pregnancy",
+  pediatric_patient: "children",
+  elderly_patient: "older adults",
+};
+
+function greetingName(user: ReturnType<typeof useUser>["user"]): string | null {
+  return user?.firstName || user?.fullName || null;
+}
+
+function displayedLabValue(lab: Lab): { value: string; unit: string } {
+  const corrected = lab.confidence === "corrected" || (lab.correctionCount ?? 0) > 0;
+  if (corrected) {
+    return { value: String(lab.value ?? ""), unit: lab.unit ?? "" };
+  }
+  return {
+    value: String(lab.original?.value ?? lab.value ?? ""),
+    unit: lab.original?.unit ?? lab.unit ?? "",
+  };
+}
+
+function LabRow({ lab, last }: { lab: Lab; last: boolean }) {
+  const palette = flagPalette(lab.flag);
+  const shown = displayedLabValue(lab);
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
+        paddingVertical: 13,
+        borderBottomWidth: last ? 0 : 1,
+        borderBottomColor: colors.line,
+      }}
+    >
+      <View style={{ flex: 1 }}>
+        <Text
+          style={{ fontFamily: fonts.semiBody, fontSize: 15, color: colors.ink }}
+          numberOfLines={1}
+        >
+          {lab.canonicalName || lab.test || "Result"}
+        </Text>
+        <View style={{ marginTop: 5 }}>
+          <FlagChip label={palette.label} ink={palette.ink} bg={palette.bg} />
+        </View>
+      </View>
+      <Text style={{ fontFamily: fonts.displayBold, fontSize: 18, color: colors.ink }}>
+        {shown.value}
+        {!!shown.unit && (
+          <Text style={{ fontFamily: fonts.body, fontSize: 13, color: colors.muted }}>
+            {" "}
+            {shown.unit}
+          </Text>
+        )}
+      </Text>
+    </View>
+  );
 }
 
 export function DashboardScreen() {
   const router = useRouter();
+  const { user } = useUser();
   const [data, setData] = useState<UserData | null>(null);
   const [error, setError] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+
+  const hasFocusedOnceRef = useRef(false);
 
   const load = useCallback(async () => {
     setError("");
     try {
       setData(await api.get<UserData>("/api/user-data"));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : String(err));
+      setError(
+        err instanceof ApiError ? err.message : "Could not load dashboard. Please try again.",
+      );
     }
   }, []);
 
-  useEffect(() => {
-    void load();
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
   }, [load]);
 
-  if (!data && !error) {
-    return (
-      <View style={[styles.screen, { justifyContent: "center", alignItems: "center" }]}>
-        <ActivityIndicator color={colors.brand} />
-      </View>
-    );
-  }
+  useFocusEffect(
+    useCallback(() => {
+      if (!hasFocusedOnceRef.current) {
+        hasFocusedOnceRef.current = true;
+      }
+      void load();
+    }, [load]),
+  );
+
+  const name = greetingName(user);
+  const reportsCount = data?.metrics?.totalReports ?? data?.recentReports?.length ?? 0;
+  const abnormal = data?.latestAbnormalLabs ?? [];
+  const plan = data?.plan ?? "free";
+  const quotaUsed = data?.reportQuota?.used ?? 0;
+  const quotaLimit = data?.reportQuota?.limit ?? null;
+  const quotaPct = quotaLimit && quotaLimit > 0 ? quotaUsed / quotaLimit : 0;
+
+  const quickActions = [
+    { label: "Upload", icon: Upload, href: "/upload" },
+    { label: "Reports", icon: FileText, href: "/reports" },
+    { label: "Live", icon: Camera, href: "/more/live" },
+    { label: "Ask chat", icon: MessageCircle, href: "/chat" },
+  ] as const;
 
   return (
-    <ScrollView style={styles.screen}>
-      <Text style={styles.h1}>Health Dashboard</Text>
-      {!!error && (
-        <View style={styles.card}>
-          <Text style={styles.error}>{error}</Text>
-          <TouchableOpacity style={styles.buttonGhost} onPress={load}>
-            <Text style={styles.buttonGhostText}>Retry</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-      {data && (
-        <>
-          <View style={styles.card}>
-            <Text style={styles.body}>
-              Reports: {data.recentReports?.length ?? 0}
-              {"\n"}Plan: {data.plan ?? "free"}
-              {data.reportQuota
-                ? `\nFree uploads used: ${data.reportQuota.used ?? 0}/${data.reportQuota.limit ?? 3} this month`
-                : ""}
-            </Text>
-            <TouchableOpacity
-              style={[styles.button, { marginTop: 10 }]}
-              onPress={() => router.push("/reports" as Href)}
-            >
-              <Text style={styles.buttonText}>Open reports</Text>
-            </TouchableOpacity>
-          </View>
-
-          <Text style={styles.h2}>Latest out-of-range results</Text>
-          {(data.latestAbnormalLabs ?? []).length === 0 ? (
-            <View style={styles.card}>
-              <Text style={styles.body}>No high or low structured results yet.</Text>
-            </View>
-          ) : (
-            (data.latestAbnormalLabs ?? []).map((lab, i) => (
-              <View key={lab._id ?? i} style={styles.card}>
-                <Text style={styles.body}>
-                  {lab.canonicalName || lab.test || "Result"}: {String(lab.value ?? "")}{" "}
-                  {lab.unit ?? ""}{" "}
-                  <Text style={{ color: flagColor(lab.flag), fontWeight: "700" }}>
-                    {lab.flag ?? ""}
-                  </Text>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <ScrollView
+        contentContainerStyle={{ padding: 18, paddingBottom: 36 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.brand}
+            colors={[colors.brand]}
+          />
+        }
+      >
+        <Enter index={0}>
+          <ScreenHeader
+            title={name ? `Hello, ${name.split(" ")[0]}` : "Health Dashboard"}
+            subtitle="Your reports and results at a glance."
+            right={
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 6,
+                  backgroundColor: colors.brandTint,
+                  borderRadius: radius.pill,
+                  paddingHorizontal: 12,
+                  paddingVertical: 7,
+                }}
+              >
+                <Sparkles size={14} color={colors.brandDark} />
+                <Text
+                  style={{
+                    fontFamily: fonts.semiBody,
+                    fontSize: 13,
+                    color: colors.brandDark,
+                    textTransform: "capitalize",
+                  }}
+                >
+                  {plan} plan
                 </Text>
               </View>
-            ))
-          )}
+            }
+          />
+        </Enter>
 
-          <Text style={styles.h2}>Upcoming appointments</Text>
-          <View style={styles.card}>
-            <Text style={styles.body}>
-              {(data.upcomingAppointments ?? []).length === 0
-                ? "No upcoming appointments."
-                : `${data.upcomingAppointments?.length} upcoming — open Appointments in More to manage.`}
+        {!!error && (
+          <Enter index={1}>
+            <Banner tone="danger">{error}</Banner>
+            <Button
+              label="Retry"
+              variant="ghost"
+              onPress={() => void load()}
+              style={{ marginBottom: 14 }}
+            />
+          </Enter>
+        )}
+
+        {!data && !error && (
+          <View>
+            <Skeleton style={{ height: 196, borderRadius: radius.xxl, marginBottom: 16 }} />
+            <Skeleton style={{ height: 110, borderRadius: radius.xl, marginBottom: 14 }} />
+            <Skeleton style={{ height: 150, borderRadius: radius.xl }} />
+          </View>
+        )}
+
+        {data && (
+          <>
+            <Enter index={1}>
+              <View
+                style={{
+                  backgroundColor: colors.brandDeep,
+                  borderRadius: radius.xl,
+                  padding: 22,
+                  marginBottom: 18,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: fonts.bold,
+                    fontSize: 11,
+                    letterSpacing: 1.6,
+                    color: "rgba(255,255,255,0.75)",
+                  }}
+                >
+                  YOUR REPORTS
+                </Text>
+                <Text
+                  style={{ fontFamily: fonts.display, fontSize: 42, color: "#fff", marginTop: 6 }}
+                >
+                  {reportsCount}
+                </Text>
+                <Text
+                  style={{
+                    fontFamily: fonts.body,
+                    fontSize: 14,
+                    color: "rgba(255,255,255,0.85)",
+                    marginBottom: 16,
+                  }}
+                >
+                  {abnormal.length > 0
+                    ? `${abnormal.length} recent out-of-range result${abnormal.length === 1 ? "" : "s"}`
+                    : "No high or low structured results yet."}
+                </Text>
+                {quotaLimit !== null ? (
+                  <>
+                    <ProgressBar value={quotaPct} />
+                    <Text
+                      style={{
+                        fontFamily: fonts.medium,
+                        fontSize: 12.5,
+                        color: "rgba(255,255,255,0.85)",
+                        marginTop: 8,
+                        marginBottom: 16,
+                      }}
+                    >
+                      {plan === "free" ? "Free uploads used" : "Uploads used"}: {quotaUsed}/
+                      {quotaLimit} this month
+                    </Text>
+                  </>
+                ) : (
+                  <Text
+                    style={{
+                      fontFamily: fonts.medium,
+                      fontSize: 12.5,
+                      color: "rgba(255,255,255,0.85)",
+                      marginBottom: 16,
+                    }}
+                  >
+                    {quotaUsed} upload{quotaUsed === 1 ? "" : "s"} this month
+                  </Text>
+                )}
+                <Button
+                  label="Open reports"
+                  variant="white"
+                  onPress={() => router.push("/reports" as Href)}
+                />
+              </View>
+            </Enter>
+
+            <Enter index={2}>
+              <View
+                style={{
+                  backgroundColor: colors.card,
+                  borderWidth: 1,
+                  borderColor: colors.line,
+                  borderRadius: radius.xl,
+                  paddingVertical: 18,
+                  paddingHorizontal: 10,
+                  flexDirection: "row",
+                  marginBottom: 6,
+                  ...shadowCard,
+                }}
+              >
+                {quickActions.map((a) => (
+                  <PressScale
+                    key={a.label}
+                    onPress={() => router.push(a.href as Href)}
+                    style={{ flex: 1 }}
+                    accessibilityLabel={a.label}
+                  >
+                    <View style={{ alignItems: "center", gap: 8 }}>
+                      <IconBadge icon={a.icon} size={50} />
+                      <Text
+                        style={{ fontFamily: fonts.semiBody, fontSize: 12.5, color: colors.ink }}
+                      >
+                        {a.label}
+                      </Text>
+                    </View>
+                  </PressScale>
+                ))}
+              </View>
+            </Enter>
+
+            <Enter index={3}>
+              <Text
+                style={{
+                  fontFamily: fonts.displayBold,
+                  fontSize: 18,
+                  color: colors.ink,
+                  marginTop: 22,
+                  marginBottom: 12,
+                }}
+              >
+                Latest out-of-range results
+              </Text>
+              {abnormal.length === 0 ? (
+                <View
+                  style={{
+                    backgroundColor: colors.card,
+                    borderWidth: 1,
+                    borderColor: colors.line,
+                    borderRadius: radius.xl,
+                    padding: 18,
+                    ...shadowCard,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontFamily: fonts.body,
+                      fontSize: 15,
+                      color: colors.ink,
+                      lineHeight: 22,
+                    }}
+                  >
+                    No high or low structured results yet.
+                  </Text>
+                </View>
+              ) : (
+                <View
+                  style={{
+                    backgroundColor: colors.card,
+                    borderWidth: 1,
+                    borderColor: colors.line,
+                    borderRadius: radius.xl,
+                    paddingHorizontal: 18,
+                    paddingVertical: 4,
+                    ...shadowCard,
+                  }}
+                >
+                  {abnormal.map((lab, i) => (
+                    <LabRow key={lab._id ?? i} lab={lab} last={i === abnormal.length - 1} />
+                  ))}
+                </View>
+              )}
+            </Enter>
+
+            <Enter index={4}>
+              <Text
+                style={{
+                  fontFamily: fonts.displayBold,
+                  fontSize: 18,
+                  color: colors.ink,
+                  marginTop: 22,
+                  marginBottom: 12,
+                }}
+              >
+                Upcoming appointments
+              </Text>
+              <PressScale onPress={() => router.push("/more/appointments" as Href)}>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 14,
+                    backgroundColor: colors.card,
+                    borderWidth: 1,
+                    borderColor: colors.line,
+                    borderRadius: radius.xl,
+                    padding: 18,
+                    ...shadowCard,
+                  }}
+                >
+                  <IconBadge icon={CalendarDays} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: fonts.semiBody, fontSize: 15.5, color: colors.ink }}>
+                      {(data.upcomingAppointments ?? []).length === 0
+                        ? "No upcoming appointments."
+                        : `${data.upcomingAppointments?.length} upcoming`}
+                    </Text>
+                    <Text
+                      style={{
+                        fontFamily: fonts.body,
+                        fontSize: 13,
+                        color: colors.muted,
+                        marginTop: 2,
+                      }}
+                    >
+                      Tap to schedule or manage visits.
+                    </Text>
+                  </View>
+                  <ChevronRight size={18} color={colors.faint} />
+                </View>
+              </PressScale>
+              {typeof data.activeMedicationCount === "number" && data.activeMedicationCount > 0 && (
+                <PressScale
+                  onPress={() => router.push("/more/meds" as Href)}
+                  style={{ marginTop: 12 }}
+                >
+                  <Text style={{ fontFamily: fonts.body, fontSize: 13, color: colors.brandDark }}>
+                    {data.activeMedicationCount} active medication
+                    {data.activeMedicationCount === 1 ? "" : "s"} found in your reports — open
+                    Medications →
+                  </Text>
+                </PressScale>
+              )}
+            </Enter>
+          </>
+        )}
+
+        <Disclaimer text={DISCLAIMER_RECORDS} />
+      </ScrollView>
+    </View>
+  );
+}
+
+function ReportCard({
+  report,
+  index,
+  onOpen,
+}: {
+  report: ReportSummaryRow;
+  index: number;
+  onOpen: () => void;
+}) {
+  const date = report.createdAt ? new Date(report.createdAt) : null;
+  const valid = date && !Number.isNaN(date.getTime()) ? date : null;
+  return (
+    <PressScale
+      onPress={onOpen}
+      accessibilityLabel={`Report ${index + 1}`}
+      style={{ marginBottom: 14 }}
+    >
+      <View
+        style={{
+          flexDirection: "row",
+          gap: 14,
+          alignItems: "center",
+          backgroundColor: colors.card,
+          borderWidth: 1,
+          borderColor: colors.line,
+          borderRadius: radius.xl,
+          padding: 16,
+          ...shadowCard,
+        }}
+      >
+        {valid ? (
+          <View
+            style={{
+              width: 52,
+              height: 56,
+              borderRadius: 16,
+              backgroundColor: colors.brandTint,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Text
+              style={{
+                fontFamily: fonts.displayBold,
+                fontSize: 19,
+                color: colors.brandDark,
+                lineHeight: 21,
+              }}
+            >
+              {valid.getDate()}
+            </Text>
+            <Text
+              style={{
+                fontFamily: fonts.bold,
+                fontSize: 10,
+                letterSpacing: 1,
+                color: colors.brand,
+                textTransform: "uppercase",
+              }}
+            >
+              {valid.toLocaleDateString(undefined, { month: "short" })}
             </Text>
           </View>
-        </>
-      )}
-      <Text style={[styles.muted, { marginTop: 8 }]}>{DISCLAIMER_RECORDS}</Text>
-    </ScrollView>
+        ) : (
+          <IconBadge icon={FileText} size={52} />
+        )}
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: fonts.displayBold, fontSize: 16, color: colors.ink }}>
+            Report {index + 1}
+          </Text>
+          <Text
+            style={{
+              fontFamily: fonts.body,
+              fontSize: 13.5,
+              color: colors.muted,
+              lineHeight: 19,
+              marginTop: 3,
+            }}
+            numberOfLines={2}
+          >
+            {plainTextSummary(report.summaryExcerpt || report.summary || "No summary yet.")}
+          </Text>
+          {!!valid && (
+            <Text
+              style={{ fontFamily: fonts.medium, fontSize: 12, color: colors.faint, marginTop: 5 }}
+            >
+              {valid.toLocaleDateString()}
+            </Text>
+          )}
+        </View>
+        <ChevronRight size={18} color={colors.faint} />
+      </View>
+    </PressScale>
   );
 }
 
@@ -140,6 +603,8 @@ export function ReportsScreen() {
   const router = useRouter();
   const [reports, setReports] = useState<ReportSummaryRow[] | null>(null);
   const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     setError("");
@@ -147,89 +612,318 @@ export function ReportsScreen() {
       const data = await api.post<{ reports: ReportSummaryRow[] }>("/api/reports/getReports", {});
       setReports(data.reports ?? []);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : String(err));
+      setError(err instanceof ApiError ? err.message : "Could not load reports. Please try again.");
     }
   }, []);
 
-  useEffect(() => {
-    void load();
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
   }, [load]);
 
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+
+  const indexed = useMemo(() => (reports ?? []).map((report, i) => ({ report, i })), [reports]);
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return indexed;
+    return indexed.filter(({ report }) =>
+      `${report.summaryExcerpt ?? ""} ${report.summary ?? ""} ${report.sourceLab ?? ""} ${report.reportDate ?? ""}`
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [indexed, query]);
+
   return (
-    <ScrollView style={styles.screen}>
-      <Text style={styles.h1}>Previous Reports</Text>
-      {!!error && <Text style={styles.error}>{error}</Text>}
-      {reports === null && !error && <ActivityIndicator color={colors.brand} />}
-      {(reports ?? []).map((report, i) => (
-        <TouchableOpacity
-          key={report._id}
-          style={styles.card}
-          onPress={() => router.push(`/reports/${report._id}` as Href)}
-          accessibilityLabel={`Report ${i + 1}`}
-        >
-          <Text style={styles.h2}>Report {i + 1}</Text>
-          <Text style={styles.body} numberOfLines={4}>
-            {report.summaryExcerpt || report.summary || "No summary yet."}
-          </Text>
-          {!!report.createdAt && (
-            <Text style={styles.muted}>{new Date(report.createdAt).toLocaleDateString()}</Text>
-          )}
-        </TouchableOpacity>
-      ))}
-      {reports !== null && reports.length === 0 && (
-        <View style={styles.card}>
-          <Text style={styles.body}>
-            No reports yet. Upload your first report from the Upload tab.
-          </Text>
-        </View>
-      )}
-      <Text style={[styles.muted, { marginTop: 8 }]}>{DISCLAIMER_RECORDS}</Text>
-    </ScrollView>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <FlatList
+        data={visible}
+        keyExtractor={(item) => item.report._id}
+        contentContainerStyle={{ padding: 18, paddingBottom: 36 }}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.brand}
+            colors={[colors.brand]}
+          />
+        }
+        ListHeaderComponent={
+          <>
+            <Enter index={0}>
+              <ScreenHeader
+                title="Previous Reports"
+                subtitle={
+                  reports
+                    ? `${reports.length} report${reports.length === 1 ? "" : "s"} saved`
+                    : undefined
+                }
+              />
+            </Enter>
+
+            {(reports ?? []).length > 0 && (
+              <Enter index={1}>
+                <Field
+                  icon={Search}
+                  value={query}
+                  onChangeText={setQuery}
+                  placeholder="Search summaries, labs, or dates"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  returnKeyType="search"
+                  right={
+                    query ? (
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel="Clear search"
+                        onPress={() => setQuery("")}
+                      >
+                        <Text
+                          style={{
+                            fontFamily: fonts.semiBody,
+                            fontSize: 13,
+                            color: colors.brandDark,
+                          }}
+                        >
+                          Clear
+                        </Text>
+                      </TouchableOpacity>
+                    ) : undefined
+                  }
+                />
+              </Enter>
+            )}
+
+            {!!error && (
+              <>
+                <Banner tone="danger">{error}</Banner>
+                <Button
+                  label="Retry"
+                  variant="ghost"
+                  onPress={() => void load()}
+                  style={{ marginBottom: 14 }}
+                />
+              </>
+            )}
+
+            {reports === null && !error && (
+              <View>
+                {[0, 1, 2].map((k) => (
+                  <View
+                    key={k}
+                    style={{
+                      flexDirection: "row",
+                      gap: 14,
+                      backgroundColor: colors.card,
+                      borderWidth: 1,
+                      borderColor: colors.line,
+                      borderRadius: radius.xl,
+                      padding: 16,
+                      marginBottom: 14,
+                    }}
+                  >
+                    <Skeleton style={{ width: 52, height: 56, borderRadius: 16 }} />
+                    <View style={{ flex: 1, gap: 9 }}>
+                      <Skeleton style={{ height: 16, width: "45%" }} />
+                      <Skeleton style={{ height: 13, width: "90%" }} />
+                      <Skeleton style={{ height: 13, width: "65%" }} />
+                    </View>
+                  </View>
+                ))}
+              </View>
+            )}
+          </>
+        }
+        renderItem={({ item: { report, i } }) => (
+          <Enter index={Math.min(i, 6)}>
+            <ReportCard
+              report={report}
+              index={i}
+              onOpen={() => router.push(`/reports/${encodeURIComponent(report._id)}` as Href)}
+            />
+          </Enter>
+        )}
+        ListEmptyComponent={
+          reports !== null && reports.length === 0 ? (
+            <Enter index={1}>
+              <View
+                style={{
+                  backgroundColor: colors.card,
+                  borderWidth: 1,
+                  borderColor: colors.line,
+                  borderRadius: radius.xl,
+                  ...shadowCard,
+                }}
+              >
+                <EmptyState
+                  icon={FileText}
+                  title="No reports yet"
+                  body="Upload your first report from the Upload tab and its summary will appear here."
+                  actionLabel="Upload a report"
+                  onAction={() => router.push("/upload" as Href)}
+                />
+              </View>
+            </Enter>
+          ) : reports !== null && reports.length > 0 && visible.length === 0 ? (
+            <Enter index={1}>
+              <View
+                style={{
+                  backgroundColor: colors.card,
+                  borderWidth: 1,
+                  borderColor: colors.line,
+                  borderRadius: radius.xl,
+                  ...shadowCard,
+                }}
+              >
+                <EmptyState
+                  icon={Search}
+                  title="No matches"
+                  body="No report summaries match your search."
+                  actionLabel="Clear search"
+                  onAction={() => setQuery("")}
+                />
+              </View>
+            </Enter>
+          ) : undefined
+        }
+        ListFooterComponent={<Disclaimer text={DISCLAIMER_RECORDS} />}
+      />
+    </View>
+  );
+}
+
+/** Position marker inside the lab's own printed range (never an invented range). */
+function RangeBar({ lab }: { lab: Lab }) {
+  if (lab.referenceRangeSource === "not_provided") return null;
+  const shown = displayedLabValue(lab);
+  const value = Number(shown.value);
+  const corrected = lab.confidence === "corrected" || (lab.correctionCount ?? 0) > 0;
+  const min = corrected ? lab.refMin : (lab.original?.refMin ?? lab.refMin);
+  const max = corrected ? lab.refMax : (lab.original?.refMax ?? lab.refMax);
+  if (!Number.isFinite(value) || min == null || max == null || !(max > min)) return null;
+  const span = max - min;
+  const lo = min - span * 0.22;
+  const hi = max + span * 0.22;
+  const pct = (n: number) => Math.min(100, Math.max(0, ((n - lo) / (hi - lo)) * 100));
+  const palette = flagPalette(lab.flag);
+  return (
+    <View style={{ marginTop: 12 }}>
+      <View
+        style={{ height: 8, borderRadius: 99, backgroundColor: colors.track, overflow: "hidden" }}
+      >
+        <View
+          style={{
+            position: "absolute",
+            left: `${pct(min)}%`,
+            right: `${100 - pct(max)}%`,
+            top: 0,
+            bottom: 0,
+            backgroundColor: colors.brandTint2,
+            borderRadius: 99,
+          }}
+        />
+      </View>
+      <View
+        style={{
+          position: "absolute",
+          left: `${pct(value)}%`,
+          top: -3,
+          width: 14,
+          height: 14,
+          marginLeft: -7,
+          borderRadius: 7,
+          backgroundColor: palette.ink,
+          borderWidth: 2.5,
+          borderColor: "#fff",
+        }}
+      />
+    </View>
   );
 }
 
 export function ReportDetailScreen({ reportId }: { reportId: string }) {
   const router = useRouter();
+  const { scale } = useTextSize();
   const [report, setReport] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState("");
+  const [errorStatus, setErrorStatus] = useState<number | undefined>();
+  const [errorUpgradeUrl, setErrorUpgradeUrl] = useState<string | undefined>();
   const [editLabId, setEditLabId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
   const [notice, setNotice] = useState("");
+  const [shareUrl, setShareUrl] = useState("");
   const [fhirText, setFhirText] = useState("");
+  const [fhirTruncated, setFhirTruncated] = useState(false);
+  const [fhirFullText, setFhirFullText] = useState("");
+  const [savingCorrection, setSavingCorrection] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [loadingFhir, setLoadingFhir] = useState(false);
+  const [showPacket, setShowPacket] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     setError("");
+    setErrorStatus(undefined);
+    setErrorUpgradeUrl(undefined);
     try {
-      const data = await api.get<{ report: Record<string, unknown> }>(`/api/reports/${reportId}`);
+      const data = await api.get<{ report: Record<string, unknown> }>(
+        `/api/reports/${encodeURIComponent(reportId)}`,
+      );
       setReport(data.report ?? null);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : String(err));
+      setError(err instanceof ApiError ? err.message : "Could not load this report.");
+      setErrorStatus(err instanceof ApiError ? err.status : undefined);
+      setErrorUpgradeUrl(err instanceof ApiError ? err.upgradeUrl : undefined);
     }
   }, [reportId]);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }, [load]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
   async function saveCorrection(lab: Lab) {
+    if (savingCorrection) return;
     const value = Number(editValue);
-    if (!Number.isFinite(value)) {
+    if (!editValue.trim() || !Number.isFinite(value)) {
       setError("Enter a numeric value.");
       return;
     }
+    setSavingCorrection(true);
     setError("");
     try {
-      await api.patch(`/api/reports/${reportId}/labs/${lab._id}`, { value });
+      await api.patch(
+        `/api/reports/${encodeURIComponent(reportId)}/labs/${encodeURIComponent(lab._id)}`,
+        { value },
+      );
       setEditLabId(null);
-      setNotice("Correction saved.");
+      setNotice("Correction saved. The lab's printed reference range was kept unchanged.");
+      hapticSuccess();
       await load();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : String(err));
+      setError(err instanceof ApiError ? err.message : "Could not save correction.");
+    } finally {
+      setSavingCorrection(false);
     }
   }
 
   async function share() {
+    if (sharing) return;
+    setSharing(true);
     setError("");
+    setErrorStatus(undefined);
+    setErrorUpgradeUrl(undefined);
     setNotice("");
     try {
       const data = await api.post<{ url?: string }>("/api/share", {
@@ -237,118 +931,713 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
         email: "",
         expiresInDays: 7,
       });
-      setNotice(data.url ? `Share link created: ${data.url}` : "Share link created.");
+      if (data.url) {
+        setShareUrl(data.url);
+        setNotice("Share link created (expires in 7 days).");
+        hapticSuccess();
+        await Share.share({
+          message: `MediClarity report link (expires in 7 days): ${data.url}`,
+        }).catch(() => undefined);
+      } else {
+        setNotice("Share link created.");
+      }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : String(err));
+      setError(err instanceof ApiError ? err.message : "Could not create share link.");
+      setErrorStatus(err instanceof ApiError ? err.status : undefined);
+      setErrorUpgradeUrl(err instanceof ApiError ? err.upgradeUrl : undefined);
+    } finally {
+      setSharing(false);
     }
   }
 
   async function loadFhir() {
+    if (loadingFhir) return;
+    setLoadingFhir(true);
     setError("");
     try {
-      const bundle = await api.get<unknown>(`/api/reports/${reportId}/fhir`);
-      setFhirText(JSON.stringify(bundle, null, 2).slice(0, 6000));
+      const bundle = await api.get<unknown>(`/api/reports/${encodeURIComponent(reportId)}/fhir`);
+      const full = JSON.stringify(bundle, null, 2);
+      setFhirFullText(full);
+      setFhirTruncated(full.length > 6000);
+      setFhirText(full.slice(0, 6000));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : String(err));
+      setError(err instanceof ApiError ? err.message : "Could not load FHIR export.");
+    } finally {
+      setLoadingFhir(false);
     }
   }
 
   const labs = ((report?.labs as Lab[] | undefined) ?? []) as Lab[];
-  const hasCritical = labs.some((l) => l.labMarkedCritical || l.flag === "critical");
+  const education = ((report?.education as EducationCard[] | undefined) ?? []) as EducationCard[];
+  const criticalItems = ((report?.criticalLabs as CriticalItem[] | undefined) ??
+    []) as CriticalItem[];
+  const sensitivityFlags = ((report?.sensitivityFlags as string[] | undefined) ?? []) as string[];
+  const patientMismatch = Boolean(report?.patientMismatch);
+  const summaryDegraded = Boolean(report?.summaryDegraded);
+  const hasCritical =
+    criticalItems.length > 0 || labs.some((l) => l.labMarkedCritical || l.flag === "critical");
+  const createdAt = typeof report?.createdAt === "string" ? report.createdAt : undefined;
+  const bodySize = Math.round(15 * scale);
+  const bodyLine = Math.round(23 * scale);
 
   return (
-    <ScrollView style={styles.screen}>
-      <TouchableOpacity onPress={() => router.back()}>
-        <Text style={{ color: colors.brandDark, fontSize: 16, marginBottom: 10 }}>‹ Reports</Text>
-      </TouchableOpacity>
-      <Text style={styles.h1}>Report Details</Text>
-      {!!error && <Text style={styles.error}>{error}</Text>}
-      {!!notice && (
-        <Text style={[styles.body, { color: colors.brandDark, marginBottom: 8 }]}>{notice}</Text>
-      )}
-      {!report && !error && <ActivityIndicator color={colors.brand} />}
-
-      {hasCritical && (
-        <View style={styles.warnBox}>
-          <Text style={[styles.body, { color: colors.warnInk, fontWeight: "700" }]}>
-            A result on this report is marked critical by the lab. Please contact your doctor
-            promptly. If you feel unwell, call 112 (India) or your local emergency number.
-          </Text>
-        </View>
-      )}
-
-      {typeof report?.summary === "string" && (
-        <View style={styles.card}>
-          <Text style={styles.body}>{plainTextSummary(report.summary)}</Text>
-        </View>
-      )}
-
-      <Text style={styles.h2}>Results</Text>
-      {labs.map((lab) => (
-        <View key={lab._id} style={styles.card}>
-          <Text style={styles.body}>
-            {lab.canonicalName || lab.test || "Result"}: {String(lab.value ?? "")} {lab.unit ?? ""}{" "}
-            <Text style={{ color: flagColor(lab.flag), fontWeight: "700" }}>{lab.flag ?? ""}</Text>
-          </Text>
-          <Text style={styles.muted}>
-            {lab.refText
-              ? `Lab range: ${lab.refText}`
-              : lab.refMin != null || lab.refMax != null
-                ? `Lab range: ${lab.refMin ?? "…"}–${lab.refMax ?? "…"} ${lab.unit ?? ""}`
-                : "Reference range not provided by the lab."}
-            {lab.confidence === "corrected" || (lab.correctionCount ?? 0) > 0
-              ? " · Corrected by you"
-              : ""}
-          </Text>
-          {!!lab.sourceSpan?.quote && (
-            <Text style={[styles.muted, { fontStyle: "italic" }]}>
-              Source: “{lab.sourceSpan.quote}”
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <ScrollView
+        contentContainerStyle={{ padding: 18, paddingBottom: 36 }}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.brand}
+            colors={[colors.brand]}
+          />
+        }
+      >
+        <PressScale
+          onPress={() => {
+            if (router.canGoBack()) router.back();
+            else router.replace("/reports" as Href);
+          }}
+          accessibilityLabel="Back to reports"
+          style={{ alignSelf: "flex-start", marginBottom: 14 }}
+        >
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 4,
+              backgroundColor: colors.card,
+              borderWidth: 1,
+              borderColor: colors.line,
+              borderRadius: radius.pill,
+              paddingLeft: 8,
+              paddingRight: 14,
+              paddingVertical: 8,
+              ...shadowCard,
+            }}
+          >
+            <ChevronLeft size={17} color={colors.brandDark} />
+            <Text style={{ fontFamily: fonts.semiBody, fontSize: 14, color: colors.brandDark }}>
+              Reports
             </Text>
-          )}
-          {editLabId === lab._id ? (
-            <View style={{ marginTop: 8 }}>
-              <TextInput
-                style={styles.input}
-                value={editValue}
-                onChangeText={setEditValue}
-                placeholder="Corrected value"
-                keyboardType="decimal-pad"
+          </View>
+        </PressScale>
+
+        <ScreenHeader
+          title="Report Details"
+          subtitle={
+            createdAt
+              ? new Date(createdAt).toLocaleDateString(undefined, {
+                  day: "numeric",
+                  month: "long",
+                  year: "numeric",
+                })
+              : undefined
+          }
+        />
+
+        {!!error && (
+          <View style={{ marginBottom: 12 }}>
+            <Banner tone="danger">{error}</Banner>
+            {errorStatus === 402 && (
+              <Button
+                label="Compare plans on web"
+                variant="ghost"
+                onPress={() =>
+                  void Linking.openURL(safeUpgradeUrl(WEB_APP_URL, errorUpgradeUrl)).catch(
+                    () => undefined,
+                  )
+                }
               />
-              <TouchableOpacity style={styles.button} onPress={() => void saveCorrection(lab)}>
-                <Text style={styles.buttonText}>Save correction</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.buttonGhost} onPress={() => setEditLabId(null)}>
-                <Text style={styles.buttonGhostText}>Cancel</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <TouchableOpacity
-              style={{ marginTop: 6 }}
-              onPress={() => {
-                setEditLabId(lab._id);
-                setEditValue(String(lab.value ?? ""));
+            )}
+            {!report && <Button label="Retry" variant="ghost" onPress={() => void load()} />}
+          </View>
+        )}
+        {!!notice && (
+          <Banner tone="ok">
+            <Text
+              style={{
+                fontFamily: fonts.medium,
+                fontSize: 14,
+                color: colors.brandDark,
+                lineHeight: 20,
               }}
             >
-              <Text style={{ color: colors.brandDark, fontSize: 15 }}>Edit value</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-      ))}
+              {notice}
+            </Text>
+          </Banner>
+        )}
+        {!!shareUrl && (
+          <View style={{ marginBottom: 14 }}>
+            <Text
+              selectable
+              style={{
+                fontFamily: fonts.body,
+                fontSize: 12.5,
+                color: colors.brandDark,
+                marginBottom: 8,
+              }}
+            >
+              {shareUrl}
+            </Text>
+            <Button
+              label="Share link again"
+              variant="ghost"
+              onPress={() =>
+                void Share.share({
+                  message: `MediClarity report link (expires in 7 days): ${shareUrl}`,
+                }).catch(() => undefined)
+              }
+              style={{ marginBottom: 0 }}
+            />
+          </View>
+        )}
 
-      <TouchableOpacity style={styles.button} onPress={share}>
-        <Text style={styles.buttonText}>Share 7 days</Text>
-      </TouchableOpacity>
-      <TouchableOpacity style={styles.buttonGhost} onPress={loadFhir}>
-        <Text style={styles.buttonGhostText}>View FHIR export</Text>
-      </TouchableOpacity>
-      {!!fhirText && (
-        <View style={styles.card}>
-          <Text style={{ fontFamily: "monospace", fontSize: 12, color: colors.ink }}>
-            {fhirText}
+        {!report && !error && (
+          <View>
+            <Skeleton style={{ height: 130, borderRadius: radius.xl, marginBottom: 14 }} />
+            <Skeleton style={{ height: 120, borderRadius: radius.xl, marginBottom: 14 }} />
+            <Skeleton style={{ height: 120, borderRadius: radius.xl }} />
+          </View>
+        )}
+
+        {hasCritical && (
+          <View
+            style={{
+              backgroundColor: colors.danger,
+              borderRadius: radius.xl,
+              padding: 18,
+              marginBottom: 16,
+            }}
+          >
+            <Text
+              style={{
+                fontFamily: fonts.displayBold,
+                fontSize: 16,
+                color: "#fff",
+                marginBottom: 6,
+              }}
+            >
+              A result needs prompt attention
+            </Text>
+            {criticalItems.length > 0 ? (
+              criticalItems.map((item, idx) => (
+                <Text
+                  key={item._id ?? idx}
+                  style={{
+                    fontFamily: fonts.body,
+                    fontSize: 14,
+                    color: "rgba(255,255,255,0.95)",
+                    lineHeight: 21,
+                    marginBottom: 4,
+                  }}
+                >
+                  • {item.directive}
+                </Text>
+              ))
+            ) : (
+              <Text
+                style={{
+                  fontFamily: fonts.body,
+                  fontSize: 14,
+                  color: "rgba(255,255,255,0.95)",
+                  lineHeight: 21,
+                }}
+              >
+                A result on this report is marked critical by the lab. Please contact your doctor
+                promptly. If you feel unwell, call 112 (India) or your local emergency number.
+              </Text>
+            )}
+          </View>
+        )}
+
+        {patientMismatch && (
+          <Banner tone="warn">
+            This report appears to be for a different person — the printed name doesn&apos;t match
+            your profile name. Please verify it before sharing.
+          </Banner>
+        )}
+
+        {sensitivityFlags.length > 0 && (
+          <Banner tone="ok">
+            <Text
+              style={{
+                fontFamily: fonts.body,
+                fontSize: 13.5,
+                color: colors.brandDark,
+                lineHeight: 20,
+              }}
+            >
+              Reference ranges can differ for{" "}
+              {sensitivityFlags.map((f) => SENSITIVITY_LABELS[f] ?? f).join(", ")}. Ranges shown are
+              exactly as printed on your report — discuss them with your doctor.
+            </Text>
+          </Banner>
+        )}
+
+        {summaryDegraded && (
+          <Banner tone="warn">
+            Simplified summary: wording was generated automatically from your results because the
+            summary service was unavailable. Please discuss the results with your doctor.
+          </Banner>
+        )}
+
+        {typeof report?.summary === "string" && (
+          <Enter index={1}>
+            <View
+              style={{
+                backgroundColor: colors.card,
+                borderWidth: 1,
+                borderColor: colors.line,
+                borderRadius: radius.xl,
+                padding: 18,
+                marginBottom: 20,
+                ...shadowCard,
+              }}
+            >
+              <Text
+                style={{
+                  fontFamily: fonts.bold,
+                  fontSize: 11,
+                  letterSpacing: 1.4,
+                  color: colors.brand,
+                  marginBottom: 8,
+                }}
+              >
+                SUMMARY
+              </Text>
+              <Text
+                style={{
+                  fontFamily: fonts.body,
+                  fontSize: bodySize,
+                  color: colors.ink,
+                  lineHeight: bodyLine,
+                }}
+              >
+                {plainTextSummary(report.summary)}
+              </Text>
+            </View>
+          </Enter>
+        )}
+
+        {report && (
+          <Text
+            style={{
+              fontFamily: fonts.displayBold,
+              fontSize: 18,
+              color: colors.ink,
+              marginBottom: 12,
+            }}
+          >
+            Results
+            <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: colors.muted }}>
+              {" "}
+              · {labs.length}
+            </Text>
           </Text>
-        </View>
-      )}
-      <Text style={[styles.muted, { marginTop: 8 }]}>{DISCLAIMER_RECORDS}</Text>
-    </ScrollView>
+        )}
+
+        {labs.map((lab, labIndex) => {
+          const palette = flagPalette(lab.flag);
+          const corrected = lab.confidence === "corrected" || (lab.correctionCount ?? 0) > 0;
+          const shown = displayedLabValue(lab);
+          const rangeMin = corrected ? lab.refMin : (lab.original?.refMin ?? lab.refMin);
+          const rangeMax = corrected ? lab.refMax : (lab.original?.refMax ?? lab.refMax);
+          const rangeUnit = corrected ? lab.unit : (lab.original?.unit ?? lab.unit);
+          const hasRange =
+            lab.referenceRangeSource !== "not_provided" &&
+            (Boolean(lab.refText) || rangeMin != null || rangeMax != null);
+
+          return (
+            <Enter key={lab._id} index={Math.min(labIndex, 5)}>
+              <View
+                style={{
+                  backgroundColor: colors.card,
+                  borderWidth: 1,
+                  borderColor: colors.line,
+                  borderRadius: radius.xl,
+                  padding: 18,
+                  marginBottom: 14,
+                  ...shadowCard,
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "flex-start",
+                    justifyContent: "space-between",
+                    gap: 10,
+                  }}
+                >
+                  <Text
+                    style={{
+                      flex: 1,
+                      fontFamily: fonts.semiBody,
+                      fontSize: 16,
+                      color: colors.ink,
+                      lineHeight: 21,
+                    }}
+                  >
+                    {lab.canonicalName || lab.test || "Result"}
+                  </Text>
+                  <FlagChip label={palette.label} ink={palette.ink} bg={palette.bg} />
+                </View>
+
+                <Text
+                  style={{
+                    fontFamily: fonts.display,
+                    fontSize: 30,
+                    color: colors.ink,
+                    marginTop: 10,
+                  }}
+                >
+                  {shown.value}
+                  {!!shown.unit && (
+                    <Text style={{ fontFamily: fonts.body, fontSize: 15, color: colors.muted }}>
+                      {" "}
+                      {shown.unit}
+                    </Text>
+                  )}
+                </Text>
+
+                <RangeBar lab={lab} />
+
+                <Text
+                  style={{
+                    fontFamily: fonts.body,
+                    fontSize: 13,
+                    color: colors.muted,
+                    lineHeight: 19,
+                    marginTop: 10,
+                  }}
+                >
+                  {hasRange
+                    ? lab.refText
+                      ? `Lab range: ${lab.refText}`
+                      : `Lab range: ${rangeMin ?? "…"}–${rangeMax ?? "…"} ${rangeUnit ?? ""}`.trim()
+                    : "Reference range not provided by the lab."}
+                  {lab.confidence === "text"
+                    ? " · From PDF text"
+                    : corrected
+                      ? " · Corrected by you"
+                      : lab.confidence === "ocr"
+                        ? " · Read from photo/scan — verify"
+                        : ""}
+                </Text>
+
+                {lab.flagDiscrepancy && !!lab.flagAsPrinted && (
+                  <Text
+                    style={{
+                      fontFamily: fonts.body,
+                      fontSize: 12,
+                      color: colors.warnInk,
+                      marginTop: 4,
+                    }}
+                  >
+                    Lab printed status: {lab.flagAsPrinted}
+                  </Text>
+                )}
+
+                {lab.unitConflict && (
+                  <Text
+                    style={{
+                      fontFamily: fonts.body,
+                      fontSize: 12,
+                      color: colors.warnInk,
+                      marginTop: 4,
+                    }}
+                  >
+                    Units differ in this report — converted for trends.
+                  </Text>
+                )}
+
+                {!!lab.sourceSpan?.quote && (
+                  <View
+                    style={{
+                      backgroundColor: colors.brandTint,
+                      borderRadius: radius.md,
+                      padding: 12,
+                      marginTop: 10,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontFamily: fonts.body,
+                        fontSize: 13,
+                        fontStyle: "italic",
+                        color: colors.brandDark,
+                        lineHeight: 19,
+                      }}
+                    >
+                      Source{lab.sourceSpan.page ? ` (p. ${lab.sourceSpan.page})` : ""}: “
+                      {lab.sourceSpan.quote}”
+                    </Text>
+                  </View>
+                )}
+
+                {editLabId === lab._id ? (
+                  <View style={{ marginTop: 14 }}>
+                    <Field
+                      value={editValue}
+                      onChangeText={setEditValue}
+                      placeholder="Corrected value"
+                      keyboardType="numeric"
+                      autoFocus
+                    />
+                    <Button
+                      label={savingCorrection ? "Saving…" : "Save correction"}
+                      loading={savingCorrection}
+                      onPress={() => void saveCorrection(lab)}
+                    />
+                    <Button
+                      label="Cancel"
+                      variant="ghost"
+                      onPress={() => {
+                        setEditLabId(null);
+                        setError("");
+                      }}
+                      style={{ marginBottom: 0 }}
+                    />
+                  </View>
+                ) : (
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={`Edit value for ${lab.canonicalName || lab.test || "result"}`}
+                    style={{ marginTop: 12, alignSelf: "flex-start" }}
+                    onPress={() => {
+                      setEditLabId(lab._id);
+                      setEditValue(shown.value);
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontFamily: fonts.semiBody,
+                        fontSize: 14.5,
+                        color: colors.brandDark,
+                      }}
+                    >
+                      Edit value
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            </Enter>
+          );
+        })}
+
+        {education.length > 0 && (
+          <View style={{ marginTop: 6, marginBottom: 14 }}>
+            <Text
+              style={{
+                fontFamily: fonts.displayBold,
+                fontSize: 18,
+                color: colors.ink,
+                marginBottom: 10,
+              }}
+            >
+              Topics to understand
+            </Text>
+            {education.map((card) => (
+              <View
+                key={card._id}
+                style={{
+                  backgroundColor: colors.card,
+                  borderWidth: 1,
+                  borderColor: colors.line,
+                  borderRadius: radius.xl,
+                  padding: 16,
+                  marginBottom: 10,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: fonts.displayBold,
+                    fontSize: 15.5,
+                    color: colors.ink,
+                    marginBottom: 4,
+                  }}
+                >
+                  {card.title}
+                </Text>
+                <Text
+                  style={{
+                    fontFamily: fonts.body,
+                    fontSize: 14,
+                    color: colors.muted,
+                    lineHeight: 20,
+                  }}
+                >
+                  {card.summary}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {report && (
+          <View style={{ marginTop: 8 }}>
+            <Button
+              label={sharing ? "Creating share link…" : "Share 7 days"}
+              loading={sharing}
+              onPress={share}
+            />
+            <Button
+              label={showPacket ? "Hide doctor visit summary" : "Doctor visit summary"}
+              variant="ghost"
+              onPress={() => setShowPacket((v) => !v)}
+            />
+            <Button
+              label={loadingFhir ? "Loading FHIR…" : "View FHIR export"}
+              variant="ghost"
+              loading={loadingFhir}
+              onPress={loadFhir}
+            />
+            <Button
+              label="Open full report & 3D Explain on web"
+              variant="ghost"
+              onPress={() =>
+                void Linking.openURL(`${WEB_APP_URL}/dashboard/reports`).catch(() => undefined)
+              }
+              style={{ marginBottom: 0 }}
+            />
+          </View>
+        )}
+
+        {showPacket && report && (
+          <View
+            style={{
+              backgroundColor: colors.card,
+              borderWidth: 1.5,
+              borderColor: colors.brand,
+              borderRadius: radius.xl,
+              padding: 18,
+              marginTop: 14,
+            }}
+          >
+            <Text
+              style={{
+                fontFamily: fonts.bold,
+                fontSize: 11,
+                letterSpacing: 1.4,
+                color: colors.brand,
+                marginBottom: 6,
+              }}
+            >
+              DOCTOR VISIT PACKET
+            </Text>
+            <Text
+              style={{
+                fontFamily: fonts.body,
+                fontSize: Math.round(13.5 * scale),
+                color: colors.muted,
+                marginBottom: 12,
+              }}
+            >
+              Bring this screen (or download the printable PDF on web) to your appointment.
+            </Text>
+            {patientMismatch && (
+              <Text
+                style={{
+                  fontFamily: fonts.semiBody,
+                  fontSize: Math.round(13 * scale),
+                  color: colors.warnInk,
+                  marginBottom: 10,
+                }}
+              >
+                ⚠ Printed patient name does not match your profile name — verify this report belongs
+                to the patient.
+              </Text>
+            )}
+            {labs.map((lab) => {
+              const shown = displayedLabValue(lab);
+              const corrected = lab.confidence === "corrected" || (lab.correctionCount ?? 0) > 0;
+              const min = corrected ? lab.refMin : (lab.original?.refMin ?? lab.refMin);
+              const max = corrected ? lab.refMax : (lab.original?.refMax ?? lab.refMax);
+              const hasRange =
+                lab.referenceRangeSource !== "not_provided" &&
+                (Boolean(lab.refText) || min != null || max != null);
+              const rangeStr = hasRange
+                ? lab.refText || `ref ${min ?? "…"}–${max ?? "…"}`
+                : "range not provided";
+              const srcStr =
+                lab.confidence === "text"
+                  ? "PDF text"
+                  : corrected
+                    ? "corrected"
+                    : lab.confidence === "ocr"
+                      ? "OCR — verify"
+                      : "";
+              return (
+                <Text
+                  key={`pkt-${lab._id}`}
+                  style={{
+                    fontFamily: fonts.body,
+                    fontSize: Math.round(14 * scale),
+                    color: colors.ink,
+                    marginBottom: 6,
+                    lineHeight: Math.round(20 * scale),
+                  }}
+                >
+                  • {lab.canonicalName || lab.test}: {shown.value} {shown.unit} (
+                  {lab.flag ?? "unknown"}; {rangeStr}
+                  {srcStr ? `; ${srcStr}` : ""})
+                </Text>
+              );
+            })}
+            <Text
+              style={{
+                fontFamily: fonts.body,
+                fontSize: Math.round(12 * scale),
+                color: colors.muted,
+                marginTop: 10,
+              }}
+            >
+              For information only, not medical advice or diagnosis. Verify all rows against the
+              source report.
+            </Text>
+          </View>
+        )}
+
+        {!!fhirText && (
+          <View
+            style={{
+              backgroundColor: colors.ink,
+              borderRadius: radius.xl,
+              padding: 16,
+              marginTop: 14,
+            }}
+          >
+            {fhirTruncated && (
+              <Text
+                style={{
+                  fontFamily: fonts.medium,
+                  fontSize: 12,
+                  color: "#fde68a",
+                  marginBottom: 8,
+                }}
+              >
+                Preview truncated to 6,000 characters. Use Share below for the full FHIR bundle.
+              </Text>
+            )}
+            <Text
+              selectable
+              style={{ fontFamily: "monospace", fontSize: 11.5, lineHeight: 17, color: "#a7f3ea" }}
+            >
+              {fhirText}
+            </Text>
+            <Button
+              label="Share full FHIR JSON"
+              variant="white"
+              onPress={() =>
+                void Share.share({ message: fhirFullText || fhirText }).catch(() => undefined)
+              }
+              style={{ marginTop: 12, marginBottom: 0 }}
+            />
+          </View>
+        )}
+        <Disclaimer text={DISCLAIMER_RECORDS} />
+      </ScrollView>
+    </View>
   );
 }

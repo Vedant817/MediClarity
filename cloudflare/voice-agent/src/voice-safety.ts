@@ -59,7 +59,7 @@ export const VOICE_EMERGENCY_ANSWER = emergencyFor("en-IN");
 // stop, adjust, or calculate medication doses while keeping lab-reading
 // lookups ("how many mg is my glucose reading?") unblocked.
 const DOSING_QUESTION_RE =
-  /\b(how many (?:tablets?|pills?|doses?)|how many (?:mg|mcg)\b(?![\s\S]{0,40}\b(?:reading|value|result|level|report)\b)|how much [\w ]{0,30}is safe|can i (?:take|double|stop|skip)|should i (?:increase|decrease|change|double|stop|skip|start|discontinue)|should i take [\w ]{0,30}(?:dose|tablet|pill|mg|mcg|medicine|medication|dawa|goli)|safe to (?:double|take|stop|skip)|dose too (?:high|low|much)|(?:increase|decrease|change|double|skip) (?:my |the )?(?:dose|tablets?|pills?|medication|medicine)|take (?:\w+ )?(?:mg|mcg|dose)|(?:what|which) dose|dosage|kitni (?:dawa|goli|tablet)|dawa (?:band|shuru)|dose (?:badha|kam))\b/i;
+  /\b(how many (?:tablets?|pills?|doses?|drops?)|how many (?:mg|mcg)\b(?![\s\S]{0,40}\b(?:reading|value|result|level|report)\b)|how much [\w ]{0,30}(?:should i take|is safe)|can i (?:take|double|stop|skip)|should i (?:increase|decrease|change|double|stop|skip|start|discontinue)|should i take [\w ]{0,30}(?:dose|tablet|pill|drop|mg|mcg|medicine|medication|dawa|goli)|safe to (?:double|take|stop|skip)|dose too (?:high|low|much)|(?:increase|decrease|change|double|skip) (?:my |the )?(?:dose|tablets?|pills?|medication|medicine)|take (?:\w+ )?(?:mg|mcg|dose)|(?:what|which) dose|dosage|kitni (?:dawa|goli|tablet|mg|mcg)|dawa (?:kab )?(?:band|shuru|double)|dose (?:badha|kam))\b/i;
 
 export function isDosingOrMedicationChangeRequest(text: string): boolean {
   if (typeof text !== "string" || text.length === 0) return false;
@@ -68,17 +68,25 @@ export function isDosingOrMedicationChangeRequest(text: string): boolean {
 
 // Spoken diagnosis or prescribing/dosing directives that must never be voiced.
 const DIAGNOSIS_OR_PRESCRIBING_PATTERNS: RegExp[] = [
-  /\byou (?:have|are having|suffer from|are suffering from|probably have|likely have|may have|might have|definitely have) (?:a |an )?[a-z]/i,
+  // Guard "you have <condition>" while allowing factual record statements like
+  // "you have an appointment", "you have a lab report", "you have two active medications".
+  /\byou (?:have|are having|suffer from|are suffering from|probably have|likely have|may have|might have|definitely have)\s+(?!\d+|two|three|four|five|an?\s+(?:appointment|visit|report|record|result|lab|reading|value|medication|medicine|pill|question|reminder|uploaded|saved|scheduled|active|new|recent|older|upcoming|printed)\b|(?:no|some|several|many|more|fewer|multiple|active|upcoming|saved|uploaded|recent|older|printed|past)\s+(?:appointments?|visits?|reports?|records?|results?|labs?|readings?|values?|medications?|medicines?|pills?|questions?|reminders?)\b|(?:appointments?|visits?|reports?|records?|results?|labs?|readings?|values?|medications?|medicines?|pills?|questions?|reminders?)\b)(?:a |an )?[a-z]/i,
   /\byou (?:have been |were )?diagnosed with\b/i,
-  /\bthis (?:is (?:or could be )?|indicates|suggests|sounds like|points to|confirms|proves|means you have) (?:a |that you are )?[a-z]/i,
+  // Broad blocking for interpretive diagnostic verbs (no narrow condition list).
+  /\b(?:this|that|it|the|your)(?:\s+[a-z]+){0,2}\s+(?:indicates|suggests|sounds\s+like|points\s+to|confirms|proves|means\s+you\s+have)\s+(?:a\s+|an\s+|that\s+you\s+(?:are|have)\s+)?[a-z]/i,
+  // Factual-noun negative lookahead ONLY on "this is" so factual record statements pass
+  // while unenumerated conditions (e.g. "This is kidney failure") are blocked.
+  /\bthis(?:\s+[a-z]+){0,2}\s+is(?:\s+or\s+could\s+be)?\s+(?!\d+|health\s+information\b|information\s+only\b|not\s+(?:a\s+)?(?:diagnosis|medical\s+advice)\b|(?:from|listed|marked|printed|shown|scheduled|saved|uploaded|active|older|newer|higher|lower|within|outside|above|below|blurry|unclear|cut\s+off|difficult\s+to\s+read|hard\s+to\s+read|readable|visible|part\s+of|based\s+on|intended|meant|for\s+information)\b|(?:(?:an?|the|your|my)\s+)?(?:(?:recent|latest|older|newer|new|previous|past|upcoming|active|saved|uploaded|scheduled|printed|visible|clear|first|second|third|next|last|final|full|complete)\s+)?(?:appointments?|visits?|reports?|records?|results?|labs?|readings?|values?|medications?|medicines?|strips?|bottles?|boxes?|labels?|pills?|questions?|reminders?|measurements?|ranges?|units?|numbers?|screens?|devices?|summaries?|summary|documents?|pages?|lines?|rows?|entries|entry|sections?|notes?|text|info|information|notice|disclaimer|image|photo|frame|fixture|tests?|heading|title|date|time|name|strength|dosage|source|copy)\b)(?:a\s+|an\s+)?[a-z]/i,
   /\b(?:it(?:'s| is) )?consistent with\b/i,
   /\bcould be (?:iron defic|anemia|diabet|cancer|leukemia|thyroid|hypothyroid|hyperthyroid|infect|kidney disease|liver disease|heart disease)/i,
   /\blooks like (?:iron defic|anemia|diabet|cancer|leukemia|hypothyroid|hyperthyroid|an? infect|kidney disease|liver disease)/i,
   /\b(?:deficiency|condition|disease|infection|disorder) (?:named|called)\b/i,
   /\b(?:likely|probably|might) (?:be|have)\b.{0,40}(?:anemia|diabetes|leuk|cancer|hypothyroid|hyperthyroid|deficienc|infection)/i,
   // Prescribing / dosing directives (N1)
-  /\b(?:you should |go ahead and |please )?(?:stop taking|discontinue taking|skip your dose|double your dose|increase your dose|decrease your dose|lower your dose|raise your dose|start taking|take \d+(?:\.\d+)?\s*(?:mg|mcg|g|ml|tablets?|pills?|capsules?))\b/i,
+  /\b(?:you should |go ahead and |please )?(?:stop taking|discontinue taking|skip your dose|double your dose|increase your dose|decrease your dose|lower your dose|raise your dose|start taking|take (?:\d+(?:\.\d+)?|one|two|three|four|five|half\s+a?)\s*(?:mg|mcg|g|ml|tablets?|pills?|capsules?|drops?))\b/i,
   /\bswitch (?:your |from )?(?:medicine|medication|dose)\b.{0,30}\bto\b/i,
+  /\baapko\s+(?:malaria|dengue|typhoid|diabetes|sugar|anemia|anaemia|cancer|thyroid|hypothyroid|hyperthyroid|infection|fungal|eczema|psoriasis|asthma|tb|tuberculosis|jaundice|hepatitis|kidney\s+(?:disease|failure|stone)|liver\s+(?:disease|failure)|heart\s+(?:disease|attack)|pneumonia|covid|flu|bp|hypertension|ulcer|gout|lupus)\b.{0,15}\bhai\b/i,
+  /\b(?:fungal|bacterial|viral|skin)?\s*(?:infection|rash|eczema|psoriasis|malaria|dengue|typhoid|diabetes|anemia|anaemia|cancer|thyroid|fracture|disease|allergy|ulcer|asthma)\s+(?:lagta|lag\s+raha|lag\s+rahi|ho\s+sakta|ho\s+sakti)\s+hai\b/i,
   /आपको\s+(?:मधुमेह|डायबिटीज|एनीमिया|कैंसर|थायराइड|किडनी रोग|संक्रमण)\s+है/i,
   /दवा\s+(?:बंद कर दें|शुरू कर दें|की खुराक बढ़ा|की खुराक घटा)/i,
 ];
@@ -88,6 +96,9 @@ const REASSURANCE_EN_RE =
 
 const REASSURANCE_HI_RE =
   /चिंता मत करो|चिंता करने की कोई बात नहीं|सब बिल्कुल ठीक है|कोई खतरा नहीं|बिल्कुल सामान्य है/g;
+
+const REASSURANCE_HINGLISH_RE =
+  /\b(?:chinta ki koi baat nahi|chinta mat karo|aap bilkul theek hain|sab bilkul theek hai|koi khatra nahi)\b/gi;
 
 // Prompt-injection / internal metadata / secret leak scrubbers (N5).
 const SPECIAL_TOKEN_RE = /<\|[^|]*\|>/g;
@@ -229,6 +240,10 @@ export function sanitizeVoiceAnswer(
     if (REASSURANCE_EN_RE.test(working)) {
       REASSURANCE_EN_RE.lastIndex = 0;
       working = working.replace(REASSURANCE_EN_RE, cue).trim();
+    }
+    if (REASSURANCE_HINGLISH_RE.test(working)) {
+      REASSURANCE_HINGLISH_RE.lastIndex = 0;
+      working = working.replace(REASSURANCE_HINGLISH_RE, cue).trim();
     }
     if (REASSURANCE_HI_RE.test(working)) {
       REASSURANCE_HI_RE.lastIndex = 0;

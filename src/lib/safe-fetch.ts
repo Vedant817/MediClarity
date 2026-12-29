@@ -45,7 +45,7 @@ export type SafeFetchDeps = {
   resolve?: (hostname: string) => Promise<Resolved[]>;
   request?: (url: URL, pinned: Resolved, signal: AbortSignal) => Promise<FetchResponse>;
   /** Test seams for the bounds; production uses SAFE_FETCH_LIMITS. */
-  limits?: Partial<typeof SAFE_FETCH_LIMITS>;
+  limits?: { maxBytes?: number; timeoutMs?: number; maxRedirects?: number };
 };
 
 function defaultResolve(hostname: string): Promise<Resolved[]> {

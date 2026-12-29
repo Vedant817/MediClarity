@@ -2,6 +2,7 @@
 // driven by a recorded webhook fixture (no live keys, no network).
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import {
@@ -56,7 +57,9 @@ test("the webhook signature is HMAC-SHA256 over the raw body", () => {
 
 test("subscription states map conservatively", () => {
   assert.equal(razorpayStatus("active"), "active");
-  assert.equal(razorpayStatus("authenticated"), "active");
+  // "authenticated" only authorizes a mandate before the first charge settles,
+  // so it must not grant paid entitlements yet.
+  assert.equal(razorpayStatus("authenticated"), "incomplete");
   assert.equal(razorpayStatus("halted"), "past_due");
   assert.equal(razorpayStatus("paused"), "paused");
   for (const ended of ["cancelled", "completed", "expired"]) {
@@ -108,4 +111,11 @@ test("checkout payment signatures are verified against the key secret", async ()
   assert.equal(verifyPaymentSignature({ orderId, paymentId, signature }), true);
   assert.equal(verifyPaymentSignature({ orderId, paymentId, signature: "00" }), false);
   assert.equal(verifyPaymentSignature({ orderId: "order_other", paymentId, signature }), false);
+});
+
+test("createCheckout blocks any active or trialing subscription with BillingConflict", () => {
+  const src = readFileSync(new URL("../src/lib/billing/razorpay.ts", import.meta.url), "utf8");
+  assert.match(src, /import\s*\{[\s\S]*BillingConflict[\s\S]*\}\s*from "\.\/types\.ts"/);
+  assert.match(src, /existing && \["active", "trialing"\]\.includes\(existing\.status\)/);
+  assert.match(src, /throw new BillingConflict\(/);
 });

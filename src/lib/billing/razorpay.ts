@@ -13,6 +13,7 @@ import type { SubscriptionSnapshot } from "../subscription-sync.ts";
 import type { BillingPlan } from "../../models/subscription.ts";
 import {
   assertBillingTestMode,
+  BillingConflict,
   ProviderUnsupported,
   type PaymentProvider,
   type ParsedWebhook,
@@ -75,8 +76,8 @@ export function planForRazorpayPlanId(planId: string | null | undefined): Billin
 export function razorpayStatus(status: string): string {
   switch (status) {
     case "active":
-    case "authenticated":
       return "active";
+    case "authenticated":
     case "created":
     case "pending":
       return "incomplete";
@@ -155,6 +156,15 @@ export const razorpayProvider: PaymentProvider = {
     if (!planId) {
       throw new ProviderUnsupported(
         `No Razorpay plan is configured for ${input.plan} ${input.interval}`,
+      );
+    }
+    const { default: connectDB } = await import("../db.ts");
+    const { default: Subscription } = await import("../../models/subscription.ts");
+    await connectDB();
+    const existing = await Subscription.findOne({ userId: input.userId });
+    if (existing && ["active", "trialing"].includes(existing.status)) {
+      throw new BillingConflict(
+        "An active plan already exists. Manage it from the billing portal.",
       );
     }
     let customerId = input.customerId ?? null;
@@ -261,13 +271,18 @@ export async function createCreditOrder(input: {
 }
 
 /** The order's server-side record, so a client cannot claim another pack. */
-export async function fetchCreditOrder(
-  orderId: string,
-): Promise<{ amount: number; notes: Record<string, string> } | null> {
+export async function fetchCreditOrder(orderId: string): Promise<{
+  amount: number;
+  currency: string;
+  status: string;
+  notes: Record<string, string>;
+} | null> {
   const order = await razorpay(`/orders/${encodeURIComponent(orderId)}`);
   if (typeof order.id !== "string") return null;
   return {
     amount: Number(order.amount),
+    currency: typeof order.currency === "string" ? order.currency : "",
+    status: typeof order.status === "string" ? order.status : "",
     notes: (order.notes ?? {}) as Record<string, string>,
   };
 }

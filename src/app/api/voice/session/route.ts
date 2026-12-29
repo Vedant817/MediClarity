@@ -6,13 +6,19 @@ import { randomUUID } from "node:crypto";
 import { isVoiceLocale } from "@/config/voice-languages";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 import { isAiTaskKilled } from "@/lib/llm";
-import { AiBudgetExceededError, AiConsentWithdrawnError, consumeAiBudget } from "@/lib/ai-budget";
+import {
+  AiBudgetExceededError,
+  AiConsentWithdrawnError,
+  consumeAiBudget,
+  refundAiBudget,
+} from "@/lib/ai-budget";
 import { consentWithdrawn } from "@/lib/consent";
 import { rateLimit } from "@/lib/rate-limit";
 import { getEntitlements } from "@/lib/entitlements";
 import {
   assertAndStartVoiceSession,
   endVoiceSession,
+  getVoiceQuotaStatus,
   VOICE_MONTHLY_MINUTES_CAP,
   VoiceQuotaExceededError,
   VoiceSessionActiveError,
@@ -34,6 +40,60 @@ function jsonNoStore(body: unknown, status = 200, extraHeaders?: HeadersInit) {
   return NextResponse.json(body, { status, headers });
 }
 
+/**
+ * Read-only voice readiness and quota status endpoint. Safe to call from
+ * mobile/web UIs without minting a session lease or charging AI budget.
+ */
+export async function GET() {
+  if (!isFeatureEnabled("voice")) return featureDisabledResponse("voice");
+  const { userId } = await auth();
+  if (!userId) return jsonNoStore({ error: "Unauthorized" }, 401);
+
+  if (isAiTaskKilled("chat")) {
+    return jsonNoStore(
+      {
+        available: false,
+        reason: "AI_PROVIDER_KILLED",
+        error: "Voice assistant is temporarily unavailable.",
+      },
+      503,
+    );
+  }
+  const withdrawn = await consentWithdrawn(userId, "ai_processing").catch(() => true);
+  if (withdrawn) {
+    return jsonNoStore(
+      {
+        available: false,
+        reason: "AI_CONSENT_WITHDRAWN",
+        error: "AI processing is turned off in your privacy settings.",
+      },
+      403,
+    );
+  }
+  try {
+    const entitlements = await getEntitlements(userId);
+    const quota = await getVoiceQuotaStatus(userId, entitlements.plan);
+    let workerConfigured = false;
+    try {
+      workerConfigured = Boolean(getVoiceWorkerUrl());
+    } catch {
+      workerConfigured = false;
+    }
+    return jsonNoStore({
+      available: quota.remainingSeconds > 0 && workerConfigured,
+      plan: entitlements.plan,
+      remainingMinutes: quota.remainingMinutes,
+      remainingSeconds: quota.remainingSeconds,
+      limitMinutes: VOICE_MONTHLY_MINUTES_CAP[entitlements.plan],
+      maxSeconds: quota.maxSessionSeconds,
+      idleTimeoutSeconds: quota.idleTimeoutSeconds,
+      workerConfigured,
+    });
+  } catch {
+    return jsonNoStore({ available: false, error: "Could not check voice availability." }, 503);
+  }
+}
+
 export async function POST(request: Request) {
   if (!isFeatureEnabled("voice")) return featureDisabledResponse("voice");
   const { userId } = await auth();
@@ -41,7 +101,10 @@ export async function POST(request: Request) {
 
   // Validate the request shape BEFORE charging budget, so a malformed
   // locale never burns a unit (SysDesign delta minor).
-  const body = (await request.json().catch(() => ({}))) as { locale?: unknown };
+  const body = (await request.json().catch(() => ({}))) as {
+    locale?: unknown;
+    replaceSessionId?: unknown;
+  };
   const locale = body.locale ?? "en-IN";
   if (!isVoiceLocale(locale)) {
     return jsonNoStore({ error: "Unsupported voice language" }, 400);
@@ -77,6 +140,13 @@ export async function POST(request: Request) {
   }
 
   const entitlements = await getEntitlements(userId);
+  // Allow a reconnect/retry to explicitly replace this same user's prior session lease.
+  if (
+    typeof body.replaceSessionId === "string" &&
+    /^[A-Za-z0-9_-]{16,128}$/.test(body.replaceSessionId)
+  ) {
+    await endVoiceSession({ userId, sessionId: body.replaceSessionId }).catch(() => {});
+  }
   const sessionId = randomUUID();
   let lease;
   try {
@@ -110,7 +180,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    await consumeAiBudget(userId, 1);
+    await consumeAiBudget(userId, 1, { skipConsentCheck: true });
   } catch (error) {
     await endVoiceSession({ userId, sessionId }).catch(() => {});
     if (error instanceof AiConsentWithdrawnError) {
@@ -145,6 +215,7 @@ export async function POST(request: Request) {
       remainingSeconds: lease.remainingSeconds,
     });
   } catch {
+    await refundAiBudget(userId, 1);
     await endVoiceSession({ userId, sessionId }).catch(() => {});
     return jsonNoStore({ error: "Voice service is unavailable" }, 503);
   }

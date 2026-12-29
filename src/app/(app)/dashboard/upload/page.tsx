@@ -45,6 +45,7 @@ export default function UploadReportPage() {
   const [selectedLang, setSelectedLang] = useState("en");
   const [translatedSummary, setTranslatedSummary] = useState("");
   const [translating, setTranslating] = useState(false);
+  const [translationError, setTranslationError] = useState("");
   const translateRequestRef = useRef(0);
   const [sourceLab, setSourceLab] = useState("");
   const [sourceCountry, setSourceCountry] = useState("");
@@ -56,6 +57,7 @@ export default function UploadReportPage() {
   const [previewUrl, setPreviewUrl] = useState("");
   const [cropFrac, setCropFrac] = useState<CropRect | null>(null);
   const [cropDraftFrac, setCropDraftFrac] = useState<CropRect | null>(null);
+  const cropDraftRef = useRef<CropRect | null>(null);
   const cropStartRef = useRef<{ x: number; y: number } | null>(null);
   const activeCropFrac = cropDraftFrac ?? cropFrac;
 
@@ -360,8 +362,10 @@ export default function UploadReportPage() {
 
   const handleLanguageChange = useCallback(
     async (value: string) => {
+      const previousLang = selectedLang;
       const lang = value;
       setSelectedLang(lang);
+      setTranslationError("");
 
       if (!summary) return;
       // English is the source language: show it instantly without a model call.
@@ -383,29 +387,45 @@ export default function UploadReportPage() {
           body: JSON.stringify({ text: summary, targetLang: lang }),
         });
 
-        const data = await response.json();
+        const data = (await response.json().catch(() => ({}))) as {
+          translatedText?: string;
+          error?: string;
+        };
         // Ignore stale responses when the user picked another language mid-flight.
         if (requestId !== translateRequestRef.current) return;
-        if (response.ok) setTranslatedSummary(data.translatedText);
-      } catch (error) {
-        console.error("Translation error:", error);
+        if (!response.ok || typeof data.translatedText !== "string") {
+          setSelectedLang(previousLang);
+          setTranslationError(
+            data.error || "Translation failed — showing the previous language instead.",
+          );
+          return;
+        }
+        setTranslatedSummary(data.translatedText);
+      } catch {
+        if (requestId === translateRequestRef.current) {
+          setSelectedLang(previousLang);
+          setTranslationError(
+            "Translation could not reach the server. Check your connection and retry.",
+          );
+        }
       } finally {
         if (requestId === translateRequestRef.current) setTranslating(false);
       }
     },
-    [summary],
+    [selectedLang, summary],
   );
 
   useEffect(() => {
     if (summary && selectedLang === "en") {
       setTranslatedSummary(summary);
     } else if (summary && selectedLang !== "en") {
-      handleLanguageChange(selectedLang);
+      void handleLanguageChange(selectedLang);
     }
-  }, [summary, selectedLang, handleLanguageChange]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [summary]);
 
   return (
-    <ScrollArea className="h-screen w-full overflow-hidden">
+    <ScrollArea className="h-[calc(100dvh-3.5rem)] w-full overflow-hidden md:h-dvh">
       <div className="container mx-auto p-4">
         <h1 className="mb-6 text-2xl font-bold">Upload Medical Reports</h1>
         <Card>
@@ -522,19 +542,24 @@ export default function UploadReportPage() {
                     const start = cropStartRef.current;
                     if (!start) return;
                     const now = cropFractionsFromPointer(event);
-                    setCropDraftFrac(normalizeDrag(start.x, start.y, now.x, now.y));
+                    const next = normalizeDrag(start.x, start.y, now.x, now.y);
+                    cropDraftRef.current = next;
+                    setCropDraftFrac(next);
                   }}
                   onLostPointerCapture={() => {
                     cropStartRef.current = null;
+                    cropDraftRef.current = null;
                     setCropDraftFrac(null);
                   }}
                   onPointerCancel={() => {
                     cropStartRef.current = null;
+                    cropDraftRef.current = null;
                     setCropDraftFrac(null);
                   }}
                   onPointerUp={() => {
                     cropStartRef.current = null;
-                    const draft = cropDraftFrac;
+                    const draft = cropDraftRef.current;
+                    cropDraftRef.current = null;
                     setCropDraftFrac(null);
                     if (!draft) return;
                     if (draft.width >= 0.02 && draft.height >= 0.02) setCropFrac(draft);
@@ -637,6 +662,7 @@ export default function UploadReportPage() {
               translatedSummary={translatedSummary}
               selectedLang={selectedLang}
               translating={translating}
+              translationError={translationError}
               onLanguageChange={(value) => void handleLanguageChange(value)}
               ocrResult={ocrResult}
             />
@@ -653,9 +679,25 @@ export default function UploadReportPage() {
                 <Link className="font-semibold text-brand-teal underline" href="/dashboard/trends">
                   Open lab trends
                 </Link>
-                <Link className="font-semibold text-brand-teal underline" href="/dashboard/upload">
+                <button
+                  type="button"
+                  className="font-semibold text-brand-teal underline"
+                  onClick={() => {
+                    setFiles([]);
+                    setSummary("");
+                    setTranslatedSummary("");
+                    setTranslationError("");
+                    setSelectedLang("en");
+                    setOcrResult(null);
+                    setFileUrl("");
+                    setUploadStatus("idle");
+                    setStatusMessage("");
+                    setCropFrac(null);
+                    cropDraftRef.current = null;
+                  }}
+                >
                   Upload another report
-                </Link>
+                </button>
               </div>
             </div>
           )}

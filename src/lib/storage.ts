@@ -21,6 +21,7 @@ import {
   S3Client,
   type BucketLocationConstraint,
 } from "@aws-sdk/client-s3";
+import { randomUUID } from "node:crypto";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { serverEnv } from "./env.ts";
 import { fixturesEnabled } from "./fixtures.ts";
@@ -131,7 +132,7 @@ const s3Provider: StorageProvider = {
           ? "webp"
           : "jpg";
     const folder = (options.folder ?? "reports").replace(/[^a-zA-Z0-9_-]/g, "_");
-    const publicId = `${folder}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}.${extension}`;
+    const publicId = `${folder}/${Date.now().toString(36)}-${randomUUID()}.${extension}`;
 
     const { client, bucket, region } = s3Client();
     await ensureBucket(client, bucket, region);

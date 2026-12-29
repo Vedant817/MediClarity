@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { signOutAction } from "@/actions/sign-out";
 import { CreditCard, Crown, Globe, LogOut, Shield } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -122,15 +123,66 @@ export default function SettingsPage() {
       .catch(() => null);
   }, []);
 
+  const router = useRouter();
+  const deleteTimerRef = useRef<number | null>(null);
+  const [exportStatus, setExportStatus] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [deleteStatus, setDeleteStatus] = useState("");
+  const [billingStatus, setBillingStatus] = useState("");
+  const [savingPrefs, setSavingPrefs] = useState(false);
+
+  useEffect(
+    () => () => {
+      if (deleteTimerRef.current !== null) window.clearTimeout(deleteTimerRef.current);
+    },
+    [],
+  );
+
   async function save() {
+    setSavingPrefs(true);
     setStatus("Saving…");
-    const response = await fetch("/api/settings", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(preferences),
-    });
-    if (response.ok) applyTextSizePreference(preferences.textSize);
-    setStatus(response.ok ? "Preferences saved" : "Preferences could not be saved");
+    try {
+      const response = await fetch("/api/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(preferences),
+      });
+      if (response.ok) {
+        applyTextSizePreference(preferences.textSize);
+        // Refresh server layout so sidebarLabs toggle updates immediately.
+        router.refresh();
+      }
+      setStatus(response.ok ? "Preferences saved" : "Preferences could not be saved");
+    } catch {
+      setStatus("Preferences could not be saved — check your connection and try again");
+    } finally {
+      setSavingPrefs(false);
+    }
+  }
+
+  async function downloadExport() {
+    setExporting(true);
+    setExportStatus("");
+    try {
+      const response = await fetch("/api/account/export");
+      if (!response.ok) {
+        const data = (await response.json().catch(() => ({}))) as { error?: string };
+        setExportStatus(data.error || "Could not prepare export. Please try again.");
+        return;
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "mediclarity-export.json";
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      setExportStatus("Download started.");
+    } catch {
+      setExportStatus("Could not reach the server. Check your connection and try again.");
+    } finally {
+      setExporting(false);
+    }
   }
 
   async function setConsent(kind: string, granted: boolean) {
@@ -147,9 +199,14 @@ export default function SettingsPage() {
       return;
     }
     if (response.ok) {
+      const data = (await response.json().catch(() => ({}))) as {
+        consent?: { version?: string };
+        version?: string;
+      };
+      const version = data.consent?.version ?? data.version ?? "2026-12-13.v1";
       setConsents((prev) => {
         const rest = prev.filter((c) => c.kind !== kind);
-        return [...rest, { kind, version: "2026-12-13.v1", granted }];
+        return [...rest, { kind, version, granted }];
       });
       setConsentStatus(granted ? "Consent saved" : "Consent withdrawn");
     } else {
@@ -160,29 +217,35 @@ export default function SettingsPage() {
   async function deleteAccount() {
     if (deleteConfirm !== "DELETE") return;
     setDeleting(true);
-    const response = await fetch("/api/account", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ confirm: "DELETE" }),
-    });
-    if (response.ok) {
-      const data = await response.json().catch(() => ({}));
-      const failures = Array.isArray(data.failures) ? data.failures : [];
-      if (failures.length > 0 || data.accountDeleted === false) {
-        setConsentStatus(
-          "Your account sign-in was deleted, but some data could not be removed yet. Our operators have a record and will finish the deletion — please contact support if you need confirmation.",
-        );
-        setDeleting(false);
-        setTimeout(() => void signOutAction(), 4000);
+    setDeleteStatus("");
+    try {
+      const response = await fetch("/api/account", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: "DELETE" }),
+      });
+      if (response.ok) {
+        const data = await response.json().catch(() => ({}));
+        const failures = Array.isArray(data.failures) ? data.failures : [];
+        if (failures.length > 0 || data.accountDeleted === false) {
+          setDeleteStatus(
+            "Your account sign-in was deleted, but some data could not be removed yet. Our operators have a record and will finish the deletion — please contact support if you need confirmation.",
+          );
+          setDeleting(false);
+          deleteTimerRef.current = window.setTimeout(() => void signOutAction(), 4000);
+          return;
+        }
+        void signOutAction();
         return;
       }
-      void signOutAction();
-      return;
+      setDeleting(false);
+      setDeleteStatus(
+        "Deletion could not complete. Retrying is safe — if it persists, contact support.",
+      );
+    } catch {
+      setDeleting(false);
+      setDeleteStatus("Could not reach the server. Check your connection and try again.");
     }
-    setDeleting(false);
-    setConsentStatus(
-      "Deletion could not complete. Retrying is safe — if it persists, contact support.",
-    );
   }
 
   const [feedbackCategory, setFeedbackCategory] = useState<"bug" | "feedback" | "other">("bug");
@@ -220,10 +283,15 @@ export default function SettingsPage() {
   }
 
   async function manageBilling() {
-    const response = await fetch("/api/billing/portal", { method: "POST" });
-    const data = await response.json();
-    if (response.ok) window.location.assign(data.url);
-    else setStatus(data.error || "Billing portal is unavailable");
+    setBillingStatus("");
+    try {
+      const response = await fetch("/api/billing/portal", { method: "POST" });
+      const data = await response.json().catch(() => ({}));
+      if (response.ok && typeof data.url === "string") window.location.assign(data.url);
+      else setBillingStatus(data.error || "Billing portal is unavailable");
+    } catch {
+      setBillingStatus("Could not reach the billing portal. Check your connection and try again.");
+    }
   }
 
   return (
@@ -370,10 +438,10 @@ export default function SettingsPage() {
             <div className="flex items-center gap-3 md:col-span-2">
               <Button
                 onClick={save}
-                disabled={settingsLoadFailed}
+                disabled={settingsLoadFailed || savingPrefs}
                 className="bg-brand-teal hover:bg-brand-teal-deep"
               >
-                Save preferences
+                {savingPrefs ? "Saving…" : "Save preferences"}
               </Button>
               <span className="text-sm text-brand-muted" aria-live="polite">
                 {status}
@@ -452,10 +520,16 @@ export default function SettingsPage() {
               <Button
                 variant="outline"
                 className="mt-3"
-                onClick={() => window.location.assign("/api/account/export")}
+                disabled={exporting}
+                onClick={() => void downloadExport()}
               >
-                Download my data (JSON)
+                {exporting ? "Preparing download…" : "Download my data (JSON)"}
               </Button>
+              {exportStatus && (
+                <p className="mt-2 text-xs text-brand-muted" aria-live="polite">
+                  {exportStatus}
+                </p>
+              )}
             </div>
             <div className="border-t border-rose-200 pt-4">
               <p className="font-medium text-rose-700">Delete your account permanently</p>
@@ -480,6 +554,11 @@ export default function SettingsPage() {
                   {deleting ? "Deleting…" : "Delete my account"}
                 </Button>
               </div>
+              {deleteStatus && (
+                <p className="mt-2 text-xs text-rose-700" role="alert">
+                  {deleteStatus}
+                </p>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -505,7 +584,9 @@ export default function SettingsPage() {
 
         <BillingDetailsCard />
 
-        <CreditsCard />
+        <Suspense fallback={null}>
+          <CreditsCard />
+        </Suspense>
 
         <Card>
           <CardHeader>
@@ -557,9 +638,14 @@ export default function SettingsPage() {
               Manage payment methods, invoices, and subscription cancellation from the billing
               portal.
             </p>
-            <Button variant="outline" onClick={manageBilling}>
+            <Button variant="outline" onClick={() => void manageBilling()}>
               Manage billing
             </Button>
+            {billingStatus && (
+              <p className="mt-2 text-xs text-rose-700" role="alert">
+                {billingStatus}
+              </p>
+            )}
           </CardContent>
         </Card>
 
@@ -592,12 +678,18 @@ export default function SettingsPage() {
             </div>
             <textarea
               value={feedbackMessage}
+              maxLength={2_000}
               onChange={(event) => setFeedbackMessage(event.target.value)}
-              placeholder="What happened? What did you expect?"
+              placeholder="What happened? What did you expect? (at least 10 characters)"
               aria-label="Your message"
               rows={4}
               className="w-full rounded border border-input bg-transparent px-3 py-2"
             />
+            <p className="text-xs text-brand-muted">
+              {feedbackMessage.trim().length < 10
+                ? `Enter at least 10 characters (${feedbackMessage.trim().length}/10).`
+                : `${feedbackMessage.length}/2000 characters`}
+            </p>
             <div className="flex items-center gap-3">
               <Button
                 onClick={() => void submitFeedback()}

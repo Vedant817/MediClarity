@@ -7,7 +7,7 @@ import type { OrganId } from "./types.ts";
  * triage fallback. Rendered under every 3D explanation.
  */
 export const EMERGENCY_LINE =
-  "If symptoms are severe, sudden, or worsening, contact local emergency services.";
+  "If symptoms are severe, sudden, or worsening, contact local emergency services (112 in India).";
 
 export const ORGAN_RED_FLAGS: Record<OrganId, string[]> = {
   heart: [

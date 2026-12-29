@@ -102,6 +102,25 @@ npm test
 npm run deploy -- --dry-run
 ```
 
+## Automated deployment in lockstep with Vercel
+
+Three supported paths keep this Worker synced with the Vercel web app:
+
+1. **GitHub Actions (recommended, automatic):** `.github/workflows/voice-deploy.yml` runs on every `deployment_status` where Vercel reports `Production` = `success` (Git deploys, `vercel --prod`, or dashboard redeploys), on pushes to `main` touching `cloudflare/voice-agent/**`, and on manual `workflow_dispatch`. Add two GitHub repository secrets:
+   - `CLOUDFLARE_API_TOKEN` — scoped to **Workers Scripts: Edit** and **Account Settings: Read**
+   - `CLOUDFLARE_ACCOUNT_ID` — your Cloudflare account ID
+
+   The workflow runs `scripts/ops/deploy-cloudflare-worker.mjs`, which computes a deterministic SHA-256 fingerprint (`mc-worker-hash:<12-hex>`) of runtime files, skips redundant deploys when that exact hash is already live, checks required secret names (`VOICE_CAPABILITY_SECRET`, `VOICE_SERVICE_SECRET`), runs `cf-typegen`/`test`/`typecheck`, deploys via `wrangler deploy`, and verifies `/health` returns `ok: true`.
+
+2. **Cloudflare Workers Builds (zero GitHub secrets):** In the Cloudflare Dashboard → Workers & Pages → `mediclarity-voice-agent` → Settings → Builds, connect the GitHub repo with root directory `cloudflare/voice-agent`, watch path `cloudflare/voice-agent/**`, build command `npm ci && npm run cf-typegen && npm test && npm run typecheck`, and deploy command `npx wrangler deploy`. (Note: covers Git pushes only, not manual `vercel --prod` CLI deploys.)
+
+3. **Local paired CLI deploy (uses existing `vercel` + `wrangler` logins):**
+   ```sh
+   npm run deploy:all -- --dry-run   # validate Worker hash, secrets, tests & dry-run bundle
+   npm run deploy:all                # deploy Vercel prod, wait for /api/health, then sync Worker
+   npm run voice:sync                # sync Worker only (skips upload if fingerprint matches live)
+   ```
+
 For local end-to-end use, run Next.js at `NEXT_ORIGIN`, configure matching capability/service secrets in both processes, then run `npm run dev`. A Cloudflare account with Workers AI access is required to exercise Nova-3, Whisper, Llama, WebSockets, and Durable Object persistence. No external speech API key is required. Nova-3 is a Cloudflare partner model provided by Deepgram and is billed per audio minute; Whisper remains the lower-cost multilingual path. This implementation opts out of Deepgram's model-improvement program (`mip_opt_out`). Confirm contractual, residency, and healthcare-data requirements before production use.
 
 ### Local Worker with remote AI

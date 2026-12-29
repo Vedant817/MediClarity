@@ -43,25 +43,49 @@ export default function MedicationsPage() {
   const [planKnown, setPlanKnown] = useState(false);
   const [loadingMeds, setLoadingMeds] = useState(true);
   const [loadingSignals, setLoadingSignals] = useState(true);
+  const [signalError, setSignalError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [togglingIds, setTogglingIds] = useState<string[]>([]);
+  const [error, setError] = useState("");
   const [form, setForm] = useState({ name: "", dose: "", frequency: "" });
 
   // Medicines render first; the slower FDA interaction review streams in
   // afterwards so the list never waits on it — and the empty message only
   // appears after loading finishes, never as a flash.
   const refresh = useCallback(async () => {
-    const medsResponse = await fetch("/api/meds");
-    if (medsResponse.status === 402) {
-      setPaywalled(true);
+    setError("");
+    setSignalError("");
+    try {
+      const medsResponse = await fetch("/api/meds");
+      if (medsResponse.status === 402) {
+        setPaywalled(true);
+        setLoadingMeds(false);
+        setLoadingSignals(false);
+        return;
+      }
+      setPaywalled(false);
+      if (medsResponse.ok) {
+        const data = await medsResponse.json();
+        setMedications(data.medications ?? []);
+      } else {
+        setError("We couldn't load your medications. Please try again.");
+      }
+      setLoadingMeds(false);
+      const signalsResponse = await fetch("/api/meds/interactions");
+      if (signalsResponse.ok) {
+        const data = await signalsResponse.json();
+        setSignals(data.signals ?? []);
+      } else {
+        setSignalError(
+          "FDA interaction check is temporarily unavailable. Always verify combinations with your pharmacist.",
+        );
+      }
+    } catch {
+      setError("We couldn't load your medications. Check your connection and try again.");
+    } finally {
       setLoadingMeds(false);
       setLoadingSignals(false);
-      return;
     }
-    setPaywalled(false);
-    if (medsResponse.ok) setMedications((await medsResponse.json()).medications);
-    setLoadingMeds(false);
-    const signalsResponse = await fetch("/api/meds/interactions");
-    if (signalsResponse.ok) setSignals((await signalsResponse.json()).signals);
-    setLoadingSignals(false);
   }, []);
 
   useEffect(() => {
@@ -84,35 +108,61 @@ export default function MedicationsPage() {
 
   async function addMedication(event: FormEvent) {
     event.preventDefault();
-    const response = await fetch("/api/meds", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
-    });
-    if (response.status === 402) {
-      setPaywalled(true);
-      return;
-    }
-    if (response.ok) {
+    if (submitting) return;
+    setSubmitting(true);
+    setError("");
+    try {
+      const response = await fetch("/api/meds", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      if (response.status === 402) {
+        setPaywalled(true);
+        return;
+      }
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        setError(data.error || "Could not add medication. Please try again.");
+        return;
+      }
       setForm({ name: "", dose: "", frequency: "" });
       await refresh();
+    } catch {
+      setError("Could not add medication. Check your connection and try again.");
+    } finally {
+      setSubmitting(false);
     }
   }
 
   async function toggleMedication(medication: Medication) {
-    const response = await fetch("/api/meds", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        id: medication._id,
-        status: medication.status === "active" ? "stopped" : "active",
-      }),
-    });
-    if (response.status === 402) {
-      setPaywalled(true);
-      return;
+    if (togglingIds.includes(medication._id)) return;
+    setTogglingIds((prev) => [...prev, medication._id]);
+    setError("");
+    try {
+      const response = await fetch("/api/meds", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: medication._id,
+          status: medication.status === "active" ? "stopped" : "active",
+        }),
+      });
+      if (response.status === 402) {
+        setPaywalled(true);
+        return;
+      }
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        setError(data.error || "Could not update medication status. Please try again.");
+        return;
+      }
+      await refresh();
+    } catch {
+      setError("Could not update medication status. Check your connection and try again.");
+    } finally {
+      setTogglingIds((prev) => prev.filter((id) => id !== medication._id));
     }
-    await refresh();
   }
 
   return (
@@ -126,6 +176,17 @@ export default function MedicationsPage() {
           Confirm OCR-derived entries against the prescription or packaging.
         </p>
       </header>
+      {error && (
+        <div
+          className="flex flex-wrap items-center gap-3 border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"
+          role="alert"
+        >
+          <span>{error}</span>
+          <Button variant="outline" size="sm" className="ml-auto" onClick={() => void refresh()}>
+            Try again
+          </Button>
+        </div>
+      )}
       {editingBlocked && (
         <section className="flex flex-col gap-3 border border-brand-teal/30 bg-brand-mint p-5 sm:flex-row sm:items-center">
           <Crown className="h-6 w-6 shrink-0 text-brand-teal" />
@@ -167,7 +228,9 @@ export default function MedicationsPage() {
             value={form.frequency}
             onChange={(event) => setForm({ ...form, frequency: event.target.value })}
           />
-          <Button className="bg-brand-teal hover:bg-brand-teal-deep">Add medicine</Button>
+          <Button disabled={submitting} className="bg-brand-teal hover:bg-brand-teal-deep">
+            {submitting ? "Adding…" : "Add medicine"}
+          </Button>
         </form>
       )}
       {loadingSignals && !paywalled && (
@@ -175,13 +238,21 @@ export default function MedicationsPage() {
           Checking medicine combinations against FDA labels…
         </p>
       )}
+      {signalError && !paywalled && (
+        <p className="border border-brand-line bg-muted p-3 text-xs text-brand-muted" role="status">
+          {signalError}
+        </p>
+      )}
       {signals.length > 0 && (
         <section className="border border-amber-300 bg-amber-50 p-5">
           <h2 className="flex items-center gap-2 font-semibold">
             <ShieldAlert className="h-5 w-5" /> Review with a pharmacist
           </h2>
-          {signals.map((signal) => (
-            <p key={signal.medicines.join("|")} className="mt-2 text-sm text-amber-950">
+          {signals.map((signal, index) => (
+            <p
+              key={`${signal.medicines.join("|")}-${index}`}
+              className="mt-2 text-sm text-amber-950"
+            >
               {signal.message}
             </p>
           ))}
@@ -208,10 +279,21 @@ export default function MedicationsPage() {
           ) : (
             <>
               {medications.map((medication) => (
-                <article key={medication._id} className="flex items-center gap-4 p-5">
-                  <Pill className="h-5 w-5 text-brand-teal" />
-                  <div className="flex-1">
-                    <h2 className="font-semibold">{medication.name}</h2>
+                <article key={medication._id} className="flex flex-wrap items-center gap-4 p-5">
+                  <Pill className="h-5 w-5 shrink-0 text-brand-teal" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="font-semibold">{medication.name}</h2>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                          medication.status === "active"
+                            ? "bg-brand-mint text-brand-teal-deep"
+                            : "bg-muted text-brand-muted"
+                        }`}
+                      >
+                        {medication.status === "active" ? "Active" : "Stopped"}
+                      </span>
+                    </div>
                     <p className="text-sm text-brand-muted">
                       {[medication.dose, medication.frequency].filter(Boolean).join(" · ") ||
                         "Dose not recorded"}{" "}
@@ -234,7 +316,11 @@ export default function MedicationsPage() {
                     ) : null}
                   </div>
                   {!editingBlocked && planKnown ? (
-                    <Button variant="outline" onClick={() => toggleMedication(medication)}>
+                    <Button
+                      variant="outline"
+                      disabled={togglingIds.includes(medication._id)}
+                      onClick={() => void toggleMedication(medication)}
+                    >
                       {medication.status === "active" ? "Mark stopped" : "Mark active"}
                     </Button>
                   ) : null}

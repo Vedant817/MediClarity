@@ -1,20 +1,7 @@
 import type { OrganId, OrganModelEntry } from "./types.ts";
 
-/**
- * Free-licensed 3D model registry.
- *
- * VERIFIED (meshStatus "local"): 9 organs from the Human Reference Atlas
- * 3D Reference Object Library (CC-BY 4.0), served from the HRA CDN with a
- * meshopt-optimized mirror in public/models (see scripts/dev/fetch-anatomy-models.mjs).
- * PENDING (meshStatus "pending"): stomach (NIH 3D 3DPX-021124, CC-BY, direct
- * download gated — placeholder until vendored), nose-sinus + thyroid (no
- * verified free mesh yet — placeholder, never a wrong-organ mesh).
- *
- * meshStatus MUST mirror public/models/manifest.json (local <-> local,
- * gap/placeholder <-> pending). The viewer offers 3D only for "local".
- * Hotspot positions are snapped to the mesh front surface by
- * scripts/dev/tune-anatomy-hotspots.mjs (raycast from +z); the viewer renders
- * the pin inside the normalized model group so it tracks the mesh.
+/** The viewer loads local references only. See ATTRIBUTION.md for source versions.
+ * Legacy coordinates are not used for highlights. See parts.ts for the mesh contract.
  */
 const HRA = "https://cdn.humanatlas.io/digital-objects/ref-organ";
 const LOCAL = "/models";
@@ -49,8 +36,10 @@ function entry(
 
 const HRA_LICENSE = "CC-BY 4.0";
 const HRA_ATTRIBUTION = "Human Reference Atlas 3D Reference Object Library (CC-BY 4.0)";
-const NIH_ATTRIBUTION = "NIH 3D entry 3DPX-021124, Stomach (ventriculus) by Johnson J (CC-BY 4.0)";
-const PENDING_ATTRIBUTION = "pending";
+const ATLAS_ATTRIBUTION =
+  "Z-Anatomy (Kousaku Okubo, Gauthier Kervyn), based on BodyParts3D © The Database Center for Life Science";
+export const ATLAS_SOURCE =
+  "https://github.com/Z-Anatomy/Models-of-human-anatomy/tree/eac6a02a7f638e651e3032cd87205a0341b5ec04";
 
 export const MODEL_REGISTRY: Record<OrganId, OrganModelEntry> = {
   heart: entry(
@@ -106,17 +95,17 @@ export const MODEL_REGISTRY: Record<OrganId, OrganModelEntry> = {
   ),
   stomach: entry(
     "stomach",
-    "https://persist-3d-media.s3.amazonaws.com/660113/realistic_stomach.glb",
+    `${LOCAL}/stomach.glb`,
     "stomach.glb",
-    "CC-BY 4.0",
-    NIH_ATTRIBUTION,
+    "CC-BY-SA 4.0",
+    ATLAS_ATTRIBUTION,
     {
       antrum: { label: "Antrum", position: [0.3, -0.4, 0.2] },
       lining: { label: "Lining", position: [0, 0, 0.4] },
       fundus: { label: "Fundus", position: [-0.3, 0.4, 0] },
     },
     ["stomach-lining health", "acid reflux", "stomach health"],
-    undefined,
+    { position: [0.7, 0.3, 3], fov: 42 },
     "pending",
   ),
   intestine: entry(
@@ -161,27 +150,26 @@ export const MODEL_REGISTRY: Record<OrganId, OrganModelEntry> = {
     "thyroid",
     `${LOCAL}/thyroid.glb`,
     "thyroid.glb",
-    "pending",
-    PENDING_ATTRIBUTION,
+    "CC-BY-SA 4.0",
+    ATLAS_ATTRIBUTION,
     {
       lobe: { label: "Lobe", position: [0.2, 0, 0.3] },
     },
     ["thyroid health", "thyroid function"],
-    undefined,
+    { position: [0.65, 0.35, 3], fov: 42 },
     "pending",
   ),
   "nose-sinus": entry(
     "nose-sinus",
     `${LOCAL}/nose-sinus.glb`,
     "nose-sinus.glb",
-    "pending",
-    PENDING_ATTRIBUTION,
+    "CC-BY-SA 4.0",
+    ATLAS_ATTRIBUTION,
     {
       "nasal-cavity": { label: "Nasal cavity", position: [0, 0, 0.3] },
-      "maxillary-sinus": { label: "Maxillary sinus", position: [0.3, -0.1, 0.2] },
     },
     ["sinus health", "nasal health", "congestion"],
-    undefined,
+    { position: [2.6, 0.8, 1.6], fov: 42 },
     "pending",
   ),
   bladder: entry(

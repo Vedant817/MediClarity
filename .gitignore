@@ -107,3 +107,8 @@ ml/predictions.jsonl
 
 # Generated from node_modules/pdfjs-dist by scripts/ops/sync-pdf-worker.mjs
 /public/pdf.worker.mjs
+
+# Review-only anatomy derivatives (HA-023). Keep these out of public and Git.
+/public/models/stomach.glb
+/public/models/thyroid.glb
+/public/models/nose-sinus.glb

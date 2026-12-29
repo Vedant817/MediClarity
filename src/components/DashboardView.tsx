@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import {
   CalendarCheck,
   Clock,
@@ -31,7 +34,15 @@ export default function DashboardView({
   data: DashboardPayload;
   firstName: string;
 }) {
+  const [billingSuccess, setBillingSuccess] = useState(false);
   const recentReportPreview = data.recentReports.slice(0, 3);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("billing") === "success") {
+      setBillingSuccess(true);
+    }
+  }, []);
 
   return (
     <div className="flex-1">
@@ -44,6 +55,20 @@ export default function DashboardView({
       </header>
 
       <main className="space-y-6 p-6">
+        {billingSuccess && (
+          <div
+            className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-brand-teal/40 bg-brand-mint px-4 py-3 text-sm text-brand-pine"
+            role="status"
+          >
+            <span>
+              <strong>Checkout completed.</strong> Your plan activates as soon as the Stripe webhook
+              confirms payment. Refresh in a moment if your plan has not updated yet.
+            </span>
+            <Link className="font-semibold underline underline-offset-4" href="/dashboard/settings">
+              View billing
+            </Link>
+          </div>
+        )}
         {data?.plan === "free" &&
           data.reportQuota.limit !== null &&
           (data.reportQuota.used >= data.reportQuota.limit ? (
@@ -130,7 +155,12 @@ export default function DashboardView({
                   <div>
                     <p className="font-medium">{lab.canonicalName}</p>
                     <p className="text-xs text-brand-muted">
-                      {new Date(lab.date).toLocaleDateString()}
+                      {new Date(lab.date).toLocaleDateString("en-US", {
+                        year: "numeric",
+                        month: "short",
+                        day: "numeric",
+                        timeZone: "UTC",
+                      })}
                     </p>
                   </div>
                   <Badge variant="destructive">
@@ -190,11 +220,22 @@ export default function DashboardView({
                   <div className="mt-1 flex items-center gap-2 text-sm text-brand-muted">
                     <Clock className="h-4 w-4" />
                     <span>
-                      {new Date(appointment.date).toLocaleDateString("en-US", {
-                        year: "numeric",
-                        month: "short",
-                        day: "numeric",
-                      })}
+                      {(() => {
+                        const isoDay = /^(\d{4})-(\d{2})-(\d{2})$/.exec(appointment.date);
+                        const parsed = isoDay
+                          ? new Date(
+                              Date.UTC(Number(isoDay[1]), Number(isoDay[2]) - 1, Number(isoDay[3])),
+                            )
+                          : new Date(appointment.date);
+                        return Number.isNaN(parsed.getTime())
+                          ? appointment.date
+                          : parsed.toLocaleDateString("en-US", {
+                              year: "numeric",
+                              month: "short",
+                              day: "numeric",
+                              timeZone: "UTC",
+                            });
+                      })()}
                       {appointment.time ? ` at ${appointment.time}` : ""}
                     </span>
                   </div>
@@ -225,7 +266,12 @@ export default function DashboardView({
                   <div className="flex items-center justify-between">
                     <p className="font-medium">Report {index + 1}</p>
                     <Badge variant="outline">
-                      {new Date(report.createdAt).toLocaleDateString()}
+                      {new Date(report.createdAt).toLocaleDateString("en-US", {
+                        year: "numeric",
+                        month: "short",
+                        day: "numeric",
+                        timeZone: "UTC",
+                      })}
                     </Badge>
                   </div>
                   <p className="mt-2 line-clamp-2 text-sm text-brand-ink-soft">

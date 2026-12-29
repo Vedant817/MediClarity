@@ -1,14 +1,20 @@
+import { aiDisclaimer } from "@/lib/disclaimers";
 import { logger } from "@/lib/logger";
 import { serverEnv } from "../../../../lib/env.ts";
 import { z } from "zod";
-import { authenticateAndMeterApiKey } from "@/lib/api-keys";
+import { authenticateApiKey, consumeApiKeyQuota } from "@/lib/api-keys";
 import { labToFhirObservation } from "@/lib/fhir";
 import {
   NoTextExtractedError,
   sandboxStructureResult,
   structureDocumentBytes,
 } from "@/lib/lab-structure";
-import { AiBudgetExceededError, AiConsentWithdrawnError, consumeAiBudget } from "@/lib/ai-budget";
+import {
+  AiBudgetExceededError,
+  AiConsentWithdrawnError,
+  consumeAiBudget,
+  refundAiBudget,
+} from "@/lib/ai-budget";
 import { safeFetchDocument } from "@/lib/safe-fetch";
 import { validateReportFile } from "@/lib/upload-security";
 import connectDB from "@/lib/db";
@@ -31,9 +37,11 @@ const requestSchema = z.object({
     .optional(),
 });
 
+export const maxDuration = 60;
+
 export async function POST(request: Request) {
   if (!isFeatureEnabled("labApi")) return featureDisabledResponse("labApi");
-  const authorization = await authenticateAndMeterApiKey(
+  const authorization = await authenticateApiKey(
     request.headers.get("x-api-key"),
     "/api/v1/structure",
   );
@@ -45,14 +53,17 @@ export async function POST(request: Request) {
     const parsedSandbox = requestSchema.safeParse(await request.json().catch(() => null));
     if (!parsedSandbox.success)
       return Response.json({ error: "A valid public documentUrl is required" }, { status: 400 });
+    const quota = await consumeApiKeyQuota(authorization.apiKey._id);
+    if (!quota.ok) return Response.json({ error: quota.error }, { status: quota.status });
     const demo = sandboxStructureResult();
     return Response.json({
       labs: demo.labs,
       fhir: demo.labs.map(labToFhirObservation),
       summary: demo.summary,
+      disclaimer: aiDisclaimer("api"),
       provenance: {
         normalizedAt: new Date().toISOString(),
-        normalizedVersion: demo.labs[0]?.normalization.version ?? "2026-10-15",
+        normalizationVersion: demo.labs[0]?.normalization.version ?? "2026-10-15",
         warning: "Candidate name and LOINC mappings require validation before clinical use.",
       },
       synthetic: true,
@@ -73,28 +84,7 @@ export async function POST(request: Request) {
   if (!parsed.success)
     return Response.json({ error: "A valid public documentUrl is required" }, { status: 400 });
 
-  // Per-user AI budget (Goal 6/7): extract + summary below = 2 units,
-  // consumed before any provider call (fail-closed).
-  try {
-    await consumeAiBudget(authorization.apiKey.userId, 2);
-  } catch (error) {
-    if (error instanceof AiBudgetExceededError) {
-      return Response.json(
-        { error: "Monthly AI limit reached for this API key's owner", code: error.code },
-        { status: 429 },
-      );
-    }
-    if (error instanceof AiConsentWithdrawnError) {
-      return Response.json(
-        { error: "AI processing consent withdrawn for this API key's owner", code: error.code },
-        { status: 403 },
-      );
-    }
-    throw error;
-  }
-
-  // P6 T2.10: the server fetches the untrusted URL itself (pinned DNS,
-  // bounded body), validates the bytes, and hands only the bytes to OCR.
+  // Fetch & validate bytes before consuming monthly API quota or AI budget.
   let document: { contentType: string; bytes: Uint8Array };
   try {
     document = await safeFetchDocument(parsed.data.documentUrl);
@@ -118,17 +108,46 @@ export async function POST(request: Request) {
     );
   }
 
+  // Per-user AI budget (Goal 6/7): extract + summary below = 2 units,
+  // consumed before any provider call (fail-closed).
+  let budget: { month: string };
+  try {
+    budget = await consumeAiBudget(authorization.apiKey.userId, 2);
+  } catch (error) {
+    if (error instanceof AiBudgetExceededError) {
+      return Response.json(
+        { error: "Monthly AI limit reached for this API key's owner", code: error.code },
+        { status: 429 },
+      );
+    }
+    if (error instanceof AiConsentWithdrawnError) {
+      return Response.json(
+        { error: "AI processing consent withdrawn for this API key's owner", code: error.code },
+        { status: 403 },
+      );
+    }
+    throw error;
+  }
+
+  const quota = await consumeApiKeyQuota(authorization.apiKey._id);
+  if (!quota.ok) {
+    await refundAiBudget(authorization.apiKey.userId, 2, budget.month);
+    return Response.json({ error: quota.error }, { status: quota.status });
+  }
+
+  let structuredDone = false;
   try {
     const { labs, summary } = await structureDocumentBytes(
       bytes,
       document.contentType,
       parsed.data,
     );
+    structuredDone = true;
 
     const idempotencyKey = request.headers.get("idempotency-key")?.slice(0, 128);
-    const eventSeed =
-      idempotencyKey ||
-      `${authorization.apiKey._id}:${authorization.apiKey.usageMonth}:${authorization.apiKey.monthlyUsage}`;
+    const eventSeed = idempotencyKey
+      ? `${authorization.apiKey._id}:${idempotencyKey}`
+      : `${authorization.apiKey._id}:${quota.usageMonth}:${quota.monthlyUsage}`;
     const reportEventId = `lab_${createHash("sha256").update(eventSeed).digest("hex")}`;
     await recordLabUsage(subscription.stripeCustomerId, reportEventId);
 
@@ -136,6 +155,7 @@ export async function POST(request: Request) {
       labs,
       fhir: labs.map(labToFhirObservation),
       summary,
+      disclaimer: aiDisclaimer("api"),
       provenance: {
         normalizedAt: new Date().toISOString(),
         normalizationVersion: labs[0]?.normalization.version ?? "2026-10-15",
@@ -144,6 +164,9 @@ export async function POST(request: Request) {
       usageEventId: reportEventId,
     });
   } catch (error) {
+    if (!structuredDone) {
+      await refundAiBudget(authorization.apiKey.userId, 2, budget.month);
+    }
     if (error instanceof NoTextExtractedError) {
       return Response.json({ error: error.message }, { status: 422 });
     }

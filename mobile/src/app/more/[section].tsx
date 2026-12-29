@@ -1,5 +1,5 @@
 import { Text, View } from "react-native";
-import { useLocalSearchParams } from "expo-router";
+import { Stack, useLocalSearchParams } from "expo-router";
 import {
   ApiKeysScreen,
   AppointmentsScreen,
@@ -12,37 +12,76 @@ import {
   VoiceScreen,
 } from "../../screens/Care";
 import SettingsScreen from "../../screens/Settings";
+import LiveCameraScreen from "../../screens/LiveCamera";
 import { styles } from "../../theme";
+
+const SECTION_TITLES: Record<string, string> = {
+  triage: "Care direction",
+  meds: "Medications",
+  learn: "Learn",
+  trends: "Lab trends",
+  reminders: "Retest reminders",
+  appointments: "Appointments",
+  voice: "Voice assistant",
+  live: "Live Camera + Voice",
+  apikeys: "Lab API",
+  profile: "Profile",
+  settings: "Settings",
+};
 
 export default function MoreSectionRoute() {
   const { section } = useLocalSearchParams<{ section: string }>();
+  const title = (section && SECTION_TITLES[section]) || "MediClarity";
+
+  let content;
   switch (section) {
     case "triage":
-      return <TriageScreen />;
+      content = <TriageScreen />;
+      break;
     case "meds":
-      return <MedsScreen />;
+      content = <MedsScreen />;
+      break;
     case "learn":
-      return <LearnScreen />;
+      content = <LearnScreen />;
+      break;
     case "trends":
-      return <TrendsScreen />;
+      content = <TrendsScreen />;
+      break;
     case "reminders":
-      return <RemindersScreen />;
+      content = <RemindersScreen />;
+      break;
     case "appointments":
-      return <AppointmentsScreen />;
+      content = <AppointmentsScreen />;
+      break;
     case "voice":
-      return <VoiceScreen />;
+      content = <VoiceScreen />;
+      break;
+    case "live":
+      content = <LiveCameraScreen />;
+      break;
     case "apikeys":
-      return <ApiKeysScreen />;
+      content = <ApiKeysScreen />;
+      break;
     case "profile":
-      return <ProfileScreen />;
+      content = <ProfileScreen />;
+      break;
     case "settings":
-      return <SettingsScreen />;
+      content = <SettingsScreen />;
+      break;
     default:
-      return (
+      content = (
         <View style={styles.screen}>
           <Text style={styles.h1}>Not found</Text>
           <Text style={styles.body}>This section does not exist.</Text>
         </View>
       );
+      break;
   }
+
+  return (
+    <>
+      <Stack.Screen options={{ title }} />
+      {content}
+    </>
+  );
 }

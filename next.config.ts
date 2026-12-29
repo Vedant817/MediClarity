@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import type { NextConfig } from "next";
 import { serverEnv } from "./src/lib/env.ts";
 
@@ -9,6 +10,13 @@ import { serverEnv } from "./src/lib/env.ts";
 // (HA-006). The policy below is origin-restricted with 'unsafe-inline' for
 // scripts, which Next's inline bootstrap requires without a nonce.
 const isDevelopment = serverEnv.NODE_ENV === "development";
+
+// Static files bypass route-level guards. Fail closed for stale working copies.
+for (const id of ["stomach", "thyroid", "nose-sinus"]) {
+  if (existsSync(`public/models/${id}.glb`)) {
+    throw new Error(`Move ${id}.glb to output/atlas-review before running Next.js (HA-023).`);
+  }
+}
 
 const CLERK = ["https://*.clerk.accounts.dev", "https://clerk.com", "https://*.clerk.com"];
 
@@ -28,6 +36,19 @@ function voiceConnectSrc(): string {
     return "";
   }
 }
+
+// Allow browser redirects for >4 MB report files served from configured S3-compatible HTTPS storage.
+function s3ConnectSrc(): string {
+  const raw = serverEnv.S3_ENDPOINT?.trim();
+  if (!raw) return "";
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "https:") return "";
+    return ` ${url.origin}`;
+  } catch {
+    return "";
+  }
+}
 const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDevelopment ? " 'unsafe-eval'" : ""} https://*.clerk.accounts.dev https://clerk.com https://*.clerk.com https://challenges.cloudflare.com https://js.stripe.com https://checkout.razorpay.com`,
@@ -35,7 +56,7 @@ const contentSecurityPolicy = [
   "img-src 'self' data: blob: https://res.cloudinary.com https://img.clerk.com https://*.clerk.accounts.dev",
   "font-src 'self' data:",
   "media-src 'self' blob:",
-  `connect-src 'self' ${CLERK.join(" ")} https://api.stripe.com https://api.razorpay.com https://lumberjack.razorpay.com https://res.cloudinary.com https://challenges.cloudflare.com${voiceConnectSrc()}`,
+  `connect-src 'self' ${CLERK.join(" ")} https://api.stripe.com https://api.razorpay.com https://lumberjack.razorpay.com https://res.cloudinary.com${s3ConnectSrc()} https://challenges.cloudflare.com${voiceConnectSrc()}`,
   "worker-src 'self' blob:",
   "frame-src https://js.stripe.com https://hooks.stripe.com https://api.razorpay.com https://challenges.cloudflare.com",
   "object-src 'none'",

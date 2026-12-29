@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
+import AiDisclaimer from "@/components/AiDisclaimer";
 import Markdown from "@/components/Markdown";
 import ChatWithAI from "@/components/ChatWithAI";
 import TextToSpeechButton from "@/components/TextToSpeechButton";
@@ -19,6 +20,10 @@ export const languageOptions = [
   { code: "en", label: "English" },
   { code: "hi", label: "Hindi" },
   { code: "pa", label: "Punjabi" },
+  { code: "bn", label: "Bengali" },
+  { code: "ta", label: "Tamil" },
+  { code: "te", label: "Telugu" },
+  { code: "mr", label: "Marathi" },
   { code: "es", label: "Spanish" },
   { code: "ar", label: "Arabic" },
   { code: "pt", label: "Portuguese" },
@@ -30,6 +35,7 @@ type UploadResultsProps = {
   translatedSummary: string;
   selectedLang: string;
   translating?: boolean;
+  translationError?: string;
   onLanguageChange: (value: string) => void;
   ocrResult: string | null;
 };
@@ -44,6 +50,7 @@ export default function UploadResults({
   translatedSummary,
   selectedLang,
   translating = false,
+  translationError = "",
   onLanguageChange,
   ocrResult,
 }: UploadResultsProps) {
@@ -54,11 +61,11 @@ export default function UploadResults({
       <div className="space-y-4 p-4">
         <div className="relative space-y-2 rounded-md bg-yellow-50 p-3" aria-busy={translating}>
           <p className="text-sm font-medium text-yellow-800">Summary:</p>
-          <pre
-            className={`whitespace-pre-wrap text-xs text-yellow-700 transition-opacity ${translating ? "opacity-50" : ""}`}
+          <div
+            className={`text-xs leading-relaxed text-yellow-900 transition-opacity ${translating ? "opacity-50" : ""}`}
           >
             <Markdown>{translatedSummary || summary}</Markdown>
-          </pre>
+          </div>
           {translating && (
             <div
               className="absolute inset-0 grid place-items-center rounded-md bg-yellow-50/60"
@@ -71,39 +78,48 @@ export default function UploadResults({
             </div>
           )}
         </div>
-        {!showChat && (
-          <div className="flex gap-2 w-full">
+        {translationError && (
+          <p
+            className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800"
+            role="alert"
+          >
+            {translationError}
+          </p>
+        )}
+        <AiDisclaimer variant="summary" />
+        <div className="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          {!showChat && (
             <Button
               onClick={() => setShowChat(true)}
-              className="w-[50%] bg-indigo-600 hover:bg-indigo-700 cursor-pointer"
+              className="w-full cursor-pointer bg-brand-teal text-white hover:bg-brand-teal-deep sm:w-auto sm:flex-1"
             >
               Have a chat with report
             </Button>
-            <div className="w-full">
-              <TextToSpeechButton text={translatedSummary || summary} lang={selectedLang} />
-            </div>
-            <div className="flex w-full items-center gap-2">
-              <Select value={selectedLang} onValueChange={onLanguageChange} disabled={translating}>
-                <SelectTrigger className="w-full" aria-label="Summary language">
-                  <SelectValue placeholder="Select a language" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup className="w-full items-center justify-center">
-                    <SelectLabel>Languages</SelectLabel>
-                    {languageOptions.map((lang) => (
-                      <SelectItem key={lang.code} value={lang.code}>
-                        {lang.label}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </div>
+          )}
+          <div className="w-full sm:w-auto">
+            <TextToSpeechButton text={translatedSummary || summary} lang={selectedLang} />
           </div>
-        )}
+          <div className="flex w-full items-center gap-2 sm:w-44">
+            <Select value={selectedLang} onValueChange={onLanguageChange} disabled={translating}>
+              <SelectTrigger className="w-full" aria-label="Summary language">
+                <SelectValue placeholder="Select a language" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup className="w-full items-center justify-center">
+                  <SelectLabel>Languages</SelectLabel>
+                  {languageOptions.map((lang) => (
+                    <SelectItem key={lang.code} value={lang.code}>
+                      {lang.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
       </div>
-      {showChat && summary && ocrResult && (
-        <div className="p-4">
+      {showChat && summary && ocrResult !== null && (
+        <div className="p-4 pt-0">
           <ChatWithAI summary={summary} ocr={ocrResult} />
         </div>
       )}

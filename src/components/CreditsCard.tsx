@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Coins } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -35,6 +36,7 @@ function loadRazorpay(): Promise<boolean> {
 
 /** P6 T6.8: the balance and the one-time credit packs (Stripe USD, Razorpay INR). */
 export default function CreditsCard() {
+  const searchParams = useSearchParams();
   const [balance, setBalance] = useState<number | null>(null);
   const [packs, setPacks] = useState<Pack[]>([]);
   const [status, setStatus] = useState("");
@@ -52,16 +54,27 @@ export default function CreditsCard() {
 
   useEffect(() => {
     void load();
-  }, []);
+    const creditParam = searchParams.get("credits");
+    if (creditParam === "success") {
+      setStatus("Payment received — your credit balance updates as soon as checkout confirms.");
+    } else if (creditParam === "cancelled") {
+      setStatus("Credit checkout was cancelled. No charge was made.");
+    }
+  }, [searchParams]);
 
   async function verify(payload: RazorpayResponse) {
-    const response = await fetch("/api/billing/credits/verify", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    setStatus(response.ok ? "Credits added" : "The payment could not be verified");
-    if (response.ok) void load();
+    try {
+      const response = await fetch("/api/billing/credits/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = (await response.json().catch(() => null)) as { error?: string } | null;
+      setStatus(response.ok ? "Credits added" : data?.error || "The payment could not be verified");
+      if (response.ok) void load();
+    } catch {
+      setStatus("Network error while verifying payment. Contact support if charged.");
+    }
   }
 
   async function buy(pack: Pack, currency: Currency) {
@@ -98,6 +111,8 @@ export default function CreditsCard() {
         theme: { color: "#0b766e" },
       });
       checkout.open();
+    } catch {
+      setStatus("Could not reach checkout. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -147,6 +162,11 @@ export default function CreditsCard() {
             </div>
           ))}
         </div>
+        {packs.some((pack) => pack.prices.INR != null) && (
+          <p className="text-xs text-brand-muted">
+            INR packs use Razorpay UPI credits (when INR billing is enabled).
+          </p>
+        )}
         <p className="text-xs text-brand-muted" aria-live="polite">
           {status}
         </p>

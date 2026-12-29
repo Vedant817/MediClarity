@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,6 +26,17 @@ export default function SharePinGate({
     lockedUntil && Number.isFinite(Date.parse(lockedUntil)) && Date.parse(lockedUntil) > Date.now(),
   );
   const [locked, setLocked] = useState(initiallyLocked);
+
+  useEffect(() => {
+    if (!locked || !lockedUntil) return;
+    const ms = Date.parse(lockedUntil) - Date.now();
+    if (!Number.isFinite(ms) || ms <= 0) {
+      setLocked(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setLocked(false), Math.min(ms + 250, 2_147_483_647));
+    return () => window.clearTimeout(timer);
+  }, [locked, lockedUntil]);
 
   const isBirthYear = pinKind === "birth_year";
   const expectedLength = isBirthYear ? 4 : 6;
@@ -126,7 +137,9 @@ export default function SharePinGate({
             value={passcode}
             onChange={(event) => setPasscode(event.target.value.replace(/\D/g, ""))}
             disabled={submitting || locked}
-            aria-describedby="share-passcode-hint share-passcode-error"
+            aria-describedby={
+              error || locked ? "share-passcode-hint share-passcode-error" : "share-passcode-hint"
+            }
             aria-invalid={Boolean(error)}
             placeholder={isBirthYear ? "YYYY" : "6 digits"}
             required

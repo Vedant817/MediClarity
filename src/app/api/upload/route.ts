@@ -2,7 +2,14 @@ import { logger } from "@/lib/logger";
 import { storage as uploader, type UploadResult } from "../../../lib/storage";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import { getReportQuota, quotaExceededResponse } from "@/lib/report-quota";
+import {
+  getReportQuota,
+  quotaExceededResponse,
+  releaseReportQuota,
+  renewReportQuota,
+  reserveReportQuota,
+  type ReportQuotaReservation,
+} from "@/lib/report-quota";
 import {
   HeicDecodeUnavailableError,
   MAX_UPLOAD_BODY_BYTES,
@@ -39,6 +46,7 @@ const uploadToCloudinary = (fileUri: string): Promise<CloudinaryResponse> => {
 };
 
 export async function POST(req: NextRequest) {
+  let reservation: ReportQuotaReservation | null = null;
   try {
     const { userId } = await auth();
 
@@ -46,11 +54,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
-    const quota = await getReportQuota(userId);
-    if (!quota.allowed) return quotaExceededResponse(quota);
+    reservation = await reserveReportQuota(userId);
+    if (!reservation) return quotaExceededResponse(await getReportQuota(userId));
 
     const contentLength = Number(req.headers.get("content-length"));
-    if (Number.isFinite(contentLength) && contentLength > MAX_UPLOAD_BODY_BYTES) {
+    if (contentLength > MAX_UPLOAD_BODY_BYTES) {
+      await releaseReportQuota(reservation);
+      reservation = null;
       return NextResponse.json({ message: "Report upload is limited to 15 MB" }, { status: 413 });
     }
 
@@ -58,6 +68,8 @@ export async function POST(req: NextRequest) {
     const file = formData.get("file");
 
     if (!file || !(file instanceof File)) {
+      await releaseReportQuota(reservation);
+      reservation = null;
       return NextResponse.json({ message: "No file provided" }, { status: 400 });
     }
 
@@ -65,6 +77,8 @@ export async function POST(req: NextRequest) {
     try {
       fileBytes = await validateReportFile(file);
     } catch (error) {
+      await releaseReportQuota(reservation);
+      reservation = null;
       return NextResponse.json(
         { message: error instanceof Error ? error.message : "Invalid report file" },
         { status: 400 },
@@ -80,6 +94,8 @@ export async function POST(req: NextRequest) {
       try {
         fileBytes = await stripImageMetadata(fileBytes, file.type);
       } catch (error) {
+        await releaseReportQuota(reservation);
+        reservation = null;
         if (error instanceof HeicDecodeUnavailableError) {
           return NextResponse.json({ message: error.message, code: error.code }, { status: 422 });
         }
@@ -98,15 +114,19 @@ export async function POST(req: NextRequest) {
     const res = await uploadToCloudinary(fileUri);
 
     if (res.success && res.result) {
+      await renewReportQuota(reservation);
       return NextResponse.json({
         message: "success",
-        imgUrl: res.result.secure_url,
+        imgUrl: res.result.public_id ? undefined : res.result.secure_url,
         publicId: res.result.public_id,
       });
     } else {
+      await releaseReportQuota(reservation);
+      reservation = null;
       return NextResponse.json({ message: "upload failed" }, { status: 500 });
     }
   } catch (error) {
+    if (reservation) await releaseReportQuota(reservation).catch(() => undefined);
     logger.error({ err: error }, "Upload error:");
     return NextResponse.json({ message: "Upload failed" }, { status: 500 });
   }

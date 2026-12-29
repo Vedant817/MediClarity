@@ -30,15 +30,26 @@ function monthlyCap(): number {
   return Number.isFinite(raw) && raw > 0 ? Math.trunc(raw) : 500;
 }
 
-export async function consumeAiBudget(userId: string, units = 1): Promise<void> {
+export async function consumeAiBudget(
+  userId: string,
+  units = 1,
+  options: { skipConsentCheck?: boolean } = {},
+): Promise<{ month: string }> {
+  if (!Number.isInteger(units) || units <= 0) {
+    throw new Error("consumeAiBudget units must be a positive integer");
+  }
   await connectDB();
   // DPDP consent enforcement (Clinical goal6): withdrawing ai_processing
   // consent stops ALL provider LLM calls for this user (every gated route
   // consumes budget before calling the provider).
-  if (await consentWithdrawn(userId, "ai_processing")) {
+  if (!options.skipConsentCheck && (await consentWithdrawn(userId, "ai_processing"))) {
     throw new AiConsentWithdrawnError();
   }
   const cap = monthlyCap();
+  if (units > cap) {
+    logger.warn({ units, cap }, "AI budget exceeded; refusing oversized call");
+    throw new AiBudgetExceededError(userId);
+  }
   const month = new Date().toISOString().slice(0, 7);
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
@@ -47,9 +58,9 @@ export async function consumeAiBudget(userId: string, units = 1): Promise<void> 
         { $inc: { calls: units } },
         { upsert: true, new: true, setDefaultsOnInsert: true },
       ).lean();
-      if (updated) return;
+      if (updated) return { month };
       // Existing counter is already over the cap: fail closed.
-      logger.warn({ userId }, "AI budget exceeded; refusing provider call");
+      logger.warn({ month, units, cap }, "AI budget exceeded; refusing provider call");
       throw new AiBudgetExceededError(userId);
     } catch (err) {
       if (err instanceof AiBudgetExceededError) throw err;
@@ -68,4 +79,26 @@ export async function consumeAiBudget(userId: string, units = 1): Promise<void> 
     }
   }
   throw new AiBudgetExceededError(userId);
+}
+
+/**
+ * Best-effort refund for pre-model or upstream provider failures so transient
+ * 429/5xx/config errors do not permanently burn a user's monthly AI budget.
+ */
+export async function refundAiBudget(userId: string, units = 1, month?: string): Promise<void> {
+  if (!Number.isInteger(units) || units <= 0) return;
+  try {
+    await connectDB();
+    const targetMonth =
+      month && /^\d{4}-\d{2}$/.test(month) ? month : new Date().toISOString().slice(0, 7);
+    await AiUsageCounter.findOneAndUpdate(
+      { userId, month: targetMonth, calls: { $gte: units } },
+      { $inc: { calls: -units } },
+    ).lean();
+  } catch (err) {
+    logger.warn(
+      { errName: err instanceof Error ? err.name : "unknown", units },
+      "AI budget refund failed",
+    );
+  }
 }

@@ -214,4 +214,50 @@ describe("voice safety layer", () => {
     expect(detectTurnControlIntent("yes", false)).toEqual({ kind: "none" });
     expect(detectTurnControlIntent("What is my HbA1c?", true)).toEqual({ kind: "none" });
   });
+
+  it("blocks double-spaced 'this is' and broad interpretive diagnosis phrasing while allowing factual record phrases", () => {
+    const blockedCases = [
+      "This is  diabetes.",
+      "This indicates you are pregnant.",
+      "This suggests hypertension.",
+      "This means you have gout.",
+      "This confirms lupus.",
+      "This points to asthma.",
+      "This is kidney failure.",
+      "Switch your medicine to aspirin.",
+      "Take two tablets twice daily.",
+      "Aapko malaria hai.",
+      "Ye fungal infection lagta hai.",
+    ];
+    for (const phrase of blockedCases) {
+      const blocked = sanitizeVoiceAnswer("What is this?", phrase, "en-IN");
+      expect(blocked.refusedDiagnosis, phrase).toBe(true);
+      expect(blocked.text).toContain(disclaimerFor("en-IN"));
+    }
+
+    const allowedCases = [
+      "You have an appointment scheduled for Monday.",
+      "This is a lab report.",
+      "This is health information, not medical advice.",
+    ];
+    for (const phrase of allowedCases) {
+      const allowed = sanitizeVoiceAnswer("Check my record", phrase, "en-IN");
+      expect(allowed.refusedDiagnosis, phrase).toBe(false);
+    }
+  });
+
+  it("handles Hinglish dosing asks and reassurance stripping", () => {
+    expect(isDosingOrMedicationChangeRequest("dawa kab band karu")).toBe(true);
+    expect(isDosingOrMedicationChangeRequest("dawa double le lu")).toBe(true);
+    expect(isDosingOrMedicationChangeRequest("kitni mg leni hai")).toBe(true);
+    expect(isDosingOrMedicationChangeRequest("how many mg is my glucose reading?")).toBe(false);
+
+    const out = sanitizeVoiceAnswer(
+      "report kaisi hai",
+      "Chinta ki koi baat nahi, aap bilkul theek hain.",
+      "en-IN",
+    );
+    expect(out.text.toLowerCase()).not.toContain("chinta ki koi baat nahi");
+    expect(out.text.toLowerCase()).not.toContain("aap bilkul theek hain");
+  });
 });

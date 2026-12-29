@@ -1,12 +1,14 @@
+import { suggestOrgans } from "../src/lib/anatomy/organ-keywords.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { MODEL_REGISTRY } from "../src/lib/anatomy/registry.ts";
 import { ORGAN_IDS } from "../src/lib/anatomy/types.ts";
-import { canShowReportMarker, stableModelScale } from "../src/lib/anatomy/viewer.ts";
+import { stableModelScale } from "../src/lib/anatomy/viewer.ts";
 import {
   ORGAN_HIGHLIGHT_INFO,
   buildDoctorQuestions,
   getHighlightMeaning,
+  printedRange,
   matchDrivingLabs,
 } from "../src/lib/anatomy/highlight-info.ts";
 
@@ -115,12 +117,17 @@ test("stableModelScale never vanishes on bad input", () => {
   assert.equal(stableModelScale({ x: NaN, y: 1, z: 1 }), 1);
 });
 
-test("report markers require evidence and never appear for manual exploration", () => {
-  assert.equal(canShowReportMarker(false, ["Creatinine 1.9 mg/dL"], true), true);
-  assert.equal(canShowReportMarker(false, ["Creatinine 1.9 mg/dL"], false), false);
-  assert.equal(canShowReportMarker(false, [], true), false);
-  assert.equal(canShowReportMarker(false, ["  "], true), false);
-  assert.equal(canShowReportMarker(true, ["Creatinine 1.9 mg/dL"], true), false);
+test("lab evidence cannot confuse AST with fasting or LDL with VLDL", () => {
+  const labs = ["AST", "LDL", "HDL"].map((test) => ({ test, flag: "high", value: 1 }));
+  assert.deepEqual(
+    matchDrivingLabs(labs, [
+      "Fasting glucose",
+      "Lab: VLDL (high)",
+      "Lab: non-HDL (high)",
+      "Lab: AST (low)",
+    ]),
+    [],
+  );
 });
 
 test("doctor questions remain deterministic and non-diagnostic", () => {
@@ -133,4 +140,21 @@ test("doctor questions remain deterministic and non-diagnostic", () => {
 
   const anatomyQuestions = buildDoctorQuestions("Cortex", []);
   assert.match(anatomyQuestions[0], /Cortex/);
+});
+test("exact structured result links preserve aliases, flags and original ranges", () => {
+  for (const [canonicalName, test] of [
+    ["ALT", "SGPT"],
+    ["Alanine aminotransferase", "ALT"],
+    ["TSH", "Thyroid stimulating hormone"],
+  ]) {
+    const lab = { canonicalName, test, flag: "high", value: 1 };
+    const [suggestion] = suggestOrgans([lab]);
+    assert.deepEqual(matchDrivingLabs([lab, { ...lab, flag: "low" }], suggestion.evidence), [lab]);
+  }
+  assert.equal(printedRange({ refMin: 23, refMax: 42, original: { refMin: 1, refMax: 2 } }), "1–2");
+  assert.equal(printedRange({ refText: "< 5", refMax: 23 }), "< 5");
+  assert.equal(
+    printedRange({ refMin: 23, referenceRangeSource: "not_provided" }),
+    "Not provided by the lab",
+  );
 });

@@ -100,11 +100,11 @@ function reportFindings(value: unknown): string | undefined {
   const summary = text(value, 4000);
   if (!summary) return undefined;
   const questionSection =
-    /\b(?:questions?\s+(?:to\s+ask|for)\s+(?:your\s+)?(?:doctor|physician|clinician)|appropriate\s+questions?\s+for\s+(?:a\s+)?clinician)\b/iu;
-  const marker = summary.search(questionSection);
-  if (marker < 0) return summary;
-  const findings = summary
-    .slice(0, marker)
+    /(?:^|\n|\.\s+)(?:\d+[.)]\s*)?(?:questions?\s+(?:to\s+ask|for)\s+(?:your\s+)?(?:doctor|physician|clinician)|appropriate\s+questions?\s+for\s+(?:a\s+)?clinician)\b/iu;
+  const match = questionSection.exec(summary);
+  if (!match) return summary;
+  const keepDot = match[0].startsWith(".") ? "." : "";
+  const findings = `${summary.slice(0, match.index)}${keepDot}`
     .replace(/(?:\d+[.)]|[-–—:])?\s*$/u, "")
     .trim();
   return findings || undefined;
@@ -262,8 +262,19 @@ function parseLimits(value: unknown): PatientContextLimits | undefined {
   return { maxSeconds, idleTimeoutSeconds, remainingSeconds };
 }
 
+export class NonRetryableContextError extends Error {
+  readonly status?: number;
+  readonly code?: string;
+  constructor(message: string, status?: number, code?: string) {
+    super(message);
+    this.name = "NonRetryableContextError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
 function isRetryableContextStatus(status: number): boolean {
-  return status === 408 || status === 429 || status === 502 || status === 503 || status === 504;
+  return status === 408 || status === 502 || status === 503 || status === 504;
 }
 
 export async function fetchPatientContextWithLimits(
@@ -304,8 +315,24 @@ export async function fetchPatientContextWithLimits(
         signal: combinedSignal,
       });
       if (!response.ok) {
-        const err = new Error(`patient context request failed (${response.status})`);
-        if (attempt === 0 && isRetryableContextStatus(response.status) && !signal?.aborted) {
+        let code: string | undefined;
+        try {
+          const payload = (await response.json()) as { code?: unknown };
+          if (typeof payload?.code === "string") code = payload.code;
+        } catch {
+          // non-JSON error body
+        }
+        const retryable =
+          isRetryableContextStatus(response.status) ||
+          (response.status === 429 && code !== "VOICE_QUOTA_EXCEEDED");
+        const err = retryable
+          ? new Error(`patient context request failed (${response.status})`)
+          : new NonRetryableContextError(
+              `patient context request failed (${response.status})`,
+              response.status,
+              code,
+            );
+        if (attempt === 0 && retryable && !signal?.aborted) {
           lastError = err;
           continue;
         }
@@ -332,6 +359,7 @@ export async function fetchPatientContextWithLimits(
     } catch (error) {
       lastError = error;
       if (attempt >= 1 || signal?.aborted) throw error;
+      if (error instanceof NonRetryableContextError) throw error;
       if (error instanceof Error && /too large|session mismatch/.test(error.message)) throw error;
     }
   }

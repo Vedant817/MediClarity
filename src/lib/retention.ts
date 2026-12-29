@@ -112,7 +112,7 @@ async function purgeExpiredReportsInner(
             ref.publicId,
             ref.resourceType ? { resource_type: ref.resourceType } : undefined,
           );
-          if (outcome.result && outcome.result !== "ok") {
+          if (outcome.result && outcome.result !== "ok" && outcome.result !== "not found") {
             storageFailures += 1;
             logger.warn(
               { reportId: String(report._id), outcome: outcome.result },

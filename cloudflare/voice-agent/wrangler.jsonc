@@ -14,5 +14,5 @@
     "bindings": [{ "name": "PatientVoiceAgent", "class_name": "PatientVoiceAgent" }],
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PatientVoiceAgent"] }],
-  "observability": { "enabled": true },
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
 }

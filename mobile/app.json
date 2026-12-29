@@ -6,15 +6,23 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
+    "primaryColor": "#0f766e",
     "scheme": "mediclarity",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0b3d3a"
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "app.mediclarity.mobile"
     },
     "android": {
       "package": "app.mediclarity.mobile",
+      "versionCode": 1,
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0b3d3a",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -26,10 +34,37 @@
     },
     "plugins": [
       "expo-secure-store",
-      "expo-document-picker",
-      "expo-image-picker",
+      [
+        "expo-document-picker",
+        {
+          "iCloudContainerEnvironment": "Production"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "MediClarity needs photo library access so you can select lab report photos to organize.",
+          "cameraPermission": "MediClarity needs camera access so you can photograph lab reports."
+        }
+      ],
       "expo-router",
-      "@clerk/expo"
+      "@clerk/expo",
+      "expo-font",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "MediClarity uses the camera when you enable Live Camera + Voice to show printed lab reports, labels, or device readouts.",
+          "microphonePermission": "MediClarity uses the microphone for Live Camera + Voice questions.",
+          "recordAudioAndroid": true
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "MediClarity uses the microphone when you press Speak in Live Camera + Voice.",
+          "recordAudioAndroid": true
+        }
+      ]
     ]
   }
 }

@@ -72,6 +72,9 @@ const routeAuthenticatedApi = createRouteMatcher([
   "/api/providers",
   // Keep this exact: all other voice endpoints remain protected by default.
   "/api/voice/session",
+  // Live camera + voice assistant (ADR-0050): ephemeral single-frame vision + STT.
+  "/api/voice/vision",
+  "/api/voice/transcribe",
 ]);
 
 const clerkProtected = clerkMiddleware(async (auth, req) => {

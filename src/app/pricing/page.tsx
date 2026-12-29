@@ -125,7 +125,9 @@ export default async function PricingPage({
                     <Link href="/dashboard">Continue with Free</Link>
                   </Button>
                 ) : (
-                  <BillingButton plan={plan.action}>Choose {plan.name}</BillingButton>
+                  <BillingButton plan={plan.action} currency={currency}>
+                    Choose {plan.name}
+                  </BillingButton>
                 )}
               </article>
             );
