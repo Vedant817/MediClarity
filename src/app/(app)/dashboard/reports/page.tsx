@@ -103,9 +103,7 @@ function SourcePanel({ lab, fileUrl }: { lab: Lab; fileUrl: string }) {
     let cancelled = false;
     (async () => {
       let doc: {
-        getPage(
-          n: number,
-        ): Promise<{
+        getPage(n: number): Promise<{
           getViewport(a: { scale: number }): { width: number; height: number };
           render(a: {
             canvasContext: CanvasRenderingContext2D;

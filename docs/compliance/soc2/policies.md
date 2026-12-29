@@ -6,7 +6,7 @@
 **Organization:** MediClarity
 **Policy Owner:** Vedant Mahajan (Founder)
 **Review Cadence:** Quarterly or upon material architecture/subprocessor change
-**Last Updated:** 2026-12-26
+**Last Updated:** 2026-12-30
 
 ---
 
@@ -24,11 +24,11 @@
 
 - **Authentication & Least Privilege:**
   - User authentication is enforced via Clerk server-side `auth()` in `src/middleware.ts` and individual route handlers (`tests/identity-safety.test.mjs`).
-  - Multi-tenant / cross-user isolation is verified by `tests/integration/tenant-isolation.test.mjs`. _(Tracked gap: central repository query guards `T2.2` and organization RBAC `T7.1`/`T7.2` remain `TODO`.)_
+  - Multi-tenant / cross-user isolation is verified by `tests/integration/tenant-isolation.test.mjs`. _(Central repository query guards `T2.2` are DONE — `tenantRepos`, 0 direct model imports in `src/app/**`/`src/actions/**`. Organization RBAC route wiring `T7.1`/`T7.2` is IN-REVIEW: models + RBAC matrix landed, live route cutover pending.)_
 - **Operator / Admin Access:**
   - `/dashboard/admin` and `/api/admin/*` are gated by `isAdminUser()` (`src/lib/admin.ts`, `ADMIN_USER_IDS` allowlist) and emit `admin_access` events to the hash-chained `AuditLog` (`src/app/api/admin/overview/route.ts`, `src/app/api/admin/feedback/route.ts`).
-  - No user-impersonation feature is built (`T11.7`); support relies on user-initiated shares or user exports.
-  - Operator MFA on GitHub, Clerk, cloud consoles, and databases is mandatory (`HA-001`, `HA-015`).
+  - No user-impersonation feature is built — ADR-0041 policy (`T11.7` DONE); support relies on user-initiated shares or user exports.
+  - Operator MFA on GitHub, Clerk, cloud consoles, and databases is mandatory (`HA-015`; GitHub branch protection itself is DONE under `HA-001`).
 - **API Keys & Share Capabilities:**
   - Lab API keys (`mc_live_*`, `mc_sandbox_*`) are generated with 32 random bytes and stored as SHA-256 hashes (`src/lib/api-keys.ts`).
   - Public share tokens are 32-byte base64url capabilities stored as SHA-256 hashes with 1–30 day expiry and owner-scoped revocation (`src/lib/share.ts`, `src/lib/share-token.ts`).
@@ -38,7 +38,7 @@
 
 - **Branching & Code Review (`docs/adr/0001-branching-model.md`):**
   - Work occurs on task/phase branches; merges to `main` preserve history (`--no-ff`, no force-push or squash of shared branches).
-  - GitHub branch protection on `main` requiring status checks and PR discipline is queued as `HA-001`.
+  - GitHub branch protection on `main` requiring status checks and PR discipline is enabled (`HA-001` DONE 2026-12-27; PRs required, 0 approvals for the solo founder).
 - **Automated Pre-Commit & CI Gates:**
   - Local hooks (`.husky/pre-commit`, `.husky/commit-msg`, `.husky/pre-push`, `scripts/agent/git-hooks.mjs`, verified by `npm run hooks:doctor`) enforce `gitleaks protect --staged`, `lint-staged`, `npm run typecheck`, `npm test`, Conventional Commits, and `npm run build`.
   - GitHub Actions (`.github/workflows/ci.yml`, `.github/workflows/codeql.yml`, `.github/workflows/voice.yml`) run `lint`, ledger/route coverage checks (`scripts/agent/check-ledger.mjs`, `scripts/agent/check-routes-coverage.mjs`), `typecheck`, `test`, `integration`, `medi-in ratchet`, `safety ratchets`, `web perf`, `build`, `audit`, `format`, `secrets`, and `CodeQL`.
@@ -56,7 +56,7 @@
 ## 5. Vendor & Subprocessor Management Policy
 
 - **Allowlist Governance:** Only processors documented in `docs/security/DATA_FLOW_POLICY.md` may receive MediClarity data, restricted to their permitted data class (`D0`–`D5`).
-- **Production Inference Rule:** Hosted Groq inference is unconditionally refused at production boot and in `getLLM()` (`src/lib/env.ts`, `src/lib/llm.ts`); self-hosted Ollama is loopback-pinned in production.
+- **Production Inference Rule:** Hosted Groq inference is refused at production boot and in `getLLM()` unless both ADR-0045 pre-release flags are set (`ALLOW_HOSTED_PHI_LLM` + `PRE_RELEASE_ALLOW_HOSTED_LLM`, `src/lib/env.ts:495-516`); the default provider is the self-hosted OpenAI-compatible gateway (`AI_PROVIDER=gateway`), restricted in prod to HTTPS/private/loopback hosts (`assertAllowedGatewayUrl`, `src/lib/env.ts:73,542`). Ollama was removed (ADR-0046).
 - **Transitional Processors & Contracts:** Cloudinary (`HA-012`), Mistral OCR (`T3.10`), and Cloudflare Workers AI (`T10.2`) are tracked for replacement or contractual review. Vendor DPAs and BAAs must be verified and executed before processing regulated production data (`docs/compliance/dpdp/README.md`, `docs/compliance/hipaa/READINESS.md`).
 - **Dependency Hygiene:** Production dependencies are gated by `npm audit --omit=dev --audit-level=high` (`.github/workflows/ci.yml`, `docs/adr/0004-dependency-audit-and-update-policy.md`, `docs/adr/0008-worker-undici-exception.md`).
 

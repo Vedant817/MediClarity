@@ -17,6 +17,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
+import * as Crypto from "expo-crypto";
 import { api, ApiError } from "../api";
 import { Button, Enter, hapticLight } from "../components/ui";
 import { useTextSize } from "../text-size";
@@ -40,7 +41,7 @@ function nextMsgId(prefix: string): string {
 }
 
 function randomSessionId(): string {
-  return `mobile-${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
+  return `mobile-${Crypto.randomUUID()}`;
 }
 
 const WELCOME_MSG: Msg = {

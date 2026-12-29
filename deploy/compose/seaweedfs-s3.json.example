@@ -1,0 +1,20 @@
+{
+  "identities": [
+    {
+      "name": "mediclarity-app",
+      "credentials": [
+        {
+          "accessKey": "CHANGE_ME_FROM_S3_ACCESS_KEY_ID",
+          "secretKey": "CHANGE_ME_FROM_S3_SECRET_ACCESS_KEY"
+        }
+      ],
+      "actions": ["Read", "Write", "List"]
+    }
+  ],
+  "buckets": [
+    {
+      "name": "CHANGE_ME_FROM_S3_BUCKET",
+      "owner": "mediclarity-app"
+    }
+  ]
+}

@@ -150,6 +150,9 @@ services:
   # Any S3-compatible store can replace this service: set S3_ENDPOINT to it
   # and drop this service (e.g. MinIO - note its AGPL licence - or AWS S3 /
   # another India-region S3). One operator-owned bucket (S3_BUCKET) is assumed.
+  # NOTE (F-P13-10): without -s3.config (see docker-compose.seaweedfs-auth.yml
+  # + seaweedfs-s3.md) SeaweedFS serves S3 anonymously - the S3_* env vars
+  # below are read by the APP, not by SeaweedFS. Loopback bind only as-is.
   s3:
     image: chrislusf/seaweedfs:latest # pin by digest before real deploys
     user: "1000:1000"

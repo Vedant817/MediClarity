@@ -2,6 +2,8 @@
 
 Generated at v0.2.0-rc (commit `f2ef657`, 2026-10-15). Live checked by `npm run lint && npm run typecheck && npm test && npm run build` (219/219 tests pass) before this document was written.
 
+> **Superseded snapshot (F-P13-10, 2026-12-30):** this T0.11 baseline is kept as history. Its route/model/page counts and provider description (Groq-or-Ollama, hand-rolled tenant filters, direct model imports in routes) are **no longer current**: Ollama was removed (ADR-0046; the self-hosted gateway is the default), tenant access goes through `tenantRepos` (`T2.2` DONE), and live route counts are enforced by `scripts/agent/check-routes-coverage.mjs` + [ROUTES.md](ROUTES.md) (its per-route "models imported" column is itself a T0.10 baseline artifact — routes now import models only via `tenantRepos`). For current data-flow/processor truth see `docs/security/DATA_FLOW_POLICY.md` and [CORE_WEDGE.md](CORE_WEDGE.md).
+
 ## Runtime shape
 
 ```mermaid

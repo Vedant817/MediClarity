@@ -28,10 +28,10 @@ Key constraints from the playbook and repo:
 2. **Two new server-authenticated, flag-gated routes on Vercel (`FEATURE_VOICE_VISION`, default on, kill-switchable):**
    - `POST /api/voice/vision` — multimodal Q&A combining spoken/typed question, optional single camera frame, bounded conversation history, and compact patient voice context (`getPatientVoiceContext`).
      - `AI_PROVIDER=gateway` (default): OpenAI-compatible `/v1/chat/completions` with `LLM_GATEWAY_VISION_MODEL || LLM_GATEWAY_MODEL`, gated by `assertAllowedGatewayUrl()`.
-     - `AI_PROVIDER=groq`: strictly requires `ADR-0045` double opt-in in production (`ALLOW_HOSTED_PHI_LLM=true` + `PRE_RELEASE_ALLOW_HOSTED_LLM=true` + `GROQ_API_KEY`), defaults to `GROQ_VISION_MODEL || "meta-llama/llama-4-scout-17b-16e-instruct"`, and scrubs direct identifiers from text/history/context via `scrubForExternalApi` with in-memory placeholder restoration.
+     - `AI_PROVIDER=groq`: strictly requires `ADR-0045` double opt-in in production (`ALLOW_HOSTED_PHI_LLM=true` + `PRE_RELEASE_ALLOW_HOSTED_LLM=true` + `GROQ_API_KEY`), defaults to `GROQ_VISION_MODEL || DEFAULT_GROQ_VISION_MODEL` (`"qwen/qwen3.8-27b"`, defined in `src/lib/voice-vision.ts`), and scrubs direct identifiers from text/history/context via `scrubForExternalApi` with in-memory placeholder restoration.
    - `POST /api/voice/transcribe` — short push-to-talk audio clip (≤2 MB, `.m4a`/`.mp3`/`.wav`/`.webm`/`.ogg`) -> transcript via Groq `whisper-large-v3-turbo` (`GROQ_STT_MODEL`) or OpenAI-compatible gateway `/v1/audio/transcriptions`. Zero storage, zero transcript logging.
 
-3. **Shared deterministic safety pipeline (`src/lib/voice-vision-safety.ts`):**
+3. **Shared deterministic safety pipeline (`src/lib/voice-vision.ts`):**
    - Mirrors `cloudflare/voice-agent/src/voice-safety.ts`:
      - Emergency intercept (`isEmergencyUtterance`) runs **before** consent, budget, and model calls (F-SU-52 parity), returning localized `112` copy immediately.
      - Explicit refusal for diagnostic claims (skin rashes, moles, wounds, scans, "you have X"), prescribing, and dosing changes.
@@ -41,7 +41,7 @@ Key constraints from the playbook and repo:
 4. **Frontend UX (Web & Mobile parity):**
    - **Web (`/dashboard/voice`):** adds a mode switcher (`"Live Camera + Voice"` alongside the existing `"Voice Call"` Cloudflare worker studio). Live camera preview, `CAMERA LIVE` indicator, explicit consent notice, flip camera, hands-free loop via Web Speech API `SpeechRecognition` + `speechSynthesis` with barge-in (`Stop speaking` / `Esc`), plus typed fallback. Calling off or unmounting stops every `MediaStreamTrack` immediately.
    - **Mobile APK (`mobile/src/screens/LiveCamera.tsx`):** `expo-camera` (`CameraView`) + `expo-audio` push-to-talk recording -> `/api/voice/transcribe` -> snap frame -> `/api/voice/vision` -> `expo-speech` spoken reply with Stop/Interrupt, flip camera, typed fallback, and instant camera kill/unmount.
-   - **Cloudflare Voice Worker (`cloudflare/voice-agent/`):** adds a tested `generateVoiceVisionAnswer` helper using Workers AI `@cf/meta/llama-4-scout-17b-16e-instruct` so the WebSocket worker can adopt multimodal turns once `wrangler` auth is refreshed.
+   - **Cloudflare Voice Worker (`cloudflare/voice-agent/`):** no vision helper is built in the worker yet — multimodal turns run through the Vercel routes above (`src/lib/voice-vision.ts` + `POST /api/voice/vision`). The worker's `workers-ai-llm.ts` provides text-only answers (`generateVoiceAnswer` / `repairSpokenTranscript`); adding multimodal turns to the Durable Object WebSocket protocol is a follow-up once `wrangler` auth is refreshed.
 
 ## Alternatives considered
 
@@ -58,7 +58,7 @@ Key constraints from the playbook and repo:
 ## Drawbacks / risks
 
 - On hosted Groq free tier (`ADR-0045`), vision requests share TPM/RPD quotas and model availability can change; `GROQ_VISION_MODEL` and `GROQ_STT_MODEL` are env-configurable, and `FEATURE_VOICE_VISION=false` disables the feature immediately without a deploy.
-- Self-hosted open-weight vision (`Qwen2.5-VL` / `Llama-4-Scout` behind vLLM) requires GPU hosting (`HA-016`) before regulated production PHI.
+- Self-hosted open-weight vision (e.g. `Qwen2.5-VL` behind vLLM, via `LLM_GATEWAY_VISION_MODEL`) requires GPU hosting (`HA-016`) before regulated production PHI.
 - Clinical review of vision refusal copy and red-team eval coverage should accompany any promotion beyond early-access testing.
 
 ## Reversibility
@@ -68,5 +68,5 @@ High: isolated to two new API routes, one shared safety helper, one new web comp
 ## Follow-ups
 
 - Add multimodal red-team cases to the eval suite (photos of rashes, pills, normal-looking charts, Hindi/Hinglish prompts).
-- Wire `generateVoiceVisionAnswer` into the Cloudflare Durable Object WebSocket protocol once `wrangler` auth is refreshed.
+- Add multimodal (vision) turns to the Cloudflare Durable Object WebSocket protocol once `wrangler` auth is refreshed.
 - Self-host vision + Indic Whisper behind `AI_PROVIDER=gateway` when GPU infrastructure (`HA-016`) is provisioned.
