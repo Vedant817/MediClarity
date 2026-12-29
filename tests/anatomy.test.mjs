@@ -29,7 +29,7 @@ test("liver enzymes map to liver; gastritis text maps to stomach", () => {
 
   const stomach = suggestOrgans([], "Patient reports acidity and gastritis with epigastric pain.");
   assert.equal(stomach[0]?.organId, "stomach");
-  assert.equal(stomach[0]?.subRegion, "lining");
+  assert.equal(stomach[0]?.subRegion, null);
 });
 
 test("respiratory and neuro keywords resolve without substring false hits", () => {
@@ -65,16 +65,14 @@ test("short tokens match whole words only", () => {
 test("short tokens tolerate printed plurals", () => {
   assert.equal(suggestOrgans([{ canonicalName: "LDLs", flag: "high" }], "")[0]?.organId, "heart");
   assert.equal(suggestOrgans([{ canonicalName: "TSHs", flag: "high" }], "")[0]?.organId, "thyroid");
-  assert.equal(
-    suggestOrgans(
-      [
-        { canonicalName: "RBCs", flag: "low" },
-        { canonicalName: "Hemoglobin", flag: "low" },
-      ],
-      "",
-    )[0]?.organId,
-    "heart",
+  assert.deepEqual(
+    suggestOrgans([
+      { canonicalName: "RBCs", flag: "low" },
+      { canonicalName: "Hemoglobin", flag: "low" },
+    ]),
+    [],
   );
+  assert.deepEqual(suggestOrgans([{ canonicalName: "Creatinine", flag: "unknown" }]), []);
 });
 
 test("overlapping aliases count once per organ per test", () => {
@@ -120,26 +118,26 @@ test("single solid keyword clears the floor; plurals and heartburn work", () => 
   const headache = suggestOrgans([], "Headache since morning.");
   assert.equal(headache[0]?.organId, "brain");
   assert.ok(headache[0].confidence >= MIN_VISUALIZATION_CONFIDENCE);
-  assert.equal(suggestOrgans([], "Lungs clear, coughing all night.")[0]?.organId, "lung");
+  assert.equal(suggestOrgans([], "Lung exam, coughing all night.")[0]?.organId, "lung");
   const pluralHits = suggestOrgans([], "Kidneys aching, ulcers bothering me.").map(
     (s) => s.organId,
   );
   assert.ok(pluralHits.includes("kidney"), `kidney missing from ${pluralHits}`);
-  assert.ok(pluralHits.includes("stomach"), `stomach missing from ${pluralHits}`);
+  assert.ok(!pluralHits.includes("stomach"), "ulcers alone are ambiguous");
   const heartburn = suggestOrgans([], "I have heartburn every night.");
   assert.equal(heartburn[0]?.organId, "stomach");
-  assert.equal(heartburn[0]?.subRegion, "fundus");
+  assert.equal(heartburn[0]?.subRegion, null);
 });
 
-test("topic and region travel as the winning pair", () => {
-  const stone = suggestOrgans([], "kidney pain, suspected kidney stone");
+test("a topic never implies a specific region", () => {
+  const stone = suggestOrgans([], "kidney pain. suspected kidney stone");
   assert.equal(stone[0]?.organId, "kidney");
   assert.equal(stone[0]?.relatedTo, "kidney health");
-  assert.equal(stone[0]?.subRegion, "pelvis");
+  assert.equal(stone[0]?.subRegion, null);
   // Higher-weight gastritis beats earlier weaker acidity, as a pair.
   const gastritis = suggestOrgans([], "Burning stomach pain, acidity, diagnosed gastritis");
   assert.equal(gastritis[0]?.relatedTo, "stomach-lining health");
-  assert.equal(gastritis[0]?.subRegion, "lining");
+  assert.equal(gastritis[0]?.subRegion, null);
 });
 
 test("evidence is capped so the schema contract always holds", () => {

@@ -160,6 +160,14 @@ const serverSchema = z
     // Secondary-feature flags (ADR-0016): default on; set "false" to
     // disable a secondary surface (voice/appointments/meds/chat/Lab API)
     // without a deploy. The core wedge is never flag-gated.
+    FEATURE_LOCAL_ATLAS_REVIEW: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((value) => value === "true"),
+    FEATURE_ANATOMY_GUIDANCE: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((value) => value !== "false"),
     FEATURE_VOICE: z
       .enum(["true", "false"])
       .optional()

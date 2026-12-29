@@ -204,10 +204,11 @@ export async function readPublicShare(token: string, options?: ReadPublicShareOp
     // The recipient gets the rendered summary and the visualizations; the
     // document storage URL and the ObjectId array of lab rows have no renderer
     // on this page, so they never leave the database.
-    Report.findById(share.reportId)
+    Report.findOne({ _id: share.reportId, userId: share.ownerId })
       .select({
         userId: 0,
         ocr: 0,
+        visualizations: 0,
         fileUrl: 0,
         storageId: 0,
         storageResourceType: 0,
@@ -254,7 +255,7 @@ export async function readPublicShare(token: string, options?: ReadPublicShareOp
   ]);
   if (!report) return null;
   const visualizations = resolvePublicVisualizations(
-    { summary: report.summary, visualizations: report.visualizations },
+    { summary: report.summary },
     labs.map((lab) => ({
       canonicalName: lab.canonicalName,
       test: lab.test,

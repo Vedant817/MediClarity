@@ -10,17 +10,17 @@ Plan gates match `src/config/product.ts` and `src/lib/entitlements.ts`. Free acc
 
 ### Health record
 
-| Capability               | Where                                                     | Notes                                                                                                                          |
-| ------------------------ | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Upload PDF or photo      | `/dashboard/upload`                                       | Cloudinary storage, Mistral OCR, structured lab extraction, summary, meds, education cards                                     |
-| Patient-friendly summary | Report dialog on `/dashboard/reports`                     | Open-weight LLM via self-hosted gateway or opt-in Groq; never diagnoses                                                        |
-| Structured lab rows      | Report dialog, `/dashboard/trends`                        | Test, value, unit, source reference range, flag, optional LOINC                                                                |
-| Lab trends               | `/dashboard/trends`                                       | Pro/Lab. Line charts against each test’s own range; abnormal values highlighted                                                |
-| 3D Explain               | Report dialog → Visualize tab; also on public share pages | Pro/Lab. Nine illustrated organs, healthy vs affected, red-flag copy, Hindi and simple-language captions. See `ATTRIBUTION.md` |
-| Record chat              | `/dashboard/chat`                                         | Answers only from the signed-in user’s reports and labs                                                                        |
-| Translation + read-aloud | Report dialog                                             | Summaries in English, Hindi, Punjabi, Spanish, Arabic, Portuguese, French. Playback uses the device’s `speechSynthesis` voices |
-| Health dashboard         | `/dashboard`                                              | Recent reports, upcoming appointments, latest abnormal labs, medication count, monthly quota                                   |
-| Profile                  | `/dashboard/profile`                                      | Account snapshot of the same record                                                                                            |
+| Capability               | Where                                                     | Notes                                                                                                                                    |
+| ------------------------ | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Upload PDF or photo      | `/dashboard/upload`                                       | Cloudinary storage, Mistral OCR, structured lab extraction, summary, meds, education cards                                               |
+| Patient-friendly summary | Report dialog on `/dashboard/reports`                     | Open-weight LLM via self-hosted gateway or opt-in Groq; never diagnoses                                                                  |
+| Structured lab rows      | Report dialog, `/dashboard/trends`                        | Test, value, unit, source reference range, flag, optional LOINC                                                                          |
+| Lab trends               | `/dashboard/trends`                                       | Pro/Lab. Line charts against each test’s own range; abnormal values highlighted                                                          |
+| 3D Explain               | Report dialog → Visualize tab; also on public share pages | Pro/Lab. Nine released models, three written guides, selectable anatomy, red-flag copy and optional Hindi captions. See `ATTRIBUTION.md` |
+| Record chat              | `/dashboard/chat`                                         | Answers only from the signed-in user’s reports and labs                                                                                  |
+| Translation + read-aloud | Report dialog                                             | Summaries in English, Hindi, Punjabi, Spanish, Arabic, Portuguese, French. Playback uses the device’s `speechSynthesis` voices           |
+| Health dashboard         | `/dashboard`                                              | Recent reports, upcoming appointments, latest abnormal labs, medication count, monthly quota                                             |
+| Profile                  | `/dashboard/profile`                                      | Account snapshot of the same record                                                                                                      |
 
 ### Care
 
@@ -60,7 +60,7 @@ Marketing pages (`/`, `/pricing`) describe the same catalog. Coming-soon cards (
 - Self-hosted OpenAI-compatible gateway by default (`AI_PROVIDER=gateway`), or opt-in Groq (`ADR-0045` pre-release mode with PII scrubbing)
 - Stripe subscriptions and metered Lab API usage
 - Cloudflare Agents, Durable Objects, Workers AI, and `@cloudflare/voice` for the patient voice channel
-- Three.js / React Three Fiber for 3D Explain (`public/models/`, Human Reference Atlas, CC-BY 4.0)
+- Three.js / React Three Fiber for 3D Explain (`public/models/`, Human Reference Atlas, see `ATTRIBUTION.md`)
 
 The prior Gemini, Pinecone, and LangGraph paths have been removed from runtime dependencies.
 
@@ -190,7 +190,9 @@ Success returns `{ labs, fhir, summary, provenance, usageEventId }`. Missing or 
 
 ## 3D Explain
 
-Interactive organ meshes are educational illustrations, not patient anatomy. Heart, lung, kidney, liver, intestine, pancreas, brain, bladder, and spleen come from the Human Reference Atlas 3D Reference Object Library (CC-BY 4.0). Stomach, nose/sinuses, and thyroid currently use placeholder cards rather than a wrong-organ mesh. Credits and license rules: `ATTRIBUTION.md`.
+Choose a report topic or explore an organ manually. The viewer uses gold for an explicit report term and teal for a part you choose. Use **Context** to see surrounding anatomy, **Isolate** to inspect the part alone, and **Reference** for the unmarked model. Colors do not indicate disease or severity. Lab values alone never select a specific part. Shared pages use whole-organ context. See [ADR-0048](docs/adr/0048-evidence-linked-anatomy.md) for the automatic guidance switch and limits.
+
+Interactive organ meshes are educational illustrations, not patient anatomy. Heart, lung, kidney, liver, intestine, pancreas, brain, bladder, and spleen come from the Human Reference Atlas 3D Reference Object Library (CC-BY 4.0). Stomach, nose/sinuses and thyroid have written guides. The three Z-Anatomy models stay outside the release pending HA-023 and HA-024. See [local review instructions](docs/clinical/ANATOMY_REVIEW.md). See [coverage and expansion options](docs/clinical/ANATOMY_COVERAGE.md).
 
 ## Fine-tune track
 

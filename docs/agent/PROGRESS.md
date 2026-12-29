@@ -1,10 +1,15 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-28. Synced on `main` @ `185034d` (after PR #11 repo cleanup, PR #12 voice upgrade, PR #13 pending-task completion, and the direct-to-`main` early-access hardening pass `100dfd2`, `8b73c20`, `185034d`)._
+_Last updated: 2026-12-29. Previous sync on 2026-12-28. Synced on `main` @ `185034d` (after PR #11 repo cleanup, PR #12 voice upgrade, PR #13 pending-task completion, and the direct-to-`main` early-access hardening pass `100dfd2`, `8b73c20`, `185034d`)._
 
 ## Current position
 
-- Branch: `main` (synced @ `185034d`, direct commits per founder instruction; `enforce_admins: false`).
+- 2026-12-29 · F-SU-64–66 / T10.12 follow-up on `task/T10.12-anatomy-guidance` based on `ad22a4d`. See ADR-0048 and ADR-0049. Nine release models cover 30 selectable structures. Three written guides have private review copies with 12 more selectable structures. The derivatives remain outside Git and public assets. No push or deployment.
+- Local technical, product and system rechecks cleared the review blockers. The download handler was removed. The development-only browser picker verifies each file before parsing. The authorized report POST checks entitlement and ownership. Synthetic Chrome exercised all three local models, mismatched files and zero model requests for their release guides. The isolated API test covers production, wrong host, disabled flag and another entitled account. See `docs/clinical/ANATOMY_REVIEW.md`.
+- Release checks passed locally with 75 targeted integration tests and 98 static pages. The standalone audit inspected 4,872 files and 221 traces and found no review assets. Local Next standalone output also contained duplicate local environment and fixture files. Removed those seven generated copies after confirming exact matches. Never publish the local build directory.
+- Next steps are HA-023 redistribution review, HA-024 clinician sign-off and performance validation on a physical phone. Human sign-offs remain BLOCKED-HUMAN. Emulation cannot establish real hardware performance. Remaining risks include OCR or multilingual ambiguity, missing maxillary sinuses, thyroid lobe segmentation and the missing right kidney. See `docs/clinical/ANATOMY_COVERAGE.md` for 28 candidate files and two higher-detail originals.
+
+- Previous branch: `main` (synced @ `185034d`, direct commits per founder instruction; `enforce_admins: false`).
 - Early-access hardening pass (2026-12-28):
   - **Live Vercel 500 root cause (`my-mediclarity.vercel.app` & `mediclarity.vedant31.tech`):** Vercel prod logs showed `Unsafe production configuration: AI_PROVIDER=groq is refused in production`. Added N7-preserving double-opt-in gate (`ALLOW_HOSTED_PHI_LLM=true` + `PRE_RELEASE_ALLOW_HOSTED_LLM=true` + `GROQ_API_KEY`) with automatic in-memory `scrubForExternalApi` PII scrubbing (`ADR-0045`, `DATA_FLOW_POLICY.md`, `/privacy`, `/terms`). Default production stays fail-closed until the founder explicitly flips both flags on Vercel (`my-mediclarity.vercel.app/api/health` remains `500` until authorized).
   - **Turbopack `e2e` crash (`main` CI run `52330497367`):** `/dashboard/reports` failed on webpack-only `pdf.worker.mjs` import under `next dev --turbopack`. Added `scripts/ops/sync-pdf-worker.mjs` (`predev`/`prebuild` -> gitignored `/public/pdf.worker.mjs`), excluded `.mjs` in `middleware.ts`, and verified both locally and on hosted `e2e`.

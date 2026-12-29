@@ -81,27 +81,24 @@
     "verifiedAt": "2026-09-14T14:16:04.250Z"
   },
   "stomach": {
-    "file": "stomach.glb",
-    "url": "https://persist-3d-media.s3.amazonaws.com/660113/realistic_stomach.glb",
-    "license": "CC-BY 4.0",
-    "attribution": "NIH 3D entry 3DPX-021124, Stomach (ventriculus) by Johnson J (CC-BY 4.0)",
-    "status": "gap",
-    "error": "HTTP 403"
-  },
-  "nose-sinus": {
-    "file": null,
-    "url": null,
-    "license": "pending",
-    "attribution": "pending",
-    "status": "placeholder",
-    "note": "No verified free mesh yet; viewer shows an educational placeholder card."
+    "url": "/models/stomach.glb",
+    "license": "CC-BY-SA 4.0",
+    "attribution": "Z-Anatomy (Kousaku Okubo, Gauthier Kervyn), based on BodyParts3D © The Database Center for Life Science",
+    "sha256": "15b94dca359ac7ce6897159dcfe48630c3b730310d1ff14112f71b5b1f5f228d",
+    "status": "pending"
   },
   "thyroid": {
-    "file": null,
-    "url": null,
-    "license": "pending",
-    "status": "placeholder",
-    "attribution": "pending",
-    "note": "No verified free mesh yet; viewer shows an educational placeholder card."
+    "url": "/models/thyroid.glb",
+    "license": "CC-BY-SA 4.0",
+    "attribution": "Z-Anatomy (Kousaku Okubo, Gauthier Kervyn), based on BodyParts3D © The Database Center for Life Science",
+    "sha256": "11db8821c081bf36189c07f87f5ec37f8e042e2edb72fa61e8867a968080da6a",
+    "status": "pending"
+  },
+  "nose-sinus": {
+    "url": "/models/nose-sinus.glb",
+    "license": "CC-BY-SA 4.0",
+    "attribution": "Z-Anatomy (Kousaku Okubo, Gauthier Kervyn), based on BodyParts3D © The Database Center for Life Science",
+    "sha256": "1a630a97e790173ba26cf33aaa14204190248c6bb6416e488f20e2d6275e74b5",
+    "status": "pending"
   }
 }

@@ -1,3 +1,4 @@
+import { partsFor, partKey, type AnatomyPart } from "./parts.ts";
 import {
   MAX_VISUALIZATIONS_PER_REPORT,
   MIN_VISUALIZATION_CONFIDENCE,
@@ -29,7 +30,6 @@ const LAB_TO_ORGAN: ReadonlyArray<{ match: string; organId: OrganId; weight: num
   { match: "e gfr", organId: "kidney", weight: 3 },
   { match: "urea", organId: "kidney", weight: 2 },
   { match: "bun", organId: "kidney", weight: 2 },
-  { match: "albumin", organId: "kidney", weight: 1 },
   // Liver
   { match: "alt", organId: "liver", weight: 3 },
   { match: "sgpt", organId: "liver", weight: 3 },
@@ -55,8 +55,6 @@ const LAB_TO_ORGAN: ReadonlyArray<{ match: string; organId: OrganId; weight: num
   { match: "ck-mb", organId: "heart", weight: 3 },
   { match: "bnp", organId: "heart", weight: 3 },
   { match: "nt-probnp", organId: "heart", weight: 3 },
-  { match: "hemoglobin", organId: "heart", weight: 1 },
-  { match: "haemoglobin", organId: "heart", weight: 1 },
   // Pancreas / glucose
   { match: "glucose", organId: "pancreas", weight: 3 },
   { match: "blood sugar", organId: "pancreas", weight: 3 },
@@ -66,37 +64,23 @@ const LAB_TO_ORGAN: ReadonlyArray<{ match: string; organId: OrganId; weight: num
   { match: "lipase", organId: "pancreas", weight: 3 },
   { match: "insulin", organId: "pancreas", weight: 2 },
   { match: "c-peptide", organId: "pancreas", weight: 2 },
-  // Lung / clotting (systemic inflammation markers like CRP/ESR are
+  // Lung (systemic inflammation markers like CRP/ESR are
   // deliberately unmapped: too nonspecific to illustrate an organ alone)
-  { match: "d-dimer", organId: "lung", weight: 2 },
   { match: "abg", organId: "lung", weight: 2 },
-  // Blood / systemic (illustrated via circulation)
-  { match: "wbc", organId: "heart", weight: 1 },
-  { match: "white blood cell", organId: "heart", weight: 1 },
-  { match: "platelet", organId: "heart", weight: 1 },
-  { match: "plt", organId: "heart", weight: 1 },
-  { match: "rbc", organId: "heart", weight: 1 },
-  { match: "red blood cell", organId: "heart", weight: 1 },
-  { match: "mcv", organId: "heart", weight: 1 },
-  { match: "mch", organId: "heart", weight: 1 },
-  { match: "hematocrit", organId: "heart", weight: 1 },
-  // Bone / systemic (vitamin D is systemic: no single organ to illustrate)
-  { match: "calcium", organId: "kidney", weight: 1 },
-  { match: "vitamin b12", organId: "stomach", weight: 1 },
-  { match: "ferritin", organId: "heart", weight: 1 },
-  { match: "iron", organId: "heart", weight: 1 },
+  // Nonspecific blood counts and vitamin levels do not select one organ.
 ];
 
 /**
  * Free-text symptom/condition phrases -> organ. Lower weight than labs.
  * Word-boundary matched to avoid substrings (e.g. "heart" in "hearth").
  */
+const thyroidTerm =
+  /(?<!\bpara[\s‐‑–-]{1,5})\bthyroid\b(?![ -]+(?:cartilage|artery|vein|notch)\b)/i;
 const KEYWORD_TO_ORGAN: ReadonlyArray<{
   pattern: RegExp;
   organId: OrganId;
   weight: number;
   relatedTo: string;
-  subRegion?: string;
 }> = [
   // Stomach
   {
@@ -104,142 +88,118 @@ const KEYWORD_TO_ORGAN: ReadonlyArray<{
     organId: "stomach",
     weight: 3,
     relatedTo: "stomach-lining health",
-    subRegion: "lining",
   },
   {
     pattern: /\bstomach\b/i,
     organId: "stomach",
     weight: 2,
     relatedTo: "stomach health",
-    subRegion: "antrum",
   },
   {
     pattern: /\bgastric\b/i,
     organId: "stomach",
     weight: 2,
     relatedTo: "stomach health",
-    subRegion: "antrum",
-  },
-  {
-    pattern: /\bulcers?\b/i,
-    organId: "stomach",
-    weight: 2,
-    relatedTo: "stomach-lining health",
-    subRegion: "antrum",
   },
   {
     pattern: /h\.?\s?pylori/i,
     organId: "stomach",
     weight: 3,
     relatedTo: "stomach health",
-    subRegion: "antrum",
   },
   {
     pattern: /\bacidity\b/i,
     organId: "stomach",
     weight: 2,
     relatedTo: "acidity",
-    subRegion: "lining",
   },
   {
     pattern: /\bgerd\b/i,
     organId: "stomach",
     weight: 2,
     relatedTo: "acid reflux",
-    subRegion: "fundus",
   },
   {
     pattern: /acid reflux/i,
     organId: "stomach",
     weight: 2,
     relatedTo: "acid reflux",
-    subRegion: "fundus",
   },
   {
     pattern: /heartburn/i,
     organId: "stomach",
     weight: 2,
     relatedTo: "acid reflux",
-    subRegion: "fundus",
   },
   {
     pattern: /epigastric/i,
     organId: "stomach",
     weight: 2,
     relatedTo: "upper abdominal discomfort",
-    subRegion: "antrum",
   },
   // Nose / sinus
   {
-    pattern: /\bsinus(?:es)?\b/i,
+    pattern:
+      /\b(?:(?:paranasal|maxillary|frontal|ethmoid(?:al)?|sphenoid(?:al)?) sinus(?:es)?|sinus (?:pressure|pain|congestion|infection)|paranasal)\b/i,
     organId: "nose-sinus",
     weight: 3,
     relatedTo: "sinus",
-    subRegion: "maxillary-sinus",
   },
   {
     pattern: /\bsinusitis\b/i,
     organId: "nose-sinus",
     weight: 3,
     relatedTo: "sinus health",
-    subRegion: "maxillary-sinus",
   },
   {
-    pattern: /\bnasal\b/i,
+    pattern: /\b(?:nasal|nose)\b/i,
     organId: "nose-sinus",
     weight: 2,
     relatedTo: "nasal health",
-    subRegion: "nasal-cavity",
   },
   {
     pattern: /nasal cavity/i,
     organId: "nose-sinus",
     weight: 2,
     relatedTo: "nasal health",
-    subRegion: "nasal-cavity",
   },
   {
     pattern: /\bsneezing\b/i,
     organId: "nose-sinus",
     weight: 1,
     relatedTo: "sneezing",
-    subRegion: "nasal-cavity",
   },
   {
-    pattern: /congestion/i,
+    pattern: /\b(?:nasal |sinus )?congestion\b/i,
     organId: "nose-sinus",
     weight: 1,
     relatedTo: "congestion",
-    subRegion: "nasal-cavity",
   },
   {
     pattern: /runny nose/i,
     organId: "nose-sinus",
     weight: 1,
     relatedTo: "runny nose",
-    subRegion: "nasal-cavity",
   },
+  { pattern: /\b(?:brain|cerebral)\b/i, organId: "brain", weight: 2, relatedTo: "brain anatomy" },
   // Head / brain
   {
     pattern: /\bheadaches?\b/i,
     organId: "brain",
     weight: 2,
     relatedTo: "headache",
-    subRegion: "cortex",
   },
   {
     pattern: /\bmigraines?\b/i,
     organId: "brain",
     weight: 2,
     relatedTo: "headache health",
-    subRegion: "cortex",
   },
   {
     pattern: /\bvertigo\b/i,
     organId: "brain",
     weight: 1,
     relatedTo: "vertigo",
-    subRegion: "cortex",
   },
   // Kidney
   {
@@ -247,28 +207,24 @@ const KEYWORD_TO_ORGAN: ReadonlyArray<{
     organId: "kidney",
     weight: 2,
     relatedTo: "kidney health",
-    subRegion: "cortex",
   },
   {
     pattern: /\brenal\b/i,
     organId: "kidney",
     weight: 2,
     relatedTo: "kidney health",
-    subRegion: "cortex",
   },
   {
     pattern: /\bckd\b/i,
     organId: "kidney",
     weight: 3,
     relatedTo: "kidney function",
-    subRegion: "nephron",
   },
   {
     pattern: /kidney stone/i,
     organId: "kidney",
     weight: 3,
     relatedTo: "kidney health",
-    subRegion: "pelvis",
   },
   // Liver
   {
@@ -276,28 +232,24 @@ const KEYWORD_TO_ORGAN: ReadonlyArray<{
     organId: "liver",
     weight: 2,
     relatedTo: "liver health",
-    subRegion: "right-lobe",
   },
   {
     pattern: /\bhepatic\b/i,
     organId: "liver",
     weight: 2,
     relatedTo: "liver health",
-    subRegion: "right-lobe",
   },
   {
     pattern: /\bjaundice\b/i,
     organId: "liver",
     weight: 2,
     relatedTo: "liver health",
-    subRegion: "right-lobe",
   },
   {
     pattern: /fatty liver/i,
     organId: "liver",
     weight: 3,
     relatedTo: "liver health",
-    subRegion: "right-lobe",
   },
   // Lung
   {
@@ -305,35 +257,30 @@ const KEYWORD_TO_ORGAN: ReadonlyArray<{
     organId: "lung",
     weight: 2,
     relatedTo: "lung health",
-    subRegion: "lower-lobe",
   },
   {
     pattern: /\bpneumonia\b/i,
     organId: "lung",
     weight: 3,
     relatedTo: "lung infection pattern",
-    subRegion: "lower-lobe",
   },
   {
     pattern: /\basthma\b/i,
     organId: "lung",
     weight: 2,
     relatedTo: "breathing health",
-    subRegion: "bronchi",
   },
   {
     pattern: /\bcough(?:ing)?\b/i,
     organId: "lung",
     weight: 1,
     relatedTo: "cough",
-    subRegion: "bronchi",
   },
   {
     pattern: /shortness of breath/i,
     organId: "lung",
     weight: 1,
     relatedTo: "breathlessness",
-    subRegion: "lower-lobe",
   },
   // Heart
   {
@@ -341,64 +288,55 @@ const KEYWORD_TO_ORGAN: ReadonlyArray<{
     organId: "heart",
     weight: 2,
     relatedTo: "heart health",
-    subRegion: "ventricle",
   },
   {
     pattern: /\bcardiac\b/i,
     organId: "heart",
     weight: 2,
     relatedTo: "heart health",
-    subRegion: "ventricle",
   },
   {
     pattern: /chest pain/i,
     organId: "heart",
     weight: 1,
     relatedTo: "chest discomfort",
-    subRegion: "ventricle",
   },
   {
     pattern: /blood pressure/i,
     organId: "heart",
     weight: 1,
     relatedTo: "blood pressure",
-    subRegion: "artery",
   },
   {
     pattern: /\banemia\b/i,
     organId: "heart",
     weight: 2,
     relatedTo: "circulation health",
-    subRegion: "circulation",
   },
   {
     pattern: /\banaemia\b/i,
     organId: "heart",
     weight: 2,
     relatedTo: "circulation health",
-    subRegion: "circulation",
   },
   // Thyroid
   {
-    pattern: /\bthyroid\b/i,
+    pattern: thyroidTerm,
     organId: "thyroid",
     weight: 2,
     relatedTo: "thyroid health",
-    subRegion: "lobe",
   },
   {
     pattern: /hypothyroid/i,
     organId: "thyroid",
     weight: 2,
     relatedTo: "thyroid function",
-    subRegion: "lobe",
   },
   {
     pattern: /hyperthyroid/i,
     organId: "thyroid",
     weight: 2,
     relatedTo: "thyroid function",
-    subRegion: "lobe",
   },
   // Pancreas / intestine / bladder / spleen
   {
@@ -406,49 +344,42 @@ const KEYWORD_TO_ORGAN: ReadonlyArray<{
     organId: "pancreas",
     weight: 2,
     relatedTo: "blood sugar",
-    subRegion: "islets",
   },
   {
-    pattern: /\bpancrea/i,
+    pattern: /\b(?:pancreas|pancreatic|pancreatitis)\b/i,
     organId: "pancreas",
     weight: 2,
     relatedTo: "pancreas health",
-    subRegion: "body",
   },
   {
     pattern: /\bintestin(?:e|es)\b/i,
     organId: "intestine",
     weight: 2,
     relatedTo: "intestinal health",
-    subRegion: "large-intestine",
   },
   {
     pattern: /\bcolon\b/i,
     organId: "intestine",
     weight: 2,
     relatedTo: "colon health",
-    subRegion: "large-intestine",
   },
   {
     pattern: /\bcolonoscopy\b/i,
     organId: "intestine",
     weight: 2,
     relatedTo: "colon health",
-    subRegion: "large-intestine",
   },
   {
     pattern: /\bbladder\b/i,
     organId: "bladder",
     weight: 2,
     relatedTo: "bladder health",
-    subRegion: "wall",
   },
   {
     pattern: /\bspleen\b/i,
     organId: "spleen",
     weight: 2,
     relatedTo: "spleen health",
-    subRegion: "body",
   },
 ];
 
@@ -460,7 +391,6 @@ export type OrganScore = {
   organId: OrganId;
   score: number;
   relatedTo: string | null;
-  subRegion: string | null;
   evidence: string[];
 };
 
@@ -479,6 +409,8 @@ function tokenizeName(name: string): string[] {
 function labMatchWeight(rawName: string, match: string, baseWeight: number): number | null {
   const normalized = match.toLowerCase();
   const matchTokens = normalized.split(/[^a-z0-9]+/).filter(Boolean);
+  // "Parathyroid" is a different lab topic, despite containing "thyroid".
+  if (normalized === "thyroid") return thyroidTerm.test(rawName) ? baseWeight : null;
   if (matchTokens.length === 1 && matchTokens[0].length <= 4) {
     // Plural-tolerant whole-word match: "RBCs" hits "rbc", "TSHs" hits "tsh".
     const tokens = tokenizeName(rawName);
@@ -492,7 +424,24 @@ function labMatchWeight(rawName: string, match: string, baseWeight: number): num
   return rawName.toLowerCase().includes(normalized) ? baseWeight : null;
 }
 
-function evidenceLine(line: string): string {
+export function labEvidence(lab: { canonicalName?: string; test?: string; flag?: string }): string {
+  const canonical = (lab.canonicalName ?? "").trim();
+  const printed = (lab.test ?? "").trim();
+  // Prefer the canonical name; append the printed name only when it adds
+  // information instead of repeating it ("Creatinine, Serum / Creatinine").
+  const lowerCanonical = canonical.toLowerCase();
+  const lowerPrinted = printed.toLowerCase();
+  const displayName =
+    canonical &&
+    printed &&
+    lowerCanonical !== lowerPrinted &&
+    !lowerCanonical.includes(lowerPrinted) &&
+    !lowerPrinted.includes(lowerCanonical)
+      ? `${canonical} / ${printed}`
+      : canonical || printed;
+
+  const abnormal = lab.flag === "high" || lab.flag === "low";
+  const line = `Lab: ${displayName}${abnormal ? ` (${lab.flag})` : ""}`;
   return line.length > 200 ? line.slice(0, 200) : line;
 }
 
@@ -501,20 +450,22 @@ function evidenceLine(line: string): string {
  * - Labs weigh more than prose; `normal` labs contribute nothing.
  * - Each printed test contributes at most once per organ (highest weight),
  *   so repeats and overlapping aliases (FT3/T3) cannot inflate the score.
- * - relatedTo/subRegion travel as the winning pair: only a strictly
- *   stronger trigger replaces them, so labels never mix across triggers.
+ * - Only an unambiguous named structure can select a model part.
  * - A lab-only organ needs score >= 3 (a real panel, not one weak number);
  *   keyword-backed organs pass at the confidence floor.
  * Returns at most MAX suggestions, strongest first (raw score breaks ties).
  */
-export function suggestOrgans(labs: LabSignal[] = [], text = ""): VisualizationSuggestion[] {
+export function suggestOrgans(
+  labs: LabSignal[] = [],
+  text = "",
+  allowParts = true,
+): VisualizationSuggestion[] {
   const safeLabs = Array.isArray(labs) ? labs : [];
   const scores = new Map<OrganId, OrganScore & { winWeight: number; hasKeyword: boolean }>();
   const bump = (
     organId: OrganId,
     points: number,
     relatedTo?: string | null,
-    subRegion?: string | null,
     evidence?: string,
     fromKeyword = false,
   ) => {
@@ -522,16 +473,14 @@ export function suggestOrgans(labs: LabSignal[] = [], text = ""): VisualizationS
       organId,
       score: 0,
       relatedTo: null,
-      subRegion: null,
       evidence: [],
       winWeight: -1,
       hasKeyword: false,
     };
     current.score += points;
-    if ((relatedTo || subRegion) && points > current.winWeight) {
+    if (relatedTo && points > current.winWeight) {
       current.winWeight = points;
-      if (relatedTo) current.relatedTo = relatedTo;
-      if (subRegion) current.subRegion = subRegion;
+      current.relatedTo = relatedTo;
     }
     if (fromKeyword) current.hasKeyword = true;
     if (evidence && !current.evidence.includes(evidence) && current.evidence.length < 6) {
@@ -543,25 +492,10 @@ export function suggestOrgans(labs: LabSignal[] = [], text = ""): VisualizationS
   const contributedTests = new Set<string>();
   for (const lab of safeLabs) {
     if (!lab) continue;
-    const canonical = (lab.canonicalName ?? "").trim();
-    const printed = (lab.test ?? "").trim();
-    // Prefer the canonical name; append the printed name only when it adds
-    // information instead of repeating it ("Creatinine, Serum / Creatinine").
-    const lowerCanonical = canonical.toLowerCase();
-    const lowerPrinted = printed.toLowerCase();
-    const displayName =
-      canonical &&
-      printed &&
-      lowerCanonical !== lowerPrinted &&
-      !lowerCanonical.includes(lowerPrinted) &&
-      !lowerPrinted.includes(lowerCanonical)
-        ? `${canonical} / ${printed}`
-        : canonical || printed;
-    const rawName = `${canonical} ${printed}`.trim();
+    const rawName = `${lab.canonicalName ?? ""} ${lab.test ?? ""}`.trim();
     if (!rawName) continue;
-    // A normal result is evidence of health, not of an organ to illustrate.
-    if (lab.flag === "normal") continue;
-    const abnormal = lab.flag === "high" || lab.flag === "low";
+    // Do not treat unflagged or indeterminate results as findings.
+    if (lab.flag !== "high" && lab.flag !== "low") continue;
     const normName = rawName.toLowerCase().replace(/\s+/g, " ");
     const best = new Map<OrganId, number>();
     for (const entry of LAB_TO_ORGAN) {
@@ -573,45 +507,146 @@ export function suggestOrgans(labs: LabSignal[] = [], text = ""): VisualizationS
       const contributionKey = `${organId}::${normName}`;
       if (contributedTests.has(contributionKey)) continue;
       contributedTests.add(contributionKey);
-      bump(
-        organId,
-        weight + (abnormal ? 1 : 0),
-        null,
-        null,
-        evidenceLine(`Lab: ${displayName}${abnormal ? ` (${lab.flag})` : ""}`),
-      );
+      bump(organId, weight + 1, null, labEvidence(lab));
     }
   }
 
-  const haystack = text ?? "";
-  for (const entry of KEYWORD_TO_ORGAN) {
-    if (!validOrgan(entry.organId)) continue;
-    entry.pattern.lastIndex = 0;
-    const match = entry.pattern.exec(haystack);
-    if (match) {
-      bump(
-        entry.organId,
-        entry.weight,
-        entry.relatedTo,
-        entry.subRegion ?? null,
-        `Text: "${match[0].trim()}"`,
-        true,
-      );
+  // Keep a cue inside its own statement. Skip non-affirmative wording,
+  // history, normal findings and ambiguous anatomical homonyms.
+  const blocked =
+    /\b(?:no|non(?![ -]?contrast\b)|not|nahi|nahin|without|neither|nor|denies|denied|negative|absent|absence|free of|normal|unremarkable|clear|intact|resolved|history|hx|h\/o|prior|previous|possible|possibly|probable|suspect(?:ed)?|unlikely|cannot|can't|exclude[ds]?|rule[ds]?[ -]out|evaluate for|screening|if|may|might|family|differential)\b|नहीं|[?]|\br\/o\b/i;
+  const mentions = new Map<OrganId, Map<AnatomyPart, string>>();
+  const ambiguous = new Set<OrganId>();
+  const keywords = new Set<(typeof KEYWORD_TO_ORGAN)[number]>();
+  // Join OCR wraps before checking negation. Only sentence punctuation
+  // separates statements. Do not infer a side from a truncated document.
+  const source = (text && text.length <= 100_000 ? text : "").replace(/\s+/g, " ").trim();
+  const brainContext =
+    /\b(?:brain|cerebral|intracranial|cranial|hydrocephalus|lateral ventricles?|mri head|ct head)\b/i.test(
+      source,
+    );
+  const rightKidney =
+    /\b(?:right (?:renal|kidney)|(?:renal|kidney) (?:cortex|capsule|hilum) (?:on (?:the )?)?right)\b/i;
+  const leftKidney =
+    /\b(?:left (?:renal|kidney)|(?:renal|kidney) (?:cortex|capsule|hilum) (?:on (?:the )?)?left)\b/i;
+  const bothKidneys =
+    /\b(?:bilateral (?:renal|kidneys?)|both kidneys|(?:left and right|right and left) (?:kidney|renal))\b/i;
+  let hasRight = false;
+  let hasLeft = false;
+  const lines = source
+    // Preserve negation and laterality across OCR abbreviations such as "No Rt. frontal sinus".
+    .replace(/\b([lr]t?)\.\s*(?=[a-z])/gi, "$1 ")
+    .replace(/\bH\.\s*pylori/gi, "H pylori")
+    .split(/(?:[!;。।]|(?<!\d)\.|\.(?!\d))+|(?<=\?)/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  for (const line of lines) {
+    const skip = blocked.test(line);
+    if (!skip) {
+      hasRight ||= rightKidney.test(line) || bothKidneys.test(line);
+      hasLeft ||= leftKidney.test(line) || bothKidneys.test(line);
+      if (hasRight) ambiguous.add("kidney");
     }
+    // Gastric tissue mentioned in another location cannot identify this lining.
+    const outsideStomach =
+      /\b(?:ectopic|heterotopi[ac]|extra[ -]?gastric|meckel|inlet patch|duoden(?:al|um)|ile(?:al|um)|jejun(?:um|al)|o?esophag(?:us|eal)|diverticul(?:um|a))\b/i.test(
+        line,
+      );
+    const matched = new Set<OrganId>();
+    for (const organ of ORGAN_IDS) {
+      if (organ === "stomach" && outsideStomach) continue;
+      for (const item of partsFor(organ)) {
+        const hit = item.phrase?.exec(line);
+        if (!hit) continue;
+        if (organ === "heart" && brainContext && /ventricle/i.test(hit[0])) continue;
+        if (organ === "bladder" && /\bgall[ -]?bladder\b/i.test(line)) continue;
+        if (skip) {
+          ambiguous.add(organ);
+          continue;
+        }
+        matched.add(organ);
+        const found = mentions.get(organ) ?? new Map<AnatomyPart, string>();
+        found.set(item, hit[0]);
+        mentions.set(organ, found);
+        if (
+          (organ === "nose-sinus" &&
+            /\b(?:left|right|[lr]t?|anterior|posterior|middle|maxillary)\b|\b(?:front(?:al|o)|ethmoid(?:al|o)?|sphenoid(?:al|o)?)\b\s*(?:and\b|or\b|[\/,&+‐‑–-])/i.test(
+              line,
+            )) ||
+          /\b(?:bilateral|both|either)\b/i.test(line) ||
+          (item.side && (item.side === "left" ? /\bright\b/i : /\bleft\b/i).test(line)) ||
+          /\b(?:head|tail|neck|body|ascending|descending|transverse|sigmoid|dome|base|mitral|aortic|pulmonary|tricuspid|cortex|hilum|capsule|ventricle|atrium)\s*(?:and|or|\/|&|,)\s*(?:head|tail|neck|body|ascending|descending|transverse|sigmoid|dome|base|mitral|aortic|pulmonary|tricuspid|cortex|hilum|capsule|ventricle|atrium)\b/i.test(
+            line,
+          )
+        )
+          ambiguous.add(organ);
+      }
+    }
+    if (skip) continue;
+    for (const entry of KEYWORD_TO_ORGAN) {
+      if (
+        entry.organId === "nose-sinus" &&
+        /\b(?:pulmonary|vascular|chest|lung|venous) congestion\b/i.test(line) &&
+        entry.relatedTo === "congestion"
+      )
+        continue;
+      if (entry.organId === "stomach" && outsideStomach) continue;
+      if (keywords.has(entry) || matched.has(entry.organId)) continue;
+      if (
+        entry.organId === "nose-sinus" &&
+        /\b(?:(?:renal|coronary|venous|cavernous|dural|sagittal|aortic|carotid) sinus|sinus (?:of|rhythm|tachycardia|bradycardia|arrhythmia|node|tract))\b/i.test(
+          line,
+        )
+      )
+        continue;
+      if (
+        entry.organId === "intestine" &&
+        /\b(?:small (?:bowel|intestines?)|duodenum|ileum|jejunum)\b/i.test(line)
+      )
+        continue;
+      if (entry.organId === "bladder" && /\bgall[ -]?bladder\b/i.test(line)) continue;
+      if (
+        (entry.organId === "kidney" || entry.organId === "stomach") &&
+        /\b(?:gastric|renal) surface of (?:the )?spleen\b/i.test(line)
+      )
+        continue;
+      const match = entry.pattern.exec(line);
+      if (match) {
+        keywords.add(entry);
+        bump(entry.organId, entry.weight, entry.relatedTo, 'Text: "' + match[0].trim() + '"', true);
+      }
+    }
+  }
+  for (const [organ, found] of mentions) {
+    const phrases = [...found.values()].map((phrase) => 'Text: "' + phrase + '"');
+    bump(organ, 4, null, undefined, true);
+    const score = scores.get(organ)!;
+    score.evidence = [...phrases, ...score.evidence].slice(0, 6);
   }
 
   return [...scores.values()]
-    .map((score) => ({
-      organId: score.organId,
-      subRegion: score.subRegion,
-      relatedTo: score.relatedTo,
-      // 4 points saturate to 1.0; lab-only organs need 3+ (a real panel).
-      confidence: Math.min(1, Math.round((score.score / 4) * 100) / 100),
-      evidence: score.evidence,
-      laterality: "unknown" as const,
-      rawScore: score.score,
-      keywordBacked: score.hasKeyword,
-    }))
+    .map((score) => {
+      const found = mentions.get(score.organId);
+      const part =
+        allowParts && found?.size === 1 && !ambiguous.has(score.organId)
+          ? [...found.keys()][0]
+          : undefined;
+      return {
+        organId: score.organId,
+        subRegion: part ? partKey(part) : null,
+        relatedTo: score.relatedTo,
+        // 4 points saturate to 1.0; lab-only organs need 3+ (a real panel).
+        confidence: Math.min(1, Math.round((score.score / 4) * 100) / 100),
+        evidence: score.evidence,
+        laterality:
+          part?.side ??
+          (score.organId === "kidney" && hasRight && !hasLeft
+            ? ("right" as const)
+            : ("unknown" as const)),
+        rawScore: score.score,
+        keywordBacked: score.hasKeyword,
+      };
+    })
     .filter(
       (s) => s.confidence >= MIN_VISUALIZATION_CONFIDENCE && (s.keywordBacked || s.rawScore >= 3),
     )
