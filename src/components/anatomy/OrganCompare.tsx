@@ -2,8 +2,15 @@
 
 import { Component, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three";
-import { Canvas, useLoader, useThree } from "@react-three/fiber";
-import { Html, OrbitControls } from "@react-three/drei";
+import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
+import {
+  ContactShadows,
+  Environment,
+  Html,
+  Lightformer,
+  OrbitControls,
+  Sparkles,
+} from "@react-three/drei";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
@@ -61,16 +68,96 @@ function hasWebGL(): boolean {
   }
 }
 
+/**
+ * Upgrade GLB-standard materials to physical ones (clearcoat + sheen +
+ * environment reflections) while preserving the authored maps/colors.
+ * This is the single biggest visual lift: flat Lambert-ish HRA meshes
+ * become soft-tissue-like under studio lighting (live-QA upgrade).
+ */
+function enhanceMaterials(root: THREE.Object3D) {
+  root.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    obj.castShadow = true;
+    obj.receiveShadow = true;
+    const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+    const enhanced = materials.map((material) => {
+      const src = material as THREE.MeshStandardMaterial;
+      return new THREE.MeshPhysicalMaterial({
+        color: src.color?.clone() ?? new THREE.Color(0xffffff),
+        map: src.map ?? null,
+        roughnessMap: src.roughnessMap ?? null,
+        metalnessMap: src.metalnessMap ?? null,
+        normalMap: src.normalMap ?? null,
+        emissive: src.emissive?.clone() ?? new THREE.Color(0x000000),
+        roughness: Math.min(1, (src.roughness ?? 0.7) * 0.72),
+        metalness: 0,
+        clearcoat: 0.55,
+        clearcoatRoughness: 0.55,
+        sheen: 0.35,
+        sheenRoughness: 0.6,
+        sheenColor: new THREE.Color(0xffe9dd),
+        envMapIntensity: 0.85,
+      });
+    });
+    obj.material = Array.isArray(obj.material) ? enhanced : enhanced[0];
+  });
+}
+
+/**
+ * Subtle idle life per organ (heart pulse, lung breath, gentle float).
+ * Disabled entirely under prefers-reduced-motion. Amplitudes are kept
+ * small: this is reference anatomy for learning, not a cartoon.
+ */
+function OrganMotion({
+  organId,
+  enabled,
+  children,
+}: {
+  organId: string;
+  enabled: boolean;
+  children: ReactNode;
+}) {
+  const ref = useRef<THREE.Group>(null);
+  useFrame((state) => {
+    const group = ref.current;
+    if (!group || !enabled) return;
+    const t = state.clock.elapsedTime;
+    if (organId === "heart") {
+      const beat =
+        Math.pow(Math.max(0, Math.sin(t * 2.2)), 3) * 0.045 +
+        Math.pow(Math.max(0, Math.sin(t * 2.2 + 0.9)), 8) * 0.025;
+      group.scale.setScalar(1 + beat);
+      group.position.y = 0;
+      group.rotation.z = 0;
+    } else if (organId === "lung") {
+      const breath = Math.sin(t * 0.9);
+      group.scale.set(1 + breath * 0.022, 1 + breath * 0.035, 1 + breath * 0.022);
+      group.position.y = breath * 0.008;
+    } else {
+      group.scale.setScalar(1);
+      group.position.y = Math.sin(t * 0.7) * 0.012;
+      group.rotation.z = Math.sin(t * 0.5) * 0.01;
+    }
+  });
+  return <group ref={ref}>{children}</group>;
+}
+
 function NormalizedModel({
   url,
+  organId,
   hotspot,
   showMarker,
   markerOpacity,
+  motionEnabled,
+  onMarkerPosition,
 }: {
   url: string;
+  organId: string;
   hotspot: { label: string; position: [number, number, number] } | null;
   showMarker: boolean;
   markerOpacity: number;
+  motionEnabled: boolean;
+  onMarkerPosition?: (position: [number, number, number]) => void;
 }) {
   const gltf = useLoader(GLTFLoader, url, (loader) => {
     loader.setMeshoptDecoder(MeshoptDecoder);
@@ -79,7 +166,11 @@ function NormalizedModel({
   // Object3D can have only one parent — sharing it would let the second
   // canvas steal the mesh from the first and render an empty panel.
   // clone(true) shares geometry/material (cheap) with a distinct hierarchy.
-  const scene = useMemo(() => gltf.scene.clone(true), [gltf]);
+  const scene = useMemo(() => {
+    const cloned = gltf.scene.clone(true);
+    enhanceMaterials(cloned);
+    return cloned;
+  }, [gltf]);
   // Stable world-space fitting avoids a resize feedback loop when the report
   // dialog scrolls or Reset view remounts the canvas.
   const transform = useMemo(() => {
@@ -98,15 +189,20 @@ function NormalizedModel({
     point.z += 0.04;
     return [point.x, point.y, point.z];
   }, [hotspot, transform]);
+  useEffect(() => {
+    if (showMarker && markerPosition) onMarkerPosition?.(markerPosition);
+  }, [markerPosition, showMarker, onMarkerPosition]);
   return (
     <>
-      <group scale={transform.scale}>
-        {/* Translation must be inside the scaled group so the model center is
-            exactly at the OrbitControls target: scale * (point - center). */}
-        <group position={transform.offset}>
-          <primitive object={scene} />
+      <OrganMotion organId={organId} enabled={motionEnabled}>
+        <group scale={transform.scale}>
+          {/* Translation must be inside the scaled group so the model center is
+              exactly at the OrbitControls target: scale * (point - center). */}
+          <group position={transform.offset}>
+            <primitive object={scene} />
+          </group>
         </group>
-      </group>
+      </OrganMotion>
       {showMarker && markerPosition ? (
         <LesionMarker position={markerPosition} opacity={markerOpacity} />
       ) : null}
@@ -125,10 +221,16 @@ function LesionMarker({
     <group position={position}>
       <Html center occlude zIndexRange={[20, 0]}>
         <span
-          className="pointer-events-none grid size-4 place-items-center rounded-full border border-white bg-rose-700 font-mono text-[9px] font-bold leading-none text-white shadow-sm"
+          className="pointer-events-none relative grid size-4 place-items-center"
           style={{ opacity }}
         >
-          1
+          <span
+            className="absolute inset-0 animate-ping rounded-full bg-rose-400/70"
+            aria-hidden="true"
+          />
+          <span className="relative grid size-4 place-items-center rounded-full border border-white bg-rose-700 font-mono text-[9px] font-bold leading-none text-white shadow-sm">
+            1
+          </span>
         </span>
       </Html>
     </group>
@@ -148,6 +250,7 @@ function CanvasLoader() {
 type PanelId = "reference" | "guided";
 type CameraView = {
   position: [number, number, number];
+  target: [number, number, number];
   source: PanelId | "preset";
   revision: number;
 };
@@ -156,12 +259,18 @@ function SynchronizedControls({
   panelId,
   view,
   zoomEnabled,
+  autoRotate,
   onViewChange,
 }: {
   panelId: PanelId;
   view: CameraView;
   zoomEnabled: boolean;
-  onViewChange: (source: PanelId, position: [number, number, number]) => void;
+  autoRotate: boolean;
+  onViewChange: (
+    source: PanelId,
+    position: [number, number, number],
+    target: [number, number, number],
+  ) => void;
 }) {
   const controls = useRef<OrbitControlsImpl>(null);
   const camera = useThree((state) => state.camera);
@@ -172,7 +281,7 @@ function SynchronizedControls({
     if (view.source === panelId) return;
     applyingSharedView.current = true;
     camera.position.set(...view.position);
-    controls.current?.target.set(0, 0, 0);
+    controls.current?.target.set(...view.target);
     controls.current?.update();
     invalidate();
     applyingSharedView.current = false;
@@ -181,19 +290,26 @@ function SynchronizedControls({
   return (
     <OrbitControls
       ref={controls}
-      target={[0, 0, 0]}
+      target={view.target}
       enablePan={false}
       enableZoom={zoomEnabled}
       enableDamping={false}
+      autoRotate={autoRotate}
+      autoRotateSpeed={0.85}
       minPolarAngle={0.2}
       maxPolarAngle={Math.PI - 0.2}
       rotateSpeed={0.65}
       zoomSpeed={0.7}
-      minDistance={2.75}
+      minDistance={1.4}
       maxDistance={4.5}
       onChange={() => {
         if (applyingSharedView.current) return;
-        onViewChange(panelId, [camera.position.x, camera.position.y, camera.position.z]);
+        const target = controls.current?.target;
+        onViewChange(
+          panelId,
+          [camera.position.x, camera.position.y, camera.position.z],
+          target ? [target.x, target.y, target.z] : [0, 0, 0],
+        );
       }}
     />
   );
@@ -201,6 +317,7 @@ function SynchronizedControls({
 
 function OrganCanvas({
   url,
+  organId,
   camera,
   panelId,
   view,
@@ -208,50 +325,112 @@ function OrganCanvas({
   affected,
   hotspot,
   lesionOpacity,
+  reduceMotion,
+  markerWorld,
+  onMarkerPosition,
 }: {
   url: string;
+  organId: string;
   camera: OrganModelEntry["camera"];
   panelId: PanelId;
   view: CameraView;
-  onViewChange: (source: PanelId, position: [number, number, number]) => void;
+  onViewChange: (
+    source: PanelId,
+    position: [number, number, number],
+    target: [number, number, number],
+  ) => void;
   affected: boolean;
   hotspot: { label: string; position: [number, number, number] };
   lesionOpacity: number;
+  reduceMotion: boolean;
+  markerWorld: [number, number, number] | null;
+  onMarkerPosition?: (position: [number, number, number]) => void;
 }) {
   // onCreated fires once R3F measures the container and boots the WebGL
   // root. Until then the panel would be an empty black box (e.g. slow
   // layout, backgrounded tab), so keep an explicit loading veil on top.
   const [booted, setBooted] = useState(false);
   const [interactive, setInteractive] = useState(false);
+  const [autoRotate, setAutoRotate] = useState(!reduceMotion);
+  const resumeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const motion = !reduceMotion;
+  const pauseAutoRotate = () => {
+    setInteractive(true);
+    setAutoRotate(false);
+    if (resumeTimer.current) clearTimeout(resumeTimer.current);
+  };
+  const scheduleAutoRotate = () => {
+    setInteractive(false);
+    if (resumeTimer.current) clearTimeout(resumeTimer.current);
+    if (!reduceMotion) {
+      resumeTimer.current = setTimeout(() => setAutoRotate(true), 3500);
+    }
+  };
   return (
     <div
       className="relative h-full cursor-grab active:cursor-grabbing"
-      onPointerDown={() => setInteractive(true)}
-      onPointerLeave={() => setInteractive(false)}
+      onPointerDown={pauseAutoRotate}
+      onPointerUp={scheduleAutoRotate}
+      onPointerLeave={scheduleAutoRotate}
     >
       <Canvas
-        dpr={[1, 2]}
-        frameloop="demand"
+        dpr={[1, 1.75]}
+        frameloop={motion ? "always" : "demand"}
         camera={{ position: view.position, fov: camera.fov }}
         gl={{ antialias: true, alpha: true }}
         style={{ background: "transparent" }}
         onCreated={() => setBooted(true)}
       >
-        <ambientLight intensity={0.9} />
-        <directionalLight position={[2.5, 4, 3]} intensity={1.4} />
-        <directionalLight position={[-3, -1, -2]} intensity={0.35} />
+        <ambientLight intensity={0.55} />
+        <directionalLight position={[2.5, 4, 3]} intensity={1.1} castShadow />
+        <directionalLight position={[-3, -1, -2]} intensity={0.3} />
         <Suspense fallback={<CanvasLoader />}>
           <NormalizedModel
             url={url}
+            organId={organId}
             hotspot={affected ? hotspot : null}
             showMarker={affected}
             markerOpacity={lesionOpacity}
+            motionEnabled={motion}
+            onMarkerPosition={onMarkerPosition}
           />
         </Suspense>
+        {affected && markerWorld ? (
+          <pointLight position={markerWorld} intensity={0.55} distance={2.2} color="#fb7185" />
+        ) : null}
+        <ContactShadows
+          position={[0, -0.78, 0]}
+          opacity={0.5}
+          scale={9}
+          blur={2.6}
+          far={1.6}
+          resolution={512}
+          color="#1d3a36"
+          frames={motion ? Infinity : 1}
+        />
+        {motion ? (
+          <Sparkles
+            count={36}
+            scale={[3.2, 2.2, 3.2]}
+            size={2.2}
+            speed={0.25}
+            opacity={0.45}
+            color="#7fd4c4"
+          />
+        ) : null}
+        <Environment resolution={256}>
+          <group rotation={[-Math.PI / 3, 0, 0]}>
+            <Lightformer form="circle" intensity={4} position={[0, 5, -9]} scale={2} />
+            <Lightformer intensity={2} position={[-5, 1, -1]} scale={[3, 0.5]} color="#bfe8df" />
+            <Lightformer intensity={2} position={[5, -1, -1]} scale={[3, 0.5]} color="#ffe3c2" />
+            <Lightformer intensity={1.2} position={[0, 3, 5]} scale={[4, 1]} color="#ffffff" />
+          </group>
+        </Environment>
         <SynchronizedControls
           panelId={panelId}
           view={view}
           zoomEnabled={interactive}
+          autoRotate={autoRotate && !interactive}
           onViewChange={onViewChange}
         />
         {!booted ? (
@@ -409,9 +588,17 @@ export default function OrganCompare(props: OrganCompareProps) {
   const [webgl] = useState(hasWebGL);
   const [cameraView, setCameraView] = useState<CameraView>({
     position: [...entry.camera.position],
+    target: [0, 0, 0],
     source: "preset",
     revision: 0,
   });
+  const [markerWorld, setMarkerWorld] = useState<[number, number, number] | null>(null);
+  const [reduceMotion] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
 
   const hotspot = useMemo(
     () => resolveHotspot(entry, suggestion.subRegion ?? null),
@@ -456,17 +643,36 @@ export default function OrganCompare(props: OrganCompareProps) {
   const hasReportEvidence = !manual && suggestion.evidence.some((line) => line.trim().length > 0);
   const hasMarker = canShowReportMarker(manual, suggestion.evidence, hasVerifiedRegion);
 
-  const synchronizeView = (source: PanelId, position: [number, number, number]) => {
+  const synchronizeView = (
+    source: PanelId,
+    position: [number, number, number],
+    target: [number, number, number],
+  ) => {
     setCameraView((current) => {
-      const unchanged = current.position.every(
-        (value, index) => Math.abs(value - position[index]) < 0.0001,
-      );
+      const unchanged =
+        current.position.every((value, index) => Math.abs(value - position[index]) < 0.0001) &&
+        current.target.every((value, index) => Math.abs(value - target[index]) < 0.0001);
       if (unchanged && current.source === source) return current;
-      return { position, source, revision: current.revision + 1 };
+      return { position, target, source, revision: current.revision + 1 };
     });
   };
-  const applyPreset = (position: [number, number, number]) => {
-    setCameraView((current) => ({ position, source: "preset", revision: current.revision + 1 }));
+  const applyPreset = (
+    position: [number, number, number],
+    target: [number, number, number] = [0, 0, 0],
+  ) => {
+    setCameraView((current) => ({
+      position,
+      target,
+      source: "preset",
+      revision: current.revision + 1,
+    }));
+  };
+  const focusMarker = () => {
+    if (!markerWorld) return;
+    const marker = new THREE.Vector3(...markerWorld);
+    const direction = new THREE.Vector3(0.55, 0.3, 1).normalize();
+    const position = marker.clone().add(direction.multiplyScalar(1.9));
+    applyPreset([position.x, position.y, position.z], markerWorld);
   };
 
   const canvasFigure = (
@@ -475,16 +681,25 @@ export default function OrganCompare(props: OrganCompareProps) {
     titleClass: string,
     borderClass: string,
   ) => (
-    <figure className={`overflow-hidden rounded-2xl border bg-brand-paper ${borderClass}`}>
+    <figure
+      className={`overflow-hidden rounded-2xl border bg-brand-paper ${borderClass}`}
+      style={{
+        background:
+          panelId === "guided" && hasReportEvidence
+            ? "radial-gradient(circle at 50% 38%, #fff5f5 0%, #fdf0ee 55%, #f9ecec 100%)"
+            : "radial-gradient(circle at 50% 38%, #ffffff 0%, #f3efe9 65%, #ece7df 100%)",
+      }}
+    >
       <figcaption
         className={`border-b bg-card px-4 py-2 font-mono text-[11px] uppercase tracking-widest ${titleClass}`}
       >
         {title}
       </figcaption>
-      <div className="h-72">
+      <div className="h-80">
         <CanvasErrorBoundary key={`${url}-${panelId}`} onError={advanceSource}>
           <OrganCanvas
             url={url}
+            organId={entry.organId}
             camera={entry.camera}
             panelId={panelId}
             view={cameraView}
@@ -492,6 +707,9 @@ export default function OrganCompare(props: OrganCompareProps) {
             affected={panelId === "guided" && hasMarker}
             hotspot={hotspot}
             lesionOpacity={lesionOpacity}
+            reduceMotion={reduceMotion}
+            markerWorld={markerWorld}
+            onMarkerPosition={setMarkerWorld}
           />
         </CanvasErrorBoundary>
       </div>
@@ -575,7 +793,7 @@ export default function OrganCompare(props: OrganCompareProps) {
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border border-brand-line bg-card px-4 py-3">
         <span className="text-sm font-medium text-brand-teal-deep">
-          Views stay synchronized · no automatic rotation
+          Views stay synchronized · gentle auto-rotate pauses while you drag
         </span>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="3D camera views">
           <button
@@ -595,7 +813,7 @@ export default function OrganCompare(props: OrganCompareProps) {
           {hasMarker ? (
             <button
               type="button"
-              onClick={() => applyPreset([0, 0, 2.8])}
+              onClick={focusMarker}
               className="flex items-center gap-1 rounded-full border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50"
             >
               <Focus className="h-3.5 w-3.5" aria-hidden="true" /> Focus marker

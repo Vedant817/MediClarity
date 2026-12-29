@@ -90,6 +90,7 @@ export const MODEL_REGISTRY: Record<OrganId, OrganModelEntry> = {
       pelvis: { label: "Renal pelvis", position: [0.08, 0.19, -0.05] },
     },
     ["kidney health", "kidney function"],
+    { position: [0, 0.4, 2.9], fov: 42 },
   ),
   liver: entry(
     "liver",
@@ -101,6 +102,7 @@ export const MODEL_REGISTRY: Record<OrganId, OrganModelEntry> = {
       "right-lobe": { label: "Right lobe", position: [0.06, 0.35, 0.0] },
     },
     ["liver health"],
+    { position: [0, 0.4, 2.8], fov: 42 },
   ),
   stomach: entry(
     "stomach",
@@ -129,6 +131,7 @@ export const MODEL_REGISTRY: Record<OrganId, OrganModelEntry> = {
       "large-intestine": { label: "Large intestine", position: [0.07, 0.13, 0.06] },
     },
     ["intestinal health", "colon health"],
+    { position: [0, 0.35, 2.8], fov: 42 },
   ),
   pancreas: entry(
     "pancreas",
@@ -141,6 +144,7 @@ export const MODEL_REGISTRY: Record<OrganId, OrganModelEntry> = {
       islets: { label: "Islet region", position: [-0.02, 0.27, -0.03] },
     },
     ["blood sugar", "pancreas health"],
+    { position: [0, 0.45, 2.7], fov: 42 },
   ),
   brain: entry(
     "brain",
