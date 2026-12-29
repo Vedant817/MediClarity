@@ -1,3 +1,5 @@
+import { labEvidence } from "./organ-keywords.ts";
+import { formatReferenceRange, type RangeLike } from "../range-display.ts";
 import type { OrganId } from "./types.ts";
 
 /**
@@ -135,19 +137,28 @@ export function getOrganSummary(organId: OrganId): string {
   return ORGAN_HIGHLIGHT_INFO[organId].summary;
 }
 
-export type DrivingLab = {
+export type DrivingLab = RangeLike & {
+  canonicalName?: string;
   test: string;
   value: number | string;
   unit?: string | null;
   refMin?: number;
   refMax?: number;
   flag: string;
-  original?: { value: number; unit?: string | null } | null;
+  original?: { value: number; unit?: string | null; refMin?: number; refMax?: number } | null;
   ucumUnit?: string | null;
   canonicalValue?: number | null;
   confidence?: string | null;
   correctionCount?: number | null;
 };
+
+export function printedRange(lab: DrivingLab) {
+  return formatReferenceRange({
+    ...lab,
+    refMin: lab.original?.refMin ?? lab.refMin,
+    refMax: lab.original?.refMax ?? lab.refMax,
+  });
+}
 
 /** Deterministic prompts patients can take to a clinician; no diagnosis generation. */
 export function buildDoctorQuestions(regionLabel: string, labs: DrivingLab[]): string[] {
@@ -184,7 +195,7 @@ export function matchDrivingLabs(labs: DrivingLab[] | undefined, evidence: strin
       .replace(/[^a-z0-9]+/g, " ")
       .trim();
   const specimenTokens = new Set(["arterial", "plasma", "serum", "venous"]);
-  const spans = evidence.map(normalize);
+  const spans = evidence.filter((line) => !line.startsWith("Text:")).map(normalize);
   return labs.filter((lab) => {
     if (lab.flag !== "high" && lab.flag !== "low") return false;
     const name = normalize(lab.test);
@@ -192,8 +203,11 @@ export function matchDrivingLabs(labs: DrivingLab[] | undefined, evidence: strin
       .split(" ")
       .filter((token) => token.length >= 2 && !specimenTokens.has(token));
     return spans.some((span) => {
+      if (span.startsWith("lab ")) {
+        return span === normalize(labEvidence(lab));
+      }
       if (span.length < 3 || name.length < 3) return false;
-      if (span.includes(name)) return true;
+      if ((" " + span + " ").includes(" " + name + " ")) return true;
       const spanTokens = new Set(span.split(" "));
       return analyteTokens.length > 0 && analyteTokens.every((token) => spanTokens.has(token));
     });

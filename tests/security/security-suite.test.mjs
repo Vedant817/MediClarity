@@ -110,7 +110,10 @@ test("T2.19: every [id] route enforces server-side auth and tenant/key scoping",
   const offenders = [];
   for (const file of idRoutes) {
     const src = readFileSync(file, "utf8");
-    const hasAuth = /\bauth\s*\(/.test(src) || /authenticateAndMeterApiKey/.test(src);
+    const hasAuth =
+      /\bauth\s*\(/.test(src) ||
+      /authenticateAndMeterApiKey/.test(src) ||
+      /authenticateApiKey/.test(src);
     const hasScope =
       /tenantRepos\s*\(/.test(src) ||
       /systemRepos\.apiJobsByKey/.test(src) ||

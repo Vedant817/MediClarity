@@ -27,6 +27,7 @@ type Profile = {
 export default function BillingDetailsCard() {
   const [profile, setProfile] = useState<Profile>({});
   const [status, setStatus] = useState("");
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     fetch("/api/billing/profile")
@@ -42,22 +43,29 @@ export default function BillingDetailsCard() {
     setProfile((current) => ({ ...current, address: { ...(current.address ?? {}), ...patch } }));
 
   async function save() {
+    setSaving(true);
     setStatus("Saving…");
-    const response = await fetch("/api/billing/profile", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        legalName: profile.legalName || undefined,
-        gstin: profile.gstin || null,
-        address,
-      }),
-    });
-    if (response.ok) {
-      setStatus("Billing details saved");
-      return;
+    try {
+      const response = await fetch("/api/billing/profile", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          legalName: profile.legalName || undefined,
+          gstin: profile.gstin || null,
+          address,
+        }),
+      });
+      if (response.ok) {
+        setStatus("Billing details saved");
+        return;
+      }
+      const data = await response.json().catch(() => null);
+      setStatus(data?.error ?? "Billing details could not be saved");
+    } catch {
+      setStatus("Could not reach the server. Check your connection and try again.");
+    } finally {
+      setSaving(false);
     }
-    const data = await response.json().catch(() => null);
-    setStatus(data?.error ?? "Billing details could not be saved");
   }
 
   return (
@@ -131,8 +139,12 @@ export default function BillingDetailsCard() {
           />
         </label>
         <div className="flex items-center gap-3 md:col-span-2">
-          <Button onClick={save} className="bg-brand-teal hover:bg-brand-teal-deep">
-            Save invoice details
+          <Button
+            onClick={() => void save()}
+            disabled={saving}
+            className="bg-brand-teal hover:bg-brand-teal-deep"
+          >
+            {saving ? "Saving…" : "Save invoice details"}
           </Button>
           <span className="text-sm text-brand-muted" aria-live="polite">
             {status}

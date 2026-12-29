@@ -99,11 +99,17 @@ export async function handleStripeEvent(
 
     if (event.type === "checkout.session.completed") {
       const session = event.data.object as Stripe.Checkout.Session;
-      // A one-time credit pack is not a subscription: grant it, idempotently.
+      // A one-time credit pack is not a subscription: grant it only once paid, idempotently.
       if (session.mode === "payment" && session.metadata?.kind === "credits") {
         const userId = session.client_reference_id ?? session.metadata.clerkUserId;
         const credits = Number(session.metadata.credits);
-        if (userId && Number.isInteger(credits) && credits > 0 && deps.grantCredits) {
+        if (
+          session.payment_status === "paid" &&
+          userId &&
+          Number.isInteger(credits) &&
+          credits > 0 &&
+          deps.grantCredits
+        ) {
           await deps.grantCredits({
             userId,
             amount: credits,

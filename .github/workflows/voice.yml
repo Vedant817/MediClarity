@@ -51,6 +51,17 @@ jobs:
         if: steps.changes.outputs.worker == 'true'
       - run: npm run typecheck
         if: steps.changes.outputs.worker == 'true'
+      # Production dependency audit gate (F-SU-13): --omit=dev matches the
+      # root audit job in ci.yml; scan only the worker tree (job defaults).
+      # The undici residual that prompted this gate is cleared by the
+      # ^7.30.5 override in cloudflare/voice-agent/package.json (the patched
+      # 7.x revisit in ADR-0008), so no GHSA/package allowlist is needed
+      # today. If a future force-only residual reappears, allowlist that
+      # exact GHSA/package here with a dated F-SU-13 comment instead of
+      # dropping this gate or making it non-blocking.
+      - name: Audit worker production dependencies (F-SU-13)
+        if: steps.changes.outputs.worker == 'true'
+        run: npm audit --omit=dev --audit-level=high
       - name: No worker changes
         if: steps.changes.outputs.worker == 'false'
         run: echo "Worker unchanged; required voice check completed."

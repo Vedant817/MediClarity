@@ -17,8 +17,11 @@ export async function PUT(
     if (!/^[0-9a-fA-F]{24}$/.test(id)) {
       return NextResponse.json({ error: "Upload session not found" }, { status: 404 });
     }
+    if (!/^\d+$/.test(rawIndex)) {
+      return NextResponse.json({ error: "Invalid chunk index" }, { status: 400 });
+    }
     const index = Number.parseInt(rawIndex, 10);
-    if (!Number.isInteger(index) || index < 0) {
+    if (!Number.isSafeInteger(index) || index < 0) {
       return NextResponse.json({ error: "Invalid chunk index" }, { status: 400 });
     }
     await connectDB();
@@ -45,12 +48,19 @@ export async function PUT(
       { $set: { data: Buffer.from(data), expiresAt: session.expiresAt } },
       { upsert: true, setDefaultsOnInsert: true },
     );
-    if (!session.received.includes(index)) {
-      session.received.push(index);
-      session.received.sort((a: number, b: number) => a - b);
-      await session.save();
-    }
-    return NextResponse.json({ received: session.received, chunkCount: session.chunkCount });
+    const updatedSession = await tenantRepos(userId)
+      .uploadSessions.findOneAndUpdate(
+        { _id: session._id, userId },
+        { $addToSet: { received: index } },
+        { new: true },
+      )
+      .select({ received: 1, chunkCount: 1 })
+      .lean<{ received?: number[]; chunkCount: number }>();
+    const received = [...(updatedSession?.received ?? [index])].sort((a, b) => a - b);
+    return NextResponse.json({
+      received,
+      chunkCount: updatedSession?.chunkCount ?? session.chunkCount,
+    });
   } catch (err) {
     logger.error({ err });
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });

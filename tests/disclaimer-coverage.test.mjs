@@ -25,8 +25,11 @@ const SURFACES = [
   ["src/lib/report-summary.ts", "ensureDisclaimer("],
   ["src/lib/triage.ts", "aiDisclaimer("],
   ["src/lib/doctor-packet.ts", "aiDisclaimer("],
+  ["src/lib/voice-vision.ts", "aiDisclaimer("],
   // rendered surfaces
   ["src/components/InformationOnlyNotice.tsx", "AiDisclaimer"],
+  ["src/components/voice/LiveCameraVoice.tsx", "AiDisclaimer"],
+  ["src/app/(app)/dashboard/chat/page.tsx", "AiDisclaimer"],
   ["src/app/(app)/dashboard/learn/page.tsx", "AiDisclaimer"],
   ["src/app/(app)/dashboard/meds/page.tsx", "AiDisclaimer"],
   ["src/app/(app)/dashboard/reports/page.tsx", "AiDisclaimer"],

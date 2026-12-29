@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   ArrowDownRight,
@@ -14,6 +14,7 @@ import LabValue from "@/components/LabValue";
 import PaywallCard from "@/components/PaywallCard";
 import AiDisclaimer from "@/components/AiDisclaimer";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { NativeSelect } from "@/components/ui/native-select";
 import {
@@ -104,30 +105,43 @@ export default function TrendsPage() {
   const [error, setError] = useState("");
   const [upgradeRequired, setUpgradeRequired] = useState(false);
 
-  useEffect(() => {
-    fetch("/api/labs")
-      .then(async (response) => {
-        if (!response.ok) {
-          if (response.status === 402 || response.status === 403) setUpgradeRequired(true);
-          throw new Error(
-            response.status === 401
-              ? "Sign in to view lab trends."
-              : response.status === 402 || response.status === 403
-                ? "Lab trends are included with Pro and Lab plans."
+  const loadLabs = useCallback(async (signal?: AbortSignal) => {
+    setLoading(true);
+    setError("");
+    setUpgradeRequired(false);
+    try {
+      const response = await fetch("/api/labs", { signal });
+      if (!response.ok) {
+        if (response.status === 402) setUpgradeRequired(true);
+        const body = (await response.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(
+          response.status === 401
+            ? "Sign in to view lab trends."
+            : response.status === 402
+              ? "Lab trends are included with Pro and Lab plans."
+              : response.status === 403
+                ? (body?.error ?? "Access to lab trends is restricted by your privacy settings.")
                 : "Lab results could not be loaded.",
-          );
-        }
-        return response.json() as Promise<{ labs: Lab[] }>;
-      })
-      .then(({ labs: result }) => {
-        setLabs(result);
-        const series = buildSeries(result);
-        const busiest = [...series].sort((a, b) => b.points.length - a.points.length)[0];
-        setSelected(busiest?.key ?? "");
-      })
-      .catch((reason: Error) => setError(reason.message))
-      .finally(() => setLoading(false));
+        );
+      }
+      const { labs: result } = (await response.json()) as { labs: Lab[] };
+      setLabs(result);
+      const series = buildSeries(result);
+      const busiest = [...series].sort((a, b) => b.points.length - a.points.length)[0];
+      setSelected(busiest?.key ?? "");
+    } catch (reason) {
+      if ((reason as { name?: string })?.name === "AbortError") return;
+      setError(reason instanceof Error ? reason.message : "Lab results could not be loaded.");
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadLabs(controller.signal);
+    return () => controller.abort();
+  }, [loadLabs]);
 
   const allSeries = useMemo(() => buildSeries(labs), [labs]);
   const series = useMemo(
@@ -152,13 +166,25 @@ export default function TrendsPage() {
         </div>
 
         {error && (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-            <AlertCircle className="h-4 w-4" />
+          <div
+            className="flex flex-wrap items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+            role="alert"
+          >
+            <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{error}</span>
-            {upgradeRequired && (
+            {upgradeRequired ? (
               <Link className="ml-auto font-semibold underline" href="/pricing">
                 View plans
               </Link>
+            ) : (
+              <Button
+                variant="outline"
+                size="sm"
+                className="ml-auto"
+                onClick={() => void loadLabs()}
+              >
+                Try again
+              </Button>
             )}
           </div>
         )}

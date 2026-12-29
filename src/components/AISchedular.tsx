@@ -73,13 +73,16 @@ export default function ConversationalScheduler() {
     }
   }, [messages]);
 
+  useEffect(() => () => abortControllerRef.current?.abort(), []);
+
   useEffect(() => {
     const loadConversationHistory = async (): Promise<void> => {
       if (!user?.id) return;
 
       try {
         const response = await fetch("/api/appointment/scheduler/history");
-        const data = await response.json();
+        if (!response.ok) return;
+        const data = await response.json().catch(() => ({}));
 
         if (data.messages && data.messages.length > 0) {
           const formattedMessages: { id: string; role: "user" | "assistant"; content: string }[] =
@@ -370,12 +373,17 @@ export default function ConversationalScheduler() {
 
   const clearChat = async () => {
     if (conversationId) {
-      const response = await fetch(
-        `/api/appointment/scheduler/history?conversationId=${encodeURIComponent(conversationId)}`,
-        { method: "DELETE" },
-      );
-      if (!response.ok) {
-        toast.error("Saved conversation could not be cleared");
+      try {
+        const response = await fetch(
+          `/api/appointment/scheduler/history?conversationId=${encodeURIComponent(conversationId)}`,
+          { method: "DELETE" },
+        );
+        if (!response.ok) {
+          toast.error("Saved conversation could not be cleared");
+          return;
+        }
+      } catch {
+        toast.error("Could not reach server to clear conversation");
         return;
       }
     }
@@ -483,11 +491,14 @@ export default function ConversationalScheduler() {
           return;
         }
         console.error("Error:", error);
+        const msg =
+          error instanceof Error &&
+          /privacy settings|monthly|temporarily|unavailable|busy/i.test(error.message)
+            ? error.message
+            : "I could not complete that scheduling request. Please try again. Your appointment has not been booked.";
         const isTemporaryProviderFailure =
           error instanceof Error && error.message.includes("temporarily busy");
-        const failureMessage = isTemporaryProviderFailure
-          ? "The scheduling assistant is temporarily busy. Please wait a moment and try again. Your appointment has not been booked."
-          : "I could not complete that scheduling request. Please try again. Your appointment has not been booked.";
+        const failureMessage = msg;
         toast.error(
           isTemporaryProviderFailure ? "Scheduler temporarily busy" : "Scheduling request failed",
         );
@@ -674,12 +685,12 @@ export default function ConversationalScheduler() {
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto flex flex-col h-[calc(100vh-160px)] bg-card rounded-lg shadow-md">
+    <div className="w-full max-w-7xl mx-auto flex flex-col h-[calc(100dvh-160px)] bg-card rounded-lg shadow-md">
       <div className="p-4 border-b">
         <h2 className="text-2xl font-bold text-center">MediClarity AI Scheduler</h2>
         <p className="text-sm text-brand-muted text-center">
           I can help you find the right doctor. A booking is complete only after you select Schedule
-          Appointment.
+          Appointment. For information only, not medical advice.
         </p>
       </div>
 

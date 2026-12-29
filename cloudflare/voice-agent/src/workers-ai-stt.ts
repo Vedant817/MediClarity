@@ -653,9 +653,9 @@ class NovaStreamingSession implements TranscriberSession {
         this.finalizedSegments = [];
         const chunks = this.utteranceChunks.splice(0);
         this.utteranceBytes = 0;
-        this.pending = this.pending.then(() =>
-          this.finishUtterance(transcript, parsed.confidence, chunks),
-        );
+        this.pending = this.pending
+          .then(() => this.finishUtterance(transcript, parsed.confidence, chunks))
+          .catch(() => undefined);
       }
     } catch {
       /* ignore malformed provider frames */

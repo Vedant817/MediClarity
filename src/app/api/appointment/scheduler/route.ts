@@ -33,6 +33,7 @@ import {
   replaceRelativeSchedulerDates,
   resolveRelativeBookingDate,
 } from "@/lib/scheduler-context";
+import { classifyRecordChat, EMERGENCY_REPLY } from "@/lib/record-chat";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
 export const runtime = "nodejs";
@@ -60,14 +61,6 @@ export async function POST(req: NextRequest) {
   if (!userId) {
     return NextResponse.json({ error: "User not authenticated" }, { status: 401 });
   }
-  const limit = rateLimit(`scheduler:${userId}`, { capacity: 30, refillPerMinute: 30 });
-  if (!limit.ok) {
-    return NextResponse.json(
-      { error: "Too many messages. Please wait a moment and try again.", code: "RATE_LIMITED" },
-      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
-    );
-  }
-
   const body = await req.json().catch(() => null);
   if (!body || typeof body !== "object") {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
@@ -98,103 +91,160 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "At least one valid message is required" }, { status: 400 });
   }
 
-  await connectDB();
-
-  const repos = tenantRepos(userId);
-  let conversation;
-  if (conversationId !== undefined && conversationId !== null && conversationId !== "") {
-    if (typeof conversationId !== "string" || !/^[a-f0-9]{24}$/i.test(conversationId)) {
-      return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
-    }
-    conversation = await repos.conversations.findOne({ _id: conversationId, kind: "appointment" });
-    if (!conversation) {
-      return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
-    }
-  } else {
-    conversation = await repos.conversations.create({
-      kind: "appointment",
-      messages: [],
+  // N11: deterministic emergency intercept BEFORE rate limit, DB, or LLM.
+  const latestIncoming = safeMessages.at(-1);
+  if (
+    latestIncoming?.role === "user" &&
+    classifyRecordChat(latestIncoming.content).kind === "emergency"
+  ) {
+    return new Response(EMERGENCY_REPLY, {
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
     });
   }
 
-  const newUserMessages = safeMessages.filter(
-    (msg: IMessage) =>
-      !conversation.messages.some(
-        (existingMsg: IMessage) =>
-          existingMsg.content === msg.content && existingMsg.role === msg.role,
+  const limit = rateLimit(`scheduler:${userId}`, { capacity: 30, refillPerMinute: 30 });
+  if (!limit.ok) {
+    return NextResponse.json(
+      { error: "Too many messages. Please wait a moment and try again.", code: "RATE_LIMITED" },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+    );
+  }
+
+  let conversation;
+  let historyMessages: IMessage[];
+  let pendingUserMessages: IMessage[] = [];
+  let recentReports;
+  let pastAppointments;
+  let scheduledAppointments;
+  let availableProviders;
+  let clock;
+  let currentDate;
+  let providersWithOpenings;
+  let openAvailability;
+  let formattedSlots;
+  let rescheduleTargets;
+  try {
+    await connectDB();
+
+    const repos = tenantRepos(userId);
+    if (conversationId !== undefined && conversationId !== null && conversationId !== "") {
+      if (typeof conversationId !== "string" || !/^[a-f0-9]{24}$/i.test(conversationId)) {
+        return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
+      }
+      conversation = await repos.conversations.findOne({
+        _id: conversationId,
+        kind: "appointment",
+      });
+      if (!conversation) {
+        return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
+      }
+    } else {
+      conversation = await repos.conversations.create({
+        kind: "appointment",
+        messages: [],
+      });
+    }
+
+    // Only skip the already-persisted prefix; never drop repeated final confirmations
+    // like "Yes", "Tomorrow", or "10:00". Once stored messages hit the 200-item
+    // $slice cap, existingCount stays at 200 while client history keeps growing —
+    // only append the latest incoming user turn in that case to avoid re-appending history.
+    const existingCount = conversation.messages.length;
+    const now = new Date();
+    if (safeMessages.length > existingCount && existingCount < 200) {
+      pendingUserMessages = safeMessages.slice(existingCount).map((msg) => ({
+        role: msg.role,
+        content: msg.content,
+        timestamp: now,
+      }));
+    } else if (latestIncoming?.role === "user") {
+      const lastStored = conversation.messages.at(-1);
+      if (
+        !lastStored ||
+        lastStored.role !== "user" ||
+        lastStored.content !== latestIncoming.content
+      ) {
+        pendingUserMessages = [
+          {
+            role: latestIncoming.role,
+            content: latestIncoming.content,
+            timestamp: now,
+          },
+        ];
+      }
+    }
+    historyMessages = [...conversation.messages, ...pendingUserMessages];
+
+    const recentReportDocuments = await repos.reports
+      .find({})
+      .select({ summary: 1, reportDate: 1, sourceLab: 1, createdAt: 1 })
+      .sort({ createdAt: -1 })
+      .limit(3)
+      .lean();
+    recentReports = compactSchedulerReports(recentReportDocuments);
+    pastAppointments = await repos.appointments
+      .find({})
+      .select({ providerId: 1, date: 1, time: 1, reason: 1, status: 1 })
+      .sort({ date: -1 })
+      .limit(20)
+      .lean();
+    scheduledAppointments = await repos.appointments
+      .find({ status: "scheduled" })
+      .select({ providerId: 1, date: 1, time: 1, reason: 1, status: 1 })
+      .sort({ date: 1, time: 1 })
+      .limit(20)
+      .lean();
+    availableProviders = await systemRepos.providers
+      .find({ acceptingNewPatients: true })
+      .select({ _id: 0, id: 1, name: 1, specialty: 1, hospital: 1, languages: 1 })
+      .sort({ name: 1 })
+      .limit(50)
+      .lean<
+        Array<{
+          id: string;
+          name: string;
+          specialty: string;
+          hospital?: string;
+          languages?: string[];
+        }>
+      >();
+
+    clock = clinicClock(new Date(), configuredClinicTimeZone());
+    const upcomingDates = upcomingAppointmentDates(14, new Date(), clock.timeZone);
+    currentDate = clock.date;
+    const providerAvailability = await Promise.all(
+      availableProviders.map(async (provider) => {
+        const days = await getAvailabilityWindow(provider.id, upcomingDates);
+        const slots = Object.entries(days).flatMap(([date, availability]) =>
+          availability.timeSlots
+            .filter((slot) => slot.available)
+            .map((slot) => ({ date, time: slot.time })),
+        );
+        return { providerId: provider.id, slots };
+      }),
+    );
+    providersWithOpenings = availableProviders.filter((provider) =>
+      providerAvailability.some(
+        (entry) => entry.providerId === provider.id && entry.slots.length > 0,
       ),
-  );
-
-  conversation.messages.push(...newUserMessages);
-
-  const recentReportDocuments = await repos.reports
-    .find({})
-    .select({ summary: 1, reportDate: 1, sourceLab: 1, createdAt: 1 })
-    .sort({ createdAt: -1 })
-    .limit(3)
-    .lean();
-  const recentReports = compactSchedulerReports(recentReportDocuments);
-  const pastAppointments = await repos.appointments
-    .find({})
-    .select({ providerId: 1, date: 1, time: 1, reason: 1, status: 1 })
-    .sort({ date: -1 })
-    .limit(20)
-    .lean();
-  const scheduledAppointments = await repos.appointments
-    .find({ status: "scheduled" })
-    .select({ providerId: 1, date: 1, time: 1, reason: 1, status: 1 })
-    .sort({ date: 1, time: 1 })
-    .limit(20)
-    .lean();
-  const availableProviders = await systemRepos.providers
-    .find({ acceptingNewPatients: true })
-    .select({ _id: 0, id: 1, name: 1, specialty: 1, hospital: 1, languages: 1 })
-    .sort({ name: 1 })
-    .limit(50)
-    .lean<
-      Array<{
-        id: string;
-        name: string;
-        specialty: string;
-        hospital?: string;
-        languages?: string[];
-      }>
-    >();
-
-  const clock = clinicClock(new Date(), configuredClinicTimeZone());
-  const upcomingDates = upcomingAppointmentDates(14, new Date(), clock.timeZone);
-  const currentDate = clock.date;
-  const providerAvailability = await Promise.all(
-    availableProviders.map(async (provider) => {
-      const days = await getAvailabilityWindow(provider.id, upcomingDates);
-      const slots = Object.entries(days).flatMap(([date, availability]) =>
-        availability.timeSlots
-          .filter((slot) => slot.available)
-          .map((slot) => ({ date, time: slot.time })),
-      );
-      return { providerId: provider.id, slots };
-    }),
-  );
-  // Keep the prompt small and truthful: only providers with at least one
-  // free slot reach the model, so it can neither invent times nor offer a
-  // slot that is already booked (booked times are excluded by
-  // getAvailabilityWindow and never appear here).
-  const providersWithOpenings = availableProviders.filter((provider) =>
-    providerAvailability.some(
-      (entry) => entry.providerId === provider.id && entry.slots.length > 0,
-    ),
-  );
-  const openAvailability = providerAvailability.filter((entry) => entry.slots.length > 0);
-
-  const formattedSlots = formatVerifiedSlotsForPrompt(openAvailability, providersWithOpenings);
-  const rescheduleTargets = scheduledAppointments.map((appointment) => ({
-    appointmentId: String(appointment._id),
-    providerId: appointment.providerId,
-    date: appointment.date,
-    time: appointment.time,
-    reason: appointment.reason,
-    status: appointment.status,
-  }));
+    );
+    openAvailability = providerAvailability.filter((entry) => entry.slots.length > 0);
+    formattedSlots = formatVerifiedSlotsForPrompt(openAvailability, providersWithOpenings);
+    rescheduleTargets = scheduledAppointments.map((appointment) => ({
+      appointmentId: String(appointment._id),
+      providerId: appointment.providerId,
+      date: appointment.date,
+      time: appointment.time,
+      reason: appointment.reason,
+      status: appointment.status,
+    }));
+  } catch (error) {
+    logger.error({ err: error }, "Error preparing AI scheduler context:");
+    return NextResponse.json(
+      { error: "Scheduling assistant is temporarily unavailable" },
+      { status: 503 },
+    );
+  }
 
   const systemInstruction = `You are a highly intelligent medical appointment scheduling assistant for MediClarity.
         Your primary goal is to help users schedule or reschedule appointments with the most suitable doctors based on their needs, medical history, and preferences.
@@ -240,7 +290,7 @@ ${formattedSlots || "None"}
     await consumeAiBudget(userId, 1);
     const model = getLLM("scheduler");
 
-    const recentConversationMessages = boundedSchedulerMessages(conversation.messages);
+    const recentConversationMessages = boundedSchedulerMessages(historyMessages);
     const langchainMessages = [
       new SystemMessage(systemInstruction),
       ...recentConversationMessages
@@ -258,7 +308,7 @@ ${formattedSlots || "None"}
     let fullResponse = llmContentToText(response.content).trim();
     if (!fullResponse) throw new Error("AI provider returned an empty scheduler response");
 
-    const lastUserText = conversation.messages
+    const lastUserText = historyMessages
       .filter((message: IMessage) => message.role === "user")
       .slice(-4)
       .map((message: IMessage) => message.content)
@@ -360,8 +410,7 @@ ${formattedSlots || "None"}
         scheduledAppointments.find(
           (appointment) =>
             appointment.providerId === proposal.providerId && appointment.date === proposal.date,
-        ) ??
-        scheduledAppointments.find((appointment) => appointment.date === proposal.date);
+        );
       const provider =
         providersWithOpenings.find(
           (entry) => entry.id === proposal.providerId && entry.name === proposal.providerName,
@@ -432,7 +481,7 @@ ${formattedSlots || "None"}
     }
 
     const latestUserText =
-      [...conversation.messages].reverse().find((message: IMessage) => message.role === "user")
+      [...historyMessages].reverse().find((message: IMessage) => message.role === "user")
         ?.content ?? "";
     const selectedProvider = matchProviderFromText(latestUserText, providersWithOpenings);
     const slotSource = selectedProvider
@@ -452,16 +501,27 @@ ${formattedSlots || "None"}
     });
     if (!fullResponse.includes(disclaimer)) fullResponse += `\n\n${disclaimer}`;
 
-    conversation.messages.push({
-      role: "assistant",
-      content: fullResponse,
-      timestamp: new Date(),
-    });
+    const assistantTimestamp = new Date();
+    const updateDoc: Record<string, unknown> = {
+      $push: {
+        messages: {
+          $each: [
+            ...pendingUserMessages,
+            {
+              role: "assistant",
+              content: fullResponse,
+              timestamp: assistantTimestamp,
+            },
+          ],
+          $slice: -200,
+        },
+      },
+      $set: { updatedAt: assistantTimestamp },
+    };
     if (validatedBooking || validatedReschedule) {
-      conversation.consumedProposal = undefined;
-      conversation.markModified("consumedProposal");
+      updateDoc.$unset = { consumedProposal: 1 };
     }
-    await conversation.save();
+    await tenantRepos(userId).conversations.updateOne({ _id: conversation._id, userId }, updateDoc);
 
     return new Response(fullResponse, {
       headers: {

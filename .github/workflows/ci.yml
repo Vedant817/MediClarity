@@ -378,6 +378,15 @@ jobs:
             ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json') }}-
             ${{ runner.os }}-nextjs-
       - run: npm run build
+      # F-SU-30 bundled pdf.js worker probe: the server fake-worker resolves
+      # pdfjs-dist/legacy/build/pdf.worker.mjs from node_modules at runtime
+      # (serverExternalPackages + outputFileTracingIncludes), and the client
+      # source panel fetches /pdf.worker.mjs. A missing/unhooked worker
+      # leaves the build green while born-digital PDFs silently degrade to
+      # OCR, so verify the production output here (static mode: no server
+      # lifecycle needed; --url mode covers a running `next start`).
+      - name: Probe bundled pdf.js worker (F-SU-30)
+        run: node scripts/ops/check-pdf-worker.mjs --static
 
   audit:
     name: audit

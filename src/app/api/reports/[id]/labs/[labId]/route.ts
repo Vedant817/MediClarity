@@ -146,9 +146,10 @@ export async function PATCH(request: Request, context: Ctx) {
         test: lab.original?.test ?? lab.test,
         value: inputValue,
         unit: inputUnit,
-        refMin: lab.original?.refMin ?? lab.refMin ?? null,
-        refMax: lab.original?.refMax ?? lab.refMax ?? null,
-        refText: lab.refText ?? null,
+        // Do not compare a rebased unit against a printed range in the old unit (prevents bogus flags).
+        refMin: unitRebased ? null : (lab.original?.refMin ?? lab.refMin ?? null),
+        refMax: unitRebased ? null : (lab.original?.refMax ?? lab.refMax ?? null),
+        refText: unitRebased ? null : (lab.refText ?? null),
         flag: null,
         printedCritical: lab.labMarkedCritical ? true : undefined,
         patientAge: null,

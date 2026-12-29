@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import { systemRepos } from "@/server/repositories";
-import { authenticateAndMeterApiKey } from "@/lib/api-keys";
+import { authenticateApiKey } from "@/lib/api-keys";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
 export const runtime = "nodejs";
@@ -12,10 +12,8 @@ type Ctx = { params: Promise<{ id: string }> };
 /** Poll an async job owned by the caller's API key. */
 export async function GET(request: Request, context: Ctx) {
   if (!isFeatureEnabled("labApi")) return featureDisabledResponse("labApi");
-  const authorization = await authenticateAndMeterApiKey(
-    request.headers.get("x-api-key"),
-    "/api/v1/jobs",
-  );
+  // Polling a job status must never burn monthly API quota.
+  const authorization = await authenticateApiKey(request.headers.get("x-api-key"), "/api/v1/jobs");
   if (!authorization.ok)
     return NextResponse.json({ error: authorization.error }, { status: authorization.status });
   const { id } = await context.params;

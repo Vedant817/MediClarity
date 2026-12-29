@@ -59,7 +59,7 @@ export async function getConsentState(userId: string): Promise<ConsentStateEntry
   await connectDB();
   if (typeof userId !== "string" || !userId) throw new TypeError("userId must be a string");
   const records = await ConsentRecord.find({ userId: { $eq: userId } })
-    .sort({ kind: 1, capturedAt: -1 })
+    .sort({ kind: 1, capturedAt: -1, _id: -1 })
     .lean();
   const latest = new Map<string, ConsentStateEntry>();
   for (const record of records) {
@@ -84,7 +84,7 @@ export async function consentWithdrawn(userId: string, kind: ConsentKind): Promi
   if (typeof userId !== "string" || !userId) throw new TypeError("userId must be a string");
   await connectDB();
   const record = await ConsentRecord.findOne({ userId: { $eq: userId }, kind: { $eq: kind } })
-    .sort({ capturedAt: -1 })
+    .sort({ capturedAt: -1, _id: -1 })
     .lean();
   return Boolean(record && !record.granted && record.version === CONSENT_POLICY_VERSION);
 }
@@ -99,7 +99,7 @@ export async function hasConsent(userId: string, kind: ConsentKind): Promise<boo
   if (typeof userId !== "string" || !userId) throw new TypeError("userId must be a string");
   await connectDB();
   const record = await ConsentRecord.findOne({ userId: { $eq: userId }, kind: { $eq: kind } })
-    .sort({ capturedAt: -1 })
+    .sort({ capturedAt: -1, _id: -1 })
     .lean();
   return Boolean(record?.granted && record.version === CONSENT_POLICY_VERSION);
 }

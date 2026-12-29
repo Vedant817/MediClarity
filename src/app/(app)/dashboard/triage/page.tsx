@@ -20,26 +20,33 @@ export default function TriagePage() {
   const [age, setAge] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState("");
+  const [upgradeRequired, setUpgradeRequired] = useState(false);
   const [loading, setLoading] = useState(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    const cleanedSymptoms = symptoms
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean);
+    if (cleanedSymptoms.length === 0) {
+      setError("Enter at least one symptom before checking care urgency.");
+      return;
+    }
     setLoading(true);
     setError("");
+    setUpgradeRequired(false);
     setResult(null);
     try {
       const response = await fetch("/api/triage", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          symptoms: symptoms
-            .split(",")
-            .map((value) => value.trim())
-            .filter(Boolean),
+          symptoms: cleanedSymptoms,
           age: age ? Number(age) : undefined,
         }),
       });
-      const payload = (await response.json()) as Partial<Result> & {
+      const payload = ((await response.json().catch(() => ({}))) ?? {}) as Partial<Result> & {
         error?: string;
         status?: string;
       };
@@ -57,6 +64,7 @@ export default function TriagePage() {
             "The AI service is unavailable. Showing conservative emergency guidance from the safety rules.",
           );
       } else if (!response.ok) {
+        if (response.status === 402) setUpgradeRequired(true);
         setError(payload.error || "Care direction is temporarily unavailable.");
       }
     } catch {
@@ -110,9 +118,17 @@ export default function TriagePage() {
       </form>
 
       {error && (
-        <p className="border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950" role="alert">
-          {error}
-        </p>
+        <div
+          className="flex flex-wrap items-center gap-3 border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
+          role="alert"
+        >
+          <span>{error}</span>
+          {upgradeRequired && (
+            <Link href="/pricing" className="ml-auto font-semibold text-brand-teal underline">
+              Compare plans
+            </Link>
+          )}
+        </div>
       )}
 
       {result && (
@@ -127,11 +143,30 @@ export default function TriagePage() {
           <p className="mt-2 flex items-center gap-2 text-brand-ink-soft">
             <Stethoscope className="h-4 w-4" /> {result.specialist}
           </p>
-          <ul className="mt-5 list-disc space-y-2 pl-5 text-sm text-brand-ink-soft">
-            {result.redFlags.map((flag) => (
-              <li key={flag}>{flag}</li>
-            ))}
-          </ul>
+          {result.redFlags.length > 0 && (
+            <div className="mt-5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-brand-muted">
+                Red flags to watch for
+              </p>
+              <ul className="mt-2 list-disc space-y-2 pl-5 text-sm text-brand-ink-soft">
+                {result.redFlags.map((flag, index) => (
+                  <li key={`${flag}-${index}`}>{flag}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {result.selfCare.length > 0 && (
+            <div className="mt-5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-brand-muted">
+                While waiting for care
+              </p>
+              <ul className="mt-2 list-disc space-y-2 pl-5 text-sm text-brand-ink-soft">
+                {result.selfCare.map((item, index) => (
+                  <li key={`${item}-${index}`}>{item}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           <Link
             href="/dashboard/appointments"
             className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-brand-teal"

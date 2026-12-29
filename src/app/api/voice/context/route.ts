@@ -17,7 +17,7 @@ export const runtime = "nodejs";
 
 const requestSchema = z
   .object({
-    sessionId: z.string().uuid(),
+    sessionId: z.string().regex(/^[A-Za-z0-9_-]{16,128}$/),
     capabilityToken: z.string().min(64).max(4096),
   })
   .strict();

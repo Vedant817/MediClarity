@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import dynamic from "next/dynamic";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getOrganModel } from "@/lib/anatomy/registry";
@@ -27,25 +28,36 @@ export default function ShareVisualize({
   visualizations: VisualizationSuggestion[];
   caption: string;
 }) {
-  if (visualizations.length === 0) return null;
+  const [active, setActive] = useState(0);
+  const suggestion = visualizations[active] ?? visualizations[0];
+  if (!suggestion) return null;
   return (
     <section className="overflow-hidden border border-brand-line bg-card shadow-sm">
       <div className="border-b border-brand-line px-5 py-3 font-mono text-xs uppercase tracking-wider text-brand-muted">
         3D explanation
       </div>
       <div className="space-y-8 p-5">
-        {visualizations.map((suggestion) => (
-          <OrganCompare
-            key={`${suggestion.organId}-${suggestion.subRegion ?? "whole"}`}
-            entry={getOrganModel(suggestion.organId)}
-            suggestion={suggestion}
-            caption={caption}
-          />
-        ))}
-        <p className="text-xs text-brand-muted">
-          Areas: {visualizations.map((s) => ORGAN_DISPLAY_NAMES[s.organId]).join(" · ")}. Tap and
-          drag to rotate; scroll to zoom.
-        </p>
+        {visualizations.length > 1 && (
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Shared report topics">
+            {visualizations.map((item, index) => (
+              <button
+                key={item.organId}
+                type="button"
+                onClick={() => setActive(index)}
+                aria-pressed={item === suggestion}
+                className="rounded-lg border border-brand-line px-3 py-2 text-sm font-medium aria-pressed:bg-brand-mint"
+              >
+                {ORGAN_DISPLAY_NAMES[item.organId]}
+              </button>
+            ))}
+          </div>
+        )}
+        <OrganCompare
+          key={suggestion.organId}
+          entry={getOrganModel(suggestion.organId)}
+          suggestion={suggestion}
+          caption={caption}
+        />
       </div>
     </section>
   );

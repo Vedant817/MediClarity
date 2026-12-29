@@ -1,4 +1,3 @@
-import { logger } from "@/lib/logger";
 import { track } from "@/lib/analytics";
 import { upgradeRequired } from "@/lib/paywall";
 import { clientEnv } from "../../../lib/env.ts";
@@ -6,7 +5,6 @@ import { auth } from "@clerk/nextjs/server";
 import { z } from "zod";
 import connectDB from "@/lib/db";
 import { getEntitlements } from "@/lib/entitlements";
-import { consumeAiBudget } from "@/lib/ai-budget";
 import { createShareToken, writeAuditLog } from "@/lib/share";
 import {
   hashSharePasscode,
@@ -16,8 +14,6 @@ import {
   validatePasscodeInput,
 } from "@/lib/share-security";
 import { tenantRepos } from "@/server/repositories";
-import { suggestOrgans } from "@/lib/anatomy/organ-keywords.ts";
-import { refineOrgansWithLLM, resolveVisualizations } from "@/lib/anatomy/organ-llm.ts";
 
 const createShareSchema = z.object({
   reportId: z.string().min(1),
@@ -96,41 +92,10 @@ export async function POST(request: Request) {
     },
   });
 
-  // Snapshot visualizations so viewers see exactly what the owner approved.
-  // Best-effort: share creation must never fail because of it.
-  try {
-    const full = await tenantRepos(userId).reports.findOne({ _id: report._id, userId }).lean();
-    if (full && (!full.visualizations || full.visualizations.length === 0) && entitlements.trends) {
-      const labs = await tenantRepos(userId)
-        .labs.find({ reportId: full._id, userId })
-        .select({ canonicalName: 1, test: 1, flag: 1 })
-        .lean();
-      const text = `${full.summary ?? ""}\n\n${full.ocr ?? ""}`;
-      const { suggestions } = await resolveVisualizations({
-        deterministic: suggestOrgans(
-          labs.map((lab) => ({ canonicalName: lab.canonicalName, test: lab.test, flag: lab.flag })),
-          text,
-        ),
-        // Budget+consent gated like /api/visualize (Tech recheck F-SU-43):
-        // without this the refine LLM call bypasses both the monthly cap
-        // and ai_processing consent on every uncached share.
-        refine: async () => {
-          await consumeAiBudget(userId, 1);
-          return refineOrgansWithLLM(text);
-        },
-      });
-      if (suggestions.length > 0) {
-        await tenantRepos(userId).reports.updateOne(
-          { _id: full._id, userId },
-          { $set: { visualizations: suggestions.map((s) => ({ ...s, computedAt: new Date() })) } },
-        );
-      }
-    }
-  } catch (error) {
-    logger.error({ err: error }, "Share visualization snapshot failed");
-  }
-
-  const baseUrl = clientEnv.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
+  const baseUrl = (clientEnv.NEXT_PUBLIC_APP_URL || new URL(request.url).origin).replace(
+    /\/+$/,
+    "",
+  );
   return Response.json({
     url: `${baseUrl}/share/${token}`,
     expiresAt,

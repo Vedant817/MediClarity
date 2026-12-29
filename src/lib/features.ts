@@ -10,6 +10,7 @@ import { serverEnv } from "./env.ts";
 
 export const FEATURE_NAMES = [
   "voice",
+  "voiceVision",
   "appointments",
   "medications",
   "recordChat",
@@ -20,6 +21,7 @@ export type FeatureName = (typeof FEATURE_NAMES)[number];
 
 const ENV_KEYS = {
   voice: "FEATURE_VOICE",
+  voiceVision: "FEATURE_VOICE_VISION",
   appointments: "FEATURE_APPOINTMENTS",
   medications: "FEATURE_MEDICATIONS",
   recordChat: "FEATURE_RECORD_CHAT",

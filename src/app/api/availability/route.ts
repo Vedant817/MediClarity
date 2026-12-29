@@ -26,6 +26,9 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Date must be a valid YYYY-MM-DD date" }, { status: 400 });
     }
     const excludeAppointmentId = searchParams.get("excludeAppointmentId")?.trim() || undefined;
+    if (excludeAppointmentId && !/^[0-9a-fA-F]{24}$/.test(excludeAppointmentId)) {
+      return NextResponse.json({ error: "Invalid appointment id" }, { status: 400 });
+    }
     const seek = searchParams.get("seek") === "1";
     const result = await getAvailabilityForDate(providerId, date, { excludeAppointmentId, seek });
     const resolvedDate = result.date;

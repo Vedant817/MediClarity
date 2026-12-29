@@ -24,6 +24,8 @@
     "voice:test": "npm --prefix cloudflare/voice-agent test",
     "voice:typecheck": "npm --prefix cloudflare/voice-agent run typecheck",
     "voice:deploy": "npm --prefix cloudflare/voice-agent run deploy",
+    "voice:sync": "node scripts/ops/deploy-cloudflare-worker.mjs",
+    "deploy:all": "node scripts/ops/deploy-vercel-and-worker.mjs",
     "test:integration": "node --import ./tests/integration/register.mjs --experimental-strip-types --test tests/integration/*.test.mjs",
     "test:security": "node --experimental-strip-types --test tests/security/*.test.mjs",
     "test:e2e": "playwright test",

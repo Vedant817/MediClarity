@@ -3,54 +3,79 @@
 Expo (SDK 58) + React Native + TypeScript client for MediClarity,
 implementing playbook T10.8. Architecture decision: `docs/adr/0047-mobile-app-expo.md`.
 
-## Run locally (Android emulator)
+## Build a shareable release APK (Windows)
 
-Prerequisites: Android SDK + JDK 21, the web backend running
-(`npm run dev` at the repo root, port 3101, with Groq-or-gateway AI
-configured per ADR-0045 — local synthetic QA only).
+A release APK bundles the JavaScript, uses the MediClarity teal icon/splash,
+disables the dev-client overlay, and talks directly to the deployed HTTPS
+backend (`https://my-mediclarity.vercel.app`) — no Metro server or emulator
+needed on your friends' phones.
+
+Prerequisites: Android SDK + JDK 21 (or use EAS cloud builds via `mobile/eas.json`).
+
+```powershell
+# Builds in temporary C:\m (avoids Windows' 260-char CMake path limit), writes
+# output/mediclarity-release.apk (gitignored), and removes C:\m afterward.
+# Pass -KeepBuildDir to retain C:\m for faster rebuilds while debugging.
+powershell -ExecutionPolicy Bypass -File mobile/scripts/build-release-apk.ps1
+
+# Or target the custom domain:
+powershell -ExecutionPolicy Bypass -File mobile/scripts/build-release-apk.ps1 -ApiUrl "https://mediclarity.vedant31.tech"
+```
+
+### Sharing notes
+
+- **Clerk key:** `build-release-apk.ps1` reads the **publishable** key
+  (`pk_test_...` or `pk_live_...`) from `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY`,
+  `mobile/.env`, or root `.env`. Make sure it matches the Clerk instance
+  configured on Vercel — never put secret keys (`sk_...`) in the mobile app.
+- **Signing:** Local `gradlew assembleRelease` signs with the debug keystore
+  for direct sideload testing with friends. For Play Store distribution or
+  public releases, generate and configure a private release keystore (or use
+  `npx eas build --platform android --profile production`).
+- **Uploads on Vercel:** Files up to 3 MB upload directly via native multipart;
+  3–15 MB camera photos automatically use `/api/uploads/sessions` (1 MB chunks)
+  to stay under Vercel's 4.5 MB serverless request body limit.
+
+## Run locally (Android emulator)
 
 ```bash
 # mobile/.env (copy .env.example):
 #   EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...   (same Clerk app as web)
-#   EXPO_PUBLIC_API_URL=http://10.0.2.2:3101        (Android emulator → host)
+#   EXPO_PUBLIC_API_URL=http://10.0.2.2:3101        (Android emulator -> host)
 
 cd mobile
 npm install --legacy-peer-deps   # @clerk/expo v4 peer ranges need it on SDK 58
-npx expo run:android             # builds the dev client, installs, launches + Metro
+npx expo run:android             # builds dev client, installs, launches + Metro
 ```
 
-Windows note (measured 2026-12-29): CMake codegen paths exceed the
-260-char limit from a deep checkout path (`...Downloads\mediclarity\mobile\...`),
-failing the native build. Build from a short path instead (copy `mobile/`
-to e.g. `C:\m`, build there) or enable long paths machine-wide
-(`LongPathsEnabled=1`). Copies must include packages' `build/` outputs —
-never exclude by the bare name `build` when syncing `node_modules`.
+When `EXPO_PUBLIC_API_URL` is unset:
 
-The Android emulator reaches the dev backend at `http://10.0.2.2:3101`
-(the app default when `EXPO_PUBLIC_API_URL` is unset on Android).
+- Development builds (`__DEV__`) default to `http://10.0.2.2:3101` (Android) / `http://localhost:3101` (iOS).
+- Release builds (`!__DEV__`) default to `https://my-mediclarity.vercel.app`.
 
 ## Verify
 
 ```bash
-npm run typecheck                # tsc --noEmit (mobile-local tsconfig)
-npx @expo/agent-cli typecheck    # sanctioned Expo check
-npx @expo/agent-cli lint
-npx @expo/agent-cli smoke --android
+npm --prefix mobile run typecheck
 ```
 
 ## Structure
 
-- `src/app/` — Expo Router routes (auth gate in `_layout.tsx`, tabs, `more/[section]`)
-- `src/screens/` — feature screens (Dashboard/Reports/Upload/Chat/Care/Settings/Auth)
-- `src/api.ts` — API client; Clerk Bearer JWT from SecureStore-backed session
-- `src/theme.ts` — disclaimer copy (mirrors web `AiDisclaimer` variants verbatim) + tokens
+- `src/app/` — Expo Router routes (auth gate + status bar in `_layout.tsx`, floating tabs, `more/[section]`)
+- `src/screens/` — feature screens (`Auth`, `Home`, `Upload`, `Chat`, `LiveCamera`, `Care`, `Settings`)
+- `src/components/ui.tsx` — matte teal design-system primitives
+- `src/api.ts` — API client (Clerk Bearer JWT, timeouts, safe JSON errors, 1 MB chunked uploads for >3 MB files, ephemeral audio upload for Live Camera + Voice)
+- `src/text-size.tsx` — account-synced Standard / Large text scale context
+- `src/theme.ts` — disclaimer copy (mirrors web `AiDisclaimer` variants verbatim), IST date helpers, tokens
+- `scripts/build-release-apk.ps1` — Windows short-path standalone release APK builder
+- `eas.json` — EAS build profiles (`preview` APK / `production` AAB)
 
 ## Notes / known limits (v1)
 
 - No PHI is stored on-device beyond the Clerk session (SecureStore);
   all health data stays server-side (ADR-0047 follow-up: offline vault).
-- Doctor packet renders as native content (jsPDF generation stays on
-  web); 3D Explain shows the web Pro gate copy.
-- Voice: session creation works; spoken conversations currently run in
-  the web app (Cloudflare WS), typed questions via Record Chat.
-- Store publishing (EAS/App Store/Play) is a human action (accounts).
+- Doctor visit summary renders natively on mobile; printable PDF download,
+  full JSON account export download, 3D Explain, and spoken voice calls open
+  directly in the deployed web app.
+- Store publishing (EAS/App Store/Play) and a Clerk production instance
+  remain human actions (accounts/credentials).

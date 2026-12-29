@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { BellRing, Mail } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Select,
@@ -49,30 +50,48 @@ function Row({
   onSaved: () => void;
 }) {
   const [enabled, setEnabled] = useState(reminder?.enabled ?? false);
-  const [interval, setInterval] = useState(String(reminder?.intervalMonths ?? 6));
+  const [intervalMonths, setIntervalMonths] = useState(String(reminder?.intervalMonths ?? 6));
   const [status, setStatus] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     setEnabled(reminder?.enabled ?? false);
-    setInterval(String(reminder?.intervalMonths ?? 6));
+    setIntervalMonths(String(reminder?.intervalMonths ?? 6));
   }, [reminder?.enabled, reminder?.intervalMonths]);
 
-  async function save(nextEnabled = enabled, nextInterval = interval) {
+  async function save(
+    nextEnabled: boolean,
+    nextInterval: string,
+    prevEnabled: boolean,
+    prevInterval: string,
+  ) {
     setSaving(true);
     setStatus("");
-    const response = await fetch("/api/reminders", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        bundleId: bundle.id,
-        intervalMonths: Number(nextInterval),
-        enabled: nextEnabled,
-      }),
-    });
-    setSaving(false);
-    setStatus(response.ok ? "Saved" : "Could not save");
-    if (response.ok) onSaved();
+    try {
+      const response = await fetch("/api/reminders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          bundleId: bundle.id,
+          intervalMonths: Number(nextInterval),
+          enabled: nextEnabled,
+        }),
+      });
+      if (!response.ok) {
+        setEnabled(prevEnabled);
+        setIntervalMonths(prevInterval);
+        setStatus("Could not save");
+        return;
+      }
+      setStatus("Saved");
+      onSaved();
+    } catch {
+      setEnabled(prevEnabled);
+      setIntervalMonths(prevInterval);
+      setStatus("Could not save — check your connection");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -81,19 +100,26 @@ function Row({
         <input
           type="checkbox"
           checked={enabled}
+          disabled={saving}
           onChange={(event) => {
-            setEnabled(event.target.checked);
-            void save(event.target.checked, interval);
+            const prevEnabled = enabled;
+            const prevInterval = intervalMonths;
+            const nextEnabled = event.target.checked;
+            setEnabled(nextEnabled);
+            void save(nextEnabled, intervalMonths, prevEnabled, prevInterval);
           }}
-          className="h-4 w-4 accent-teal-700"
+          className="h-4 w-4 accent-teal-700 disabled:opacity-50"
         />
         {bundle.label}
       </label>
       <Select
-        value={interval}
+        value={intervalMonths}
+        disabled={saving}
         onValueChange={(value) => {
-          setInterval(value);
-          void save(enabled, value);
+          const prevEnabled = enabled;
+          const prevInterval = intervalMonths;
+          setIntervalMonths(value);
+          void save(enabled, value, prevEnabled, prevInterval);
         }}
       >
         <SelectTrigger className="w-40" aria-label={`${bundle.label} retest interval`}>
@@ -121,20 +147,25 @@ function Row({
 
 export default function RemindersPage() {
   const [data, setData] = useState<Payload | null>(null);
-  const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
 
-  const load = () =>
-    fetch("/api/reminders")
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Reminders could not be loaded.");
-        setData(await response.json());
-        setError("");
-      })
-      .catch((reason: Error) => setError(reason.message));
+  const load = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const response = await fetch("/api/reminders", { signal });
+      if (!response.ok) throw new Error("Reminders could not be loaded.");
+      setData((await response.json()) as Payload);
+      setLoadError("");
+    } catch (reason) {
+      if ((reason as { name?: string })?.name === "AbortError") return;
+      setLoadError(reason instanceof Error ? reason.message : "Reminders could not be loaded.");
+    }
+  }, []);
 
   useEffect(() => {
-    void load();
-  }, []);
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
 
   return (
     <main className="min-w-0 flex-1 overflow-y-auto p-4 md:p-8">
@@ -149,9 +180,15 @@ export default function RemindersPage() {
           </p>
         </header>
 
-        {error && (
-          <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-            {error}
+        {loadError && (
+          <div
+            className="flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+            role="alert"
+          >
+            <span>{loadError}</span>
+            <Button variant="outline" size="sm" className="ml-auto" onClick={() => void load()}>
+              Try again
+            </Button>
           </div>
         )}
 

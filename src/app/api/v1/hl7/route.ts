@@ -2,7 +2,7 @@
 // Streams payload with a hard 1 MiB cap, returns deterministic synthetic output
 // for sandbox keys, normalizes through the curated table, and emits FHIR R4
 // Observations with mandatory information-only disclaimers.
-import { authenticateAndMeterApiKey } from "@/lib/api-keys";
+import { authenticateApiKey, consumeApiKeyQuota } from "@/lib/api-keys";
 import { aiDisclaimer } from "@/lib/disclaimers";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 import { labToFhirObservation } from "@/lib/fhir";
@@ -33,10 +33,7 @@ async function readBoundedText(request: Request, maxBytes: number): Promise<stri
 
 export async function POST(request: Request) {
   if (!isFeatureEnabled("labApi")) return featureDisabledResponse("labApi");
-  const authorization = await authenticateAndMeterApiKey(
-    request.headers.get("x-api-key"),
-    "/api/v1/hl7",
-  );
+  const authorization = await authenticateApiKey(request.headers.get("x-api-key"), "/api/v1/hl7");
   if (!authorization.ok) {
     return Response.json({ error: authorization.error }, { status: authorization.status });
   }
@@ -71,6 +68,10 @@ export async function POST(request: Request) {
 
   try {
     const parsed = parseHl7OruR01(rawBody);
+    const quota = await consumeApiKeyQuota(authorization.apiKey._id);
+    if (!quota.ok) {
+      return Response.json({ error: quota.error }, { status: quota.status });
+    }
     const labs = normalizeLabs(parsed.extractedLabs, new Date());
     return Response.json({
       messageType: parsed.msh.messageType,

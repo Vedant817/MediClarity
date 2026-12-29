@@ -32,23 +32,12 @@ function jsonObject(text: string): unknown {
 export async function POST(request: Request) {
   const { userId } = await auth();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
-  const limit = rateLimit(`triage:${userId}`, { capacity: 30, refillPerMinute: 30 });
-  if (!limit.ok) {
-    return Response.json(
-      { error: "Too many requests. Please wait a moment and try again.", code: "RATE_LIMITED" },
-      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
-    );
-  }
   const input = triageInputSchema.safeParse(await request.json().catch(() => null));
   if (!input.success) return Response.json({ error: "Invalid triage input" }, { status: 400 });
 
-  // Escalation is decided by the input, not by the model - and not by
-  // the paywall. A red-flag description must return emergency copy on
-  // every plan: gating this behind Pro would tell a free user with
-  // chest pain to upgrade instead of calling emergency services.
-  // (Found in live QA 2026-12-29: free-plan triage returned 402 for
-  // "chest pain, breathlessness".) The deterministic path is also
-  // model-free, so it costs no budget and no network latency.
+  // Escalation is decided by the input, not by the model, rate limit, or paywall (N11).
+  // A red-flag description must return emergency 112 copy on every plan even if
+  // rate-limited. The deterministic path is model-free and budget-free.
   const emergency = deterministicEmergencyResponse(input.data);
   if (emergency) {
     return Response.json({
@@ -56,6 +45,14 @@ export async function POST(request: Request) {
       rulesetVersion: TRIAGE_RULESET_VERSION,
       source: "deterministic-red-flag",
     });
+  }
+
+  const limit = rateLimit(`triage:${userId}`, { capacity: 30, refillPerMinute: 30 });
+  if (!limit.ok) {
+    return Response.json(
+      { error: "Too many requests. Please wait a moment and try again.", code: "RATE_LIMITED" },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+    );
   }
 
   if (!(await getEntitlements(userId)).triage) {

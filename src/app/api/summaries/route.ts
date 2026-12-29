@@ -3,6 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { extractStructuredLabs, llmMessageText } from "@/lib/lab-extraction";
+import { normalizeLabs } from "@/lib/labs";
 import { aiDisclaimer, ensureDisclaimer } from "@/lib/disclaimers";
 import { AiProviderKilledError, getLLM, isAiTaskKilled } from "@/lib/llm";
 import { rateLimit } from "@/lib/rate-limit";
@@ -77,7 +78,8 @@ export async function POST(req: NextRequest) {
     const { text, metadata } = parsed.data;
     if (isAiTaskKilled("extract")) throw new AiProviderKilledError("extract");
     const entitlements = await getEntitlements(userId);
-    await consumeAiBudget(userId, 2);
+    const runEnrich = shouldRunEnrichment(entitlements);
+    await consumeAiBudget(userId, runEnrich ? 3 : 2);
     const summaryPromise = (async () => {
       const message = await getLLM("summary").invoke(patientFriendlyPrompt(text));
       const raw = llmMessageText(message).trim();
@@ -85,12 +87,16 @@ export async function POST(req: NextRequest) {
       return ensureDisclaimer(raw, "summary");
     })();
     summaryPromise.catch(() => {});
-    const [labs, enrichment] = await Promise.all([
+    const [extractedLabs, enrichment] = await Promise.all([
       extractStructuredLabs(text, metadata),
-      shouldRunEnrichment(entitlements)
+      runEnrich
         ? extractReportEnrichment(text)
         : Promise.resolve({ medications: [], education: [] }),
     ]);
+    const labs = normalizeLabs(
+      extractedLabs,
+      metadata?.reportDate ? new Date(metadata.reportDate) : new Date(),
+    );
     // Gap F: provider failure degrades to the template with a loud,
     // machine-readable reason instead of a silent 500/fallback. The
     // summary promise was started before extraction (above) and is

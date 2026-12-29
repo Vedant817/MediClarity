@@ -3,7 +3,7 @@ import { serverEnv } from "./env.ts";
 export const MAX_REPORT_BYTES = 15 * 1024 * 1024;
 export const MAX_UPLOAD_BODY_BYTES = MAX_REPORT_BYTES + 1024 * 1024;
 
-const allowedMimeTypes = new Set([
+export const allowedMimeTypes = new Set([
   "application/pdf",
   "image/jpeg",
   "image/png",
@@ -86,7 +86,11 @@ export class HeicDecodeUnavailableError extends Error {
 
 export async function stripImageMetadata(bytes: Uint8Array, mimeType: string): Promise<Uint8Array> {
   if (mimeType === "application/pdf") return bytes;
-  const image = sharp(Buffer.from(bytes)).rotate();
+  const image = sharp(Buffer.from(bytes), {
+    limitInputPixels: 40_000_000,
+    pages: 1,
+    sequentialRead: true,
+  }).rotate();
   try {
     const encoded =
       mimeType === "image/png"

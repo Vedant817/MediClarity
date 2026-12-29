@@ -84,6 +84,11 @@ test("invalid date is rejected", async () => {
   assert.equal(res.status, 400);
 });
 
+test("malformed appointment id is rejected with 400 instead of 500", async () => {
+  const res = await call("PATCH", { id: "not-an-object-id", status: "cancelled" });
+  assert.equal(res.status, 400);
+});
+
 test("list is tenant-scoped and cancel transitions exactly once", async () => {
   const mine = await (await call("GET")).json();
   assert.equal(mine.appointments.length, 1);

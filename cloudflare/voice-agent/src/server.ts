@@ -9,7 +9,11 @@ import {
   VoiceSessionCapController,
   type CapStopReason,
 } from "./caps";
-import { fetchPatientContextWithLimits, type PatientContext } from "./patient-context";
+import {
+  fetchPatientContextWithLimits,
+  NonRetryableContextError,
+  type PatientContext,
+} from "./patient-context";
 import { buildClinicalSystemPrompt } from "./prompt";
 import { cleanVoiceTranscript } from "./transcript-filter";
 import {
@@ -299,9 +303,11 @@ export class PatientVoiceAgent extends VoiceAgent {
   }
 
   private async terminateForCap(connection: Connection, reason: CapStopReason): Promise<void> {
-    if (this.activeConnectionId === connection.id) {
-      this.activeConnectionId = null;
+    // Ignore stale cap timers if a replacement connection already owns this session.
+    if (this.activeConnectionId && this.activeConnectionId !== connection.id) {
+      return;
     }
+    this.activeConnectionId = null;
     this.clearCapTimer();
     const caps = this.loadCapController();
     caps.markEnded(reason);
@@ -540,7 +546,7 @@ export class PatientVoiceAgent extends VoiceAgent {
     } catch {
       if (context.signal.aborted) return "";
       console.error("voice.turn_failed");
-      return emptyAnswerFor(locale);
+      return "The voice service is temporarily busy right now. Please try again in a moment, or check Record Chat.";
     }
   }
 
@@ -644,7 +650,15 @@ export default {
         idleTimeoutSeconds: limits?.idleTimeoutSeconds,
         remainingSeconds: limits?.remainingSeconds,
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof NonRetryableContextError && error.status === 429) {
+        console.error("voice.connection_rejected", { reason: "quota_exceeded" });
+        return json({ error: "voice_quota_exceeded" }, 429);
+      }
+      if (error instanceof NonRetryableContextError && error.status === 403) {
+        console.error("voice.connection_rejected", { reason: "consent_or_forbidden" });
+        return json({ error: "voice_forbidden" }, 403);
+      }
       console.error("voice.connection_rejected", { reason: "context_unavailable" });
       return json({ error: "voice_context_unavailable" }, 503);
     }

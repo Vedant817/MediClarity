@@ -174,6 +174,8 @@ const SideBar = ({ labs = false }: { labs?: boolean }) => {
       return;
     }
     wasOpenRef.current = true;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     closeButtonRef.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -199,7 +201,10 @@ const SideBar = ({ labs = false }: { labs?: boolean }) => {
       }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [moreOpen]);
 
   const isActive = (path: string) => {
@@ -304,7 +309,7 @@ const SideBar = ({ labs = false }: { labs?: boolean }) => {
         </>
       )}
       <nav
-        className="fixed inset-x-0 bottom-0 z-50 grid border-t bg-card md:hidden"
+        className="fixed inset-x-0 bottom-0 z-50 grid border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
         style={{ gridTemplateColumns: `repeat(${mobileLinks.length + 1}, minmax(0, 1fr))` }}
         aria-label="Dashboard navigation"
       >

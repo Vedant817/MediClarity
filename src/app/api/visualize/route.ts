@@ -6,24 +6,27 @@ import mongoose from "mongoose";
 import connectDB from "@/lib/db";
 import { tenantRepos } from "@/server/repositories";
 import { getEntitlements } from "@/lib/entitlements";
-import { AiBudgetExceededError, AiConsentWithdrawnError, consumeAiBudget } from "@/lib/ai-budget";
-import { AiProviderKilledError, isAiTaskKilled } from "@/lib/llm";
+import { serverEnv } from "@/lib/env";
 import { rateLimit } from "@/lib/rate-limit";
 import { suggestOrgans } from "@/lib/anatomy/organ-keywords.ts";
-import { refineOrgansWithLLM, resolveVisualizations } from "@/lib/anatomy/organ-llm.ts";
 import { VISUALIZATION_COPY } from "@/lib/anatomy/types.ts";
+import { getOrganModel } from "@/lib/anatomy/registry.ts";
 import { writeAuditLog } from "@/lib/share";
 
 export const runtime = "nodejs";
 
+// This only enables a browser file picker. The server never reads private GLBs.
+function localReview(request: Request) {
+  if (serverEnv.NODE_ENV !== "development" || !serverEnv.FEATURE_LOCAL_ATLAS_REVIEW) return false;
+  const host = request.headers.get("host");
+  const url = new URL(request.url);
+  return !!host && url.host === host && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+}
+
 const requestSchema = z.object({ reportId: z.string().trim().min(1).max(64) });
 
-/**
- * Organ Intelligence Layer endpoint. Maps a saved report to up to three
- * educational organ visualizations (deterministic first, constrained LLM
- * only when evidence is thin) and caches the result on the report so
- * repeat views cost nothing.
- */
+/** Re-evaluate current labs and source text on each view. Old cached
+ * suggestions can predate a correction or contain an inferred location. */
 export async function POST(req: Request) {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -50,41 +53,25 @@ export async function POST(req: Request) {
     await connectDB();
     const report = await tenantRepos(userId)
       .reports.findOne({ _id: parsed.data.reportId, userId })
+      .select({ ocr: 1 })
       .lean();
     if (!report) return NextResponse.json({ error: "Report not found" }, { status: 404 });
-
-    if (report.visualizations && report.visualizations.length > 0) {
-      return NextResponse.json({
-        visualizations: report.visualizations,
-        cached: true,
-        usedLlm: false,
-        disclaimer: VISUALIZATION_COPY.disclaimer,
-      });
-    }
 
     const labs = await tenantRepos(userId)
       .labs.find({ reportId: report._id, userId })
       .select({ canonicalName: 1, test: 1, flag: 1 })
       .lean();
-    const text = `${report.summary ?? ""}\n\n${report.ocr ?? ""}`;
-    const deterministic = suggestOrgans(
-      labs.map((lab) => ({ canonicalName: lab.canonicalName, test: lab.test, flag: lab.flag })),
-      text,
+    const allowReview = localReview(req);
+    const suggestions = suggestOrgans(
+      labs,
+      report.ocr ?? "",
+      serverEnv.FEATURE_ANATOMY_GUIDANCE,
+    ).map((suggestion) =>
+      getOrganModel(suggestion.organId).meshStatus === "local" || allowReview
+        ? suggestion
+        : { ...suggestion, subRegion: null },
     );
-    const { suggestions, usedLlm } = await resolveVisualizations({
-      deterministic,
-      refine: async () => {
-        if (isAiTaskKilled("visualize")) throw new AiProviderKilledError("visualize");
-        await consumeAiBudget(userId, 1);
-        return refineOrgansWithLLM(text);
-      },
-    });
-
-    const cached = suggestions.map((suggestion) => ({ ...suggestion, computedAt: new Date() }));
-    await tenantRepos(userId).reports.updateOne(
-      { _id: report._id, userId },
-      { $set: { visualizations: cached } },
-    );
+    const usedLlm = false;
 
     // Audit must never break visualization: failure is logged, not thrown.
     try {
@@ -108,30 +95,13 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({
-      visualizations: cached,
+      visualizations: suggestions,
+      ...(allowReview ? { allowReview: true } : {}),
       cached: false,
       usedLlm,
       disclaimer: VISUALIZATION_COPY.disclaimer,
     });
   } catch (error) {
-    if (error instanceof AiConsentWithdrawnError) {
-      return NextResponse.json(
-        { error: "AI processing is turned off in your privacy settings.", code: error.code },
-        { status: 403 },
-      );
-    }
-    if (error instanceof AiBudgetExceededError) {
-      return NextResponse.json(
-        { error: "You have reached this month's AI limit.", code: error.code },
-        { status: 429 },
-      );
-    }
-    if (error instanceof AiProviderKilledError) {
-      return NextResponse.json(
-        { error: "AI visualization is temporarily unavailable.", code: error.code },
-        { status: 503 },
-      );
-    }
     logger.error({ err: error }, "Visualization request failed");
     return NextResponse.json({ error: "Visualization failed" }, { status: 500 });
   }

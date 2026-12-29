@@ -1,0 +1,32 @@
+# F-P13-10: authenticated SeaweedFS S3 override.
+#
+# The base stack (docker-compose.yml) starts SeaweedFS with `server -s3` and
+# NO `-s3.config`. SeaweedFS does not read S3_ACCESS_KEY_ID /
+# S3_SECRET_ACCESS_KEY from its environment (those variables are consumed by
+# the MediClarity app, src/lib/storage.ts), so the base stack serves S3
+# anonymously — acceptable only behind its default loopback bind. For any
+# deployment where the S3 port is reachable beyond the operator's own
+# loopback, layer this override in and provision the config file per
+# deploy/compose/seaweedfs-s3.md:
+#
+#   docker compose -f deploy/compose/docker-compose.yml \
+#     -f deploy/compose/docker-compose.seaweedfs-auth.yml up -d s3
+#
+# The real config file must live OUTSIDE the repo (it contains the bucket
+# secret key): SEAWEEDFS_S3_CONFIG_FILE defaults to
+# /etc/mediclarity/seaweedfs-s3.json. Never commit a filled-in copy.
+services:
+  s3:
+    # Same command as the base service, plus -s3.config pointing at the
+    # read-only mounted identity/bucket config (seaweedfs-s3.json.example).
+    command:
+      [
+        "server",
+        "-s3",
+        "-s3.port=8333",
+        "-s3.config=/config/s3.json",
+        "-dir=/data",
+        "-master.volumeSizeLimitMB=1024",
+      ]
+    volumes:
+      - "${SEAWEEDFS_S3_CONFIG_FILE:-/etc/mediclarity/seaweedfs-s3.json}:/config/s3.json:ro"

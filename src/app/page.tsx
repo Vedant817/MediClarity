@@ -103,7 +103,7 @@ const featureGroups: { kicker: string; heading: string; blurb: string; features:
       {
         title: "Translation + read-aloud",
         description:
-          "Patient-friendly summaries in 7 languages, with speech playback for low-literacy access.",
+          "Patient-friendly summaries translated into 14 languages, with voice playback in 10 Indian languages for low-literacy access.",
         icon: Languages,
         tier: "free",
       },
@@ -182,16 +182,16 @@ export default function Home() {
         Skip to main content
       </a>
       <header className="sticky top-0 z-50 border-b border-brand-pine/15 bg-brand-cream/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 lg:px-8">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-5 lg:px-8">
           <Link
             href="/"
-            className="flex items-center gap-2 py-1.5 font-semibold tracking-tight"
+            className="flex shrink-0 items-center gap-2 py-1.5 font-semibold tracking-tight"
             aria-label="MediClarity home"
           >
             <span className="grid size-8 place-items-center rounded-full bg-brand-teal text-brand-cream">
               <ScanLine className="size-4" aria-hidden="true" />
             </span>
-            MediClarity
+            <span className="hidden min-[380px]:inline">MediClarity</span>
           </Link>
           <nav className="hidden items-center gap-7 text-sm md:flex" aria-label="Main navigation">
             {navLinks.map((link) => (
@@ -222,14 +222,14 @@ export default function Home() {
               ))}
             </nav>
           </details>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <LanguageToggle />
-            <Button variant="ghost" asChild className="min-h-11 md:min-h-9">
+            <Button variant="ghost" asChild className="min-h-11 px-2 sm:px-3 md:min-h-9">
               <Link href="/login">Log in</Link>
             </Button>
             <Button
               asChild
-              className="min-h-11 bg-brand-pine text-brand-cream hover:bg-brand-teal md:min-h-9"
+              className="min-h-11 bg-brand-pine px-3 text-brand-cream hover:bg-brand-teal md:min-h-9"
             >
               <Link href="/signup">
                 <span className="sm:hidden">Upload</span>
@@ -466,8 +466,8 @@ export default function Home() {
             </h2>
             <p className="mt-4 text-brand-muted">
               Free covers an occasional report. Pro keeps the record going with trends and sharing.
-              Recurring plans are managed through Stripe; usage billing for the Lab API begins when
-              API access is enabled.
+              Recurring plans are managed through Stripe (USD) or Razorpay (INR/UPI, where enabled);
+              usage billing for the Lab API begins when API access is enabled.
             </p>
           </div>
           <div className="mt-10 grid gap-5 lg:grid-cols-3">
@@ -579,7 +579,7 @@ export default function Home() {
       <footer className="border-t border-brand-pine/15">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-8 text-sm text-brand-muted sm:flex-row sm:items-center sm:justify-between lg:px-8">
           <p>© {new Date().getFullYear()} MediClarity. Information only, not medical advice.</p>
-          <div className="flex gap-5">
+          <div className="flex flex-wrap gap-x-5 gap-y-1">
             <Link href="/privacy" className="inline-block px-1 py-3 hover:text-brand-teal">
               Privacy
             </Link>

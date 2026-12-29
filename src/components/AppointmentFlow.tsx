@@ -1,7 +1,7 @@
 "use client";
 import { useSessionIdentity } from "@/components/SessionIdentity";
-import { useEffect, useState } from "react";
-import { useFormState, useFormStatus } from "react-dom";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { useFormStatus } from "react-dom";
 import { toast } from "sonner";
 import { appointmentTypes } from "@/lib/data";
 import { appointmentDateInTimeZone } from "@/lib/appointment-slot";
@@ -17,7 +17,7 @@ type Provider = {
 
 export default function EnhancedAppointmentFlow({ providers }: { providers: Provider[] }) {
   const { user } = useSessionIdentity();
-  const [state, formAction] = useFormState(createAppointment, null);
+  const [state, formAction] = useActionState(createAppointment, null);
   const {
     activeStep,
     selectedType,
@@ -38,17 +38,22 @@ export default function EnhancedAppointmentFlow({ providers }: { providers: Prov
   // different day than the one they picked (live-QA find 2026-12-29,
   // F-SU-55: picked 2026-12-30, silently booked 2026-12-31).
   const [dateShiftNotice, setDateShiftNotice] = useState<string | null>(null);
+  const shiftedToDateRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!selectedProvider || !selectedDate) {
       setAvailableTimes([]);
       return;
     }
+    if (shiftedToDateRef.current === selectedDate) {
+      shiftedToDateRef.current = null;
+      return;
+    }
     const controller = new AbortController();
     setAvailabilityLoading(true);
     setSelectedTime("");
     fetch(
-      `/api/availability?providerId=${encodeURIComponent(selectedProvider)}&date=${selectedDate}&seek=1`,
+      `/api/availability?providerId=${encodeURIComponent(selectedProvider)}&date=${encodeURIComponent(selectedDate)}&seek=1`,
       { signal: controller.signal },
     )
       .then(async (response) => {
@@ -64,6 +69,7 @@ export default function EnhancedAppointmentFlow({ providers }: { providers: Prov
       .then((data) => {
         const resolvedDate = data.date && data.date !== selectedDate ? data.date : selectedDate;
         if (data.date && data.date !== selectedDate) {
+          shiftedToDateRef.current = data.date;
           setSelectedDate(data.date);
           const pretty = (iso: string) => {
             const [y, m, d] = iso.split("-").map(Number);
@@ -107,16 +113,18 @@ export default function EnhancedAppointmentFlow({ providers }: { providers: Prov
       content: (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {appointmentTypes.map((type) => (
-            <div
+            <button
               key={type.id}
-              className={`border rounded-lg p-4 cursor-pointer ${
-                selectedType === type.id ? "border-blue-500 bg-blue-50" : ""
+              type="button"
+              aria-pressed={selectedType === type.id}
+              className={`border rounded-lg p-4 text-left cursor-pointer ${
+                selectedType === type.id ? "border-brand-teal bg-brand-mint" : ""
               }`}
               onClick={() => setSelectedType(type.id)}
             >
               <h3 className="font-semibold">{type.name}</h3>
               <p className="text-sm text-brand-muted">{type.description}</p>
-            </div>
+            </button>
           ))}
         </div>
       ),
@@ -196,7 +204,15 @@ export default function EnhancedAppointmentFlow({ providers }: { providers: Prov
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium mb-1">Reason for visit</label>
-                <textarea name="reason" className="w-full border rounded p-2" required rows={4} />
+                <textarea
+                  name="reason"
+                  className="w-full border rounded p-2"
+                  required
+                  minLength={10}
+                  maxLength={1000}
+                  rows={4}
+                  placeholder="Briefly describe the reason for your visit (at least 10 characters)"
+                />
               </div>
               <p className="text-sm text-brand-muted">
                 Follow only preparation instructions supplied directly by the selected provider.
@@ -232,7 +248,7 @@ export default function EnhancedAppointmentFlow({ providers }: { providers: Prov
   return (
     <div className="max-w-3xl mx-auto">
       <div className="mb-8">
-        <ol className="flex items-center w-full">
+        <ol className="flex flex-wrap items-center gap-y-2 w-full">
           {steps.map((step, index) => (
             <li
               key={index}

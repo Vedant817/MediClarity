@@ -1,12 +1,13 @@
 // Fetch + verify free-licensed organ GLBs into public/models.
 // - HRA CDN files: CC-BY 4.0, direct links discovered via the HRA reference-organs API.
-// - Stomach: NIH 3D entry 3DPX-021124 (CC-BY), direct S3 input file.
+// - Local adaptations are rebuilt separately from a pinned archive (ATTRIBUTION.md).
 // Verifies GLB magic bytes before writing; writes public/models/manifest.json.
 // Models are illustrative reference geometry only, not patient-specific;
 // the viewer must always show the educational disclaimer with them.
 // Local files may be meshopt-optimized (smaller than CDN originals): re-runs
 // KEEP local bytes after a magic check; pass --force to re-fetch raw CDN bytes.
 // Usage: node scripts/dev/fetch-anatomy-models.mjs [--force]
+import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync, existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,6 +16,13 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const outDir = join(root, "public", "models");
 
 const HRA = "https://cdn.humanatlas.io/digital-objects/ref-organ";
+
+// Review geometry and provenance before accepting a changed offline export.
+const atlasHashes = {
+  stomach: "15b94dca359ac7ce6897159dcfe48630c3b730310d1ff14112f71b5b1f5f228d",
+  thyroid: "11db8821c081bf36189c07f87f5ec37f8e042e2edb72fa61e8867a968080da6a",
+  "nose-sinus": "1a630a97e790173ba26cf33aaa14204190248c6bb6416e488f20e2d6275e74b5",
+};
 
 /** organId -> {url, license, attribution} — keep in sync with src/lib/anatomy/registry.ts */
 const SOURCES = {
@@ -63,13 +71,18 @@ const SOURCES = {
     license: "CC-BY 4.0",
     attribution: "Human Reference Atlas 3D Reference Object Library (CC-BY 4.0)",
   },
-  stomach: {
-    url: "https://persist-3d-media.s3.amazonaws.com/660113/realistic_stomach.glb",
-    license: "CC-BY 4.0",
-    attribution: "NIH 3D entry 3DPX-021124, Stomach (ventriculus) by Johnson J (CC-BY 4.0)",
-  },
-  // nose-sinus + thyroid: no verified free mesh yet — viewer shows an
-  // educational placeholder card until Task 3 follow-up lands an asset.
+  ...Object.fromEntries(
+    Object.entries(atlasHashes).map(([id, sha256]) => [
+      id,
+      {
+        url: `/models/${id}.glb`,
+        license: "CC-BY-SA 4.0",
+        attribution:
+          "Z-Anatomy (Kousaku Okubo, Gauthier Kervyn), based on BodyParts3D © The Database Center for Life Science",
+        sha256,
+      },
+    ]),
+  ),
 };
 
 function isGlb(buffer) {
@@ -80,16 +93,32 @@ function isGlb(buffer) {
 const force = process.argv.includes("--force");
 mkdirSync(outDir, { recursive: true });
 const manifest = {};
+const manifestPath = join(outDir, "manifest.json");
+const previous = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, "utf8")) : {};
 let failedRequired = 0;
 
 for (const [organId, source] of Object.entries(SOURCES)) {
   const file = `${organId}.glb`;
   const dest = join(outDir, file);
   try {
+    if (source.sha256) {
+      if (existsSync(dest)) throw new Error("Remove review-only model from public before building");
+      const local = join(root, "output", "atlas-review", file);
+      if (
+        existsSync(local) &&
+        createHash("sha256").update(readFileSync(local)).digest("hex") !== source.sha256
+      )
+        throw new Error("Atlas file differs from the reviewed export");
+      manifest[organId] = { ...source, status: "pending" };
+      console.log(
+        `REVIEW ${organId} (${existsSync(local) ? "local hash verified" : "not installed"})`,
+      );
+      continue;
+    }
     if (!force && existsSync(dest)) {
       const bytes = statSync(dest).size;
-      const head = readFileSync(dest).subarray(0, 12);
-      if (!isGlb(head)) throw new Error("existing file failed GLB magic check");
+      const binary = readFileSync(dest);
+      if (!isGlb(binary)) throw new Error("existing file failed GLB magic check");
       manifest[organId] = {
         file,
         bytes,
@@ -97,7 +126,10 @@ for (const [organId, source] of Object.entries(SOURCES)) {
         license: source.license,
         attribution: source.attribution,
         status: "local",
-        verifiedAt: new Date().toISOString(),
+        verifiedAt:
+          previous[organId]?.bytes === bytes
+            ? previous[organId].verifiedAt
+            : new Date().toISOString(),
       };
       console.log(`KEEP ${organId} (${(bytes / 1024 / 1024).toFixed(2)} MB)`);
       continue;
@@ -119,39 +151,20 @@ for (const [organId, source] of Object.entries(SOURCES)) {
     };
     console.log(`OK ${organId} (${(buffer.length / 1024 / 1024).toFixed(2)} MB)`);
   } catch (error) {
-    // Stomach is a documented gap (NIH 3D gates direct download; the viewer
-    // shows an educational placeholder). Every other failure is blocking.
-    if (organId !== "stomach") failedRequired += 1;
+    failedRequired += 1;
     manifest[organId] = {
       file,
       url: source.url,
       license: source.license,
       attribution: source.attribution,
-      status: organId === "stomach" ? "gap" : "failed",
+      status: "failed",
       error: String((error && error.message) || error).slice(0, 160),
     };
     console.log(`FAIL ${organId}: ${error.message}`);
   }
 }
 
-manifest["nose-sinus"] = {
-  file: null,
-  url: null,
-  license: "pending",
-  attribution: "pending",
-  status: "placeholder",
-  note: "No verified free mesh yet; viewer shows an educational placeholder card.",
-};
-manifest["thyroid"] = {
-  file: null,
-  url: null,
-  license: "pending",
-  status: "placeholder",
-  attribution: "pending",
-  note: "No verified free mesh yet; viewer shows an educational placeholder card.",
-};
-
-writeFileSync(join(outDir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 console.log(
   failedRequired === 0
     ? "All required assets verified."

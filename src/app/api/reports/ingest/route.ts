@@ -3,7 +3,6 @@ import { after } from "next/server";
 import { logger } from "@/lib/logger";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { z } from "zod";
-import { isPublicCloudinaryUrl } from "@/lib/cloudinary";
 import { storage as uploader } from "@/lib/storage";
 import connectDB from "@/lib/db";
 import { Types } from "mongoose";
@@ -389,8 +388,9 @@ export async function POST(request: Request) {
         "Summary guard replaced an unfaithful summary",
       );
     }
-    const persistedFileUrl =
-      upload.public_id && isPublicCloudinaryUrl(upload.secure_url) ? undefined : upload.secure_url;
+    // Always prefer the owner proxy (/api/reports/[id]/file) when storageId is set
+    // so neither public Cloudinary URLs nor expiring S3 presigned URLs are persisted.
+    const persistedFileUrl = upload.public_id ? undefined : upload.secure_url;
     // Trust signals (Goal 5/7): wrong-person warning + sensitivity flags.
     const printedName = extractPrintedPatientName(fullText);
     const profileUser = await currentUser().catch(() => null);

@@ -10,6 +10,7 @@ import {
 
 const KEYS = [
   "FEATURE_VOICE",
+  "FEATURE_VOICE_VISION",
   "FEATURE_APPOINTMENTS",
   "FEATURE_MEDICATIONS",
   "FEATURE_RECORD_CHAT",
@@ -40,6 +41,10 @@ test("each flag disables only its own feature", () => {
     assert.equal(isFeatureEnabled("voice"), false);
     assert.equal(isFeatureEnabled("appointments"), true);
     assert.equal(isFeatureEnabled("recordChat"), true);
+  });
+  withEnv({ FEATURE_VOICE_VISION: "false" }, () => {
+    assert.equal(isFeatureEnabled("voiceVision"), false);
+    assert.equal(isFeatureEnabled("voice"), true);
   });
   withEnv({ FEATURE_LAB_API: "false" }, () => {
     assert.equal(isFeatureEnabled("labApi"), false);

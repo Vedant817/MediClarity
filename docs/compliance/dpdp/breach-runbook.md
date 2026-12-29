@@ -35,7 +35,7 @@ In MediClarity, examples include:
 Execute the minimal containment steps matching the affected surface (per `docs/ops/RUNBOOK.md`):
 
 1. **Disable affected AI paths immediately:** Set `AI_KILL_<TASK>=true` (`extract`, `summary`, `chat`, `triage`, `translate`, `scheduler`, `visualize`, `enrich`, `follow-up` in `src/lib/env.ts`) and restart the app.
-2. **Rotate compromised credentials:** Rotate secrets in the deployment secret store (Clerk, MongoDB, S3/Cloudinary, Stripe, Razorpay, Resend, `AUDIT_HASH_SECRET`, `VOICE_*_SECRET`). _Note:_ `VOICE_CAPABILITY_SECRET_PREVIOUS` / `VOICE_SERVICE_SECRET_PREVIOUS` are declared in `src/lib/env.ts`, but `src/lib/voice-auth.ts` does not yet read `*_PREVIOUS` (`T2.17` gap) — rotating `VOICE_*_SECRET` invalidates active 120s voice tokens immediately.
+2. **Rotate compromised credentials:** Rotate secrets in the deployment secret store (Clerk, MongoDB, S3/Cloudinary, Stripe, Razorpay, Resend, `AUDIT_HASH_SECRET`, `VOICE_*_SECRET`). _Note:_ `VOICE_CAPABILITY_SECRET_PREVIOUS` / `VOICE_SERVICE_SECRET_PREVIOUS` rotation fallback **is** wired (`verifyWithRotation` also accepts the previous secret, `src/lib/voice-auth.ts:136-148,224-241`; T2.17 DONE) — set the old value as `*_PREVIOUS` before rotating so active 120s voice tokens stay valid through the grace window, then drop `*_PREVIOUS` once issued tokens expire.
 3. **Revoke compromised API keys or share links:** Mark compromised `ApiKey` rows revoked (`revokedAt`) or `VaultShare` rows revoked (`revokedAt`).
 4. **Verify audit chain integrity:** Run:
    ```bash
@@ -51,7 +51,7 @@ Determine:
 - **Which data classes** were affected (`D0`–`D5` per `docs/security/DATA_FLOW_POLICY.md`).
 - **Which principals/records** were exposed (count of affected users, whether D2/D3/D4 health documents or D1 identity/billing data were involved).
 - **Root cause** (application bug, credential compromise, vendor incident, misconfiguration).
-- **Whether data was encrypted or pseudonymized** (note honestly: today `Report.ocr`, `summary`, `LabResult`, and `Conversation` are `Plain` in MongoDB unless provider-side volume/SSE encryption prevented raw disk reading — see `docs/adr/0024-dpdp-data-rights-architecture.md` Decision 6).
+- **Whether data was encrypted or pseudonymized** (note honestly: `Report.ocr`/`summary`, the encrypted `LabResult` fields, and `Conversation.context` are envelope-encrypted at the app layer **only when `KMS_PROVIDER` is configured** — prod-viable today is `vault` only (`local`/`aws` refused at prod boot, `src/lib/env.ts:517-526`) — and otherwise `Plain`; provider volume/SSE is a separate layer).
 
 ### Phase 4 — Notify Regulators & Affected Data Principals
 
@@ -75,7 +75,7 @@ Determine:
 ## 3. Gaps Affecting Breach Readiness Today
 
 - **Audit log WORM protection (`HA-011`):** Production DB insert-only role and daily WORM S3 head export are not yet provisioned in a live environment.
-- **Field-level PHI encryption (`T2.3` / `T2.4`):** MongoDB PHI fields are plaintext at the application layer today (`docs/adr/0024-dpdp-data-rights-architecture.md`); a raw DB snapshot leak exposes D2/D4 content unless KMS/field encryption lands.
+- **Field-level PHI encryption (`T2.3` / `T2.4`):** live-wired in `tenantRepos` when `KMS_PROVIDER` is set (`vault` only prod-viable today; AWS KMS SDK client unwired and prod boot refuses `aws`). Prod boot does **not** currently require `KMS_PROVIDER`, so when it is unset the listed PHI fields stay `Plain` and a raw DB snapshot leak would expose D2/D4 content. Provisioning prod KMS is `HA-015`.
 - **Alertmanager destination (`docs/ops/SLO.md`):** External paging/alerting webhook destination is an open `HA`.
 - **Voice Durable Object erasure (`cloudflare/voice-agent/src/server.ts`):** Separate from MongoDB; must be inspected/purged separately in an incident.
 

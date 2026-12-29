@@ -130,7 +130,16 @@ export async function generateVoiceAnswer(
     return await runOnce();
   } catch (error) {
     if (signal.aborted || !isRetryableLlmError(error)) throw error;
-    await abortableSleep(LLM_RETRY_DELAY_MS, signal);
+    const retryAfterSec = Number(
+      (error as { headers?: { get?: (k: string) => string | null } })?.headers?.get?.(
+        "retry-after",
+      ),
+    );
+    const waitMs =
+      Number.isFinite(retryAfterSec) && retryAfterSec > 0
+        ? Math.min(2_000, Math.round(retryAfterSec * 1000))
+        : LLM_RETRY_DELAY_MS;
+    await abortableSleep(waitMs, signal);
     return runOnce();
   }
 }
