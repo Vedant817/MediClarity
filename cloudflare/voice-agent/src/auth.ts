@@ -113,7 +113,7 @@ export function connectionTokenFromRequest(request: Request): string | null {
 
 export function agentInstanceName(pathname: string): string | null {
   const parts = pathname.split("/").filter(Boolean);
-  if (parts.length < 3 || parts[0] !== "agents") return null;
+  if (parts.length < 3 || parts[0] !== "agents" || parts[1] !== "patient-voice-agent") return null;
   try {
     return decodeURIComponent(parts[2]);
   } catch {

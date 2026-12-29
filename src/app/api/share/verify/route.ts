@@ -117,21 +117,47 @@ export async function POST(request: Request) {
 
   const verified = verifySharePasscode(passcode.trim(), share.pinHash);
   if (!verified) {
-    // If a previous lockout already expired, reset the counter before counting this attempt.
-    if (share.lockedUntil && new Date(share.lockedUntil).getTime() <= now.getTime()) {
-      await systemRepos.sharesByTokenHash.updateOne(
-        { _id: share._id, lockedUntil: { $lte: now } },
-        { $set: { failedAttempts: 0, lockedUntil: null } },
+    // If a previous lockout already expired, reset atomically and start counting at 1.
+    const expiredReset =
+      share.lockedUntil && new Date(share.lockedUntil).getTime() <= now.getTime()
+        ? await systemRepos.sharesByTokenHash
+            .findOneAndUpdate(
+              { _id: share._id, lockedUntil: { $lte: now } },
+              { $set: { failedAttempts: 1, lockedUntil: null } },
+              { new: true },
+            )
+            .select({ failedAttempts: 1 })
+            .lean<{ failedAttempts?: number }>()
+            .exec()
+        : null;
+
+    const updated =
+      expiredReset ??
+      (await systemRepos.sharesByTokenHash
+        .findOneAndUpdate(
+          {
+            _id: share._id,
+            $or: [
+              { lockedUntil: null },
+              { lockedUntil: { $exists: false } },
+              { lockedUntil: { $lte: now } },
+            ],
+          },
+          { $inc: { failedAttempts: 1 } },
+          { new: true },
+        )
+        .select({ failedAttempts: 1 })
+        .lean<{ failedAttempts?: number }>()
+        .exec());
+
+    if (!updated) {
+      return Response.json(
+        { error: "Too many incorrect attempts. Try again later." },
+        { status: 423, headers: { "Retry-After": String(Math.ceil(SHARE_PIN_LOCKOUT_MS / 1000)) } },
       );
     }
 
-    const updated = await systemRepos.sharesByTokenHash
-      .findOneAndUpdate({ _id: share._id }, { $inc: { failedAttempts: 1 } }, { new: true })
-      .select({ failedAttempts: 1 })
-      .lean<{ failedAttempts?: number }>()
-      .exec();
-
-    const attempts = updated?.failedAttempts ?? 1;
+    const attempts = updated.failedAttempts ?? 1;
     if (attempts >= MAX_SHARE_PIN_ATTEMPTS) {
       const lockedUntil = new Date(now.getTime() + SHARE_PIN_LOCKOUT_MS);
       await systemRepos.sharesByTokenHash.updateOne({ _id: share._id }, { $set: { lockedUntil } });
@@ -167,7 +193,9 @@ export async function POST(request: Request) {
     `${cookieName}=${cookieValue}`,
     "HttpOnly",
     "SameSite=Strict",
-    `Path=/share/${token}`,
+    // Cookie name is already scoped to tokenHash; Path=/ ensures browsers send it
+    // to both /share/<token> and /api/share/<token>.
+    "Path=/",
     `Max-Age=${maxAgeSeconds}`,
   ];
   if (serverEnv.NODE_ENV === "production") {

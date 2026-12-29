@@ -36,7 +36,10 @@ self.addEventListener("fetch", (event) => {
       .then((response) => {
         if (response.ok && url.pathname.startsWith("/_next/static/")) {
           const copy = response.clone();
-          caches.open(STATIC_CACHE).then((cache) => cache.put(request, copy));
+          caches
+            .open(STATIC_CACHE)
+            .then((cache) => cache.put(request, copy))
+            .catch(() => {});
         }
         return response;
       })

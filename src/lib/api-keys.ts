@@ -23,7 +23,7 @@ export function generateApiKey(opts?: { sandbox?: boolean }): {
   return { rawKey, hash: keyHash(rawKey), prefix: rawKey.slice(0, 16), sandbox };
 }
 
-export async function authenticateAndMeterApiKey(rawKey: string | null, endpoint: string) {
+export async function authenticateApiKey(rawKey: string | null, endpoint: string) {
   if (
     !rawKey ||
     rawKey.length > 160 ||
@@ -33,20 +33,13 @@ export async function authenticateAndMeterApiKey(rawKey: string | null, endpoint
   }
 
   await connectDB();
-  let apiKey = await ApiKey.findOne({ keyHash: keyHash(rawKey), revokedAt: null });
+  const apiKey = await ApiKey.findOne({ keyHash: keyHash(rawKey), revokedAt: null });
   if (!apiKey) return { ok: false as const, status: 401, error: "Invalid API key" };
 
   // Sandbox keys authenticate but never meter: no rate bucket, no quota,
   // no provider calls are made for them (Goal 7/7 Lab API sandbox).
   if (apiKey.sandbox) {
     return { ok: true as const, apiKey, sandbox: true as const };
-  }
-
-  const month = currentMonth();
-  if (apiKey.usageMonth !== month) {
-    apiKey.monthlyUsage = 0;
-    apiKey.usageMonth = month;
-    await apiKey.save();
   }
 
   // Token bucket: refill from the elapsed time (atomic pipeline update; a
@@ -100,12 +93,55 @@ export async function authenticateAndMeterApiKey(rawKey: string | null, endpoint
   );
   if (!bucket) return { ok: false as const, status: 429, error: "Rate limit exceeded" };
 
-  apiKey = await ApiKey.findOneAndUpdate(
-    { _id: apiKey._id, monthlyUsage: { $lt: apiKey.quota } },
+  return { ok: true as const, apiKey, sandbox: false as const };
+}
+
+/**
+ * Atomically roll over the UTC usage month if needed and consume 1 monthly API credit.
+ * Safe under concurrent rollover requests (never resets an already-incremented new month).
+ */
+export async function consumeApiKeyQuota(apiKeyId: unknown) {
+  await connectDB();
+  const month = currentMonth();
+  const key = await ApiKey.findOne({ _id: apiKeyId, revokedAt: null }).select({
+    quota: 1,
+    sandbox: 1,
+    usageMonth: 1,
+    monthlyUsage: 1,
+  });
+  if (!key) return { ok: false as const, status: 401, error: "Invalid API key" };
+  if (key.sandbox) {
+    return { ok: true as const, usageMonth: month, monthlyUsage: 0 };
+  }
+  // Atomically reset only if usageMonth is still behind current month.
+  await ApiKey.updateOne(
+    { _id: apiKeyId, usageMonth: { $ne: month } },
+    { $set: { usageMonth: month, monthlyUsage: 0 } },
+  );
+  const updated = await ApiKey.findOneAndUpdate(
+    {
+      _id: apiKeyId,
+      revokedAt: null,
+      usageMonth: month,
+      monthlyUsage: { $lt: key.quota },
+    },
     { $inc: { monthlyUsage: 1 }, $set: { lastUsedAt: new Date() } },
     { new: true },
   );
-  if (!apiKey) return { ok: false as const, status: 429, error: "Monthly quota exceeded" };
+  if (!updated) return { ok: false as const, status: 429, error: "Monthly quota exceeded" };
+  return {
+    ok: true as const,
+    usageMonth: updated.usageMonth,
+    monthlyUsage: updated.monthlyUsage,
+  };
+}
 
-  return { ok: true as const, apiKey, sandbox: false as const };
+export async function authenticateAndMeterApiKey(rawKey: string | null, endpoint: string) {
+  const authResult = await authenticateApiKey(rawKey, endpoint);
+  if (!authResult.ok || authResult.sandbox) return authResult;
+  const quota = await consumeApiKeyQuota(authResult.apiKey._id);
+  if (!quota.ok) return quota;
+  authResult.apiKey.usageMonth = quota.usageMonth;
+  authResult.apiKey.monthlyUsage = quota.monthlyUsage;
+  return authResult;
 }

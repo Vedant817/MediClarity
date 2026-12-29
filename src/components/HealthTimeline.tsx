@@ -86,8 +86,23 @@ function TimelineSkeleton() {
   );
 }
 
+function formatAppointmentDay(value: string) {
+  const isoDay = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const parsed = isoDay
+    ? new Date(Date.UTC(Number(isoDay[1]), Number(isoDay[2]) - 1, Number(isoDay[3])))
+    : new Date(value);
+  if (Number.isNaN(parsed.valueOf())) return value;
+  return parsed.toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    ...(isoDay ? { timeZone: "UTC" } : {}),
+  });
+}
+
 export default function HealthTimeline() {
   const [loading, setLoading] = useState(true);
+  const [busyIds, setBusyIds] = useState<string[]>([]);
   const [appointments, setAppointments] = useState<TimelineEvent[]>([]);
   const { user } = useSessionIdentity();
   const [rescheduleEvent, setRescheduleEvent] = useState<TimelineEvent | null>(null);
@@ -130,22 +145,34 @@ export default function HealthTimeline() {
   }, [user]);
 
   const handleCancel = async (appointmentId: string) => {
-    const result = await cancelAppointment(appointmentId);
-    if (result.error) {
-      toast.error(result.error);
-    } else {
-      toast.success("Appointment cancelled successfully");
-      fetchAppointments();
+    if (busyIds.includes(appointmentId)) return;
+    setBusyIds((prev) => [...prev, appointmentId]);
+    try {
+      const result = await cancelAppointment(appointmentId);
+      if (result.error) {
+        toast.error(result.error);
+      } else {
+        toast.success("Appointment cancelled successfully");
+        await fetchAppointments();
+      }
+    } finally {
+      setBusyIds((prev) => prev.filter((id) => id !== appointmentId));
     }
   };
 
   const handleOutcome = async (appointmentId: string, status: "attended" | "unattended") => {
-    const result = await updateAppointmentStatus(appointmentId, status);
-    if (result.error) {
-      toast.error(result.error);
-    } else {
-      toast.success(result.message ?? "Appointment updated successfully");
-      fetchAppointments();
+    if (busyIds.includes(appointmentId)) return;
+    setBusyIds((prev) => [...prev, appointmentId]);
+    try {
+      const result = await updateAppointmentStatus(appointmentId, status);
+      if (result.error) {
+        toast.error(result.error);
+      } else {
+        toast.success(result.message ?? "Appointment updated successfully");
+        await fetchAppointments();
+      }
+    } finally {
+      setBusyIds((prev) => prev.filter((id) => id !== appointmentId));
     }
   };
 
@@ -269,25 +296,26 @@ export default function HealthTimeline() {
 
       {loading ? (
         <TimelineSkeleton />
+      ) : appointments.length === 0 ? (
+        <Card className="p-8 text-center">
+          <p className="font-medium text-brand-pine">No appointments yet</p>
+          <p className="mt-1 text-sm text-brand-muted">
+            Switch to the Schedule tab to book your next visit.
+          </p>
+        </Card>
       ) : (
         <div className="space-y-4">
-          <ScrollArea className="h-[calc(100vh-245px)] px-4">
+          <ScrollArea className="h-[calc(100dvh-245px)] px-4">
             {appointments.map((event) => (
               <Card key={event.id} className="mb-4">
-                <CardHeader className="flex flex-row justify-between items-center">
+                <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
                   <CardTitle>{event.title}</CardTitle>
                   {getStatusBadge(event.status || "")}
                 </CardHeader>
                 <CardContent>
-                  <div className="flex items-center space-x-2 text-sm text-brand-muted">
+                  <div className="flex flex-wrap items-center gap-2 text-sm text-brand-muted">
                     <Calendar className="h-4 w-4" />
-                    <span>
-                      {new Date(event.date).toLocaleDateString("en-US", {
-                        year: "numeric",
-                        month: "long",
-                        day: "numeric",
-                      })}
-                    </span>
+                    <span>{formatAppointmentDay(event.date)}</span>
                     {event.time ? (
                       <>
                         <Clock className="ml-3 h-4 w-4" aria-hidden="true" />
@@ -310,7 +338,7 @@ export default function HealthTimeline() {
                         : null}
                     </p>
                   )}
-                  <div className="flex justify-end mt-4 space-x-2">
+                  <div className="mt-4 flex flex-wrap justify-end gap-2">
                     {event.status === "scheduled" && isPastVisit(event.date) && (
                       <p className="mr-auto self-center text-xs text-amber-800">
                         This visit date has passed — record what happened.
@@ -321,16 +349,18 @@ export default function HealthTimeline() {
                         <Button
                           variant="default"
                           size="sm"
+                          disabled={busyIds.includes(event.id)}
                           className="cursor-pointer"
-                          onClick={() => handleOutcome(event.id, "attended")}
+                          onClick={() => void handleOutcome(event.id, "attended")}
                         >
                           Mark attended
                         </Button>
                         <Button
                           variant="outline"
                           size="sm"
+                          disabled={busyIds.includes(event.id)}
                           className="cursor-pointer border-amber-300 text-amber-800 hover:bg-amber-50"
-                          onClick={() => handleOutcome(event.id, "unattended")}
+                          onClick={() => void handleOutcome(event.id, "unattended")}
                         >
                           Mark unattended
                         </Button>
@@ -340,6 +370,7 @@ export default function HealthTimeline() {
                       <Button
                         variant="outline"
                         size="sm"
+                        disabled={busyIds.includes(event.id)}
                         className="cursor-pointer"
                         onClick={() => openReschedule(event)}
                       >
@@ -352,6 +383,7 @@ export default function HealthTimeline() {
                           <Button
                             variant="destructive"
                             size="sm"
+                            disabled={busyIds.includes(event.id)}
                             className="cursor-pointer hover:bg-red-800 transition-colors"
                           >
                             Cancel

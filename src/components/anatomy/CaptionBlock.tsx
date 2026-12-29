@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 
 /**
@@ -20,25 +20,33 @@ export default function CaptionBlock({
   const [translated, setTranslated] = useState<string | null>(null);
   const [translating, setTranslating] = useState(false);
   const [failed, setFailed] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   const showHindi = async () => {
     setLang("hi");
     setFailed(false);
     if (translated !== null) return;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setTranslating(true);
     try {
       const response = await fetch("/api/translate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text, targetLang: "hi" }),
+        signal: controller.signal,
       });
       const data = (await response.json().catch(() => ({}))) as { translatedText?: string };
       if (!response.ok || !data.translatedText) throw new Error("translation failed");
       setTranslated(data.translatedText);
-    } catch {
+    } catch (error) {
+      if ((error as { name?: string })?.name === "AbortError") return;
       setFailed(true);
     } finally {
-      setTranslating(false);
+      if (!controller.signal.aborted) setTranslating(false);
     }
   };
 

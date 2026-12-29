@@ -49,17 +49,25 @@ export default function ApiKeysPage() {
   const [recentJobs, setRecentJobs] = useState<JobRecord[]>([]);
   const [name, setName] = useState("");
   const [createdKey, setCreatedKey] = useState("");
+  const [copyStatus, setCopyStatus] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [revokingId, setRevokingId] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   const refresh = useCallback(async () => {
-    const response = await fetch("/api/api-keys");
-    const data = await response.json();
-    if (response.ok) {
-      setKeys(data.keys ?? []);
-      setSummary(data.summary ?? null);
-      setRecentJobs(data.recentJobs ?? []);
-    } else {
-      setError(data.error || "API keys could not be loaded");
+    try {
+      const response = await fetch("/api/api-keys");
+      const data = await response.json().catch(() => ({}));
+      if (response.ok) {
+        setKeys(data.keys ?? []);
+        setSummary(data.summary ?? null);
+        setRecentJobs(data.recentJobs ?? []);
+        setError("");
+      } else {
+        setError(data.error || "API keys could not be loaded");
+      }
+    } catch {
+      setError("Could not load API keys. Check your connection and try again.");
     }
   }, []);
   useEffect(() => {
@@ -68,28 +76,59 @@ export default function ApiKeysPage() {
 
   async function create(event: FormEvent) {
     event.preventDefault();
+    if (creating) return;
+    setCreating(true);
     setError("");
     setCreatedKey("");
-    const response = await fetch("/api/api-keys", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name }),
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      setError(data.error);
-      return;
+    setCopyStatus("");
+    try {
+      const response = await fetch("/api/api-keys", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(data.error || "Could not create API key");
+        return;
+      }
+      setCreatedKey(data.key);
+      setName("");
+      await refresh();
+    } catch {
+      setError("Could not create API key. Check your connection and try again.");
+    } finally {
+      setCreating(false);
     }
-    setCreatedKey(data.key);
-    setName("");
-    await refresh();
   }
 
-  async function revoke(id: string) {
-    const response = await fetch(`/api/api-keys?id=${encodeURIComponent(id)}`, {
-      method: "DELETE",
-    });
-    if (response.ok) await refresh();
+  async function revoke(key: KeyRecord) {
+    if (revokingId) return;
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm(
+        `Revoke API key "${key.name}"? Any integration using it will stop immediately.`,
+      )
+    ) {
+      return;
+    }
+    setRevokingId(key._id);
+    setError("");
+    try {
+      const response = await fetch(`/api/api-keys?id=${encodeURIComponent(key._id)}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        setError(data.error || "Could not revoke API key");
+        return;
+      }
+      await refresh();
+    } catch {
+      setError("Could not revoke API key. Check your connection and try again.");
+    } finally {
+      setRevokingId(null);
+    }
   }
 
   const usagePercent =
@@ -162,9 +201,9 @@ export default function ApiKeysPage() {
           placeholder="Production importer"
           required
         />
-        <Button className="bg-brand-teal hover:bg-brand-teal-deep">
+        <Button disabled={creating} className="bg-brand-teal hover:bg-brand-teal-deep">
           <KeyRound className="mr-2 h-4 w-4" aria-hidden="true" />
-          Create key
+          {creating ? "Creating…" : "Create key"}
         </Button>
       </form>
       {createdKey && (
@@ -174,12 +213,22 @@ export default function ApiKeysPage() {
             <code className="min-w-0 flex-1 overflow-x-auto bg-card p-3 text-xs">{createdKey}</code>
             <Button
               variant="outline"
-              onClick={() => navigator.clipboard.writeText(createdKey)}
+              onClick={() => {
+                navigator.clipboard
+                  .writeText(createdKey)
+                  .then(() => setCopyStatus("Copied to clipboard."))
+                  .catch(() =>
+                    setCopyStatus(
+                      "Could not copy automatically — select and copy the key manually.",
+                    ),
+                  );
+              }}
               aria-label="Copy new API key"
             >
               <Copy className="h-4 w-4" aria-hidden="true" />
             </Button>
           </div>
+          {copyStatus && <p className="mt-2 text-xs text-amber-950">{copyStatus}</p>}
         </section>
       )}
       <section className="divide-y border border-brand-line bg-card shadow-sm">
@@ -198,9 +247,13 @@ export default function ApiKeysPage() {
                 {key.prefix}… · {key.monthlyUsage}/{key.quota} requests in {key.usageMonth}
               </p>
             </div>
-            <Button variant="outline" onClick={() => revoke(key._id)}>
+            <Button
+              variant="outline"
+              disabled={revokingId !== null}
+              onClick={() => void revoke(key)}
+            >
               <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
-              Revoke
+              {revokingId === key._id ? "Revoking…" : "Revoke"}
             </Button>
           </article>
         ))}

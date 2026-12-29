@@ -15,7 +15,8 @@ import {
 } from "./lab-structure.ts";
 import { labToFhirObservation } from "./fhir.ts";
 import { logger } from "./logger.ts";
-import { consumeAiBudget } from "./ai-budget.ts";
+import { aiDisclaimer } from "./disclaimers.ts";
+import { consumeAiBudget, refundAiBudget } from "./ai-budget.ts";
 import { setLlmUsageContext } from "./llm-usage.ts";
 
 export type CreateJobInput = {
@@ -223,24 +224,32 @@ export async function processApiJob(
         labs: demo.labs,
         fhir: demo.labs.map(labToFhirObservation),
         summary: demo.summary,
+        disclaimer: aiDisclaimer("api"),
         synthetic: true,
       };
     } else {
-      await consumeAiBudget(job.userId, 2);
       const document = await fetchDocument(job.documentUrl);
       const bytes = await validateReportFile(
         new File([document.bytes], "document", { type: document.contentType }),
       );
+      await consumeAiBudget(job.userId, 2);
       setLlmUsageContext({ userId: job.userId, jobId: String(job._id) });
-      const structured = await structure(bytes, document.contentType, {
-        sourceLab: job.sourceLab,
-        sourceCountry: job.sourceCountry,
-        reportDate: job.reportDate,
-      });
+      let structured: Awaited<ReturnType<typeof structure>>;
+      try {
+        structured = await structure(bytes, document.contentType, {
+          sourceLab: job.sourceLab,
+          sourceCountry: job.sourceCountry,
+          reportDate: job.reportDate,
+        });
+      } catch (err) {
+        await refundAiBudget(job.userId, 2);
+        throw err;
+      }
       result = {
         labs: structured.labs,
         fhir: structured.labs.map(labToFhirObservation),
         summary: structured.summary,
+        disclaimer: aiDisclaimer("api"),
         provenance: {
           normalizedAt: new Date().toISOString(),
           normalizationVersion: structured.labs[0]?.normalization.version ?? "2026-10-15",

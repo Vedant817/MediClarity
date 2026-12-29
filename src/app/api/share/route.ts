@@ -92,7 +92,10 @@ export async function POST(request: Request) {
     },
   });
 
-  const baseUrl = clientEnv.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
+  const baseUrl = (clientEnv.NEXT_PUBLIC_APP_URL || new URL(request.url).origin).replace(
+    /\/+$/,
+    "",
+  );
   return Response.json({
     url: `${baseUrl}/share/${token}`,
     expiresAt,

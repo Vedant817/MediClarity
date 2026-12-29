@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSessionIdentity } from "@/components/SessionIdentity";
 import {
@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { toPlainExcerpt } from "@/lib/summary-excerpt";
 import InformationOnlyNotice from "@/components/InformationOnlyNotice";
 import LabValue from "@/components/LabValue";
@@ -72,12 +73,16 @@ function formatProviderId(providerId: string) {
 }
 
 function formatDate(value: string) {
-  const parsed = new Date(value);
+  const isoDay = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const parsed = isoDay
+    ? new Date(Date.UTC(Number(isoDay[1]), Number(isoDay[2]) - 1, Number(isoDay[3])))
+    : new Date(value);
   if (Number.isNaN(parsed.getTime())) return value;
   return parsed.toLocaleDateString("en-US", {
     year: "numeric",
     month: "short",
     day: "numeric",
+    ...(isoDay ? { timeZone: "UTC" } : {}),
   });
 }
 
@@ -96,26 +101,30 @@ function SectionLink({ href, children }: { href: string; children: React.ReactNo
 export default function ProfilePage() {
   const { user, isLoaded, isSignedIn } = useSessionIdentity();
   const [data, setData] = useState<ProfileData | null>(null);
+  const [loadError, setLoadError] = useState(false);
+
+  const fetchProfileData = useCallback(async (signal?: AbortSignal) => {
+    setLoadError(false);
+    try {
+      const response = await fetch("/api/user-data", { signal });
+      if (!response.ok) {
+        setLoadError(true);
+        return;
+      }
+      const payload = (await response.json()) as ProfileData;
+      setData(payload);
+    } catch (error) {
+      if ((error as { name?: string })?.name === "AbortError") return;
+      setLoadError(true);
+    }
+  }, []);
 
   useEffect(() => {
-    const fetchProfileData = async () => {
-      try {
-        const response = await fetch("/api/user-data");
-        if (!response.ok) {
-          return;
-        }
-
-        const payload = (await response.json()) as ProfileData;
-        setData(payload);
-      } catch (error) {
-        console.error("Failed to fetch profile data:", error);
-      }
-    };
-
-    if (isSignedIn) {
-      fetchProfileData();
-    }
-  }, [isSignedIn]);
+    if (!isSignedIn) return;
+    const controller = new AbortController();
+    void fetchProfileData(controller.signal);
+    return () => controller.abort();
+  }, [isSignedIn, fetchProfileData]);
 
   if (!isLoaded) {
     return <div className="flex min-h-screen flex-1 items-center justify-center">Loading...</div>;
@@ -130,6 +139,23 @@ export default function ProfilePage() {
         <h1 className="text-2xl font-semibold">My Profile</h1>
         <p className="text-sm text-brand-muted">Review your account details and care activity.</p>
       </div>
+
+      {loadError && (
+        <div
+          className="mb-6 flex flex-wrap items-center gap-3 rounded-md border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"
+          role="alert"
+        >
+          <span>We couldn&apos;t load your care activity right now.</span>
+          <Button
+            variant="outline"
+            size="sm"
+            className="ml-auto"
+            onClick={() => void fetchProfileData()}
+          >
+            Try again
+          </Button>
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
@@ -153,9 +179,11 @@ export default function ProfilePage() {
               <span>{primaryPhone}</span>
             </div>
             <div className="flex flex-wrap items-center gap-2 pt-2">
-              <Badge variant="outline">
-                Member since {new Date(user?.createdAt || Date.now()).getFullYear()}
-              </Badge>
+              {user?.createdAt ? (
+                <Badge variant="outline">
+                  Member since {new Date(user.createdAt).getFullYear()}
+                </Badge>
+              ) : null}
               <Badge variant="default" className="capitalize">
                 {data?.plan ?? "free"} plan
               </Badge>

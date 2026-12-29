@@ -368,9 +368,14 @@ export default function AnatomyStage(props: Props) {
                 frameloop={spinning ? "always" : "demand"}
                 gl={{ antialias: true, alpha: true }}
                 onCreated={({ gl }) => {
-                  gl.domElement.addEventListener("webglcontextlost", () => setFailed(true), {
-                    once: true,
-                  });
+                  gl.domElement.addEventListener(
+                    "webglcontextlost",
+                    (event) => {
+                      event.preventDefault();
+                      setFailed(true);
+                    },
+                    { once: true },
+                  );
                 }}
               >
                 <ambientLight intensity={0.68} />

@@ -50,10 +50,10 @@ export default function RefundPage() {
         <section className="space-y-3">
           <h2 className="text-xl font-semibold">Invoices</h2>
           <p>
-            Every payment produces a provider invoice, listed under Settings → Billing → Invoices.
-            If you provided GST details in your billing profile, they are shown with each invoice
-            for your records. Tax treatment is confirmed with our accountants before commercial
-            launch.
+            Every payment produces a provider invoice available from your payment provider&apos;s
+            billing portal (open Settings → Billing → Manage billing). If you provided GST details
+            in your billing profile, they are shown with each invoice for your records. Tax
+            treatment is confirmed with our accountants before commercial launch.
           </p>
         </section>
       </article>

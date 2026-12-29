@@ -1,6 +1,6 @@
 # Routes inventory (T0.10)
 
-Auto-generated skeleton from `src/app/api/**/route.ts` (66 routes). Edit carefully: this file's row count must equal the route count, verified by `scripts/agent/check-routes-coverage.mjs`.
+Auto-generated skeleton from `src/app/api/**/route.ts` (71 routes). Edit carefully: this file's row count must equal the route count, verified by `scripts/agent/check-routes-coverage.mjs`.
 
 | #   | URL                                                        | Methods         | In-route auth | Models imported                                                                                                                                                                                                                                                                       | Zod | Rate limit | Tenant filter | LLM | Try/Catch |
 | --- | ---------------------------------------------------------- | --------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- | ---------- | ------------- | --- | --------- |
@@ -47,7 +47,7 @@ Auto-generated skeleton from `src/app/api/**/route.ts` (66 routes). Edit careful
 | 41  | /src\app\api\visualize\route.ts                            | POST            | yes           | models/report, models/labResult                                                                                                                                                                                                                                                       | yes | no         | field         | no  | yes       |
 | 42  | /src\app\api\webhooks\razorpay\route.ts                    | POST            | NO            | —                                                                                                                                                                                                                                                                                     | no  | no         | ⚠ none        | no  | yes       |
 | 43  | /src\app\api\voice\context\route.ts                        | POST            | NO            | —                                                                                                                                                                                                                                                                                     | yes | no         | ⚠ none        | no  | yes       |
-| 44  | /src\app\api\voice\session\route.ts                        | POST,DELETE     | yes           | —                                                                                                                                                                                                                                                                                     | yes | yes        | field         | no  | yes       |
+| 44  | /src\app\api\voice\session\route.ts                        | GET,POST,DELETE | yes           | —                                                                                                                                                                                                                                                                                     | yes | yes        | field         | no  | yes       |
 | 45  | /src\app\api\webhooks\stripe\route.ts                      | POST            | NO            | models/subscription                                                                                                                                                                                                                                                                   | no  | no         | field         | no  | yes       |
 | 46  | /src\app\api\reports\[id]\labs\[labId]\route.ts            | PATCH, GET      | yes           | models/report, models/labResult, models/labCorrection                                                                                                                                                                                                                                 | yes | yes        | field         | yes | yes       |
 | 47  | /src\app\api\uploads\sessions\route.ts                     | POST            | yes           | models/uploadSession                                                                                                                                                                                                                                                                  | yes | no         | field         | yes | yes       |
@@ -59,7 +59,6 @@ Auto-generated skeleton from `src/app/api/**/route.ts` (66 routes). Edit careful
 | 53  | /src\app\api\account\export\route.ts                       | GET             | yes           | models/report, models/labResult, models/labCorrection, models/medication, models/educationCard, models/appointment, models/retestReminder, models/labBrand, models/subscription, models/vaultShare, models/conversation, models/consentRecord, models/userPreference, models/auditLog | no  | no         | field         | no  | no        |
 
 | 54 | /src\app\api\account\route.ts | DELETE | yes | models/report, models/labResult, models/labCorrection, models/medication, models/educationCard, models/appointment, models/retestReminder, models/labBrand, models/subscription, models/vaultShare, models/conversation, models/consentRecord, models/userPreference, models/uploadSession, models/auditLog | yes | no | field | no | yes |
-| 63 | /\src\app\api\account\profile-snapshot\route.ts | POST | yes | — | no | no | — | no | no |
 
 | 55 | /src\app\api\billing\invoices\route.ts | GET | yes | models/invoice, models/billingProfile | no | no | field | no | no |
 
@@ -71,14 +70,18 @@ Auto-generated skeleton from `src/app/api/**/route.ts` (66 routes). Edit careful
 | 60 | /src\app\api\v1\jobs\route.ts | POST | api-key | models/apiJob | yes | yes | field | no | yes |
 | 61 | /src\app\api\v1\jobs\[id\]\route.ts | GET | api-key | models/apiJob | no | yes | field | no | no |
 | 62 | /src\app\api\v1\openapi.json\route.ts | GET | public | — | no | no | — | no | no |
+| 63 | /api/account/profile-snapshot | POST | yes | — | no | no | — | no | yes |
 | 64 | /src\app\api\share\verify\route.ts | POST | token+passcode | models/vaultShare | yes | yes | field | no | yes |
 | 65 | /src\app\api\voice\usage\route.ts | POST | service-hmac | models/voiceUsage | yes | no | field | no | yes |
 | 66 | /src\app\api\v1\hl7\route.ts | POST | api-key | — | no | yes | field | no | yes |
 | 67 | /src\app\api\appointments\route.ts | GET,POST,PATCH | yes | — (repositories) | yes | no | yes | no | yes |
+| 68 | /src\app\api\voice\vision\route.ts | POST | yes | models/consentRecord, models/aiUsageCounter, models/appointment, models/labResult, models/medication, models/report (via lib; media bytes ephemeral RAM-only) | yes | yes | yes | yes | yes |
+| 69 | /src\app\api\voice\transcribe\route.ts | POST | yes | models/consentRecord, models/aiUsageCounter (via lib; audio bytes ephemeral RAM-only) | no | yes | yes | yes (STT) | yes |
+| 70 | /src\app\api\lab-brand\logo\route.ts | GET | yes | models/labBrand (via repositories) | no | yes | field | no | yes |
+| 71 | /src\app\api\share\[token]\logo\route.ts | GET | token+cookie | models/labBrand, models/vaultShare (via readPublicShare) | no | yes | token-scoped | no | yes |
 
 ## Legend
 
 - **In-route auth**: `auth()` (Clerk) or `requireUser`/`requireAdmin` server-side. Routes without it are protected only by middleware except `/api/webhooks/stripe` and `/api/webhooks/razorpay` (signatures), `/api/v1/structure` (API key), `/api/voice/context` (app token), `/api/share/[token]` (share token), `/api/reminders/sweep` (`x-reminder-secret`, fail-closed 503 without config), `/api/cron/retention` (`x-retention-secret`, fail-closed 503 without config), and `/api/reminders/unsubscribe` (signed token).
 - **Tenant filter**: a route that does not reference userId/orgId has no visible tenant assertion in source; these must be verified per-route.
 - **Try/Catch**: missing means unhandled rejections become 500s.
-  oute.ts | POST | yes | — | no | no | — | no | no |

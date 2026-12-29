@@ -3,13 +3,16 @@
 import { useState } from "react";
 import { ArrowRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import type { Currency } from "@/config/product";
 
 export function BillingButton({
   plan,
+  currency = "USD",
   children,
   className,
 }: {
   plan: "pro" | "lab";
+  currency?: Currency;
   children: React.ReactNode;
   className?: string;
 }) {
@@ -23,10 +26,12 @@ export function BillingButton({
       const response = await fetch("/api/billing/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan }),
+        body: JSON.stringify({ plan, currency }),
       });
       if (response.status === 401) {
-        window.location.assign(`/login?redirect_url=${encodeURIComponent("/pricing")}`);
+        window.location.assign(
+          `/login?redirect_url=${encodeURIComponent(`/pricing?currency=${currency}`)}`,
+        );
         return;
       }
       const payload = (await response.json()) as { url?: string; error?: string };

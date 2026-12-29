@@ -11,18 +11,26 @@ const defaults: Brand = { organizationName: "", logoUrl: "", accentColor: "#0f76
 
 export default function LabBrandPage() {
   const [brand, setBrand] = useState<Brand>(defaults);
+  const [savedLogoUrl, setSavedLogoUrl] = useState("");
+  const [logoVersion, setLogoVersion] = useState(0);
+  const [logoError, setLogoError] = useState(false);
   const [status, setStatus] = useState("Loading…");
+  const [saving, setSaving] = useState(false);
   const [canEdit, setCanEdit] = useState(false);
 
   useEffect(() => {
     fetch("/api/lab-brand")
       .then(async (response) => {
-        const data = await response.json();
+        const data = await response.json().catch(() => ({}));
         if (!response.ok) {
           setStatus(data.error || "Brand settings could not be loaded");
           return;
         }
-        if (data.brand) setBrand({ ...defaults, ...data.brand });
+        if (data.brand) {
+          const next = { ...defaults, ...data.brand };
+          setBrand(next);
+          setSavedLogoUrl(next.logoUrl || "");
+        }
         setCanEdit(true);
         setStatus("");
       })
@@ -31,16 +39,29 @@ export default function LabBrandPage() {
 
   async function save(event: FormEvent) {
     event.preventDefault();
+    if (saving) return;
+    setSaving(true);
     setStatus("Saving…");
-    const response = await fetch("/api/lab-brand", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(brand),
-    });
-    const data = await response.json();
-    setStatus(
-      response.ok ? "Brand settings saved" : data.error || "Brand settings could not be saved",
-    );
+    try {
+      const response = await fetch("/api/lab-brand", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(brand),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.ok) {
+        setSavedLogoUrl(brand.logoUrl.trim());
+        setLogoVersion((v) => v + 1);
+        setLogoError(false);
+        setStatus("Brand settings saved");
+      } else {
+        setStatus(data.error || "Brand settings could not be saved");
+      }
+    } catch {
+      setStatus("Brand settings could not be saved. Check your connection.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -103,9 +124,9 @@ export default function LabBrandPage() {
             <Button
               type="submit"
               className="bg-brand-teal hover:bg-brand-teal-deep"
-              disabled={!canEdit}
+              disabled={!canEdit || saving}
             >
-              Save branding
+              {saving ? "Saving…" : "Save branding"}
             </Button>
             <span className="text-sm text-brand-muted" aria-live="polite">
               {status}
@@ -121,17 +142,28 @@ export default function LabBrandPage() {
             className="mt-4 border-l-4 bg-card p-5 shadow-sm"
             style={{ borderLeftColor: brand.accentColor }}
           >
-            {brand.logoUrl ? (
+            {savedLogoUrl && !logoError ? (
               <Image
                 className="mb-4 h-auto max-h-12 w-auto max-w-48 object-contain"
-                src={brand.logoUrl}
+                src={`/api/lab-brand/logo?v=${logoVersion}`}
                 width={192}
                 height={48}
                 unoptimized
+                onError={() => setLogoError(true)}
                 alt={`${brand.organizationName || "Organization"} logo`}
               />
             ) : (
               <Building2 className="mb-4 h-9 w-9" style={{ color: brand.accentColor }} />
+            )}
+            {brand.logoUrl.trim() !== savedLogoUrl && (
+              <p className="mb-2 text-xs text-brand-muted">
+                Save branding to preview the updated logo (PNG, JPEG, or WebP over HTTPS).
+              </p>
+            )}
+            {logoError && savedLogoUrl && (
+              <p className="mb-2 text-xs text-rose-700">
+                Could not load that logo. Use a direct PNG, JPEG, or WebP HTTPS URL under 1 MB.
+              </p>
             )}
             <p className="text-sm font-semibold" style={{ color: brand.accentColor }}>
               {brand.organizationName || "Your laboratory"}

@@ -41,11 +41,11 @@ const COPY: Record<GatedFeature, { title: string; body: string }> = {
   },
   voice: {
     title: "Voice",
-    body: "Voice is not part of the current plans.",
+    body: "Voice Call and Live Camera + Voice explain your saved record and printed labels aloud for information only — available within your monthly voice and AI allowance.",
   },
   chat: {
     title: "Record chat",
-    body: "Chat with your record is part of the Pro plan.",
+    body: "Record chat is available on all plans within the shared monthly AI allowance.",
   },
 };
 
@@ -66,10 +66,7 @@ export default function PaywallCard({
   const copy = COPY[feature] ?? FALLBACK;
   return (
     <section
-      className={
-        className ??
-        "relative rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white p-6"
-      }
+      className={`relative rounded-2xl border border-amber-200 bg-amber-50 p-6 ${className ?? ""}`.trim()}
       aria-label="Upgrade to continue"
     >
       {onDismiss ? (

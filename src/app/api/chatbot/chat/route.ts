@@ -6,6 +6,8 @@ import connectDB from "@/lib/db";
 import { AiProviderKilledError, getLLM, isAiTaskKilled, llmContentToText } from "@/lib/llm";
 import { AiBudgetExceededError, AiConsentWithdrawnError, consumeAiBudget } from "@/lib/ai-budget";
 import { rateLimit } from "@/lib/rate-limit";
+import { clinicClock } from "@/lib/appointment-slot";
+import { configuredClinicTimeZone } from "@/lib/clinic-timezone.server";
 import { DIAGNOSIS_REFUSAL } from "@/lib/chat-safety";
 import {
   classifyRecordChat,
@@ -38,17 +40,6 @@ export async function POST(req: Request) {
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const limit = rateLimit(`chat:${userId}`, { capacity: 30, refillPerMinute: 30 });
-    if (!limit.ok) {
-      return NextResponse.json(
-        {
-          error: "Too many messages. Please wait a moment and try again.",
-          code: "RATE_LIMITED",
-        },
-        { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
-      );
-    }
-
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== "object") {
       return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
@@ -60,6 +51,66 @@ export async function POST(req: Request) {
     };
     if (typeof sessionId !== "string" || !sessionId.trim() || sessionId.length > 128) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+    }
+
+    // N11: deterministic emergency/diagnosis check runs BEFORE rate limiting or DB lookups.
+    if (!endSession && typeof userMessage === "string" && userMessage.trim()) {
+      const earlyRoute = classifyRecordChat(userMessage);
+      if (earlyRoute.kind === "emergency" || earlyRoute.kind === "diagnosis") {
+        const safeReply =
+          earlyRoute.kind === "emergency"
+            ? EMERGENCY_REPLY
+            : `${DIAGNOSIS_REFUSAL}\n\n${disclaimer}`;
+        let conversationId: unknown = undefined;
+        // Always return the safe 112/refusal reply; rate-limit only the best-effort DB write.
+        const persistLimit = rateLimit(`chat-safety:${userId}`, {
+          capacity: 10,
+          refillPerMinute: 10,
+        });
+        if (persistLimit.ok) {
+          try {
+            await connectDB();
+            const timestamp = new Date();
+            const existing = await tenantRepos(userId).conversations.findOne({
+              userId,
+              kind: conversationKind,
+              sessionId,
+            });
+            if (existing) {
+              conversationId = existing._id;
+              await tenantRepos(userId).conversations.updateOne(
+                { _id: existing._id, userId },
+                {
+                  $push: {
+                    messages: {
+                      $each: [
+                        { role: "user", content: userMessage.trim().slice(0, 2000), timestamp },
+                        { role: "assistant", content: safeReply, timestamp },
+                      ],
+                      $slice: -200,
+                    },
+                  },
+                  $set: { updatedAt: timestamp },
+                },
+              );
+            }
+          } catch {
+            // Best-effort persistence only: never block 112/refusal guidance on DB errors.
+          }
+        }
+        return NextResponse.json({ reply: safeReply, conversationId, sources: [], tools: [] });
+      }
+    }
+
+    const limit = rateLimit(`chat:${userId}`, { capacity: 30, refillPerMinute: 30 });
+    if (!limit.ok) {
+      return NextResponse.json(
+        {
+          error: "Too many messages. Please wait a moment and try again.",
+          code: "RATE_LIMITED",
+        },
+        { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+      );
     }
 
     await connectDB();
@@ -99,6 +150,7 @@ export async function POST(req: Request) {
                 { role: "user", content: userMessage.trim(), timestamp },
                 { role: "assistant", content: reply, timestamp },
               ],
+              $slice: -200,
             },
           },
           $set: { updatedAt: timestamp },
@@ -107,17 +159,17 @@ export async function POST(req: Request) {
       return NextResponse.json({ reply, conversationId: conversation._id, sources, tools });
     };
 
-    if (route.kind === "emergency") return persist(EMERGENCY_REPLY);
-    if (route.kind === "diagnosis") return persist(`${DIAGNOSIS_REFUSAL}\n\n${disclaimer}`);
     if (route.kind === "out_of_scope") return persist(OUT_OF_SCOPE_REPLY);
 
-    const today = new Date().toISOString().split("T")[0];
+    const today = clinicClock(new Date(), configuredClinicTimeZone()).date;
     const intent = route.recordIntent;
     const [reportIndex, medications, upcomingAppointments] = await Promise.all([
       route.attachReports
         ? tenantRepos(userId)
             .reports.find({ userId })
             .select({ reportDate: 1, createdAt: 1, sourceLab: 1 })
+            .sort({ reportDate: -1, createdAt: -1 })
+            .limit(100)
             .lean<
               Array<{
                 _id: { toString(): string };

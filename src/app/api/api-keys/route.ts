@@ -6,6 +6,7 @@ import { getEntitlements } from "@/lib/entitlements";
 import { tenantRepos } from "@/server/repositories";
 import { appendAuditEvent } from "@/lib/audit-log";
 import { API_LIMITS } from "@/config/product";
+import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
 const nameSchema = z.object({ name: z.string().trim().min(1).max(80) });
 
@@ -15,6 +16,7 @@ async function requireApiPlan(userId: string) {
 }
 
 export async function GET() {
+  if (!isFeatureEnabled("labApi")) return featureDisabledResponse("labApi");
   const { userId } = await auth();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
   if (!(await requireApiPlan(userId)))
@@ -65,7 +67,11 @@ export async function GET() {
       .lean(),
   ]);
 
-  const totalMonthlyUsage = keys.reduce((sum, key) => sum + (key.monthlyUsage ?? 0), 0);
+  const currentMonth = new Date().toISOString().slice(0, 7);
+  const totalMonthlyUsage = keys.reduce(
+    (sum, key) => sum + (key.usageMonth === currentMonth ? (key.monthlyUsage ?? 0) : 0),
+    0,
+  );
   const totalQuota = keys.reduce((sum, key) => sum + (key.quota ?? 0), 0);
   const summary = {
     activeKeys: keys.length,
@@ -79,6 +85,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (!isFeatureEnabled("labApi")) return featureDisabledResponse("labApi");
   const { userId } = await auth();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
   if (!(await requireApiPlan(userId)))
@@ -117,6 +124,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  if (!isFeatureEnabled("labApi")) return featureDisabledResponse("labApi");
   const { userId } = await auth();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
   const id = new URL(request.url).searchParams.get("id");

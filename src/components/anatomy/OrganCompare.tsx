@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Mesh, type Group } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import manifest from "../../../public/models/manifest.json";
@@ -205,12 +206,12 @@ export default function OrganCompare({
           <div>
             <div className="flex items-center justify-between gap-3">
               <h5 className="text-sm font-semibold text-brand-pine">Related structured results</h5>
-              <a
+              <Link
                 href="/dashboard/trends"
                 className="text-xs font-semibold text-brand-teal hover:text-brand-teal-deep hover:underline"
               >
                 Compare past reports
-              </a>
+              </Link>
             </div>
             <div className="mt-2 overflow-x-auto rounded-2xl border border-brand-line">
               <table className="min-w-[34rem] w-full text-left text-sm">

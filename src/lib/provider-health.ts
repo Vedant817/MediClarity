@@ -92,7 +92,8 @@ async function runProviderHealthCheck(fetchFn: typeof fetch): Promise<ProviderHe
         if (serverEnv.LLM_GATEWAY_API_KEY?.trim()) {
           headers.Authorization = `Bearer ${serverEnv.LLM_GATEWAY_API_KEY.trim()}`;
         }
-        const res = await fetchJson(fetchFn, `${gatewayBase.replace(/\/+$/, "")}/v1/models`, {
+        const normalizedBase = gatewayBase.replace(/\/+$/, "").replace(/\/v1$/i, "");
+        const res = await fetchJson(fetchFn, `${normalizedBase}/v1/models`, {
           headers,
         });
         if (!res.ok) reasons.push(`provider_unreachable:${res.status}`);

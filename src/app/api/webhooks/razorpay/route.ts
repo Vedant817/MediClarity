@@ -36,15 +36,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ received: true, ignored: parsed.type });
   }
 
-  const claimId = await claimWebhookEventForRetry({
-    provider: "razorpay",
-    eventId: parsed.eventId,
-    type: parsed.type,
-  });
-  if (!claimId) return NextResponse.json({ received: true, duplicate: true });
-
+  let claimId: string | null = null;
   try {
     await connectDB();
+    claimId = await claimWebhookEventForRetry({
+      provider: "razorpay",
+      eventId: parsed.eventId,
+      type: parsed.type,
+    });
+    if (!claimId) return NextResponse.json({ received: true, duplicate: true });
     const recordRazorpayInvoice = async (invoice: RazorpayInvoiceEntity, userId: string) => {
       await recordInvoice({
         userId,
@@ -99,7 +99,7 @@ export async function POST(request: Request) {
       "pipeline.step": "razorpay_webhook",
       "error.type": "processing",
     });
-    await finishWebhookEvent(claimId, "failed", error);
+    if (claimId) await finishWebhookEvent(claimId, "failed", error);
     return NextResponse.json({ error: "Webhook processing failed" }, { status: 500 });
   }
 }

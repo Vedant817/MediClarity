@@ -28,6 +28,11 @@ export async function POST(request: Request) {
     await connectDB();
     const provider = providerFor(currency);
     const existing = await tenantRepos(userId).subscriptions.findOne({ userId });
+    if (existing && (existing.status === "active" || existing.status === "trialing")) {
+      throw new BillingConflict(
+        "An active plan already exists. Manage it from the billing portal.",
+      );
+    }
     const customerId =
       provider.id === "stripe"
         ? ((existing?.stripeCustomerId as string | undefined) ?? null)

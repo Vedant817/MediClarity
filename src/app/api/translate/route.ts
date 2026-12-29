@@ -81,10 +81,11 @@ export async function POST(req: NextRequest) {
       throw new Error("AI provider returned an empty translation");
     }
 
-    const translatedText =
+    const restored =
       tokens.length > 0
         ? restoreAndVerifyClinicalTokens(rawTranslated, tokens, { enabled: true })
-        : ensureDisclaimer(rawTranslated, "chat");
+        : rawTranslated;
+    const translatedText = ensureDisclaimer(restored, "chat");
 
     return NextResponse.json({ translatedText }, { status: 200 });
   } catch (error) {

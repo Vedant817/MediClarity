@@ -108,7 +108,7 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
           {data.brand?.logoUrl && (
             <Image
               className="mb-4 h-auto max-h-14 w-auto max-w-56 object-contain"
-              src={data.brand.logoUrl}
+              src={`/api/share/${encodeURIComponent(token)}/logo`}
               width={224}
               height={56}
               unoptimized
@@ -223,7 +223,7 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
         </section>
 
         <ShareVisualize
-          visualizations={data.visualizations}
+          visualizations={Array.isArray(data.visualizations) ? data.visualizations : []}
           caption={
             toCaptionExcerpt(data.report.summary, 320) ||
             "Key findings from this report, explained in simple language."

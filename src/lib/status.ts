@@ -30,17 +30,21 @@ const AI_TASKS = [
 
 export async function getSystemStatus(): Promise<SystemStatus> {
   let database = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await connectDB();
+    if (!mongoose.connection.db) throw new Error("db handle unavailable");
     await Promise.race([
-      mongoose.connection.db?.admin().ping(),
-      new Promise((_resolve, reject) =>
-        setTimeout(() => reject(new Error("db ping timeout")), 2000),
-      ),
+      mongoose.connection.db.admin().ping(),
+      new Promise((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error("db ping timeout")), 2000);
+      }),
     ]);
     database = true;
   } catch {
     database = false;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
   const aiTasksDisabled = AI_TASKS.filter((t) => isAiTaskKilled(t));
   return {

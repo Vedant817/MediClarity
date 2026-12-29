@@ -1,0 +1,122 @@
+name: Voice agent deploy (Vercel sync)
+
+# Keeps the Cloudflare Voice Worker automatically deployed in lockstep with
+# Vercel Production deployments:
+#   1. `deployment_status` — fires after Vercel reports Production = success
+#      (covers Git deploys, `vercel --prod`, and dashboard redeploys).
+#   2. `push` to `main` — catches worker-only changes even if Vercel skips them.
+#   3. `workflow_dispatch` — manual deploy (with optional `force` input).
+#
+# Required GitHub repository secrets:
+#   - CLOUDFLARE_API_TOKEN (scoped to Workers Scripts: Edit, Account Settings: Read)
+#   - CLOUDFLARE_ACCOUNT_ID (Cloudflare account id)
+#
+# Note: `scripts/ops/deploy-cloudflare-worker.mjs` computes a SHA-256 worker
+# fingerprint and skips redundant uploads when that exact build is already live.
+
+on:
+  deployment_status:
+  push:
+    branches: [main]
+    paths:
+      - "cloudflare/voice-agent/**"
+      - "scripts/ops/deploy-cloudflare-worker.mjs"
+      - ".github/workflows/voice-deploy.yml"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Deploy even if the live Worker hash already matches"
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: voice-deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  deployments: read
+
+jobs:
+  deploy:
+    name: deploy Cloudflare voice worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'push' ||
+      (
+        github.event_name == 'deployment_status' &&
+        github.event.deployment_status.state == 'success' &&
+        (
+          github.event.deployment_status.environment == 'Production' ||
+          github.event.deployment.environment == 'Production'
+        )
+      )
+    steps:
+      - name: Check Cloudflare deploy credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Missing CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID repository secret. Add a least-privilege token (Workers Scripts: Edit, Account Settings: Read) in Settings -> Secrets and variables -> Actions (or use Cloudflare Workers Builds connected to GitHub)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.deployment.sha || github.sha }}
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: cloudflare/voice-agent/package-lock.json
+
+      - name: Install worker dependencies
+        working-directory: cloudflare/voice-agent
+        run: npm ci
+
+      - name: Guard against non-default-branch or stale-SHA overwrites
+        if: github.event_name == 'deployment_status'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch || 'main' }}
+          DEPLOY_SHA: ${{ github.event.deployment.sha }}
+        run: |
+          set -euo pipefail
+          git fetch origin "$DEFAULT_BRANCH" --quiet
+          if ! git merge-base --is-ancestor "$DEPLOY_SHA" "origin/$DEFAULT_BRANCH"; then
+            echo "::notice::Deployment SHA $DEPLOY_SHA is not on $DEFAULT_BRANCH; skipping Worker deploy."
+            echo "SKIP_DEPLOY=true" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          LIVE_SHA=$(node --input-type=module -e '
+            import { spawnSync } from "node:child_process";
+            import { resolve } from "node:path";
+            import { latestDeployedGitSha } from "./scripts/ops/deploy-cloudflare-worker.mjs";
+            const wranglerBin = resolve("cloudflare/voice-agent/node_modules/wrangler/bin/wrangler.js");
+            const r = spawnSync(process.execPath, [wranglerBin, "deployments", "list", "--json"], { cwd: "cloudflare/voice-agent", encoding: "utf8", shell: false });
+            if (r.status === 0) console.log(latestDeployedGitSha(r.stdout) ?? "");
+          ')
+          if [ -n "$LIVE_SHA" ] && git cat-file -e "${LIVE_SHA}^{commit}" 2>/dev/null; then
+            if [ "$(git rev-parse "$DEPLOY_SHA")" != "$(git rev-parse "$LIVE_SHA")" ] && git merge-base --is-ancestor "$DEPLOY_SHA" "$LIVE_SHA"; then
+              echo "::notice::Deployment SHA $DEPLOY_SHA is older than live Worker SHA $LIVE_SHA; skipping stale overwrite."
+              echo "SKIP_DEPLOY=true" >> "$GITHUB_ENV"
+            fi
+          fi
+
+      - name: Verify hash, secrets, tests, typecheck, and deploy worker
+        if: env.SKIP_DEPLOY != 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          FORCE_DEPLOY: ${{ inputs.force == true && 'true' || 'false' }}
+        run: |
+          ARGS=""
+          if [ "$FORCE_DEPLOY" = "true" ]; then ARGS="--force"; fi
+          node scripts/ops/deploy-cloudflare-worker.mjs $ARGS

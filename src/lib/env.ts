@@ -172,6 +172,11 @@ const serverSchema = z
       .enum(["true", "false"])
       .optional()
       .transform((value) => value !== "false"),
+    // Live camera + voice assistant (ADR-0050): ephemeral single-frame vision + STT.
+    FEATURE_VOICE_VISION: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((value) => value !== "false"),
     FEATURE_APPOINTMENTS: z
       .enum(["true", "false"])
       .optional()
@@ -211,12 +216,16 @@ const serverSchema = z
     GROQ_EXTRACT_MODEL: optionalString,
     GROQ_SUMMARY_MODEL: optionalString,
     GROQ_ENRICH_MODEL: optionalString,
+    // Multimodal vision & speech-to-text models (ADR-0050; optional overrides).
+    GROQ_VISION_MODEL: optionalString,
+    GROQ_STT_MODEL: optionalString,
     // Self-hosted OpenAI-compatible inference gateway (T3.1: vLLM / LiteLLM).
     LLM_GATEWAY_BASE_URL: optionalString,
     LLM_GATEWAY_FALLBACK_BASE_URL: optionalString,
     VLLM_BASE_URL: optionalString,
     LLM_GATEWAY_API_KEY: optionalString,
     LLM_GATEWAY_MODEL: optionalString,
+    LLM_GATEWAY_VISION_MODEL: optionalString,
     // T5.8 cost accounting: JSON map model -> {inputPerMTokUsd,
     // outputPerMTokUsd} (USD per 1M tokens). Unset/invalid = costs
     // recorded as null (unknown), tokens still ledgered.

@@ -67,14 +67,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const limit = rateLimit(`report-chat:${userId}`, { capacity: 30, refillPerMinute: 30 });
-    if (!limit.ok) {
-      return NextResponse.json(
-        { error: "Too many messages. Please wait a moment and try again.", code: "RATE_LIMITED" },
-        { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
-      );
-    }
-
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== "object") {
       return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
@@ -107,6 +99,59 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Message is too long" }, { status: 400 });
     }
 
+    // N11: deterministic emergency/diagnosis check runs BEFORE rate limiting or DB work.
+    const route = classifyRecordChat(latestMessage);
+    if (route.kind === "emergency" || route.kind === "diagnosis") {
+      const safeReply =
+        route.kind === "emergency" ? EMERGENCY_REPLY : `${DIAGNOSIS_REFUSAL}\n\n${disclaimer}`;
+      let conversationId: unknown = undefined;
+      // Always return the safe 112/refusal reply; rate-limit only the best-effort DB write.
+      const persistLimit = rateLimit(`report-chat-safety:${userId}`, {
+        capacity: 10,
+        refillPerMinute: 10,
+      });
+      if (persistLimit.ok) {
+        try {
+          await connectDB();
+          const timestamp = new Date();
+          const conversation = await tenantRepos(userId).conversations.findOneAndUpdate(
+            { userId, kind: conversationKind, sessionId },
+            {
+              $setOnInsert: {
+                userId,
+                kind: conversationKind,
+                sessionId,
+                context: { summary, ocr },
+              },
+              $push: {
+                messages: {
+                  $each: [
+                    { role: "user", content: latestMessage.trim(), timestamp },
+                    { role: "assistant", content: safeReply, timestamp },
+                  ],
+                  $slice: -200,
+                },
+              },
+              $set: { updatedAt: timestamp },
+            },
+            { new: true, upsert: true, setDefaultsOnInsert: true },
+          );
+          conversationId = conversation?._id;
+        } catch {
+          // Best-effort persistence: never block emergency/refusal guidance on DB outage.
+        }
+      }
+      return NextResponse.json({ reply: safeReply, conversationId });
+    }
+
+    const limit = rateLimit(`report-chat:${userId}`, { capacity: 30, refillPerMinute: 30 });
+    if (!limit.ok) {
+      return NextResponse.json(
+        { error: "Too many messages. Please wait a moment and try again.", code: "RATE_LIMITED" },
+        { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+      );
+    }
+
     await connectDB();
     const conversation = await tenantRepos(userId).conversations.findOneAndUpdate(
       { userId, kind: conversationKind, sessionId },
@@ -122,36 +167,18 @@ export async function POST(req: NextRequest) {
       { new: true, upsert: true, setDefaultsOnInsert: true },
     );
 
-    const route = classifyRecordChat(latestMessage);
-    if (route.kind === "emergency" || route.kind === "diagnosis") {
-      const safeReply =
-        route.kind === "emergency" ? EMERGENCY_REPLY : `${DIAGNOSIS_REFUSAL}\n\n${disclaimer}`;
-      const timestamp = new Date();
-      await tenantRepos(userId).conversations.updateOne(
-        { _id: conversation._id, userId },
-        {
-          $push: {
-            messages: {
-              $each: [
-                { role: "user", content: latestMessage.trim(), timestamp },
-                { role: "assistant", content: safeReply, timestamp },
-              ],
-            },
-          },
-          $set: { updatedAt: timestamp },
-        },
-      );
-      return NextResponse.json({ reply: safeReply, conversationId: conversation._id });
-    }
-
     if (isAiTaskKilled("chat")) throw new AiProviderKilledError("chat");
-    const reportSummary = (conversation.context?.summary || summary).slice(0, MAX_SUMMARY_CHARS);
-    const reportOcr = (conversation.context?.ocr || ocr).slice(0, MAX_OCR_CHARS);
+    const safeSummary = (conversation.context?.summary || summary)
+      .slice(0, MAX_SUMMARY_CHARS)
+      .replaceAll("</report_summary>", "[/report_summary]");
+    const safeOcr = (conversation.context?.ocr || ocr)
+      .slice(0, MAX_OCR_CHARS)
+      .replaceAll("</report_ocr>", "[/report_ocr]");
     await consumeAiBudget(userId, 1);
     const model = getLLM("chat");
     const result = await model.invoke([
       new SystemMessage(
-        `${systemPrompt}\n\n<report_summary>\n${reportSummary}\n</report_summary>\n\n<report_ocr>\n${reportOcr}\n</report_ocr>`,
+        `${systemPrompt}\n\n<report_summary>\n${safeSummary}\n</report_summary>\n\n<report_ocr>\n${safeOcr}\n</report_ocr>`,
       ),
       ...toLangChainHistory(conversation.messages),
       new HumanMessage(latestMessage.trim()),
@@ -174,6 +201,7 @@ export async function POST(req: NextRequest) {
               { role: "user", content: latestMessage.trim(), timestamp },
               { role: "assistant", content: reply, timestamp },
             ],
+            $slice: -200,
           },
         },
         $set: { updatedAt: timestamp },

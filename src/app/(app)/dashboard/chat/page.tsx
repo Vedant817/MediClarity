@@ -9,6 +9,7 @@ import { v4 as uuidv4 } from "uuid";
 import clsx from "clsx";
 import { useSessionIdentity } from "@/components/SessionIdentity";
 import MarkdownLazy from "@/components/MarkdownLazy";
+import AiDisclaimer from "@/components/AiDisclaimer";
 
 type Message = {
   role: "user" | "assistant";
@@ -47,6 +48,7 @@ const AIChatPage = () => {
   const [isThinking, setIsThinking] = useState(false);
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [isSessionInitialized, setIsSessionInitialized] = useState(false);
+  const [initError, setInitError] = useState("");
 
   const sessionIdRef = useRef<string>("");
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -56,6 +58,7 @@ const AIChatPage = () => {
       if (!user) return;
 
       setIsThinking(true);
+      setInitError("");
       try {
         const res = await fetch("/api/chatbot/initialize-session", {
           method: "POST",
@@ -79,6 +82,7 @@ const AIChatPage = () => {
         setIsSessionInitialized(true);
       } catch (error) {
         console.error("Session initialization error:", error);
+        setInitError("Could not start your chat session. Check your connection and try again.");
       } finally {
         setIsThinking(false);
       }
@@ -94,38 +98,45 @@ const AIChatPage = () => {
       let reportSummary = "";
       let reportOcr = "";
       if (!res.ok) {
-        if (res.status !== 404) console.error("Error fetching user data:", res.statusText);
+        if (res.status !== 404) {
+          setInitError("Could not load your report context. Please try again.");
+          return;
+        }
       } else {
         const data = await res.json();
         reportSummary = data.summary || "";
         reportOcr = data.ocr || "";
       }
       await initializeSession(reportSummary, reportOcr);
-    } catch (error) {
-      console.error("Fetch summary/OCR failed:", error);
+    } catch {
+      setInitError("Could not reach MediClarity chat. Check your connection and try again.");
     } finally {
       setIsLoadingData(false);
     }
   }, [user, initializeSession]);
 
   useEffect(() => {
+    let didInit = false;
     if (user) {
-      const storageKey = "mediclarity-records-chat-session";
+      const storageKey = `mediclarity-records-chat-session:${user.id}`;
       const existingSessionId = window.localStorage.getItem(storageKey);
       sessionIdRef.current = existingSessionId || uuidv4();
       if (!existingSessionId) {
         window.localStorage.setItem(storageKey, sessionIdRef.current);
       }
-      fetchSummaryAndOcr();
+      didInit = true;
+      void fetchSummaryAndOcr();
     }
 
     return () => {
-      if (sessionIdRef.current) endSession();
+      if (didInit && sessionIdRef.current) endSession();
     };
   }, [user, fetchSummaryAndOcr]);
 
   const startNewChat = useCallback(() => {
-    const storageKey = "mediclarity-records-chat-session";
+    const storageKey = user
+      ? `mediclarity-records-chat-session:${user.id}`
+      : "mediclarity-records-chat-session";
     const newSessionId = uuidv4();
     sessionIdRef.current = newSessionId;
     if (typeof window !== "undefined") {
@@ -154,9 +165,18 @@ const AIChatPage = () => {
         }),
       });
 
-      if (!res.ok) throw new Error("Chat request failed");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const serverReply =
+          typeof data?.reply === "string" && data.reply.trim()
+            ? data.reply
+            : typeof data?.error === "string" && data.error.trim()
+              ? data.error
+              : "Something went wrong. Please try again.";
+        setMessages((prev) => [...prev, { role: "assistant", content: serverReply }]);
+        return;
+      }
 
-      const data = await res.json();
       const assistantMessage: Message = {
         role: "assistant",
         content: data.reply,
@@ -236,11 +256,28 @@ const AIChatPage = () => {
             {messages.length === 0 && (
               <div className="text-center text-brand-muted py-8">
                 <p>Ask me anything about your medical reports, test results, or precautions.</p>
-                {!isSessionInitialized && (
-                  <div className="mt-2 flex items-center justify-center gap-2">
-                    <LoaderCircle className="w-4 h-4 animate-spin" />
-                    <span className="text-sm">Preparing your medical context...</span>
+                {initError ? (
+                  <div
+                    className="mx-auto mt-3 max-w-md rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"
+                    role="alert"
+                  >
+                    <p>{initError}</p>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mt-2"
+                      onClick={() => void fetchSummaryAndOcr()}
+                    >
+                      Try again
+                    </Button>
                   </div>
+                ) : (
+                  !isSessionInitialized && (
+                    <div className="mt-2 flex items-center justify-center gap-2">
+                      <LoaderCircle className="w-4 h-4 animate-spin" />
+                      <span className="text-sm">Preparing your medical context...</span>
+                    </div>
+                  )
                 )}
               </div>
             )}
@@ -262,28 +299,31 @@ const AIChatPage = () => {
       </div>
 
       <div className="border-t p-4 bg-card shadow-sm">
-        <div className="container mx-auto flex gap-2 max-w-4xl">
-          <Input
-            aria-label="Message about medical report"
-            placeholder="Ask about your medical report..."
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={handleKeyDown}
-            className="flex-grow"
-            disabled={isThinking || !isSessionInitialized}
-          />
-          <Button
-            aria-label="Send message"
-            onClick={sendMessage}
-            disabled={isThinking || !input.trim() || !isSessionInitialized}
-            className="bg-brand-teal"
-          >
-            {isThinking ? (
-              <LoaderCircle className="w-4 h-4 animate-spin" />
-            ) : (
-              <Send className="w-4 h-4" />
-            )}
-          </Button>
+        <div className="container mx-auto max-w-4xl space-y-2">
+          <div className="flex gap-2">
+            <Input
+              aria-label="Message about medical report"
+              placeholder="Ask about your medical report..."
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              className="flex-grow"
+              disabled={isThinking || !isSessionInitialized}
+            />
+            <Button
+              aria-label="Send message"
+              onClick={sendMessage}
+              disabled={isThinking || !input.trim() || !isSessionInitialized}
+              className="bg-brand-teal"
+            >
+              {isThinking ? (
+                <LoaderCircle className="w-4 h-4 animate-spin" />
+              ) : (
+                <Send className="w-4 h-4" />
+              )}
+            </Button>
+          </div>
+          <AiDisclaimer variant="chat" className="text-xs text-brand-muted" />
         </div>
       </div>
     </div>

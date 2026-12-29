@@ -189,6 +189,10 @@ export default function PatientVoiceAgent() {
   const localeUserSelectedRef = useRef(false);
   const activeSessionIdRef = useRef<string | null>(null);
 
+  const reconnectTimerRef = useRef<number | null>(null);
+  const headphonesModeRef = useRef(headphonesMode);
+  const everConnectedRef = useRef(false);
+  headphonesModeRef.current = headphonesMode;
   activeSessionIdRef.current = session?.name ?? null;
 
   const loadSession = useCallback(async (locale: VoiceLocale, startAfterConnect = false) => {
@@ -269,9 +273,14 @@ export default function PatientVoiceAgent() {
     interruptChunks: noiseMode === "noisy" ? 8 : 6,
     onReconnect: () => {
       setReconnectNotice(true);
-      window.setTimeout(() => setReconnectNotice(false), 3500);
+      if (reconnectTimerRef.current !== null) window.clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = window.setTimeout(() => setReconnectNotice(false), 3500);
     },
   });
+
+  useEffect(() => {
+    if (connected) everConnectedRef.current = true;
+  }, [connected]);
 
   useEffect(() => {
     if (!session || !connected || session.maxSeconds === undefined) return;
@@ -293,7 +302,7 @@ export default function PatientVoiceAgent() {
   }, []);
 
   useEffect(() => {
-    if (!session || connected) return;
+    if (!session || connected || !everConnectedRef.current) return;
 
     const renew = () => {
       if (renewedSessionRef.current === session.name) return;
@@ -377,7 +386,7 @@ export default function PatientVoiceAgent() {
         utterance.onstart = () => {
           if (queueId !== speechQueueIdRef.current) return;
           setBrowserSpeaking(true);
-          if (!headphonesMode && !mutedForTtsRef.current && !isMutedRef.current) {
+          if (!headphonesModeRef.current && !mutedForTtsRef.current && !isMutedRef.current) {
             mutedForTtsRef.current = true;
             toggleMuteRef.current();
           }
@@ -388,6 +397,7 @@ export default function PatientVoiceAgent() {
               !window.speechSynthesis.speaking &&
               !window.speechSynthesis.pending
             ) {
+              clearTtsTimers();
               playIndex(index + 1);
             }
           }, 400);
@@ -537,7 +547,13 @@ export default function PatientVoiceAgent() {
     () => () => {
       speechQueueIdRef.current += 1;
       clearTtsTimers();
+      if (reconnectTimerRef.current !== null) window.clearTimeout(reconnectTimerRef.current);
       if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      const id = activeSessionIdRef.current;
+      if (id) {
+        activeSessionIdRef.current = null;
+        releaseSessionLeaseKeepalive(id);
+      }
     },
     [clearTtsTimers],
   );

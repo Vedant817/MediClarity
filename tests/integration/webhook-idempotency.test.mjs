@@ -187,6 +187,7 @@ describe("subscription ordering", () => {
       data: {
         object: {
           mode: "payment",
+          payment_status: "paid",
           id: "cs_1",
           subscription: null,
           client_reference_id: USER,
@@ -204,6 +205,25 @@ describe("subscription ordering", () => {
     assert.deepEqual(grants, [
       { userId: USER, amount: 10, idempotencyKey: "stripe:cs_1", reason: "credit pack" },
     ]);
+
+    // Unpaid async checkout sessions must not grant credits.
+    const unpaidEvent = {
+      id: "evt_credits_unpaid",
+      type: "checkout.session.completed",
+      created: 301,
+      data: {
+        object: {
+          mode: "payment",
+          payment_status: "unpaid",
+          id: "cs_unpaid",
+          subscription: null,
+          client_reference_id: USER,
+          metadata: { kind: "credits", credits: "10", clerkUserId: USER },
+        },
+      },
+    };
+    await handleStripeEvent(unpaidEvent, creditDeps);
+    assert.equal(grants.length, 1);
   });
 
   test("reconciliation downgrades a local active the provider no longer lists", async () => {

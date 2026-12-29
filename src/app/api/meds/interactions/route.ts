@@ -1,5 +1,6 @@
 import { auth } from "@clerk/nextjs/server";
 import connectDB from "@/lib/db";
+import { consentWithdrawn } from "@/lib/consent";
 import { tenantRepos } from "@/server/repositories";
 import { getEntitlements } from "@/lib/entitlements";
 import { matchLabelSignals } from "@/lib/medication-interactions";
@@ -20,7 +21,21 @@ export async function GET() {
       { error: "Medication tools require Pro", upgradeUrl: "/pricing" },
       { status: 402 },
     );
+  const withdrawn = await consentWithdrawn(userId, "ai_processing").catch(() => true);
+  if (withdrawn) {
+    return Response.json(
+      {
+        error: "External drug label checks are paused while processing consent is off.",
+        code: "AI_CONSENT_WITHDRAWN",
+      },
+      { status: 403 },
+    );
+  }
   await connectDB();
+  const totalActive = await tenantRepos(userId).medications.countDocuments({
+    userId,
+    status: "active",
+  });
   const medications = await tenantRepos(userId)
     .medications.find({ userId, status: "active" })
     .select({ name: 1 })
@@ -31,6 +46,8 @@ export async function GET() {
   if (medications.length < 2)
     return Response.json({
       signals: [],
+      checkedCount: medications.length,
+      truncated: totalActive > 10,
       disclaimer:
         "Label text matching is not a complete interaction check. Do not start, stop, or change medication without a pharmacist or clinician.",
     });
@@ -38,9 +55,10 @@ export async function GET() {
   const labels = new Map<string, string>();
   await Promise.all(
     medications.map(async (medication) => {
-      const query = encodeURIComponent(
-        `openfda.brand_name:"${medication.name.replaceAll('"', "")}"`,
-      );
+      const safeName = medication.name.trim().replace(/[\\:()+"[\]{}^~*?!&|]/g, "\\$&");
+      if (!safeName) return;
+      const encodedName = encodeURIComponent(`"${safeName}"`);
+      const query = `(openfda.brand_name:${encodedName}+OR+openfda.generic_name:${encodedName})`;
       try {
         const response = await fetch(
           `https://api.fda.gov/drug/label.json?search=${query}&limit=1`,
@@ -72,6 +90,8 @@ export async function GET() {
 
   return Response.json({
     signals,
+    checkedCount: medications.length,
+    truncated: totalActive > 10,
     disclaimer:
       "Label text matching is not a complete interaction check. Do not start, stop, or change medication without a pharmacist or clinician.",
   });

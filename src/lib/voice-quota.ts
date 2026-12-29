@@ -314,14 +314,16 @@ export async function recordVoiceUsageSeconds(input: {
 
   const safeUserId = requireNonEmptyString(userId, "userId");
   const safeSessionId = requireNonEmptyString(sessionId, "sessionId");
-  const month = currentUtcMonth(now);
   const safeSeconds = sanitizeDurationSeconds(durationSeconds);
-  const refreshedLease = computeLeaseExpiresAt(MAX_SESSION_SECONDS, now);
+  // Heartbeats refresh a shorter lease grace window (180s) so an abrupt laptop close
+  // does not lock out the user for a full 11 minutes.
+  const refreshedLease = computeLeaseExpiresAt(Math.min(180, MAX_SESSION_SECONDS), now);
 
+  // Match by (userId, activeSessionId) without pinning month so sessions crossing
+  // UTC midnight at month-end still record usage and refresh cleanly.
   const updated = await VoiceUsage.findOneAndUpdate(
     {
       userId: { $eq: safeUserId },
-      month: { $eq: month },
       activeSessionId: { $eq: safeSessionId },
     },
     {
@@ -353,10 +355,11 @@ export async function endVoiceSession(input: {
   const month = currentUtcMonth(now);
   const safeSeconds = sanitizeDurationSeconds(durationSeconds);
 
+  // Match by (userId, activeSessionId) without pinning month so month-rollover
+  // hang-ups always release the active lease and record final seconds.
   const updated = await VoiceUsage.findOneAndUpdate(
     {
       userId: { $eq: safeUserId },
-      month: { $eq: month },
       activeSessionId: { $eq: safeSessionId },
     },
     {
