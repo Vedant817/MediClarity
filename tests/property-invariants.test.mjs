@@ -36,6 +36,7 @@ import {
 } from "../src/lib/middleware-disposition.ts";
 import { shouldRegisterServiceWorkerNow } from "../src/lib/sw-registration.ts";
 import { resolveAuthToken } from "../mobile/src/token-retry.ts";
+import { consentRows, CONSENT_LABELS } from "../src/lib/consent-display.ts";
 import { formatCorrectedValuesSection, isCorrectedLab } from "../src/lib/record-chat.ts";
 import { plainTextSummary } from "../mobile/src/theme.ts";
 import { ORGAN_IDS, MAX_VISUALIZATIONS_PER_REPORT } from "../src/lib/anatomy/types.ts";
@@ -833,6 +834,49 @@ test("token retry: first non-empty token wins within the attempt budget", async 
         }
       },
     ),
+    { numRuns: 250 },
+  );
+});
+
+// ---------------------------------------------------------------------------
+// Consent rows (F-SU-60): every canonical kind renders exactly once;
+// essential is locked on; missing records default non-essential to granted
+// with the withdraw hint; present records reflect their granted state.
+
+test("consent rows cover every canonical kind with correct defaults and locking", () => {
+  const entryGen = fc.record({
+    kind: fc.constantFrom(...Object.keys(CONSENT_LABELS), "unknown_kind"),
+    version: fc.string({ minLength: 1, maxLength: 12 }),
+    granted: fc.boolean(),
+  });
+  fc.assert(
+    fc.property(fc.array(entryGen, { maxLength: 8 }), (entries) => {
+      const rows = consentRows(entries);
+      assert.deepEqual(
+        rows.map((r) => r.kind),
+        Object.keys(CONSENT_LABELS),
+        "one row per canonical kind, in label order",
+      );
+      for (const row of rows) {
+        const first = entries.find((e) => e.kind === row.kind);
+        if (row.kind === "essential_processing") {
+          assert.equal(row.locked, true);
+          assert.equal(row.checked, true, "essential always on");
+          assert.equal(row.suffix, first ? ` Current policy version: ${first.version}.` : "");
+        } else {
+          assert.equal(row.locked, false);
+          if (first) {
+            assert.equal(row.checked, first.granted);
+            assert.equal(row.suffix, ` Current policy version: ${first.version}.`);
+          } else {
+            assert.equal(row.checked, true, "missing record defaults to granted");
+            assert.equal(row.suffix, " Currently on by default — turn off to withdraw.");
+          }
+        }
+        assert.equal(row.label, CONSENT_LABELS[row.kind].label);
+        assert.equal(row.hint, CONSENT_LABELS[row.kind].hint);
+      }
+    }),
     { numRuns: 250 },
   );
 });

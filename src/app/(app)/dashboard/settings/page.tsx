@@ -14,6 +14,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { VOICE_LANGUAGES, type PreferenceLocale } from "@/config/voice-languages";
 import { applyTextSizePreference } from "@/components/theme-provider";
 import { useSessionIdentity } from "@/components/SessionIdentity";
+import { consentRows } from "@/lib/consent-display";
 
 const languages = Object.fromEntries(
   VOICE_LANGUAGES.map((language) => [
@@ -42,24 +43,6 @@ type Preferences = {
 
 type ConsentEntry = { kind: string; version: string; granted: boolean };
 
-const CONSENT_LABELS: Record<string, { label: string; hint: string }> = {
-  essential_processing: {
-    label: "Essential processing",
-    hint: "Account, uploads, reports and security logs needed to run MediClarity. Always on while your account exists.",
-  },
-  ai_processing: {
-    label: "AI explanation",
-    hint: "Sending report text to the configured AI provider (self-hosted by default) to explain your reports.",
-  },
-  analytics: {
-    label: "Anonymous analytics",
-    hint: "Usage events without health content, used to improve the product.",
-  },
-  marketing_email: {
-    label: "Product email",
-    hint: "Not yet used — we send no marketing email today. This switch is recorded for when we do.",
-  },
-};
 const defaults: Preferences = {
   locale: "en",
   regionProfile: "GLOBAL",
@@ -502,33 +485,25 @@ export default function SettingsPage() {
               </div>
             ) : null}
             <div className="space-y-3">
-              {Object.entries(CONSENT_LABELS).map(([kind, meta]) => {
-                const entry = consents.find((c) => c.kind === kind);
-                const locked = kind === "essential_processing";
-                return (
-                  <label key={kind} className="flex items-start gap-3 font-medium">
-                    <input
-                      type="checkbox"
-                      checked={locked ? true : (entry?.granted ?? true)}
-                      disabled={locked}
-                      onChange={(event) => void setConsent(kind, event.target.checked)}
-                      className="mt-1 h-4 w-4 accent-teal-700"
-                      aria-label={meta.label}
-                    />
-                    <span>
-                      {meta.label}
-                      <span className="mt-1 block font-normal text-brand-muted">
-                        {meta.hint}
-                        {entry
-                          ? ` Current policy version: ${entry.version}.`
-                          : locked
-                            ? ""
-                            : " Currently on by default — turn off to withdraw."}
-                      </span>
+              {consentRows(consents).map((row) => (
+                <label key={row.kind} className="flex items-start gap-3 font-medium">
+                  <input
+                    type="checkbox"
+                    checked={row.checked}
+                    disabled={row.locked}
+                    onChange={(event) => void setConsent(row.kind, event.target.checked)}
+                    className="mt-1 h-4 w-4 accent-teal-700"
+                    aria-label={row.label}
+                  />
+                  <span>
+                    {row.label}
+                    <span className="mt-1 block font-normal text-brand-muted">
+                      {row.hint}
+                      {row.suffix}
                     </span>
-                  </label>
-                );
-              })}
+                  </span>
+                </label>
+              ))}
               <p className="text-brand-muted" aria-live="polite">
                 {consentStatus}
               </p>
