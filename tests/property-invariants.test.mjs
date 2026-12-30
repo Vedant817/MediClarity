@@ -332,7 +332,7 @@ test("CSP origin derivation only ever emits clean https/wss origins", () => {
           }),
       ),
       (raw) => {
-        const host = "[a-z0-9][a-z0-9.-]*[a-z0-9]|[a-z0-9]";
+        const host = "[a-z0-9]([a-z0-9.-]*[a-z0-9])?\\.?";
         const checks = [
           [httpsOriginFrom(raw), new RegExp(`^https://(${host})(:\\d+)?$`)],
           [s3ConnectSrcFrom(raw), new RegExp(`^ https://(${host})(:\\d+)?$`)],
@@ -362,6 +362,14 @@ test("CSP origin derivation only ever emits clean https/wss origins", () => {
     ),
     { numRuns: 300 },
   );
+  // Valid trailing-dot FQDN hosts are preserved (only degenerate dot-only
+  // hosts are rejected), matching pre-extraction endpoint behavior.
+  assert.equal(httpsOriginFrom("https://example.com."), "https://example.com.");
+  assert.equal(
+    voiceConnectSrcFrom("https://example.com."),
+    " https://example.com. wss://example.com.",
+  );
+  assert.equal(httpsOriginFrom("https://."), "");
 });
 
 // ---------------------------------------------------------------------------

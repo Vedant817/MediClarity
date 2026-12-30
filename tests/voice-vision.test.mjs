@@ -101,6 +101,8 @@ test("factual record phrases with 'you have' are not falsely refused as diagnose
     "You have an endocrinology appointment on Friday.",
     "You have a family medicine visit next week.",
     "You have a cardiology appointment on Monday.",
+    "You have a lab report ready.",
+    "You have a blood test report ready.",
   ]) {
     const out = sanitizeVisionAnswer("Check my record", reply);
     assert.equal(out.refusedDiagnosis, false, `unexpected refusal for: ${reply}`);

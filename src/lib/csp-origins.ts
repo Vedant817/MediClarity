@@ -12,7 +12,9 @@ function parseHttpsUrl(raw: string | undefined): URL | null {
     if (url.protocol !== "https:") return null;
     // Reject degenerate hosts ("https://.") that URL parses but no browser
     // could ever connect to — config garbage must not enter the policy.
-    if (!/^[a-z0-9][a-z0-9.-]*[a-z0-9]$/.test(url.hostname) && !/^[a-z0-9]$/.test(url.hostname)) {
+    // A single trailing dot (valid FQDN root) is preserved, matching the
+    // pre-extraction behavior for well-formed endpoints.
+    if (!/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?\.?$/.test(url.hostname)) {
       return null;
     }
     return url;
