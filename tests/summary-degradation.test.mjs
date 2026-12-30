@@ -9,17 +9,25 @@ import {
 } from "../src/lib/report-summary.ts";
 
 test("rounds away model-invented long decimals but leaves printed precision (W06)", () => {
+  const source = "Total Cholesterol 210 mg/dL, HDL 48 mg/dL, TSH 0.014 mIU/L";
   assert.equal(
-    roundLongDecimalValues("Total Cholesterol 5.4305663 mmol/L, HDL 1.2412723 mmol/L."),
+    roundLongDecimalValues("Total Cholesterol 5.4305663 mmol/L, HDL 1.2412723 mmol/L.", source),
     "Total Cholesterol 5.43 mmol/L, HDL 1.24 mmol/L.",
   );
   // Printed precision at or below 4dp, and small values, are never touched.
   assert.equal(
-    roundLongDecimalValues("TSH 0.014 mIU/L, HbA1c 6.8 %, date 2026-12-30"),
+    roundLongDecimalValues("TSH 0.014 mIU/L, HbA1c 6.8 %, date 2026-12-30", source),
     "TSH 0.014 mIU/L, HbA1c 6.8 %, date 2026-12-30",
   );
+  // A long decimal present VERBATIM in the source is a faithful quote and
+  // is preserved exactly (Codex P2 on PR #46).
   assert.equal(
-    roundLongDecimalValues("Hemoglobin 13.5 g/dL (210.12345 typo)"),
+    roundLongDecimalValues("Ratio 1.23456 mg/dL as printed", "Ratio 1.23456 mg/dL"),
+    "Ratio 1.23456 mg/dL as printed",
+  );
+  // The same long digits invented by the model (absent from source) round.
+  assert.equal(
+    roundLongDecimalValues("Hemoglobin 13.5 g/dL (210.12345 typo)", source),
     "Hemoglobin 13.5 g/dL (210.12 typo)",
   );
 });

@@ -10,12 +10,16 @@ import { formatConvertedValue } from "./lab-display.ts";
  * QA W06): a summary quoting "5.4305663 mmol/L" for a report that printed
  * "210 mg/dL" fails the patient twice — different unit, unreadable
  * precision. The prompt forbids conversion; if the model converts anyway,
- * collapse the long decimals it invented to display rounding. Only
- * values >= 1 with 5+ decimal places are touched, so precisely-printed
- * small values (0.014) are never altered.
+ * collapse the long decimals IT INVENTED to display rounding. A long
+ * decimal that appears verbatim in the source report is a faithful quote
+ * and is never touched (Codex P2 on PR #46: legitimately printed
+ * 1.23456 mg/dL must stay 1.23456). Only values >= 1 with 5+ decimal
+ * places absent from the source are rounded.
  */
-export function roundLongDecimalValues(text: string): string {
+export function roundLongDecimalValues(text: string, sourceText: string): string {
+  const sourceNumbers = new Set(sourceText.match(/\d+(?:\.\d+)?/g) ?? []);
   return text.replace(/\d+\.\d{5,}/g, (raw) => {
+    if (sourceNumbers.has(raw)) return raw;
     const parsed = Number(raw);
     return Number.isFinite(parsed) && Math.abs(parsed) >= 1 ? formatConvertedValue(parsed) : raw;
   });
@@ -42,7 +46,7 @@ export async function summarizeReport(text: string): Promise<string> {
   const message = await invokeWithRetry(() =>
     getLLM("summary").invoke(patientFriendlyPrompt(text)),
   );
-  const summary = roundLongDecimalValues(llmMessageText(message).trim());
+  const summary = roundLongDecimalValues(llmMessageText(message).trim(), text);
   if (!summary) throw new Error("The model returned an empty summary");
 
   // N4: the disclaimer is the only thing standing between this text and a

@@ -172,12 +172,26 @@ test("printedReferenceBounds keeps bounds in the displayed unit (Codex P1+P2)", 
     }),
     { min: null, max: null },
   );
-  // Original numeric bounds win verbatim over converted canonical bounds.
+  // Authoritative parsed bounds win over raw extracted numerics (Codex
+  // P1): sodium refText "135-145" with extracted original bounds 130-150
+  // surfaces the normalized 135-145, not the rejected extraction.
   assert.deepEqual(
     printedReferenceBounds({
-      refMin: 3.9,
-      refMax: 5.5,
-      original: { value: 100, refMin: 70, refMax: 99 },
+      refMin: 135,
+      refMax: 145,
+      original: { value: 140, refMin: 130, refMax: 150 },
+      normalization: { unitConverted: false },
+    }),
+    { min: 135, max: 145 },
+  );
+  // Converted glucose: authoritative canonical bounds (parsed 70-99 mg/dL
+  // x 0.0555) invert back to the printed 70-99; disagreeing extracted
+  // original bounds (60-120) are ignored.
+  assert.deepEqual(
+    printedReferenceBounds({
+      refMin: 3.885,
+      refMax: 5.4945,
+      original: { value: 100, refMin: 60, refMax: 120 },
       normalization: { unitConverted: true, conversionFactor: 0.0555 },
     }),
     { min: 70, max: 99 },

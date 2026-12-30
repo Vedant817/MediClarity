@@ -163,14 +163,18 @@ export type ReferenceBoundsInput = {
 
 /**
  * Reference bounds paired with the PRINTED display form (voice/chat
- * context prose). Bounds must stay in the displayed unit:
+ * context prose). The authoritative bounds are the NORMALIZED refMin/
+ * refMax: normalization deliberately prefers the parsed printed range
+ * (refText) over raw extracted numerics, which survive only as provenance
+ * in `original` and may be wrong (Codex P1 on PR #46: sodium refText
+ * "135-145" with extracted 130-150 must surface 135-145). Bounds must
+ * also stay in the displayed (printed) unit:
  * - corrected rows: stored bounds as-is (they belong to the current form);
- * - original numeric bounds: verbatim (they are printed-unit bounds);
- * - refText-only ranges with NO unit conversion at normalization: stored
- *   bounds are already printed-unit (printed == canonical) — keep;
- * - refText-only ranges WITH conversion: invert the exact stored
- *   conversion factor to land back in printed units;
- * - anything else (converted, no factor): omit rather than mismatch.
+ * - no unit conversion at normalization: stored bounds are already
+ *   printed-unit (printed == canonical) — keep;
+ * - conversion occurred: invert the exact stored conversion factor to
+ *   land back in printed units;
+ * - converted with no factor on record: omit rather than mismatch units.
  */
 export function printedReferenceBounds(lab: ReferenceBoundsInput): {
   min: number | null;
@@ -180,19 +184,15 @@ export function printedReferenceBounds(lab: ReferenceBoundsInput): {
   const factorRaw = lab.normalization?.conversionFactor;
   const factor =
     typeof factorRaw === "number" && Number.isFinite(factorRaw) && factorRaw > 0 ? factorRaw : null;
-  const bound = (
-    canonical: number | null | undefined,
-    originalBound: number | null | undefined,
-  ): number | null => {
+  const bound = (canonical: number | null | undefined): number | null => {
     if (corrected) return canonical ?? null;
-    if (originalBound != null) return originalBound;
     if (canonical == null) return null;
     if (lab.normalization?.unitConverted === false) return canonical;
     return factor ? roundConvertedDisplay(canonical / factor) : null;
   };
   return {
-    min: bound(lab.refMin, lab.original?.refMin),
-    max: bound(lab.refMax, lab.original?.refMax),
+    min: bound(lab.refMin),
+    max: bound(lab.refMax),
   };
 }
 
