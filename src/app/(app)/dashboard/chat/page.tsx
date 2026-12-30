@@ -493,7 +493,7 @@ const AIChatPage = () => {
     // exists (mirrors markNeedsManualRetry); deliverPending clears it
     // once sending. Never clobber what the user typed since the failure.
     setInput((prev) => (prev.trim() ? prev : pending.text));
-    void deliverPending({ ...pending, autoAttempts: 0, phase: "sending" });
+    void deliverPending({ ...pending, autoAttempts: 0, syncFailures: 0, phase: "sending" });
   }, [aiConsentWithdrawn, deliverPending]);
 
   const sendMessage = () => {

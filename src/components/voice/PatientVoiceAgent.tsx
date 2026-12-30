@@ -505,10 +505,15 @@ export default function PatientVoiceAgent() {
   useEffect(() => {
     const last = liveTurns[liveTurns.length - 1];
     if (!connected || last?.role !== "assistant") return;
+    // Never settle while the worker is still generating ("thinking"): a
+    // mid-stream stall longer than the window would otherwise persist a
+    // partial reply as if it were the finished answer. Text stability
+    // plus a non-generating status is the completion signal available.
+    if (status === "thinking") return;
     const key = `${last.timestamp}:${last.text}`;
-    const timer = window.setTimeout(() => setSettledAssistantKey(key), 1_500);
+    const timer = window.setTimeout(() => setSettledAssistantKey(key), 3_000);
     return () => window.clearTimeout(timer);
-  }, [connected, liveTurns]);
+  }, [connected, liveTurns, status]);
   const persistedTurns = useMemo(() => {
     if (!turnsVisible) return [];
     const lastLive = liveTurns[liveTurns.length - 1];
