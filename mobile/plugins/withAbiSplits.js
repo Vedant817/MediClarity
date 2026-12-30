@@ -16,7 +16,16 @@ const { withAppBuildGradle } = require("@expo/config-plugins");
  */
 module.exports = function withAbiSplits(config) {
   return withAppBuildGradle(config, (cfg) => {
-    if (cfg.modResults.language === "groovy") {
+    // Fail loudly instead of silently shipping the universal APK: SDK 58
+    // generates Groovy by default, so a non-Groovy file means the template
+    // changed underneath us and the splits block must be re-expressed.
+    if (cfg.modResults.language !== "groovy") {
+      throw new Error(
+        `withAbiSplits: expected Groovy app/build.gradle, got "${cfg.modResults.language}". ` +
+          "Per-ABI splits are not applied; update this plugin for the new template instead of shipping a universal APK.",
+      );
+    }
+    if (!cfg.modResults.contents.includes("withAbiSplits")) {
       cfg.modResults.contents += `
     // MediClarity (local plugin withAbiSplits): per-ABI APK splits.
     android {
