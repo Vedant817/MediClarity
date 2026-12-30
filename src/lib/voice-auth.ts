@@ -16,6 +16,7 @@ export interface VoiceCapabilityClaims {
   exp: number;
   jti: string;
   locale: VoiceLocale;
+  maxSec?: number;
 }
 
 function requiredSecret(name: "VOICE_CAPABILITY_SECRET" | "VOICE_SERVICE_SECRET") {
@@ -24,6 +25,35 @@ function requiredSecret(name: "VOICE_CAPABILITY_SECRET" | "VOICE_SERVICE_SECRET"
     throw new Error(`${name} must be configured with at least ${MIN_SECRET_BYTES} bytes`);
   }
   return value;
+}
+
+function optionalSecret(
+  name: "VOICE_CAPABILITY_SECRET_PREVIOUS" | "VOICE_SERVICE_SECRET_PREVIOUS",
+): string | undefined {
+  const value = serverEnv[name];
+  if (!value) return undefined;
+  if (Buffer.byteLength(value, "utf8") < MIN_SECRET_BYTES) {
+    throw new Error(`${name} must be configured with at least ${MIN_SECRET_BYTES} bytes`);
+  }
+  return value;
+}
+
+/**
+ * Verify against the current secret first, then fall back to an optional
+ * previous secret for zero-downtime rotation (T2.17).
+ */
+export function verifyWithRotation<T>(
+  verifyFn: (secret: string) => T | null | undefined | false,
+  current: string,
+  previous?: string,
+): T | null {
+  const currentResult = verifyFn(current);
+  if (currentResult) return currentResult;
+  if (previous) {
+    const previousResult = verifyFn(previous);
+    if (previousResult) return previousResult;
+  }
+  return null;
 }
 
 export function getVoiceWorkerUrl() {
@@ -66,9 +96,15 @@ export function createVoiceCapability(
   userId: string,
   sessionId: string,
   locale: VoiceLocale = "en-IN",
-  now = new Date(),
+  nowOrOptions: Date | { now?: Date; maxSec?: number } = new Date(),
 ) {
   if (!userId || !sessionId) throw new Error("A user and session are required");
+  const now = nowOrOptions instanceof Date ? nowOrOptions : (nowOrOptions.now ?? new Date());
+  const maxSec = nowOrOptions instanceof Date ? undefined : nowOrOptions.maxSec;
+  if (maxSec !== undefined && (!Number.isInteger(maxSec) || maxSec <= 0)) {
+    throw new Error("maxSec must be a positive integer");
+  }
+
   const issuedAt = Math.floor(now.getTime() / 1000);
   const claims: VoiceCapabilityClaims = {
     sub: userId,
@@ -78,9 +114,11 @@ export function createVoiceCapability(
     exp: issuedAt + CAPABILITY_TTL_SECONDS,
     jti: randomUUID(),
     locale,
+    ...(maxSec !== undefined ? { maxSec } : {}),
   };
   const header = encode({ alg: "HS256", typ: "JWT" });
   const payload = encode(claims);
+  // Always sign with the current secret; previous is verify-only during rotation.
   const signature = createHmac("sha256", requiredSecret("VOICE_CAPABILITY_SECRET"))
     .update(`${header}.${payload}`)
     .digest("base64url");
@@ -94,10 +132,20 @@ export function verifyVoiceCapability(
   const parts = token.split(".");
   if (parts.length !== 3) return null;
   const [header, payload, suppliedSignature] = parts;
-  const expectedSignature = createHmac("sha256", requiredSecret("VOICE_CAPABILITY_SECRET"))
-    .update(`${header}.${payload}`)
-    .digest("base64url");
-  if (!equalText(suppliedSignature, expectedSignature)) return null;
+  const currentSecret = requiredSecret("VOICE_CAPABILITY_SECRET");
+  const previousSecret = optionalSecret("VOICE_CAPABILITY_SECRET_PREVIOUS");
+
+  const signatureValid = verifyWithRotation(
+    (secret) => {
+      const expectedSignature = createHmac("sha256", secret)
+        .update(`${header}.${payload}`)
+        .digest("base64url");
+      return equalText(suppliedSignature, expectedSignature);
+    },
+    currentSecret,
+    previousSecret,
+  );
+  if (!signatureValid) return null;
 
   try {
     const parsedHeader = JSON.parse(Buffer.from(header, "base64url").toString("utf8")) as unknown;
@@ -122,7 +170,11 @@ export function verifyVoiceCapability(
       claims.exp - claims.iat !== CAPABILITY_TTL_SECONDS ||
       typeof claims.jti !== "string" ||
       !claims.jti ||
-      !isVoiceLocale(claims.locale)
+      !isVoiceLocale(claims.locale) ||
+      (claims.maxSec !== undefined &&
+        (typeof claims.maxSec !== "number" ||
+          !Number.isInteger(claims.maxSec) ||
+          claims.maxSec <= 0))
     )
       return null;
     return claims as VoiceCapabilityClaims;
@@ -137,9 +189,10 @@ export function voiceServiceSignature(
   timestamp: string,
   nonce: string,
   body: string,
+  secret = requiredSecret("VOICE_SERVICE_SECRET"),
 ) {
   const bodyHash = createHash("sha256").update(body, "utf8").digest("hex");
-  return createHmac("sha256", requiredSecret("VOICE_SERVICE_SECRET"))
+  return createHmac("sha256", secret)
     .update(`${method.toUpperCase()}\n${pathname}\n${timestamp}\n${nonce}\n${bodyHash}`)
     .digest("hex");
 }
@@ -167,14 +220,25 @@ export function verifyVoiceServiceRequest(
   const requestSeconds = Number(timestamp);
   const nowSeconds = Math.floor(now.getTime() / 1000);
   if (Math.abs(nowSeconds - requestSeconds) > SERVICE_CLOCK_SKEW_SECONDS) return false;
-  const expected = voiceServiceSignature(
-    input.method,
-    input.pathname,
-    timestamp,
-    nonce,
-    input.body,
+
+  const currentSecret = requiredSecret("VOICE_SERVICE_SECRET");
+  const previousSecret = optionalSecret("VOICE_SERVICE_SECRET_PREVIOUS");
+  const matched = verifyWithRotation(
+    (secret) => {
+      const expected = voiceServiceSignature(
+        input.method,
+        input.pathname,
+        timestamp,
+        nonce,
+        input.body,
+        secret,
+      );
+      return equalText(signature, expected);
+    },
+    currentSecret,
+    previousSecret,
   );
-  return equalText(signature, expected);
+  return matched === true;
 }
 
 let nonceIndexReady = false;

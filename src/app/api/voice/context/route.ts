@@ -10,6 +10,8 @@ import {
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 import { isAiTaskKilled } from "@/lib/llm";
 import { consentWithdrawn } from "@/lib/consent";
+import { getEntitlements } from "@/lib/entitlements";
+import { getVoiceQuotaStatus } from "@/lib/voice-quota";
 
 export const runtime = "nodejs";
 
@@ -75,9 +77,29 @@ export async function POST(request: NextRequest) {
     if (!(await consumeVoiceServiceNonce(nonce))) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
+    const entitlements = await getEntitlements(capability.sub);
+    const quota = await getVoiceQuotaStatus(capability.sub, entitlements.plan);
+    if (quota.remainingSeconds <= 0) {
+      return NextResponse.json(
+        { error: "Voice quota exceeded", code: "VOICE_QUOTA_EXCEEDED" },
+        { status: 429 },
+      );
+    }
+    const maxSeconds =
+      typeof capability.maxSec === "number"
+        ? Math.min(capability.maxSec, quota.maxSessionSeconds)
+        : quota.maxSessionSeconds;
     const patientContext = await getPatientVoiceContext(capability.sub, capability.locale);
     return NextResponse.json(
-      { sessionId: capability.sid, patientContext },
+      {
+        sessionId: capability.sid,
+        patientContext,
+        limits: {
+          maxSeconds,
+          idleTimeoutSeconds: quota.idleTimeoutSeconds,
+          remainingSeconds: quota.remainingSeconds,
+        },
+      },
       { headers: { "Cache-Control": "no-store, private" } },
     );
   } catch {
