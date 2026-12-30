@@ -22,6 +22,11 @@ export type DashboardPayload = {
   }>;
   metrics: {
     totalReports: number;
+    /** Reports created in the current UTC month (quota month) — a real
+     * count even for unlimited plans, where reportQuota.used is a 0 sentinel. */
+    monthlyReports: number;
+    /** Total high/low labs (not just the latest-3 preview list). */
+    abnormalLabs: number;
     totalAppointments: number;
     activeAppointments: number;
     upcomingAppointments: number;
@@ -62,11 +67,17 @@ export async function getDashboardData(userId: string): Promise<DashboardPayload
 
   // Bounded reads only: the dashboard shows five upcoming visits and the
   // counts, never the whole appointment history (which grows forever).
+  const monthStart = new Date();
+  monthStart.setUTCDate(1);
+  monthStart.setUTCHours(0, 0, 0, 0);
+
   const [
     recentReports,
     upcomingAppointments,
     appointmentCounts,
     totalReports,
+    monthlyReports,
+    abnormalLabs,
     latestAbnormalLabs,
     activeMedicationCount,
     quota,
@@ -86,6 +97,8 @@ export async function getDashboardData(userId: string): Promise<DashboardPayload
       { $group: { _id: "$status", count: { $sum: 1 } } },
     ]),
     Report.countDocuments({ userId }),
+    Report.countDocuments({ userId, createdAt: { $gte: monthStart } }),
+    LabResult.countDocuments({ userId, flag: { $in: ["high", "low"] } }),
     LabResult.find({ userId, flag: { $in: ["high", "low"] } })
       .select({
         canonicalName: 1,
@@ -152,6 +165,8 @@ export async function getDashboardData(userId: string): Promise<DashboardPayload
     })),
     metrics: {
       totalReports,
+      monthlyReports,
+      abnormalLabs,
       totalAppointments,
       activeAppointments: countOf("scheduled"),
       upcomingAppointments: upcomingAppointments.length,
