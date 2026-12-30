@@ -35,6 +35,7 @@ import {
   ROUTE_AUTH_API_PATTERNS,
 } from "../src/lib/middleware-disposition.ts";
 import { shouldRegisterServiceWorkerNow } from "../src/lib/sw-registration.ts";
+import { resolveAuthToken } from "../mobile/src/token-retry.ts";
 import { formatCorrectedValuesSection, isCorrectedLab } from "../src/lib/record-chat.ts";
 import { plainTextSummary } from "../mobile/src/theme.ts";
 import { ORGAN_IDS, MAX_VISUALIZATIONS_PER_REPORT } from "../src/lib/anatomy/types.ts";
@@ -791,4 +792,47 @@ test("SW registration decision: immediate iff readyState is exactly complete", (
   assert.equal(shouldRegisterServiceWorkerNow("complete"), true);
   assert.equal(shouldRegisterServiceWorkerNow("interactive"), false);
   assert.equal(shouldRegisterServiceWorkerNow("loading"), false);
+});
+
+// ---------------------------------------------------------------------------
+// Mobile auth-token retry (F-SU-61): bounded attempts through the Clerk
+// session-restore window; provider throws count as misses, never propagate;
+// delays happen only between attempts.
+
+test("token retry: first non-empty token wins within the attempt budget", async () => {
+  const outcomeGen = fc.constantFrom("null", "empty", "throw", "token");
+  await fc.assert(
+    fc.asyncProperty(
+      fc.array(outcomeGen, { maxLength: 8 }),
+      fc.integer({ min: 1, max: 6 }),
+      async (outcomes, attempts) => {
+        let calls = 0;
+        let sleeps = 0;
+        const fetchToken = async () => {
+          const outcome = outcomes[Math.min(calls, outcomes.length - 1)] ?? "null";
+          calls += 1;
+          if (outcome === "throw") throw new Error("provider exploded");
+          return outcome === "token" ? "tok-abc" : outcome === "empty" ? "" : null;
+        };
+        const result = await resolveAuthToken(fetchToken, {
+          attempts,
+          delayMs: 1,
+          sleep: async () => {
+            sleeps += 1;
+          },
+        });
+        const firstTokenAt = outcomes.findIndex((o) => o === "token");
+        if (firstTokenAt >= 0 && firstTokenAt < attempts) {
+          assert.equal(result, "tok-abc");
+          assert.equal(calls, firstTokenAt + 1, "stops at first token");
+          assert.equal(sleeps, firstTokenAt, "sleeps only between attempts");
+        } else {
+          assert.equal(result, null);
+          assert.equal(calls, attempts, "exhausts exactly the budget");
+          assert.equal(sleeps, attempts - 1, "no sleep after final attempt");
+        }
+      },
+    ),
+    { numRuns: 250 },
+  );
 });
