@@ -27,6 +27,6 @@ const ChatTurnClaimSchema = new Schema(
 ChatTurnClaimSchema.index({ userId: 1, clientId: 1 }, { unique: true, name: "userTurnClaim" });
 ChatTurnClaimSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0, name: "claimTtl" });
 
-export const ChatTurnClaim =
+const ChatTurnClaim =
   mongoose.models.ChatTurnClaim || mongoose.model("ChatTurnClaim", ChatTurnClaimSchema);
 export default ChatTurnClaim;

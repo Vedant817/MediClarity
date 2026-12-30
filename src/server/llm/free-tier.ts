@@ -20,7 +20,6 @@ import {
   LlmTimeoutError,
   OpenAiCompatibleClient,
   isTransientGatewayError,
-  parseRetryAfterMs,
 } from "./openai-compat.ts";
 import { DisallowedPhiProviderError } from "./policy.ts";
 import type { LlmClient, LlmCompleteRequest, LlmCompleteResponse, LlmMessage } from "./types.ts";
@@ -302,5 +301,3 @@ export function buildFreeTierDevClient(
   if (slots.length === 0) return null;
   return new FreeTierFallbackClient({ providers: slots, nodeEnv });
 }
-
-export { parseRetryAfterMs };

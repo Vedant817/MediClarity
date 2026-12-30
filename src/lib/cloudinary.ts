@@ -334,4 +334,3 @@ const defaultClient = createCloudinaryClient();
 
 export const uploader = defaultClient.uploader;
 export const signedReadUrl = defaultClient.signedReadUrl;
-export { ensureConfiguredFor as _ensureConfiguredFor };

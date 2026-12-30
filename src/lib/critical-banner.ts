@@ -5,9 +5,8 @@
 // right rows" is the part that actually protects a patient. The component keeps
 // only presentation.
 import { criticalValueDecision, toFiniteNumber } from "./critical-values.ts";
-import { isCriticalLevel, type CriticalLevel } from "./critical-level.ts";
+import type { CriticalLevel } from "./critical-level.ts";
 
-export { isCriticalLevel };
 export type { CriticalLevel };
 
 /** Structural minimum: the callers pass different shapes (JSON vs lean docs). */

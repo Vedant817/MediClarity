@@ -14,13 +14,9 @@ import {
   phiAad,
 } from "../server/repositories/encryption-hooks.ts";
 
-import {
-  compactVoiceContext,
-  MAX_COMPACTED_CONTEXT_BYTES,
-  type VoiceContextPayload,
-} from "./patient-context-compact.ts";
+import { compactVoiceContext, type VoiceContextPayload } from "./patient-context-compact.ts";
 
-export { compactVoiceContext, MAX_COMPACTED_CONTEXT_BYTES, type VoiceContextPayload };
+export { compactVoiceContext, type VoiceContextPayload };
 
 const REPORT_LIMIT = 8;
 const LAB_LIMIT = 100;
