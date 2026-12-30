@@ -16,6 +16,11 @@ export type RecordContextInput = {
     original?: { value?: number | string | null; unit?: string | null } | null;
     confidence?: string | null;
     correctionCount?: number | null;
+    normalization?: {
+      unitConverted?: boolean | null;
+      conversionFactor?: number | null;
+      conversion?: string | null;
+    } | null;
   }>;
   medications?: Array<{ name?: string | null; dose?: string | null; frequency?: string | null }>;
   upcomingAppointments?: Array<{

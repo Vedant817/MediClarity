@@ -66,6 +66,7 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
           sourceLab: 1,
           labMarkedCritical: 1,
           original: 1,
+          normalization: 1,
         })
         .sort({ date: -1, canonicalName: 1 })
         .lean(),

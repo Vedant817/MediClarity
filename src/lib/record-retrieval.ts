@@ -356,6 +356,11 @@ export type SelectedReportDetail = CatalogReport & {
     original?: { value?: number | string | null; unit?: string | null } | null;
     confidence?: string | null;
     correctionCount?: number | null;
+    normalization?: {
+      unitConverted?: boolean | null;
+      conversionFactor?: number | null;
+      conversion?: string | null;
+    } | null;
   }>;
 };
 
@@ -383,6 +388,11 @@ export function formatScopedRecordContext(input: {
     original?: { value?: number | string | null; unit?: string | null } | null;
     confidence?: string | null;
     correctionCount?: number | null;
+    normalization?: {
+      unitConverted?: boolean | null;
+      conversionFactor?: number | null;
+      conversion?: string | null;
+    } | null;
   }>;
 }): string {
   const sections: string[] = [];

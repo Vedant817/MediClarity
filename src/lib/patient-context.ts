@@ -315,6 +315,7 @@ export async function getPatientVoiceContext(
           canonicalValue: lab.canonicalValue ?? null,
           confidence: lab.confidence,
           correctionCount,
+          normalization: lab.normalization ?? null,
         },
         "printed",
       );

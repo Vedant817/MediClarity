@@ -76,7 +76,11 @@ type Lab = {
   correctionCount?: number;
   canonicalValue?: number | null;
   ucumUnit?: string | null;
-  normalization?: { unitConverted?: boolean | null; conversionFactor?: number | null } | null;
+  normalization?: {
+    unitConverted?: boolean | null;
+    conversionFactor?: number | null;
+    conversion?: string | null;
+  } | null;
   unitConflict?: boolean;
   labMarkedCritical?: boolean | null;
   sourceSpan?: { quote?: string; page?: number } | null;
@@ -138,15 +142,18 @@ function displayedLabValue(lab: Lab): { value: string; unit: string } {
     // inverse-convert via the stored factor so the row shows what was
     // entered ("96 mg/dL", not "5.33 mmol/L") — mirrors web lab-display.
     const factor = lab.normalization?.conversionFactor;
+    // Entered unit comes from conversion provenance, NOT original.unit:
+    // a unit-changing correction's factor belongs to the entered unit.
+    const fromUnit = lab.normalization?.conversion?.split(" to ")[0]?.trim();
     if (
       factor &&
       factor > 0 &&
-      lab.original?.unit &&
+      fromUnit &&
       typeof lab.value === "number" &&
       Number.isFinite(lab.value)
     ) {
       const inverse = Number((lab.value / factor).toPrecision(8));
-      return { value: formatCorrectedValue(inverse), unit: lab.original.unit };
+      return { value: formatCorrectedValue(inverse), unit: fromUnit };
     }
     return { value: formatCorrectedValue(lab.value), unit: lab.unit ?? "" };
   }
