@@ -34,6 +34,10 @@ type Msg = {
   failedQuestion?: string;
   errorStatus?: number;
   errorCode?: string;
+  /** On error bubbles: whether this attempt's user bubble was appended
+   * (false when it failed before appending, e.g. session init failure —
+   * retry must then append it instead of skipping). */
+  userBubbleAppended?: boolean;
 };
 
 let msgSeq = 0;
@@ -282,6 +286,11 @@ export default function ChatScreen() {
     busyRef.current = true;
     setBusy(true);
     hapticLight();
+    // True when this attempt's user bubble is (or will be) in the list:
+    // a retry reusing an existing bubble starts true; a fresh send flips
+    // true at append time below. Recorded on error bubbles so their Retry
+    // knows whether to append or skip.
+    let bubbleAppended = Boolean(opts?.skipUserBubble);
     try {
       // Await session restoration BEFORE appending the optimistic bubble:
       // seeding only applies to a welcome-only list, so appending first
@@ -295,6 +304,7 @@ export default function ChatScreen() {
       }
       if (!opts?.skipUserBubble) {
         setInput("");
+        bubbleAppended = true;
         setMessages((prev) => [...prev, { id: nextMsgId("u"), role: "user", text }]);
       }
       let data: { reply?: string; sources?: Source[] };
@@ -339,6 +349,7 @@ export default function ChatScreen() {
           role: "assistant",
           text: msg,
           failedQuestion: text,
+          userBubbleAppended: bubbleAppended,
           errorStatus: status,
           errorCode: code,
         },
@@ -506,7 +517,9 @@ export default function ChatScreen() {
                         onPress={() => {
                           const retryText = item.failedQuestion!;
                           setMessages((prev) => prev.filter((m) => m.id !== item.id));
-                          void sendMessage(retryText, { skipUserBubble: true });
+                          void sendMessage(retryText, {
+                            skipUserBubble: item.userBubbleAppended ?? false,
+                          });
                         }}
                         style={{ marginBottom: 0 }}
                       />
