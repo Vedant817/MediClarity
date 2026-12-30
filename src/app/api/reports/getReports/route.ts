@@ -25,11 +25,11 @@ export async function POST() {
         sensitivityFlags: 1,
         createdAt: 1,
         updatedAt: 1,
-        labResults: 1,
       })
       .sort({ createdAt: -1 })
       .lean();
-    // List payload carries excerpts, not full summaries (measured
+    // List payload carries excerpts, not full summaries or lab rows
+    // (measured
     // -78% bytes on a 20-report seed; summaries run ~2KB each and the
     // list card only ever showed an excerpt). Full text arrives with
     // the detail route on report open. `summary` is still selected
