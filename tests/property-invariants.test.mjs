@@ -36,6 +36,13 @@ import {
 } from "../src/lib/middleware-disposition.ts";
 import { shouldRegisterServiceWorkerNow } from "../src/lib/sw-registration.ts";
 import { resolveAuthToken } from "../mobile/src/token-retry.ts";
+import {
+  CHUNK_RETRY_STATUSES,
+  CHUNK_MAX_ATTEMPTS,
+  isRetryableChunkStatus,
+  shouldRetryChunkStatus,
+  chunkErrorRethrows,
+} from "../mobile/src/upload-retry.ts";
 import { consentRows, CONSENT_LABELS } from "../src/lib/consent-display.ts";
 import { validateUsername } from "../mobile/src/validation.ts";
 import { sha256Hex, matchesModelDigest } from "../src/lib/anatomy/model-digest.ts";
@@ -1024,5 +1031,42 @@ test("paywall feedback always pairs card with a non-empty in-dialog message", ()
   assert.equal(
     paywallDialogFeedback("packet").actionError,
     "Doctor packets are part of Pro for records with more than one report. Upgrade to unlock.",
+  );
+});
+
+// ---------------------------------------------------------------------------
+// Chunk upload retry decisions (F-SU-58 family): only transient statuses
+// retry, never past the budget; deterministic errors surface immediately.
+
+test("chunk retry: transient statuses retry within budget, deterministic ones never do", () => {
+  fc.assert(
+    fc.property(
+      fc.integer({ min: 0, max: 599 }),
+      fc.integer({ min: 0, max: 3 }),
+      (status, attempt) => {
+        const retryable = CHUNK_RETRY_STATUSES.includes(status);
+        assert.equal(isRetryableChunkStatus(status), retryable);
+        assert.equal(
+          shouldRetryChunkStatus(status, attempt),
+          retryable && attempt < CHUNK_MAX_ATTEMPTS - 1,
+        );
+      },
+    ),
+    { numRuns: 300 },
+  );
+});
+
+test("chunk retry: deterministic errors always rethrow; transient only at budget end", () => {
+  fc.assert(
+    fc.property(
+      fc.oneof(fc.integer({ min: 0, max: 599 }), fc.constant(null)),
+      fc.integer({ min: 0, max: 3 }),
+      (status, attempt) => {
+        const deterministic = status !== null && status !== 0 && status !== 401;
+        const expected = deterministic || attempt >= CHUNK_MAX_ATTEMPTS - 1;
+        assert.equal(chunkErrorRethrows(status, attempt), expected);
+      },
+    ),
+    { numRuns: 300 },
   );
 });

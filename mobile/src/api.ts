@@ -6,6 +6,7 @@
 import { Platform } from "react-native";
 import * as FileSystem from "expo-file-system/legacy";
 import { resolveAuthToken } from "./token-retry";
+import { CHUNK_MAX_ATTEMPTS, chunkErrorRethrows, shouldRetryChunkStatus } from "./upload-retry";
 
 export const DEFAULT_PRODUCTION_API_URL = "https://my-mediclarity.vercel.app";
 export const MAX_REPORT_BYTES = 15 * 1024 * 1024;
@@ -252,7 +253,7 @@ function base64ToBytes(b64: string): Uint8Array {
 }
 
 async function putChunkWithRetry(url: string, bytes: Uint8Array): Promise<void> {
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < CHUNK_MAX_ATTEMPTS; attempt++) {
     try {
       const auth = await authHeaders({ skipCache: attempt > 0 });
       const { response, raw } = await fetchTextWithTimeout(
@@ -265,13 +266,13 @@ async function putChunkWithRetry(url: string, bytes: Uint8Array): Promise<void> 
         CHUNK_TIMEOUT_MS,
       );
       if (response.ok) return;
-      if (![401, 408, 500, 502, 503, 504].includes(response.status) || attempt === 1) {
+      if (!shouldRetryChunkStatus(response.status, attempt)) {
         const payload = parseJsonSafe(raw);
         throw new ApiError(response.status, errorMessageForStatus(response.status, payload?.error));
       }
     } catch (err) {
-      if (err instanceof ApiError && err.status !== 0 && err.status !== 401) throw err;
-      if (attempt === 1) throw err;
+      const status = err instanceof ApiError ? err.status : null;
+      if (chunkErrorRethrows(status, attempt)) throw err;
     }
     await new Promise((resolve) => setTimeout(resolve, 400));
   }
