@@ -108,6 +108,26 @@ test("formatPrintedLabValue prefers printed units and rounds long SI floats (W06
     }),
     { value: "13.6", unit: "g/dL" },
   );
+  // Printed precision is preserved verbatim (Codex P2): no rounding is
+  // applied to source measurements or user-entered corrections.
+  assert.deepEqual(
+    formatPrintedLabValue({
+      value: 0.0149,
+      unit: "mIU/L",
+      original: { value: 0.0149, unit: "mIU/L" },
+    }),
+    { value: "0.0149", unit: "mIU/L" },
+  );
+  assert.deepEqual(
+    formatPrintedLabValue({
+      value: 13.5678,
+      unit: "g/dL",
+      original: { value: 13.5, unit: "g/dL" },
+      confidence: "corrected",
+      correctionCount: 1,
+    }),
+    { value: "13.5678", unit: "g/dL" },
+  );
   // Missing value renders "?" rather than "undefined".
   assert.deepEqual(formatPrintedLabValue({ value: null, unit: "mg/dL" }), {
     value: "?",

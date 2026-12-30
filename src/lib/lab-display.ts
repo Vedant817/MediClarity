@@ -132,13 +132,20 @@ export function formatPrintedLabValue(lab: {
   };
   const printed = labDisplay(input, "printed");
   const raw = printed.value;
+  // Precision policy (Codex P2 on PR #46): values that come from the
+  // document itself — the printed original, or a user-entered correction —
+  // are quoted verbatim, exactly as the Labs tab shows them. Rounding is
+  // only for legacy rows whose stored normalized float has no printed
+  // source; applying it to originals made chat context disagree with the
+  // report (0.0149 -> 0.015).
+  const corrected = (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected";
+  const fromOriginal = !corrected && original !== null && original.value != null;
   const value =
-    typeof raw === "number" ||
-    (typeof raw === "string" && raw.trim() !== "" && Number.isFinite(Number(raw)))
-      ? formatConvertedValue(raw)
-      : raw == null || raw === ""
-        ? "?"
-        : String(raw);
+    raw == null || raw === ""
+      ? "?"
+      : corrected || fromOriginal
+        ? String(raw)
+        : formatConvertedValue(raw);
   return { value, unit: printed.unit };
 }
 

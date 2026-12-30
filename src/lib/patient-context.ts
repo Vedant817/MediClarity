@@ -133,6 +133,7 @@ export async function getPatientVoiceContext(
         date: 1,
         original: 1,
         confidence: 1,
+        normalization: 1,
         _id: 0,
       })
       .sort({ date: -1 })
@@ -285,13 +286,39 @@ export async function getPatientVoiceContext(
       // correctionCount is derived (LabCorrection aggregation), not a
       // stored field; the confidence tier is the stored corrected signal.
       const corrected = lab.confidence === "corrected";
+      // Printed/corrected values keep their exact precision (the Labs tab
+      // shows them verbatim); only legacy normalized floats are rounded.
+      const fromOriginal = !corrected && lab.original?.value != null;
+      // Bounds must stay in the displayed unit (Codex P1 on PR #46): when
+      // the range came from refText ("<200") the original carries no
+      // numeric bounds, so convert the canonical bounds back with the
+      // exact inverse of the stored normalization factor; without a
+      // factor there is no safe pairing, so the bound is omitted.
+      const factorRaw = lab.normalization?.conversionFactor;
+      const factor =
+        typeof factorRaw === "number" && Number.isFinite(factorRaw) && factorRaw > 0
+          ? factorRaw
+          : null;
+      const printedBound = (
+        canonical: number | null | undefined,
+        originalBound: number | null | undefined,
+      ): number | null => {
+        if (corrected) return canonical ?? null;
+        if (originalBound != null) return originalBound;
+        if (canonical == null) return null;
+        return factor ? roundConvertedDisplay(canonical / factor) : null;
+      };
       return {
         test: boundedText(lab.canonicalName, 160),
-        value: Number.isFinite(printedNumeric) ? roundConvertedDisplay(printedNumeric) : lab.value,
+        value: Number.isFinite(printedNumeric)
+          ? corrected || fromOriginal
+            ? printedNumeric
+            : roundConvertedDisplay(printedNumeric)
+          : lab.value,
         unit: boundedText(printed.unit || lab.unit, 40),
         referenceRange: {
-          min: corrected ? (lab.refMin ?? null) : (lab.original?.refMin ?? lab.refMin ?? null),
-          max: corrected ? (lab.refMax ?? null) : (lab.original?.refMax ?? lab.refMax ?? null),
+          min: printedBound(lab.refMin, lab.original?.refMin),
+          max: printedBound(lab.refMax, lab.original?.refMax),
         },
         flag: lab.flag,
         date: lab.date.toISOString(),
