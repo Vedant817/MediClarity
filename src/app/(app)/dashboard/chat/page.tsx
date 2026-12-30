@@ -46,10 +46,14 @@ type PendingSend = {
   index: number;
   /** Automatic resends already used (initial send and manual retries excluded). */
   autoAttempts: number;
+  /** Consecutive failed history syncs while online (server restarting/500s). */
+  syncFailures: number;
   phase: PendingPhase;
 };
 
 const MAX_AUTO_RESENDS = 2;
+/** Sync-failure budget (~1 min at the 3s recovery cadence) before manual retry. */
+const MAX_SYNC_FAILURES = 20;
 
 const ChatBubble = memo(function ChatBubble({
   msg,
@@ -398,21 +402,22 @@ const AIChatPage = () => {
       }
 
       if (!serverMessages) {
-        // A failed sync is not a send attempt. While offline it must not
-        // burn the bounded auto-resend budget: the 3s recovery timer would
-        // otherwise exhaust it before reconnect (phase -> needs-manual-retry)
-        // and the 'online' resync guard would then refuse automatic delivery.
-        // Refresh the pending identity so the recovery timer re-arms; the
-        // 'online' event drives the real resync once connectivity returns.
+        // A failed sync is not a send attempt and must not burn the bounded
+        // auto-resend budget: the 3s recovery timer would otherwise exhaust
+        // it within seconds whenever the server is restarting or erroring,
+        // long before it stabilizes. While the browser reports offline it
+        // never counts (the 'online' event drives the real resync; identity
+        // refresh re-arms the timer). Online sync failures count against a
+        // separate generous budget (~1 min) before manual retry.
         if (typeof navigator !== "undefined" && !navigator.onLine) {
-          updatePendingSend({ ...current });
+          updatePendingSend({ ...current, syncFailures: current.syncFailures });
           return;
         }
-        const attempts = current.autoAttempts + 1;
-        if (attempts >= MAX_AUTO_RESENDS) {
-          markNeedsManualRetry({ ...current, autoAttempts: attempts });
+        const failures = current.syncFailures + 1;
+        if (failures >= MAX_SYNC_FAILURES) {
+          markNeedsManualRetry({ ...current, syncFailures: failures });
         } else {
-          updatePendingSend({ ...current, autoAttempts: attempts });
+          updatePendingSend({ ...current, syncFailures: failures });
         }
         return;
       }
@@ -427,6 +432,7 @@ const AIChatPage = () => {
       const resending: PendingSend = {
         ...current,
         autoAttempts: current.autoAttempts + 1,
+        syncFailures: 0,
         phase: "sending",
         index: match.userIndex >= 0 ? match.userIndex : serverMessages.length,
       };
@@ -512,6 +518,7 @@ const AIChatPage = () => {
       clientId,
       index: messages.length,
       autoAttempts: 0,
+      syncFailures: 0,
       phase: "sending",
     };
     setMessages((prev) => [...prev, userMessage]);
