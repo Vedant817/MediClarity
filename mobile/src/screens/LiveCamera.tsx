@@ -711,7 +711,7 @@ export default function LiveCameraScreen() {
               style={{
                 width: 52,
                 height: 52,
-                borderRadius: 16,
+                borderRadius: radius.pill,
                 backgroundColor: "rgba(255,255,255,0.12)",
                 borderWidth: 1,
                 borderColor: "rgba(255,255,255,0.28)",
@@ -875,7 +875,7 @@ export default function LiveCameraScreen() {
                       : colors.card,
                 borderWidth: turn.role === "user" ? 0 : 1,
                 borderColor: turn.emergency ? colors.danger : colors.line,
-                borderRadius: 16,
+                borderRadius: 22,
                 paddingHorizontal: 13,
                 paddingVertical: 10,
                 marginBottom: 10,
