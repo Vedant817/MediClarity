@@ -384,10 +384,12 @@ export default function SettingsScreen() {
               active={themeMode === option.value}
               onPress={() => {
                 setThemeMode(option.value);
-                setMobileThemePreference(option.value, Appearance.getColorScheme() === "dark");
+                // Persist first: even if applying ever threw, the choice
+                // survives the relaunch.
                 void SecureStore.setItemAsync(MOBILE_THEME_STORAGE_KEY, option.value).catch(
                   () => undefined,
                 );
+                setMobileThemePreference(option.value, Appearance.getColorScheme() === "dark");
               }}
             />
           ))}

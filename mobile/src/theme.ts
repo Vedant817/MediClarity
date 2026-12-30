@@ -142,27 +142,45 @@ export function subscribeMobileColorScheme(fn: (scheme: MobileColorScheme) => vo
   };
 }
 
-/** Apply a concrete scheme: mutate the live palette + static styles, then notify. */
+/**
+ * Apply a concrete scheme: mutate the live palette, then REPAIR the static
+ * style objects. RN freezes style objects that have been passed through
+ * components in dev ("object meant to be immutable"), so fields are
+ * replaced wholesale per entry (container stays mutable) and each repair
+ * is guarded — one frozen entry must never abort the palette flip or
+ * the caller's persistence write.
+ */
 export function applyMobileColorScheme(scheme: MobileColorScheme): void {
   const src = scheme === "dark" ? darkColors : lightColors;
   Object.assign(colors, src);
-  styles.screen.backgroundColor = src.bg;
-  styles.card.backgroundColor = src.card;
-  styles.card.borderColor = src.line;
-  styles.h1.color = src.ink;
-  styles.h2.color = src.ink;
-  styles.body.color = src.ink;
-  styles.muted.color = src.muted;
-  styles.input.borderColor = src.line;
-  styles.input.backgroundColor = src.card;
-  styles.input.color = src.ink;
-  styles.button.backgroundColor = src.brand;
-  styles.buttonGhost.borderColor = src.brandTint2;
-  styles.buttonGhost.backgroundColor = src.card;
-  styles.buttonGhostText.color = src.brandDark;
-  styles.error.color = src.danger;
-  styles.warnBox.backgroundColor = src.warnBg;
-  styles.warnBox.borderColor = src.warnLine;
+  const repairs: Array<[object, object]> = [
+    [styles.screen, { backgroundColor: src.bg }],
+    [styles.card, { backgroundColor: src.card, borderColor: src.line }],
+    [styles.h1, { color: src.ink }],
+    [styles.h2, { color: src.ink }],
+    [styles.body, { color: src.ink }],
+    [styles.muted, { color: src.muted }],
+    [styles.input, { borderColor: src.line, backgroundColor: src.card, color: src.ink }],
+    [styles.button, { backgroundColor: src.brand }],
+    [styles.buttonGhost, { borderColor: src.brandTint2, backgroundColor: src.card }],
+    [styles.buttonGhostText, { color: src.brandDark }],
+    [styles.error, { color: src.danger }],
+    [styles.warnBox, { backgroundColor: src.warnBg, borderColor: src.warnLine }],
+  ];
+  for (const [target, patch] of repairs) {
+    try {
+      Object.assign(target, patch);
+    } catch {
+      // Frozen by RN style registration: replace the entry wholesale on
+      // the (mutable) styles container instead.
+      try {
+        const key = (Object.keys(styles) as Array<keyof typeof styles>).find(
+          (k) => styles[k] === target,
+        );
+        if (key) (styles as Record<string, unknown>)[key] = { ...target, ...patch };
+      } catch {}
+    }
+  }
   for (const fn of schemeListeners) fn(scheme);
 }
 
