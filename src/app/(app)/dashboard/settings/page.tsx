@@ -12,7 +12,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { VOICE_LANGUAGES, type PreferenceLocale } from "@/config/voice-languages";
-import { applyTextSizePreference } from "@/components/theme-provider";
+import {
+  applyTextSizePreference,
+  applyThemePreference,
+  readThemePreference,
+  type ThemeMode,
+} from "@/components/theme-provider";
 import { useSessionIdentity } from "@/components/SessionIdentity";
 import { consentRows } from "@/lib/consent-display";
 
@@ -117,6 +122,11 @@ export default function SettingsPage() {
   const [deleteStatus, setDeleteStatus] = useState("");
   const [billingStatus, setBillingStatus] = useState("");
   const [savingPrefs, setSavingPrefs] = useState(false);
+  // Device-local appearance (not synced): applied immediately on change.
+  const [themeMode, setThemeMode] = useState<ThemeMode>("system");
+  useEffect(() => {
+    setThemeMode(readThemePreference());
+  }, []);
 
   useEffect(
     () => () => {
@@ -376,6 +386,27 @@ export default function SettingsPage() {
               />
               <span className="mt-1 block font-normal text-brand-muted">
                 Applies across MediClarity after saving. Large makes all text bigger.
+              </span>
+            </label>
+            <label className="text-sm font-medium">
+              Appearance
+              <NativeSelect
+                value={themeMode}
+                onValueChange={(value) => {
+                  const mode = value as ThemeMode;
+                  setThemeMode(mode);
+                  applyThemePreference(mode);
+                }}
+                ariaLabel="Appearance"
+                className="mt-2 w-full"
+                options={[
+                  { value: "system", label: "System default" },
+                  { value: "light", label: "Light" },
+                  { value: "dark", label: "Dark" },
+                ]}
+              />
+              <span className="mt-1 block font-normal text-brand-muted">
+                Applies instantly on this device only.
               </span>
             </label>
             <label className="text-sm font-medium">

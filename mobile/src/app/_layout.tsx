@@ -1,5 +1,6 @@
-import { useEffect } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import { useEffect, useReducer, useState } from "react";
+import { ActivityIndicator, Text, useColorScheme, View } from "react-native";
+import * as SecureStore from "expo-secure-store";
 import { ClerkProvider, useAuth } from "@clerk/expo";
 import { tokenCache } from "@clerk/expo/token-cache";
 import { useFonts } from "expo-font";
@@ -21,7 +22,16 @@ import {
 } from "@expo-google-fonts/manrope";
 import { setTokenProvider } from "../api";
 import { TextSizeProvider, useTextSize } from "../text-size";
-import { colors, fonts } from "../theme";
+import {
+  MOBILE_THEME_STORAGE_KEY,
+  colors,
+  fonts,
+  getMobileThemePreference,
+  setMobileThemePreference,
+  subscribeMobileColorScheme,
+  darkColors,
+  type MobileThemePreference,
+} from "../theme";
 
 function BrandSplash() {
   return (
@@ -90,7 +100,9 @@ function AuthGate() {
 
   return (
     <>
-      <StatusBar style={segments[0] === "(auth)" ? "light" : "dark"} />
+      <StatusBar
+        style={segments[0] === "(auth)" || colors.bg === darkColors.bg ? "light" : "dark"}
+      />
       <Stack
         screenOptions={{
           headerShown: false,
@@ -118,6 +130,41 @@ function AuthGate() {
 }
 
 export default function RootLayout() {
+  const systemScheme = useColorScheme();
+  const [, forceThemeRender] = useReducer((x: number) => x + 1, 0);
+  const [storedThemeLoaded, setStoredThemeLoaded] = useState(false);
+
+  // Rerender the tree whenever the palette flips (screens read the live
+  // `colors` object at render time).
+  useEffect(() => subscribeMobileColorScheme(() => forceThemeRender()), []);
+
+  // Load the persisted device-local preference once, then resolve it.
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      let stored: MobileThemePreference = "system";
+      try {
+        const raw = await SecureStore.getItemAsync(MOBILE_THEME_STORAGE_KEY);
+        if (raw === "light" || raw === "dark" || raw === "system") stored = raw;
+      } catch {}
+      if (cancelled) return;
+      setMobileThemePreference(stored, systemScheme === "dark");
+      setStoredThemeLoaded(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Follow OS changes while in system mode (after the stored load).
+  useEffect(() => {
+    if (!storedThemeLoaded) return;
+    if (getMobileThemePreference() === "system") {
+      setMobileThemePreference("system", systemScheme === "dark");
+    }
+  }, [systemScheme, storedThemeLoaded]);
+
   const [fontsLoaded, fontError] = useFonts({
     Manrope_600SemiBold,
     Manrope_700Bold,

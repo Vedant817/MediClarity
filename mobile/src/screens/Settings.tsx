@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Linking, ScrollView, Switch, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  Appearance,
+  Linking,
+  ScrollView,
+  Switch,
+  Text,
+  View,
+} from "react-native";
+import * as SecureStore from "expo-secure-store";
 import { useClerk, useUser } from "@clerk/expo";
 import { useRouter, type Href } from "expo-router";
 import { api, apiBaseUrl, ApiError } from "../api";
@@ -8,7 +18,18 @@ import { clearLiveTurns } from "../turns-store";
 import { Banner, Button, Disclaimer, Field, ScreenHeader, SelectChip } from "../components/ui";
 import { clearDashboardStale } from "../dashboard-cache";
 import { useTextSize } from "../text-size";
-import { DISCLAIMER_RECORDS, WEB_APP_URL, colors, fonts, radius, styles } from "../theme";
+import {
+  DISCLAIMER_RECORDS,
+  MOBILE_THEME_STORAGE_KEY,
+  WEB_APP_URL,
+  colors,
+  fonts,
+  getMobileThemePreference,
+  radius,
+  setMobileThemePreference,
+  styles,
+  type MobileThemePreference,
+} from "../theme";
 
 // Read version from package.json so Settings never drifts from the build.
 import packageJson from "../../package.json";
@@ -75,6 +96,10 @@ export default function SettingsScreen() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [savingPrefs, setSavingPrefs] = useState(false);
+  // Device-local appearance (not synced to the account preference).
+  const [themeMode, setThemeMode] = useState<MobileThemePreference>(() =>
+    getMobileThemePreference(),
+  );
   const [savingConsentKind, setSavingConsentKind] = useState<string | null>(null);
   const [deleteText, setDeleteText] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -341,6 +366,33 @@ export default function SettingsScreen() {
         <Text style={[styles.muted, { marginTop: 8 }]}>
           Larger text makes reading easier across the app (saved to your account).
         </Text>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.h2}>Appearance</Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+          {(
+            [
+              { value: "system", label: "System default" },
+              { value: "light", label: "Light" },
+              { value: "dark", label: "Dark" },
+            ] as const
+          ).map((option) => (
+            <SelectChip
+              key={option.value}
+              label={option.label}
+              active={themeMode === option.value}
+              onPress={() => {
+                setThemeMode(option.value);
+                setMobileThemePreference(option.value, Appearance.getColorScheme() === "dark");
+                void SecureStore.setItemAsync(MOBILE_THEME_STORAGE_KEY, option.value).catch(
+                  () => undefined,
+                );
+              }}
+            />
+          ))}
+        </View>
+        <Text style={[styles.muted, { marginTop: 8 }]}>Applies instantly on this device only.</Text>
       </View>
 
       <View style={styles.card}>

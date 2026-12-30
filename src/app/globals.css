@@ -124,11 +124,11 @@
   --sidebar-ring: #0b766e;
 }
 
-/* Dark palette (defined, not yet wired: the app is forced-light and
-   nothing sets .dark — see theme-provider). District-inspired deep
-   ink base with a teal-violet radial glow token for hero surfaces;
-   adopted when a real dark-mode toggle ships, so surfaces can be
-   audited against it beforehand. */
+/* Dark palette (District-inspired deep ink-teal base with a teal-violet
+   radial glow for hero surfaces). Brand tokens flip here too — utilities
+   reference these vars, so brand-paper/mint/pine surfaces follow the
+   theme without per-component edits. Wired by theme-provider (toggle in
+   Settings; system default). */
 .dark {
   --background: #071210;
   --foreground: #e6f2ee;
@@ -144,9 +144,34 @@
   --muted-foreground: #93a5a0;
   --accent: #1c2f2a;
   --accent-foreground: #e6f2ee;
+  --destructive: oklch(0.7 0.19 25);
   --border: #24403a;
   --input: #24403a;
   --ring: #2dd4bf;
+  --chart-1: #2dd4bf;
+  --chart-2: #fb923c;
+  --chart-3: #e6f2ee;
+  --chart-4: #facc15;
+  --chart-5: #93a5a0;
+  --sidebar: #0e1e1a;
+  --sidebar-foreground: #e6f2ee;
+  --sidebar-primary: #14b8a6;
+  --sidebar-primary-foreground: #04211d;
+  --sidebar-accent: #1c2f2a;
+  --sidebar-accent-foreground: #e6f2ee;
+  --sidebar-border: #24403a;
+  --sidebar-ring: #2dd4bf;
+  --color-brand-cream: #0d1a17;
+  --color-brand-surface: #0e1e1a;
+  --color-brand-paper: #071210;
+  --color-brand-mint: #1c2f2a;
+  --color-brand-pine: #e6f2ee;
+  --color-brand-ink-soft: #a7b8b3;
+  --color-brand-teal: #2dd4bf;
+  --color-brand-teal-deep: #14b8a6;
+  --color-brand-muted: #93a5a0;
+  --color-brand-line: #24403a;
+  --color-brand-shadow: #0a1412;
   --wash-glow: radial-gradient(
     60% 50% at 50% 0%,
     rgba(45, 212, 191, 0.16),
