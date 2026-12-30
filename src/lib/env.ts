@@ -118,6 +118,12 @@ const serverSchema = z
     VAULT_TRANSIT_KEY: optionalString,
     AWS_KMS_KEY_ID: optionalString,
     AWS_KMS_REGION: optionalString,
+    // Explicit credentials for the default AWS KMS SDK client
+    // (createAwsKmsClientLikeFromEnv). No SDK default credential chain /
+    // IMDS fallback is used for KMS; both vars must be present together.
+    AWS_KMS_ACCESS_KEY_ID: optionalString,
+    AWS_KMS_SECRET_ACCESS_KEY: optionalString,
+    AWS_KMS_SESSION_TOKEN: optionalString,
     // Optional Cloudflare Turnstile secret for signup/abuse gates (T2.18).
     TURNSTILE_SECRET_KEY: optionalString,
     TELEMETRY_HASH_SECRET: optionalString,
@@ -520,8 +526,15 @@ export function assertProductionReady(source?: Record<string, string | undefined
       );
     }
     if (env.KMS_PROVIDER === "aws") {
+      // HA-015: the @aws-sdk/client-kms adapter is wired and reachable
+      // outside production (createKmsFromEnv builds it from AWS_KMS_*
+      // credentials), but production boot stays refused until real
+      // ap-south-1 KMS credentials are provisioned and verified under
+      // HA-015. Removing this refusal requires that verification, not
+      // merely the wiring landing; lift it together with the matching
+      // default-client gate in createKmsFromEnv.
       throw new Error(
-        "Incomplete production configuration: KMS_PROVIDER=aws has no default AWS SDK client wired yet (use vault or wire @aws-sdk/client-kms first).",
+        "Incomplete production configuration: KMS_PROVIDER=aws is refused in production until HA-015 AWS KMS credentials are provisioned and verified (use vault).",
       );
     }
     if (env.AI_PROVIDER === "gateway") {

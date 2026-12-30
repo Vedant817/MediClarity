@@ -22,6 +22,18 @@ export {
 } from "./format.ts";
 export { InMemoryKeyRingStore, MongoKeyRingStore } from "./keyring.ts";
 export type { KeyRingModelLike } from "./keyring.ts";
+export {
+  AwsKmsSdkAdapter,
+  DEFAULT_AWS_KMS_REGION,
+  createAwsKmsClientLike,
+  createAwsKmsClientLikeFromEnv,
+} from "./aws-kms-adapter.ts";
+export type {
+  AwsKmsCommandSender,
+  AwsKmsCredentials,
+  CreateAwsKmsClientLikeFromEnvOptions,
+  CreateAwsKmsClientLikeOptions,
+} from "./aws-kms-adapter.ts";
 export { AwsKms, LocalKms, VaultTransitKms, createKmsFromEnv } from "./kms.ts";
 export type {
   AwsKmsClientLike,

@@ -1,12 +1,15 @@
 // T2.3 — KMS provider abstraction and implementations:
 //   1. LocalKms (dev/test only; refuses NODE_ENV === "production").
 //   2. VaultTransitKms (HashiCorp Vault / OpenBao Transit HTTP API).
-//   3. AwsKms (injectable minimal client interface; zero extra npm deps).
+//   3. AwsKms (injectable minimal client interface; the real
+//      `@aws-sdk/client-kms` adapter lives in ./aws-kms-adapter.ts).
 //
 // All environment reads go through `serverEnv` from `src/lib/env.ts`.
 // No key material, tokens, or plaintext DEKs are logged or included in errors.
 
 import { serverEnv } from "../../lib/env.ts";
+import { createAwsKmsClientLikeFromEnv } from "./aws-kms-adapter.ts";
+import type { AwsKmsCommandSender } from "./aws-kms-adapter.ts";
 import { constantTimeEqual } from "./blind-index.ts";
 import { decryptAes256Gcm, encryptAes256Gcm } from "./cipher.ts";
 import { decodeBase64UrlStrict, encodeBase64Url } from "./format.ts";
@@ -347,9 +350,9 @@ export class VaultTransitKms implements KmsProvider {
 }
 
 /**
- * Minimal AWS KMS API contract so no AWS KMS SDK dependency is added here.
- * See ADR-0034 for wiring `@aws-sdk/client-kms` (`KMSClient`, `EncryptCommand`,
- * `DecryptCommand`) to this interface.
+ * Minimal AWS KMS API contract. `AwsKmsSdkAdapter` (./aws-kms-adapter.ts)
+ * implements it over `@aws-sdk/client-kms` Encrypt/Decrypt commands;
+ * `createKmsFromEnv` builds that adapter from env credentials in non-prod.
  */
 export interface AwsKmsClientLike {
   encrypt(input: {
@@ -450,6 +453,8 @@ export interface CreateKmsOptions {
   local?: LocalKmsOptions;
   vault?: VaultTransitKmsOptions;
   awsClient?: AwsKmsClientLike;
+  /** Test seam: SDK sender the real adapter wraps instead of a `KMSClient`. */
+  awsSdkSender?: AwsKmsCommandSender;
   awsKeyId?: string;
   awsRegion?: string;
 }
@@ -471,17 +476,26 @@ export function createKmsFromEnv(options: CreateKmsOptions = {}): KmsProvider {
       return new LocalKms(options.local);
     case "vault":
       return new VaultTransitKms(options.vault);
-    case "aws":
-      if (!options.awsClient) {
+    case "aws": {
+      // HA-015: production boot (`assertProductionReady` in env.ts) refuses
+      // KMS_PROVIDER=aws until real ap-south-1 KMS credentials are provisioned
+      // and verified, so the default SDK client is only constructed outside
+      // production. An explicitly injected client/sender (tests, deliberate
+      // wiring) stays available. Lift both gates together under HA-015.
+      if (!options.awsClient && !options.awsSdkSender && readNodeEnv() === "production") {
         throw new CryptoError(
           "KMS_CONFIG_ERROR",
-          "AwsKms requires an injected AwsKmsClientLike instance (see ADR-0034)",
+          "Default AWS KMS SDK client is refused in production until HA-015 credentials are verified (use vault)",
         );
       }
+      const client =
+        options.awsClient ??
+        createAwsKmsClientLikeFromEnv({ region: options.awsRegion, sender: options.awsSdkSender });
       return new AwsKms({
-        client: options.awsClient,
+        client,
         keyId: options.awsKeyId,
         region: options.awsRegion,
       });
+    }
   }
 }
