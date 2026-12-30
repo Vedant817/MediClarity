@@ -15,6 +15,7 @@ import { useRouter, type Href } from "expo-router";
 import { Eye, EyeOff, Hash, HeartPulse, Lock, Mail, ShieldCheck, User } from "lucide-react-native";
 import { Banner, Button, Disclaimer, Enter, Field, hapticLight } from "../components/ui";
 import { DISCLAIMER_RECORDS, WEB_APP_URL, colors, fonts, radius, shadowPop } from "../theme";
+import { validateUsername } from "../validation";
 
 type ClerkErr = { code?: string; message?: string; longMessage?: string } | null | undefined;
 
@@ -25,17 +26,6 @@ function errText(err: ClerkErr | unknown): string {
     return "Could not reach MediClarity sign-in. Check your internet connection and try again.";
   }
   return raw;
-}
-
-function validateUsername(handle: string): string | null {
-  if (handle.length < 4) return "Choose a username with at least 4 characters.";
-  if (!/^[A-Za-z0-9_-]+$/.test(handle)) {
-    return "Use only letters, numbers, underscores (_), or hyphens (-).";
-  }
-  if (/^\d+$/.test(handle)) {
-    return "Username cannot be only numbers — include at least one letter.";
-  }
-  return null;
 }
 
 export default function AuthScreen() {

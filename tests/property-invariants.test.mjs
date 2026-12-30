@@ -37,6 +37,8 @@ import {
 import { shouldRegisterServiceWorkerNow } from "../src/lib/sw-registration.ts";
 import { resolveAuthToken } from "../mobile/src/token-retry.ts";
 import { consentRows, CONSENT_LABELS } from "../src/lib/consent-display.ts";
+import { validateUsername } from "../mobile/src/validation.ts";
+import { sha256Hex, matchesModelDigest } from "../src/lib/anatomy/model-digest.ts";
 import { formatCorrectedValuesSection, isCorrectedLab } from "../src/lib/record-chat.ts";
 import { plainTextSummary } from "../mobile/src/theme.ts";
 import { ORGAN_IDS, MAX_VISUALIZATIONS_PER_REPORT } from "../src/lib/anatomy/types.ts";
@@ -878,5 +880,44 @@ test("consent rows cover every canonical kind with correct defaults and locking"
       }
     }),
     { numRuns: 250 },
+  );
+});
+
+// ---------------------------------------------------------------------------
+// Mobile username rules (F-SU-67) + anatomy model digest pin (F-SU-66).
+
+test("username validation: valid iff length>=4, restricted charset, not all-numeric", () => {
+  fc.assert(
+    fc.property(fc.string({ maxLength: 24 }), (handle) => {
+      const err = validateUsername(handle);
+      const expectedValid =
+        handle.length >= 4 && /^[A-Za-z0-9_-]+$/.test(handle) && !/^\d+$/.test(handle);
+      assert.equal(err === null, expectedValid, `handle=${JSON.stringify(handle)} err=${err}`);
+    }),
+    { numRuns: 300 },
+  );
+});
+
+test("model digest: pin matches only the exact bytes (known vectors + tamper)", async () => {
+  assert.equal(sha256Hex.length >= 0, true);
+  assert.equal(
+    await sha256Hex(new Uint8Array()),
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  );
+  assert.equal(
+    await sha256Hex(new TextEncoder().encode("abc")),
+    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+  );
+  await fc.assert(
+    fc.asyncProperty(fc.uint8Array({ minLength: 1, maxLength: 512 }), async (bytes) => {
+      const digest = await sha256Hex(bytes);
+      assert.match(digest, /^[0-9a-f]{64}$/);
+      assert.equal(await matchesModelDigest(bytes, digest), true);
+      const tampered = Uint8Array.from(bytes);
+      tampered[tampered.length - 1] ^= 0xff;
+      assert.equal(await matchesModelDigest(tampered, digest), false);
+      assert.equal(await matchesModelDigest(bytes, digest.toUpperCase()), false);
+    }),
+    { numRuns: 120 },
   );
 });

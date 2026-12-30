@@ -9,6 +9,7 @@ import { BookOpen, FileText } from "lucide-react";
 import CaptionBlock from "./CaptionBlock";
 import OrganRedFlags from "./OrganRedFlags";
 import { ATLAS_SOURCE } from "@/lib/anatomy/registry";
+import { matchesModelDigest } from "@/lib/anatomy/model-digest";
 import AnatomyStage from "./AnatomyStage";
 import {
   ORGAN_DISPLAY_NAMES,
@@ -83,9 +84,7 @@ export default function OrganCompare({
       if (!allowReview || !localReview || !("sha256" in row) || file.size > maxReviewBytes)
         throw new Error();
       const bytes = await file.arrayBuffer();
-      const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-      if (Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("") !== row.sha256)
-        throw new Error();
+      if (!(await matchesModelDigest(bytes, row.sha256))) throw new Error();
       // Only the pinned self-contained file reaches the parser. No object URL or network loader.
       const parsed = await new GLTFLoader().parseAsync(bytes, "");
       setScene(parsed.scene);
