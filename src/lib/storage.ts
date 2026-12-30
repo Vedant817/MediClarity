@@ -238,7 +238,9 @@ export function chunkObjectKey(sessionId: string, index: number): string {
   if (!Number.isSafeInteger(index) || index < 0) {
     throw new Error("Invalid chunk index for chunk key");
   }
-  return `uploads/${sessionId}/${index}.part`;
+  // Canonicalize case: routes accept mixed-case ObjectIds (Mongo resolves
+  // them), but S3 keys are case-sensitive — always derive from lowercase.
+  return `uploads/${sessionId.toLowerCase()}/${index}.part`;
 }
 
 export interface ChunkObjectStore {
@@ -285,12 +287,20 @@ async function deleteS3Objects(keys: string[]): Promise<void> {
   // S3 delete is idempotent and the multi-object form caps at 1000 keys;
   // session chunk counts are far below that, but slice regardless.
   for (let i = 0; i < unique.length; i += 1000) {
-    await client.send(
+    const out = await client.send(
       new DeleteObjectsCommand({
         Bucket: bucket,
         Delete: { Objects: unique.slice(i, i + 1000).map((Key) => ({ Key })), Quiet: true },
       }),
     );
+    // DeleteObjects reports per-object failures in Errors without rejecting;
+    // surface them so release/erasure callers retain retry information
+    // instead of believing cleanup succeeded while bytes remain.
+    const errors = out.Errors ?? [];
+    if (errors.length > 0) {
+      const codes = [...new Set(errors.map((e) => e.Code ?? "Unknown"))].join(",");
+      throw new Error(`S3 bulk delete failed for ${errors.length} object(s): ${codes}`);
+    }
   }
 }
 

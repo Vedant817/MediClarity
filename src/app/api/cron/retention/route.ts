@@ -3,7 +3,7 @@
 // secret comparison, idempotent purge.
 import { timingSafeEqual } from "node:crypto";
 import { serverEnv } from "@/lib/env";
-import { purgeExpiredReports } from "@/lib/retention";
+import { purgeExpiredReports, purgeExpiredUploadSessions } from "@/lib/retention";
 
 export const runtime = "nodejs";
 
@@ -22,5 +22,6 @@ export async function POST(request: Request) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
   const result = await purgeExpiredReports();
-  return Response.json(result);
+  const uploadSessions = await purgeExpiredUploadSessions();
+  return Response.json({ ...result, ...uploadSessions });
 }

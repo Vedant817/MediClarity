@@ -271,4 +271,32 @@ describe("s3 chunk staging", () => {
     assert.deepEqual(Buffer.from(legacyAssembled.bytes), Buffer.concat([part0, part1]));
     assert.equal(gets, getsBefore, "mongo assembly must not consult the object store");
   });
+
+  test("retention sweep deletes expired s3 chunk objects then session docs", async () => {
+    const { purgeExpiredUploadSessions } = await import("../../src/lib/retention.ts");
+    const bytes = pdfBytes(70000);
+
+    const expiredRes = await createSession(ALICE, bytes.length);
+    assert.equal(expiredRes.status, 201);
+    const { sessionId: expiredId } = await expiredRes.json();
+    await putPdf(ALICE, expiredId, bytes, 2);
+    await UploadSession.updateOne(
+      { _id: expiredId },
+      { $set: { expiresAt: new Date(Date.now() - 1000) } },
+    );
+
+    const freshRes = await createSession(ALICE, bytes.length);
+    assert.equal(freshRes.status, 201);
+    const { sessionId: freshId } = await freshRes.json();
+    await putPdf(ALICE, freshId, bytes, 2);
+
+    const result = await purgeExpiredUploadSessions({ now: new Date() });
+    assert.equal(result.uploadSessionsDeleted, 1);
+    assert.equal(result.uploadStorageFailures, 0);
+    assert.equal(await UploadSession.findById(expiredId), null);
+    assert.equal(await s3ChunkObjectStore.get(chunkObjectKey(expiredId, 0)), null);
+    assert.equal(await s3ChunkObjectStore.get(chunkObjectKey(expiredId, 1)), null);
+    assert.ok(await UploadSession.findById(freshId));
+    assert.ok(await s3ChunkObjectStore.get(chunkObjectKey(freshId, 0)));
+  });
 });

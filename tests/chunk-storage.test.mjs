@@ -10,6 +10,9 @@ const ID = "64b64c2f4f1a2b3c4d5e6f70";
 test("chunk keys are per-session prefixed part objects", () => {
   assert.equal(chunkObjectKey(ID, 0), `uploads/${ID}/0.part`);
   assert.equal(chunkObjectKey(ID, 17), `uploads/${ID}/17.part`);
+  // Mixed-case ids canonicalize to lowercase (Mongo resolves them, S3 keys
+  // are case-sensitive — PUT/assembly/cleanup must agree on one spelling).
+  assert.equal(chunkObjectKey(ID.toUpperCase(), 3), `uploads/${ID}/3.part`);
 });
 
 test("chunk keys reject malformed session ids and indexes", () => {
