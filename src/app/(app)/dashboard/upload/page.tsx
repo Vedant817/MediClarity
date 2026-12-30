@@ -270,6 +270,7 @@ export default function UploadReportPage() {
     }
 
     let limitHit = false;
+    let session: Awaited<ReturnType<typeof uploadViaChunks>> = null;
     const controller = new AbortController();
     const { signal } = controller;
     uploadAbortRef.current = controller;
@@ -290,7 +291,7 @@ export default function UploadReportPage() {
             : await prepareImageForUpload(files[0]);
       throwIfAborted();
       setStatusMessage("Uploading your report…");
-      const session = await uploadViaChunks(
+      session = await uploadViaChunks(
         preparedFile,
         (pct) => {
           if (signal.aborted) return;
@@ -366,6 +367,11 @@ export default function UploadReportPage() {
       });
     } catch (error) {
       if (signal.aborted || (error instanceof Error && error.name === "AbortError")) {
+        // Cancel after the chunks finished (during ingest) never reaches
+        // uploadViaChunks' abort path, so drop the resume key here too:
+        // the next attempt for this file must start a fresh session
+        // instead of resuming one the server may have consumed.
+        session?.acknowledge();
         setUploadStatus("cancelled");
         setStatusMessage(
           "Upload cancelled. If the server had already received your report, it may still finish — check your reports list.",

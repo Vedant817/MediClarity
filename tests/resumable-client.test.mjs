@@ -103,6 +103,29 @@ test("server content mismatch cannot advance to ingest", async (t) => {
   );
   assert.equal(values.size, 0);
 });
+test("explicit cancel clears the stored resume key so re-upload starts fresh", async (t) => {
+  const { writes, values, sessions } = setup(t);
+  const controller = new AbortController();
+  await assert.rejects(
+    uploadViaChunks(
+      file("a"),
+      (p) => {
+        if (p === 50) controller.abort();
+      },
+      controller.signal,
+    ),
+    (error) => error instanceof Error && error.name === "AbortError",
+  );
+  assert.equal(writes.length, 1);
+  assert.equal(values.size, 0, "cancel must clear the stored resume key");
+  await uploadViaChunks(file("a"), () => {});
+  assert.equal(sessions.size, 2, "re-upload after cancel must create a fresh session");
+  assert.notEqual(writes[1][0], writes[0][0]);
+  assert.deepEqual(
+    writes.map((w) => w[1]),
+    [0, 0, 1],
+  );
+});
 test("private storage unavailable uses multipart without creating a session", async (t) => {
   const { sessions } = setup(t);
   Object.defineProperty(globalThis, "localStorage", {

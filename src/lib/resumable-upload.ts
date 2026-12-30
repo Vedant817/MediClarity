@@ -167,8 +167,19 @@ export async function uploadViaChunks(
     // until the caller has received a saved or duplicate response.
     return { id, acknowledge };
   } catch (error) {
-    if (signal?.aborted || (error instanceof Error && error.name === "AbortError"))
+    if (signal?.aborted || (error instanceof Error && error.name === "AbortError")) {
+      // Explicit cancel: drop the resume pointer for this session so the
+      // next attempt for the same bytes starts fresh. The server may
+      // finish or clean up the cancelled session after the client abort;
+      // resuming it surfaced a spurious "interrupted" on re-upload.
+      // Genuine network failures below keep the pointer for resume.
+      try {
+        if (id && localStorage.getItem(key) === id) localStorage.removeItem(key);
+      } catch {
+        /* Storage unavailable — nothing to clear. */
+      }
       throw abortError();
+    }
     if (error instanceof Error && error.constructor === Error) throw error;
     throw new Error(interrupted);
   }

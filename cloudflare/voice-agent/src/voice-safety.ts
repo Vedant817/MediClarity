@@ -70,7 +70,12 @@ export function isDosingOrMedicationChangeRequest(text: string): boolean {
 const DIAGNOSIS_OR_PRESCRIBING_PATTERNS: RegExp[] = [
   // Guard "you have <condition>" while allowing factual record statements like
   // "you have an appointment", "you have a lab report", "you have two active medications".
-  /\byou (?:have|are having|suffer from|are suffering from|probably have|likely have|may have|might have|definitely have)\s+(?!\d+|two|three|four|five|an?\s+(?:appointment|visit|report|record|result|lab|reading|value|medication|medicine|pill|question|reminder|uploaded|saved|scheduled|active|new|recent|older|upcoming|printed)\b|(?:no|some|several|many|more|fewer|multiple|active|upcoming|saved|uploaded|recent|older|printed|past)\s+(?:appointments?|visits?|reports?|records?|results?|labs?|readings?|values?|medications?|medicines?|pills?|questions?|reminders?)\b|(?:appointments?|visits?|reports?|records?|results?|labs?|readings?|values?|medications?|medicines?|pills?|questions?|reminders?)\b)(?:a |an )?[a-z]/i,
+  // The lookahead is noun-gated: a record noun must follow within 3 tokens
+  // (article/quantifier/numeral-word + adjectives) AND be the head noun
+  // (followed by a preposition/time/postpositive word or punctuation/end),
+  // so "you have one upcoming appointment" passes but "you have a severe
+  // infection" and "a severe medication allergy" still refuse.
+  /\byou (?:have|are having|suffer from|are suffering from|probably have|likely have|may have|might have|definitely have)\s+(?!(?:(?:\d+|[a-z][a-z-]*)\s+){0,3}(?:appointments?|visits?|reports?|records?|results?|labs?|readings?|values?|medications?|medicines?|pills?|questions?|reminders?)\b(?=(?:\s+(?:on|for|with|from|at|in|during|before|after|scheduled|listed|uploaded|saved|printed|shown|available|upcoming|tomorrow|today|tonight|next|coming|and|or|is|are|was|were|has|have|monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|may|june|july|august|september|october|november|december)\b|\s+\d|[,.;:!?]|$)))(?:a |an )?[a-z]/i,
   /\byou (?:have been |were )?diagnosed with\b/i,
   // Broad blocking for interpretive diagnostic verbs (no narrow condition list).
   /\b(?:this|that|it|the|your)(?:\s+[a-z]+){0,2}\s+(?:indicates|suggests|sounds\s+like|points\s+to|confirms|proves|means\s+you\s+have)\s+(?:a\s+|an\s+|that\s+you\s+(?:are|have)\s+)?[a-z]/i,
