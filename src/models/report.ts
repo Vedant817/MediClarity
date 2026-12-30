@@ -78,6 +78,12 @@ const ReportSchema = new Schema<IReport>(
   { timestamps: true },
 );
 
+// Hot list paths sort one tenant's reports: getReports + dashboard-data use
+// { createdAt: -1 }, chat context (user-data, chat, patient-context) uses
+// { reportDate: -1, createdAt: -1 }. Without these the sorts run over the
+// tenant's whole history in memory on every dashboard/chat load.
+ReportSchema.index({ userId: 1, createdAt: -1 }, { name: "userCreatedAt" });
+ReportSchema.index({ userId: 1, reportDate: -1, createdAt: -1 }, { name: "userReportDateCreated" });
 ReportSchema.index(
   { userId: 1, fileHash: 1 },
   {
