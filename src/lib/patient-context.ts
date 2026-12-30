@@ -15,7 +15,7 @@ import {
 } from "../server/repositories/encryption-hooks.ts";
 
 import { compactVoiceContext, type VoiceContextPayload } from "./patient-context-compact.ts";
-import { labDisplay, roundConvertedDisplay } from "./lab-display.ts";
+import { labDisplay, printedReferenceBounds, roundConvertedDisplay } from "./lab-display.ts";
 
 export { compactVoiceContext, type VoiceContextPayload };
 
@@ -289,25 +289,10 @@ export async function getPatientVoiceContext(
       // Printed/corrected values keep their exact precision (the Labs tab
       // shows them verbatim); only legacy normalized floats are rounded.
       const fromOriginal = !corrected && lab.original?.value != null;
-      // Bounds must stay in the displayed unit (Codex P1 on PR #46): when
-      // the range came from refText ("<200") the original carries no
-      // numeric bounds, so convert the canonical bounds back with the
-      // exact inverse of the stored normalization factor; without a
-      // factor there is no safe pairing, so the bound is omitted.
-      const factorRaw = lab.normalization?.conversionFactor;
-      const factor =
-        typeof factorRaw === "number" && Number.isFinite(factorRaw) && factorRaw > 0
-          ? factorRaw
-          : null;
-      const printedBound = (
-        canonical: number | null | undefined,
-        originalBound: number | null | undefined,
-      ): number | null => {
-        if (corrected) return canonical ?? null;
-        if (originalBound != null) return originalBound;
-        if (canonical == null) return null;
-        return factor ? roundConvertedDisplay(canonical / factor) : null;
-      };
+      // Bounds stay in the displayed unit (unit-tested helper): original
+      // numeric bounds verbatim, refText-only ranges kept when no
+      // conversion occurred or inverted via the stored factor, else omitted.
+      const bounds = printedReferenceBounds(lab);
       return {
         test: boundedText(lab.canonicalName, 160),
         value: Number.isFinite(printedNumeric)
@@ -316,10 +301,7 @@ export async function getPatientVoiceContext(
             : roundConvertedDisplay(printedNumeric)
           : lab.value,
         unit: boundedText(printed.unit || lab.unit, 40),
-        referenceRange: {
-          min: printedBound(lab.refMin, lab.original?.refMin),
-          max: printedBound(lab.refMax, lab.original?.refMax),
-        },
+        referenceRange: bounds,
         flag: lab.flag,
         date: lab.date.toISOString(),
       };

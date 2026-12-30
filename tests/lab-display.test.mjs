@@ -2,7 +2,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { formatPrintedLabValue, labDisplay, labDisplayOptions } from "../src/lib/lab-display.ts";
+import {
+  formatPrintedLabValue,
+  labDisplay,
+  labDisplayOptions,
+  printedReferenceBounds,
+} from "../src/lib/lab-display.ts";
 
 const converted = {
   value: 5.55,
@@ -133,4 +138,60 @@ test("formatPrintedLabValue prefers printed units and rounds long SI floats (W06
     value: "?",
     unit: "mg/dL",
   });
+});
+
+test("printedReferenceBounds keeps bounds in the displayed unit (Codex P1+P2)", () => {
+  // refText range, NO conversion (sodium already mmol/L): bounds kept.
+  assert.deepEqual(
+    printedReferenceBounds({
+      refMin: 135,
+      refMax: 145,
+      original: { value: 140 },
+      normalization: { unitConverted: false },
+    }),
+    { min: 135, max: 145 },
+  );
+  // refText range WITH conversion (cholesterol 210 mg/dL, "<200"): the
+  // canonical bound (5.172 mmol/L) inverts via the stored factor to 200.
+  assert.deepEqual(
+    printedReferenceBounds({
+      refMin: null,
+      refMax: 5.172,
+      original: { value: 210 },
+      normalization: { unitConverted: true, conversionFactor: 0.02586 },
+    }),
+    { min: null, max: 200 },
+  );
+  // Converted but no factor on record: omit rather than mismatch units.
+  assert.deepEqual(
+    printedReferenceBounds({
+      refMin: 3.9,
+      refMax: 5.5,
+      original: { value: 100 },
+      normalization: { unitConverted: true },
+    }),
+    { min: null, max: null },
+  );
+  // Original numeric bounds win verbatim over converted canonical bounds.
+  assert.deepEqual(
+    printedReferenceBounds({
+      refMin: 3.9,
+      refMax: 5.5,
+      original: { value: 100, refMin: 70, refMax: 99 },
+      normalization: { unitConverted: true, conversionFactor: 0.0555 },
+    }),
+    { min: 70, max: 99 },
+  );
+  // Corrected rows keep the stored bounds untouched.
+  assert.deepEqual(
+    printedReferenceBounds({
+      refMin: 4,
+      refMax: 13,
+      original: { value: 9, refMin: 70, refMax: 99 },
+      confidence: "corrected",
+      normalization: { unitConverted: true, conversionFactor: 0.0555 },
+    }),
+    { min: 4, max: 13 },
+  );
+  assert.deepEqual(printedReferenceBounds({}), { min: null, max: null });
 });

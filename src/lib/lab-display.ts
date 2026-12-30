@@ -149,6 +149,53 @@ export function formatPrintedLabValue(lab: {
   return { value, unit: printed.unit };
 }
 
+export type ReferenceBoundsInput = {
+  refMin?: number | null;
+  refMax?: number | null;
+  original?: { refMin?: number | null; refMax?: number | null } | null;
+  confidence?: string | null;
+  correctionCount?: number | null;
+  normalization?: {
+    unitConverted?: boolean | null;
+    conversionFactor?: number | null;
+  } | null;
+};
+
+/**
+ * Reference bounds paired with the PRINTED display form (voice/chat
+ * context prose). Bounds must stay in the displayed unit:
+ * - corrected rows: stored bounds as-is (they belong to the current form);
+ * - original numeric bounds: verbatim (they are printed-unit bounds);
+ * - refText-only ranges with NO unit conversion at normalization: stored
+ *   bounds are already printed-unit (printed == canonical) — keep;
+ * - refText-only ranges WITH conversion: invert the exact stored
+ *   conversion factor to land back in printed units;
+ * - anything else (converted, no factor): omit rather than mismatch.
+ */
+export function printedReferenceBounds(lab: ReferenceBoundsInput): {
+  min: number | null;
+  max: number | null;
+} {
+  const corrected = (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected";
+  const factorRaw = lab.normalization?.conversionFactor;
+  const factor =
+    typeof factorRaw === "number" && Number.isFinite(factorRaw) && factorRaw > 0 ? factorRaw : null;
+  const bound = (
+    canonical: number | null | undefined,
+    originalBound: number | null | undefined,
+  ): number | null => {
+    if (corrected) return canonical ?? null;
+    if (originalBound != null) return originalBound;
+    if (canonical == null) return null;
+    if (lab.normalization?.unitConverted === false) return canonical;
+    return factor ? roundConvertedDisplay(canonical / factor) : null;
+  };
+  return {
+    min: bound(lab.refMin, lab.original?.refMin),
+    max: bound(lab.refMax, lab.original?.refMax),
+  };
+}
+
 /** The form to render for a given toggle state. */
 export function labDisplay(
   lab: LabDisplayInput,
