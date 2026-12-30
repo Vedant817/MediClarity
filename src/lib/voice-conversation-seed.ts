@@ -78,6 +78,8 @@ export function sanitizeRecentTurns(value: unknown): VoiceConversationTurn[] | u
   }
 }
 
+const SEED_SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * Best-effort per-mint seed persistence, keyed by the minted sessionId.
  * Callers must swallow failures: the session mint succeeds without a seed.
@@ -87,6 +89,9 @@ export async function storeVoiceConversationSeed(input: {
   userId: string;
   turns: VoiceConversationTurn[];
 }): Promise<void> {
+  // Session ids are server-minted UUIDs (session route randomUUID); anything
+  // else is not a value this process issued, so never query/store under it.
+  if (!SEED_SESSION_ID_RE.test(input.sessionId)) return;
   await connectDB();
   await VoiceConversationSeed.findOneAndUpdate(
     { _id: input.sessionId },
@@ -109,6 +114,7 @@ export async function loadVoiceConversationSeed(
   sessionId: string,
   userId: string,
 ): Promise<VoiceConversationTurn[] | undefined> {
+  if (!SEED_SESSION_ID_RE.test(sessionId)) return undefined;
   await connectDB();
   const doc = await VoiceConversationSeed.findOne({ _id: sessionId, userId })
     .select({ turns: 1 })
