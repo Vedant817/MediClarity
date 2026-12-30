@@ -544,7 +544,16 @@ export default function LiveCameraVoice() {
           setLiveMode(false);
           return;
         }
-        const msg = err instanceof Error ? err.message : "Could not reach MediClarity.";
+        // Never surface the raw fetch TypeError ("Failed to fetch") in the
+        // transcript: a dropped connection gets actionable retry copy.
+        const isNetworkError =
+          err instanceof TypeError ||
+          /failed to fetch|networkerror|load failed/i.test(err instanceof Error ? err.message : "");
+        const msg = isNetworkError
+          ? "Couldn't reach MediClarity. Check your connection, then try again."
+          : err instanceof Error
+            ? err.message
+            : "Could not reach MediClarity.";
         setError({ message: msg });
         thinkingRef.current = false;
         setThinking(false);

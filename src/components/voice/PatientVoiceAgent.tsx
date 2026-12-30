@@ -433,8 +433,19 @@ export default function PatientVoiceAgent() {
       setStartRequested(false);
       setStartAttemptPending(false);
       setRemainingSeconds(null);
+      // Same rule as the start-call classifier: a network failure gets the
+      // friendly copy, never the raw "Failed to fetch" TypeError verbatim.
+      const isNetworkError =
+        error instanceof TypeError ||
+        /failed to fetch|networkerror|load failed/i.test(
+          error instanceof Error ? error.message : "",
+        );
       setSessionError(
-        error instanceof Error ? error.message : "Could not connect to the voice service.",
+        isNetworkError
+          ? NETWORK_COPY
+          : error instanceof Error
+            ? error.message
+            : "Could not connect to the voice service.",
       );
     } finally {
       setIsLoadingSession(false);
