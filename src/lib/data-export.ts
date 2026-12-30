@@ -1,8 +1,13 @@
 // DPDP access right (Goal 6/7): full machine-readable export of the
-// caller's own data. Credential material (share token/PIN hashes, invite token
-// hashes, key-ring wrapped DEKs, provider customer/subscription ids) is excluded;
-// storage locators (fileUrl, storageId), content hash, and HMAC'd IPs are included
-// because this bundle goes only to the authenticated owner (private, no-store).
+// caller's own data. Hash material is excluded throughout (wave-1 strong
+// QA W24): credential hashes (share token/PIN, invite token, callback
+// secret), the report content hash (a fingerprint of a medical document),
+// and HMAC'd IPs (a persistent pseudonymous identifier) never leave in the
+// bundle. The audit chain's own hash/prevHash DO ship: they are integrity
+// proofs over the owner's own event log, and stripping them would make the
+// exported trail unverifiable. Storage locators (fileUrl, storageId) ship
+// because this bundle goes only to the authenticated owner (private,
+// no-store).
 // Bounded: reports are capped (with an explicit truncation flag) so a
 // single request cannot assemble an unbounded payload.
 import connectDB from "./db.ts";
@@ -38,6 +43,7 @@ export const EXPORT_REPORT_LIMIT = 1000;
 export async function collectUserExport(userId: string) {
   await connectDB();
   const reports = await Report.find({ userId })
+    .select({ fileHash: 0 })
     .sort({ createdAt: 1 })
     .limit(EXPORT_REPORT_LIMIT + 1)
     .lean();
@@ -125,6 +131,7 @@ export async function collectUserExport(userId: string) {
       .limit(caps.conversations + 1)
       .lean(),
     ConsentRecord.find({ userId })
+      .select({ ipHash: 0 })
       .sort({ capturedAt: 1 })
       .limit(caps.consents + 1)
       .lean(),
@@ -149,6 +156,7 @@ export async function collectUserExport(userId: string) {
     Membership.find({ userId }).select({ inviteTokenHash: 0 }).lean(),
     Profile.find({ ownerUserId: userId }).lean(),
     AuditLog.find({ scope: userId })
+      .select({ ipHash: 0 })
       .sort({ seq: 1 })
       .limit(caps.auditLog + 1)
       .lean(),

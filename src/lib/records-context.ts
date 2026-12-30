@@ -1,3 +1,5 @@
+import { formatPrintedLabValue } from "./lab-display.ts";
+
 export type RecordContextInput = {
   /** The report open when the session started (richest detail, incl. OCR). */
   currentSummary?: string | null;
@@ -11,6 +13,9 @@ export type RecordContextInput = {
     unit?: string | null;
     flag?: string | null;
     date?: string | Date | null;
+    original?: { value?: number | string | null; unit?: string | null } | null;
+    confidence?: string | null;
+    correctionCount?: number | null;
   }>;
   medications?: Array<{ name?: string | null; dose?: string | null; frequency?: string | null }>;
   upcomingAppointments?: Array<{
@@ -76,11 +81,13 @@ export function buildRecordContext(input: RecordContextInput): string {
   if (labs.length > 0) {
     sections.push(
       `ABNORMAL LABS ACROSS RECORDS:\n${labs
-        .map(
-          (lab) =>
-            `- ${lab.canonicalName || lab.test}: ${lab.value ?? "?"} ${lab.unit ?? ""}`.trim() +
-            ` [${lab.flag ?? "unknown"}, ${formatDate(lab.date)}]`,
-        )
+        .map((lab) => {
+          const printed = formatPrintedLabValue(lab);
+          return (
+            `- ${lab.canonicalName || lab.test}: ${printed.value} ${printed.unit}`.trim() +
+            ` [${lab.flag ?? "unknown"}, ${formatDate(lab.date)}]`
+          );
+        })
         .join("\n")}`,
     );
   }

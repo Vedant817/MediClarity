@@ -3,9 +3,30 @@ import { getLLM, invokeWithRetry } from "./llm.ts";
 import { llmMessageText } from "./lab-extraction.ts";
 import { logger } from "./logger.ts";
 import { buildSafeFallbackSummary, type SummaryLab } from "./summary-guard.ts";
+import { formatConvertedValue } from "./lab-display.ts";
+
+/**
+ * Backstop against model-side unit conversion arithmetic (wave-1 strong
+ * QA W06): a summary quoting "5.4305663 mmol/L" for a report that printed
+ * "210 mg/dL" fails the patient twice — different unit, unreadable
+ * precision. The prompt forbids conversion; if the model converts anyway,
+ * collapse the long decimals IT INVENTED to display rounding. A long
+ * decimal that appears verbatim in the source report is a faithful quote
+ * and is never touched (Codex P2 on PR #46: legitimately printed
+ * 1.23456 mg/dL must stay 1.23456). Only values >= 1 with 5+ decimal
+ * places absent from the source are rounded.
+ */
+export function roundLongDecimalValues(text: string, sourceText: string): string {
+  const sourceNumbers = new Set(sourceText.match(/\d+(?:\.\d+)?/g) ?? []);
+  return text.replace(/\d+\.\d{5,}/g, (raw) => {
+    if (sourceNumbers.has(raw)) return raw;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && Math.abs(parsed) >= 1 ? formatConvertedValue(parsed) : raw;
+  });
+}
 
 const patientFriendlyPrompt = (text: string) => `
-You are a health-information assistant, not a doctor. Explain the supplied medical report in simple language. Do not diagnose, prescribe, or invent facts. Never name a condition, disease, deficiency, or possible cause for any finding. When the report does not contain an answer, say so plainly.
+You are a health-information assistant, not a doctor. Explain the supplied medical report in simple language. Do not diagnose, prescribe, or invent facts. Never name a condition, disease, deficiency, or possible cause for any finding. When the report does not contain an answer, say so plainly. Quote every value exactly as printed in the report — same number, same unit, same precision. Never convert units (for example mg/dL to mmol/L) and never recompute a printed value.
 
 Structure the response as:
 1. What this report was for
@@ -25,7 +46,7 @@ export async function summarizeReport(text: string): Promise<string> {
   const message = await invokeWithRetry(() =>
     getLLM("summary").invoke(patientFriendlyPrompt(text)),
   );
-  const summary = llmMessageText(message).trim();
+  const summary = roundLongDecimalValues(llmMessageText(message).trim(), text);
   if (!summary) throw new Error("The model returned an empty summary");
 
   // N4: the disclaimer is the only thing standing between this text and a

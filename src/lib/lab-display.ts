@@ -96,6 +96,111 @@ export function formatConvertedValue(raw: unknown): string {
   return String(roundConvertedDisplay(n));
 }
 
+/**
+ * Printed-form value+unit as display strings for prose contexts (chat
+ * context lines, fallback summaries): the stored normalized float must
+ * never reach patient-facing text raw (wave-1 strong QA W06). Numeric
+ * values pass through {@link formatConvertedValue} rounding; the unit is
+ * the printed unit whenever the original row survives.
+ */
+export function formatPrintedLabValue(lab: {
+  value?: number | string | null;
+  unit?: string | null;
+  original?: { value?: number | string | null; unit?: string | null } | null;
+  ucumUnit?: string | null;
+  canonicalValue?: number | string | null;
+  confidence?: string | null;
+  correctionCount?: number | null;
+}): { value: string; unit: string } {
+  const original = lab.original ?? null;
+  const input: LabDisplayInput = {
+    value: lab.value ?? "",
+    unit: lab.unit ?? null,
+    original: original
+      ? {
+          value:
+            typeof original.value === "number"
+              ? original.value
+              : Number(original.value ?? lab.value ?? 0),
+          unit: original.unit ?? null,
+        }
+      : null,
+    ucumUnit: lab.ucumUnit ?? null,
+    canonicalValue: typeof lab.canonicalValue === "number" ? lab.canonicalValue : null,
+    confidence: lab.confidence ?? null,
+    correctionCount: lab.correctionCount ?? null,
+  };
+  const printed = labDisplay(input, "printed");
+  const raw = printed.value;
+  // Precision policy (Codex P2 on PR #46): values that come from the
+  // document itself — the printed original, or a user-entered correction —
+  // are quoted verbatim, exactly as the Labs tab shows them. Rounding is
+  // only for legacy rows whose stored normalized float has no printed
+  // source; applying it to originals made chat context disagree with the
+  // report (0.0149 -> 0.015).
+  const corrected = (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected";
+  const fromOriginal = !corrected && original !== null && original.value != null;
+  const value =
+    raw == null || raw === ""
+      ? "?"
+      : corrected || fromOriginal
+        ? String(raw)
+        : formatConvertedValue(raw);
+  return { value, unit: printed.unit };
+}
+
+export type ReferenceBoundsInput = {
+  refMin?: number | null;
+  refMax?: number | null;
+  original?: { refMin?: number | null; refMax?: number | null } | null;
+  confidence?: string | null;
+  correctionCount?: number | null;
+  normalization?: {
+    unitConverted?: boolean | null;
+    conversionFactor?: number | null;
+  } | null;
+};
+
+/**
+ * Reference bounds paired with the PRINTED display form (voice/chat
+ * context prose). The authoritative bounds are the NORMALIZED refMin/
+ * refMax: normalization deliberately prefers the parsed printed range
+ * (refText) over raw extracted numerics, which survive only as provenance
+ * in `original` and may be wrong (Codex P1 on PR #46: sodium refText
+ * "135-145" with extracted 130-150 must surface 135-145). Bounds must
+ * also stay in the displayed (printed) unit:
+ * - corrected rows: stored bounds as-is (they belong to the current form);
+ * - no unit conversion at normalization: stored bounds are already
+ *   printed-unit (printed == canonical) — keep;
+ * - conversion occurred: invert the exact stored conversion factor to
+ *   land back in printed units;
+ * - converted with no factor on record: omit rather than mismatch units.
+ */
+export function printedReferenceBounds(lab: ReferenceBoundsInput): {
+  min: number | null;
+  max: number | null;
+} {
+  const corrected = (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected";
+  const factorRaw = lab.normalization?.conversionFactor;
+  const factor =
+    typeof factorRaw === "number" && Number.isFinite(factorRaw) && factorRaw > 0 ? factorRaw : null;
+  const bound = (canonical: number | null | undefined): number | null => {
+    if (corrected) return canonical ?? null;
+    if (canonical == null) return null;
+    if (lab.normalization?.unitConverted === false) return canonical;
+    // De-noise only (toPrecision 8 trims float residue from the round trip
+    // printed x ()=> canonical  x ()=> printed). Measurement-display
+    // rounding must NOT apply to thresholds: a printed bound of 1.234
+    // mg/dL would come back 1.23 and invert the flag for a 1.232 result
+    // (Codex P2 on PR #46).
+    return factor ? Number((canonical / factor).toPrecision(8)) : null;
+  };
+  return {
+    min: bound(lab.refMin),
+    max: bound(lab.refMax),
+  };
+}
+
 /** The form to render for a given toggle state. */
 export function labDisplay(
   lab: LabDisplayInput,
