@@ -149,9 +149,12 @@ const MAX_SPOKEN_MESSAGE_IDS = 200;
 // and restored turns seed that list — reload/WS teardown no longer loses
 // the visible conversation.
 const VOICE_TURNS_STORAGE_PREFIX = "mediclarity-voice-turns:";
-// Last minted session id per user, so a mint after a reload/drop can name
-// the prior lease via replaceSessionId instead of hitting 409 until expiry
-// (the in-memory ref is gone after reload; pagehide release is best-effort).
+// Last minted session id, kept in sessionStorage (tab-scoped: survives a
+// reload in this tab, never shared with other tabs) so a mint after a
+// reload/drop can name THIS tab's prior lease via replaceSessionId instead
+// of hitting 409 until expiry — without another tab's live call ever
+// being replaced from here. (In-memory ref is gone after reload;
+// pagehide release is best-effort.)
 const VOICE_SESSION_STORAGE_PREFIX = "mediclarity-voice-session:";
 const MAX_STORED_TURNS = 50;
 const MAX_STORED_TURN_TEXT = 500;
@@ -257,7 +260,7 @@ function getSession(value: unknown): VoiceSession {
 function readPriorVoiceSessionId(userId: string | null): string | null {
   if (!userId) return null;
   try {
-    const value = window.localStorage.getItem(`${VOICE_SESSION_STORAGE_PREFIX}${userId}`);
+    const value = window.sessionStorage.getItem(`${VOICE_SESSION_STORAGE_PREFIX}${userId}`);
     return value && /^[A-Za-z0-9_-]{16,128}$/.test(value) ? value : null;
   } catch {
     return null;
@@ -267,7 +270,7 @@ function readPriorVoiceSessionId(userId: string | null): string | null {
 function rememberVoiceSessionId(userId: string | null, sessionId: string): void {
   if (!userId) return;
   try {
-    window.localStorage.setItem(`${VOICE_SESSION_STORAGE_PREFIX}${userId}`, sessionId);
+    window.sessionStorage.setItem(`${VOICE_SESSION_STORAGE_PREFIX}${userId}`, sessionId);
   } catch {
     /* storage unavailable; replace-on-mint simply falls back to lease expiry */
   }
@@ -276,6 +279,8 @@ function rememberVoiceSessionId(userId: string | null, sessionId: string): void 
 function forgetVoiceSessionId(userId: string | null): void {
   if (!userId) return;
   try {
+    window.sessionStorage.removeItem(`${VOICE_SESSION_STORAGE_PREFIX}${userId}`);
+    // Clear any legacy localStorage copy from the brief shared-storage version.
     window.localStorage.removeItem(`${VOICE_SESSION_STORAGE_PREFIX}${userId}`);
   } catch {
     /* storage unavailable */
