@@ -168,11 +168,24 @@ export async function uploadViaChunks(
     return { id, acknowledge };
   } catch (error) {
     if (signal?.aborted || (error instanceof Error && error.name === "AbortError")) {
-      // Explicit cancel: drop the resume pointer for this session so the
-      // next attempt for the same bytes starts fresh. The server may
-      // finish or clean up the cancelled session after the client abort;
-      // resuming it surfaced a spurious "interrupted" on re-upload.
+      // Explicit cancel: release the server session first (best-effort,
+      // 5s timeout, caller's already-aborted signal must not be reused),
+      // then drop the resume pointer so the next attempt for the same
+      // bytes starts fresh. Without the release the incomplete session
+      // would count against the 5-session cap until its 24h expiry.
+      // Failures are ignored: an offline cancel still clears the local
+      // pointer, and the orphaned server session expires on its own.
       // Genuine network failures below keep the pointer for resume.
+      if (id && validId.test(id)) {
+        try {
+          await fetch(`${sessions}/${id}`, {
+            method: "DELETE",
+            signal: AbortSignal.timeout(5000),
+          });
+        } catch {
+          /* Release is best-effort; local pointer is cleared below. */
+        }
+      }
       try {
         if (id && localStorage.getItem(key) === id) localStorage.removeItem(key);
       } catch {

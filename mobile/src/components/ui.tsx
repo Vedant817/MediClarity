@@ -779,6 +779,11 @@ export function initialsOf(name?: string | null, email?: string | null): string 
     .filter(Boolean)
     .map((t) => t.replace(/^\d+/, ""))
     .filter(Boolean);
+  // Short first tokens are word-like handles (qa-mob-…): use the token
+  // itself; longer first tokens contribute their initial (jane.doe → JD).
+  if (tokens.length >= 2 && tokens[0].length <= 2) {
+    return (tokens[0] + tokens[1][0]).slice(0, 2).toUpperCase();
+  }
   if (tokens.length >= 2) return (tokens[0][0] + tokens[1][0]).toUpperCase();
   // Single token (e.g. "wave2qa1798"): first two characters, digits included —
   // stripping digits first produced nonsense pairs like "WQ".
