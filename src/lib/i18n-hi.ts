@@ -17,5 +17,3 @@ export const HINDI_COPY = {
   sampleCardTitle: "रिपोर्ट कैसी दिखती है",
   sampleHeaders: ["टेस्ट", "रिज़ल्ट", "छपी हुई रेंज", "रेंज की स्थिति"],
 } as const;
-
-export type HindiCopyKey = keyof typeof HINDI_COPY;

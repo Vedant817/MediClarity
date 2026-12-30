@@ -17,11 +17,7 @@
 import crypto from "node:crypto";
 
 import { unmappedAnalyteCode } from "../analyte-mapper.ts";
-import {
-  LOCAL_ANALYTE_SYSTEM,
-  MAPPING_PROVENANCE_EXTENSION,
-  labToFhirObservation,
-} from "../fhir.ts";
+import { LOCAL_ANALYTE_SYSTEM, labToFhirObservation } from "../fhir.ts";
 import type { NormalizedLab } from "../labs.ts";
 
 export const FHIR_PATIENT_REF_SYSTEM = "https://mediclarity.app/identifier/patient-ref";
@@ -749,5 +745,3 @@ export function validateBundleReferences(bundle: unknown): BundleReferenceValida
     resolvedReferences,
   };
 }
-
-export { MAPPING_PROVENANCE_EXTENSION };
