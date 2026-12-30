@@ -118,6 +118,9 @@ export default function LiveCameraScreen() {
   // undefined = restore in flight / not yet restored for any user.
   const restoredUserRef = useRef<string | null | undefined>(undefined);
   const restoreSeqRef = useRef(0);
+  // In-flight restoration promise for the current user; sends await it
+  // before building request history (see askQuestion).
+  const restorePromiseRef = useRef<Promise<void> | null>(null);
   const busyRef = useRef(false);
   const mountedRef = useRef(true);
   const recordingRef = useRef(false);
@@ -149,19 +152,26 @@ export default function LiveCameraScreen() {
       setTurns([]);
     }
     let cancelled = false;
-    void (async () => {
+    const promise = (async () => {
       const restored = targetUserId ? await loadLiveTurns(targetUserId) : [];
       if (cancelled || seq !== restoreSeqRef.current || !mountedRef.current) return;
       restoredUserRef.current = targetUserId;
-      setTurns((prev) => {
-        if (prev.length === 0) return restored;
-        // Turns appended while the restore was in flight stay after the
-        // restored ones (append-only), de-duplicated by id.
+      // Turns appended while the restore was in flight stay after the
+      // restored ones (append-only), de-duplicated by id. Computed from
+      // the turnsRef snapshot and synced back into the ref synchronously
+      // so a send awaiting this promise reads the merged history even
+      // before the render lands.
+      const currentTurns = turnsRef.current;
+      let merged = restored;
+      if (currentTurns.length > 0) {
         const restoredIds = new Set(restored.map((t) => t.id));
-        const addedWhileRestoring = prev.filter((t) => !restoredIds.has(t.id));
-        return [...restored, ...addedWhileRestoring].slice(-MAX_PERSISTED_TURNS);
-      });
+        const addedWhileRestoring = currentTurns.filter((t) => !restoredIds.has(t.id));
+        merged = [...restored, ...addedWhileRestoring].slice(-MAX_PERSISTED_TURNS);
+      }
+      turnsRef.current = merged;
+      setTurns(merged);
     })();
+    restorePromiseRef.current = promise;
     return () => {
       cancelled = true;
     };
@@ -385,6 +395,21 @@ export default function LiveCameraScreen() {
         return;
       }
 
+      // Await SecureStore restoration before building history: a follow-up
+      // sent while the load is still pending must carry the restored
+      // conversation, not an empty history (merging turns into state
+      // afterwards cannot repair an already-dispatched request). The
+      // merged turns are synced into turnsRef before the promise
+      // resolves; re-check once for an account switch during the await.
+      if (restorePromiseRef.current) await restorePromiseRef.current;
+      if (restoredUserRef.current !== userId && restorePromiseRef.current) {
+        await restorePromiseRef.current;
+      }
+      if (!mountedRef.current) {
+        busyRef.current = false;
+        return;
+      }
+
       const history = turnsRef.current.slice(-6).map((t) => ({
         role: t.role,
         content: t.text.slice(0, 500),
@@ -444,7 +469,7 @@ export default function LiveCameraScreen() {
         if (mountedRef.current) setThinking(false);
       }
     },
-    [cameraOn, flashFrameNotice, locale, speakReply, stopSpeaking],
+    [cameraOn, flashFrameNotice, locale, speakReply, stopSpeaking, userId],
   );
 
   const stopAndTranscribe = useCallback(async () => {
