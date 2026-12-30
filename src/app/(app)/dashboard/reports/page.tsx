@@ -555,7 +555,7 @@ export default function ReportsPage() {
                     </CardContent>
                     <CardFooter className="text-xs text-muted-foreground pt-0 flex items-center">
                       <CalendarIcon className="mr-1 h-3 w-3" />
-                      {new Date(report.createdAt).toLocaleString()}
+                      Uploaded {new Date(report.createdAt).toLocaleString()}
                     </CardFooter>
                   </Card>
                 </div>
@@ -676,14 +676,14 @@ export default function ReportsPage() {
                     </p>
                   ) : (
                     <div className="overflow-auto border border-brand-line">
-                      <table className="w-full min-w-[600px] text-left text-sm">
+                      <table className="w-full text-left text-sm sm:min-w-[600px]">
                         <thead className="bg-muted text-xs uppercase text-brand-muted">
                           <tr>
-                            <th className="px-4 py-2">Test</th>
-                            <th className="px-4 py-2">Result</th>
-                            <th className="px-4 py-2">Reference</th>
-                            <th className="px-4 py-2">Status</th>
-                            <th className="px-4 py-2">Correct</th>
+                            <th className="px-2 py-2 sm:px-4">Test</th>
+                            <th className="px-2 py-2 sm:px-4">Result</th>
+                            <th className="px-2 py-2 sm:px-4">Reference</th>
+                            <th className="hidden px-4 py-2 sm:table-cell">Status</th>
+                            <th className="px-2 py-2 sm:px-4">Correct</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -693,10 +693,10 @@ export default function ReportsPage() {
                             )
                             .map((lab) => (
                               <tr key={lab._id} className="border-t border-muted">
-                                <td className="px-4 py-2 font-medium">
+                                <td className="break-words px-2 py-2 font-medium sm:px-4">
                                   {lab.canonicalName || lab.test}
                                 </td>
-                                <td className="px-4 py-2">
+                                <td className="px-2 py-2 sm:px-4">
                                   {/* span[role=button], not <button>: LabValue
                                     renders its own SI-toggle <button> inside,
                                     and button-in-button is invalid HTML that
@@ -740,8 +740,22 @@ export default function ReportsPage() {
                                       Units differ in this report — converted for trends
                                     </div>
                                   ) : null}
+                                  {/* Status column is hidden below sm (390px
+                                    dialog); keep the flag visible under the
+                                    result so high/low is never lost there. */}
+                                  <div
+                                    className={`mt-0.5 text-[10px] font-semibold sm:hidden ${lab.flag === "normal" ? "text-brand-teal" : lab.flag === "unknown" ? "text-brand-muted" : "text-rose-700"}`}
+                                  >
+                                    {lab.flag}
+                                    {lab.flagDiscrepancy ? (
+                                      <span className="font-normal text-brand-muted">
+                                        {" "}
+                                        (lab printed: {lab.flagAsPrinted})
+                                      </span>
+                                    ) : null}
+                                  </div>
                                 </td>
-                                <td className="px-4 py-2 font-mono text-brand-muted">
+                                <td className="break-words px-2 py-2 font-mono text-xs text-brand-muted sm:px-4 sm:text-sm">
                                   {formatReferenceRange(
                                     lab.original &&
                                       !(
@@ -757,7 +771,7 @@ export default function ReportsPage() {
                                   )}
                                 </td>
                                 <td
-                                  className={`px-4 py-2 font-semibold ${lab.flag === "normal" ? "text-brand-teal" : lab.flag === "unknown" ? "text-brand-muted" : "text-rose-700"}`}
+                                  className={`hidden px-4 py-2 font-semibold sm:table-cell ${lab.flag === "normal" ? "text-brand-teal" : lab.flag === "unknown" ? "text-brand-muted" : "text-rose-700"}`}
                                 >
                                   {lab.flag}
                                   {lab.flagDiscrepancy ? (
@@ -766,13 +780,13 @@ export default function ReportsPage() {
                                     </div>
                                   ) : null}
                                 </td>
-                                <td className="px-4 py-2">
+                                <td className="px-2 py-2 sm:px-4">
                                   {editingLabId === lab._id ? (
-                                    <div className="flex items-center gap-1">
+                                    <div className="flex flex-wrap items-center gap-1">
                                       <input
                                         aria-label="Corrected value"
                                         inputMode="decimal"
-                                        className="w-20 rounded border border-input bg-transparent px-1 py-0.5"
+                                        className="w-16 rounded border border-input bg-transparent px-1 py-0.5 sm:w-20"
                                         value={editDraft.value}
                                         onChange={(e) =>
                                           setEditDraft({ ...editDraft, value: e.target.value })
@@ -780,7 +794,7 @@ export default function ReportsPage() {
                                       />
                                       <input
                                         aria-label="Corrected unit"
-                                        className="w-16 rounded border border-input bg-transparent px-1 py-0.5"
+                                        className="w-12 rounded border border-input bg-transparent px-1 py-0.5 sm:w-16"
                                         value={editDraft.unit}
                                         onChange={(e) =>
                                           setEditDraft({ ...editDraft, unit: e.target.value })

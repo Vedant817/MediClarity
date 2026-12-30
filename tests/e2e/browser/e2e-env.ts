@@ -120,6 +120,14 @@ export function e2eUserEmail(): string {
   return process.env.E2E_CLERK_USER_EMAIL || "mediclarity-e2e+clerk_test@example.com";
 }
 
+/** Dev-instance secret key for e2e user setup (never logged). Bench scripts
+ * under scripts/benchmarks/ cannot read env directly (no-stray-env guard),
+ * so they resolve the key through here like e2eUserEmail(). */
+export function e2eClerkSecretKey(): string | undefined {
+  loadE2eEnv();
+  return process.env.CLERK_E2E_SECRET_KEY ?? process.env.CLERK_SECRET_KEY;
+}
+
 /** Extract a safe, value-free message from an unknown thrown error. */
 export function safeErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;

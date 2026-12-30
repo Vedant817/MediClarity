@@ -31,7 +31,8 @@ const ChatBubble = memo(function ChatBubble({ msg }: { msg: Message }) {
       <MarkdownLazy>{msg.content}</MarkdownLazy>
       {msg.role === "assistant" && (msg.sources?.length ?? 0) > 0 && (
         <p className="mt-2 border-t border-brand-line pt-2 text-xs text-brand-muted">
-          From your record:{" "}
+          From your record — dates show the report date when printed on the report, otherwise the
+          uploaded date:{" "}
           {(msg.sources ?? [])
             .map((source) => (source.date ? `${source.label} (${source.date})` : source.label))
             .join(" · ")}

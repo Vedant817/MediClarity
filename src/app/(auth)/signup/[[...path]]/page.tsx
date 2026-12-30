@@ -4,6 +4,7 @@ import { SignUp, useUser } from "@clerk/nextjs";
 import { useRouter, useSearchParams } from "next/navigation";
 import { safeRedirectTarget } from "@/lib/redirect";
 import AuthShell from "@/components/AuthShell";
+import ClerkStallWatchdog from "@/components/ClerkStallWatchdog";
 
 const RegisterForm = () => {
   const { isSignedIn, user, isLoaded } = useUser();
@@ -27,7 +28,7 @@ const RegisterForm = () => {
 
   return (
     <AuthShell title="Create your account">
-      <SignUp fallbackRedirectUrl={redirectUrl} />
+      <ClerkStallWatchdog renderClerk={() => <SignUp fallbackRedirectUrl={redirectUrl} />} />
     </AuthShell>
   );
 };

@@ -73,6 +73,58 @@ const CAP_REASON_COPY: Record<string, string> = {
   quota_exhausted: "You have used this month's voice minutes limit.",
 };
 
+const MIC_BLOCKED_COPY =
+  "Microphone access was blocked — allow microphone permission for this site in your browser settings, then try again.";
+const NETWORK_COPY =
+  "Could not connect to the voice service. Check your connection, then try again.";
+const PREPARING_TIMEOUT_COPY =
+  "Starting the voice session is taking longer than usual. If a microphone permission prompt is waiting, allow microphone access for this site. If not, check your connection, then try again.";
+const PREPARING_TIMEOUT_MS = 15_000;
+
+// The voice SDK swallows getUserMedia failures into its own error string, so
+// classify by DOMException name first (NotAllowedError on denial) and only
+// then by message text.
+function startCallErrorCopy(error: unknown): string {
+  const name = error instanceof Error ? error.name : "";
+  const message = error instanceof Error ? error.message : "";
+  const haystack = `${name} ${message}`.toLowerCase();
+  if (
+    name === "NotAllowedError" ||
+    name === "PermissionDeniedError" ||
+    /notallowed|permission denied|access denied|denied/.test(haystack)
+  ) {
+    return MIC_BLOCKED_COPY;
+  }
+  if (name === "NotFoundError" || /notfound|no microphone|device not found/.test(haystack)) {
+    return "No microphone was found on this device. Connect a microphone, then try again.";
+  }
+  if (
+    name === "NotReadableError" ||
+    /notreadable|could not be opened|in use by another/.test(haystack)
+  ) {
+    return "Your microphone could not be opened — it may be in use by another app. Close it there, then try again.";
+  }
+  if (/not connected|connection/.test(haystack)) return NETWORK_COPY;
+  return (
+    message || "Microphone access failed. Check your browser microphone settings, then try again."
+  );
+}
+
+// Map SDK error strings onto the same guidance; network failures (e.g. the
+// SDK's "Connection lost. Reconnecting...") keep their distinct copy.
+function describeSdkError(error: string | null): string | null {
+  if (!error) return null;
+  if (
+    /microphone access denied|microphone access is blocked|permission denied|notallowed/i.test(
+      error,
+    )
+  ) {
+    return MIC_BLOCKED_COPY;
+  }
+  if (/cannot start call: not connected/i.test(error)) return NETWORK_COPY;
+  return error;
+}
+
 const waveform = [0.45, 0.72, 0.38, 0.88, 0.58, 1, 0.64, 0.82, 0.42, 0.7, 0.5];
 const MAX_SPOKEN_MESSAGE_IDS = 200;
 
@@ -161,6 +213,7 @@ export default function PatientVoiceAgent() {
   const [session, setSession] = useState<VoiceSession | null>(null);
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [isLoadingSession, setIsLoadingSession] = useState(false);
+  const [isStartingCall, setIsStartingCall] = useState(false);
   const [selectedLocale, setSelectedLocale] = useState<VoiceLocale>("en-IN");
   const [startRequested, setStartRequested] = useState(false);
   const [noiseMode, setNoiseMode] = useState<"standard" | "noisy">("standard");
@@ -431,15 +484,12 @@ export default function PatientVoiceAgent() {
   useEffect(() => {
     if (!startRequested || !connected || !session) return;
     setStartRequested(false);
-    void startCall().catch((callError: unknown) => {
-      const message = callError instanceof Error ? callError.message : "Microphone access failed.";
-      const denied = /permission|denied|notallowed/i.test(message);
-      setLocalError(
-        denied
-          ? "Microphone access is blocked. Allow microphone access in your browser settings, then try again."
-          : message,
-      );
-    });
+    setIsStartingCall(true);
+    void startCall()
+      .catch((callError: unknown) => {
+        setLocalError(startCallErrorCopy(callError));
+      })
+      .finally(() => setIsStartingCall(false));
   }, [connected, session, startCall, startRequested]);
 
   useEffect(() => {
@@ -561,20 +611,19 @@ export default function PatientVoiceAgent() {
   const beginCall = async () => {
     setLocalError(null);
     setCapNotice(null);
-    if (!session) {
-      await loadSession(selectedLocale, true);
-      return;
-    }
+    setIsStartingCall(true);
     try {
+      if (!session) {
+        // startRequested (set by loadSession) keeps the preparing state
+        // bounded by the timeout effect below until the call connects.
+        await loadSession(selectedLocale, true);
+        return;
+      }
       await startCall();
     } catch (callError) {
-      const message = callError instanceof Error ? callError.message : "Microphone access failed.";
-      const denied = /permission|denied|notallowed/i.test(message);
-      setLocalError(
-        denied
-          ? "Microphone access is blocked. Allow microphone access in your browser settings, then try again."
-          : message,
-      );
+      setLocalError(startCallErrorCopy(callError));
+    } finally {
+      setIsStartingCall(false);
     }
   };
 
@@ -586,6 +635,7 @@ export default function PatientVoiceAgent() {
     setSession(null);
     setRemainingSeconds(null);
     setStartRequested(false);
+    setIsStartingCall(false);
   };
 
   const submitText = (event: FormEvent<HTMLFormElement>) => {
@@ -606,7 +656,29 @@ export default function PatientVoiceAgent() {
   const effectiveStatus: VoiceStatus = browserSpeaking ? "speaking" : status;
   const active = effectiveStatus !== "idle";
   const currentState = stateCopy[effectiveStatus];
-  const displayError = localError || error || outputDeviceError || sessionError;
+  const displayError = localError || describeSdkError(error) || outputDeviceError || sessionError;
+  const isPreparing = isLoadingSession || startRequested || isStartingCall;
+
+  // Bound the "Preparing private session" state: an unanswered microphone
+  // prompt or a stalled connection must surface actionable copy instead of
+  // hanging. endCall() also abandons any late mic grant in the SDK.
+  useEffect(() => {
+    if (!isPreparing || active) return;
+    const timer = window.setTimeout(() => {
+      setLocalError(PREPARING_TIMEOUT_COPY);
+      setStartRequested(false);
+      setIsStartingCall(false);
+      endCall();
+    }, PREPARING_TIMEOUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [active, endCall, isPreparing]);
+
+  // A late successful start supersedes the preparing-timeout notice.
+  useEffect(() => {
+    if (active) {
+      setLocalError((prev) => (prev === PREPARING_TIMEOUT_COPY ? null : prev));
+    }
+  }, [active]);
   const selectedLanguage =
     VOICE_LANGUAGES.find((language) => language.locale === selectedLocale) ?? VOICE_LANGUAGES[0];
 
@@ -774,12 +846,10 @@ export default function PatientVoiceAgent() {
                   <Button
                     className="h-10 rounded-md bg-brand-pine px-5 text-white hover:bg-brand-teal-deep"
                     onClick={() => void beginCall()}
-                    disabled={isLoadingSession || startRequested}
+                    disabled={isPreparing}
                   >
-                    {isLoadingSession ? <LoaderCircle className="animate-spin" /> : <Mic />}
-                    {isLoadingSession || startRequested
-                      ? "Preparing private session"
-                      : "Start voice conversation"}
+                    {isPreparing ? <LoaderCircle className="animate-spin" /> : <Mic />}
+                    {isPreparing ? "Preparing private session" : "Start voice conversation"}
                   </Button>
                 ) : (
                   <>

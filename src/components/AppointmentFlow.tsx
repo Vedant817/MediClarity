@@ -4,7 +4,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { toast } from "sonner";
 import { appointmentTypes } from "@/lib/data";
-import { appointmentDateInTimeZone } from "@/lib/appointment-slot";
+import { appointmentDateInTimeZone, formatSlotTimeLabel } from "@/lib/appointment-slot";
 import { createAppointment } from "@/actions/appointment";
 import { useAppointmentStore } from "@/store/appointment";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -14,6 +14,17 @@ type Provider = {
   name: string;
   specialty: string;
 };
+
+function formatAppointmentDate(iso: string): string {
+  const [year, month, day] = iso.split("-").map(Number);
+  if (!year || !month || !day) return iso || "Not selected";
+  return new Date(year, month - 1, day).toLocaleDateString("en-IN", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
 
 export default function EnhancedAppointmentFlow({ providers }: { providers: Provider[] }) {
   const { user } = useSessionIdentity();
@@ -39,6 +50,8 @@ export default function EnhancedAppointmentFlow({ providers }: { providers: Prov
   // F-SU-55: picked 2026-12-30, silently booked 2026-12-31).
   const [dateShiftNotice, setDateShiftNotice] = useState<string | null>(null);
   const shiftedToDateRef = useRef<string | null>(null);
+  // Controlled so the Confirm-step recap can show the reason as typed.
+  const [reason, setReason] = useState("");
 
   useEffect(() => {
     if (!selectedProvider || !selectedDate) {
@@ -102,10 +115,18 @@ export default function EnhancedAppointmentFlow({ providers }: { providers: Prov
     if (state?.success) {
       toast.success("Appointment scheduled successfully!");
       reset();
+      setReason("");
     } else if (state?.error) {
       toast.error(state.error);
     }
   }, [state, reset]);
+
+  const selectedTypeLabel =
+    appointmentTypes.find((type) => type.id === selectedType)?.name ?? "Not selected";
+  const selectedProviderDetails = providers.find((provider) => provider.id === selectedProvider);
+  const selectedTimeLabel =
+    availableTimes.find((slot) => slot.value === selectedTime)?.label ??
+    (selectedTime ? formatSlotTimeLabel(selectedTime) : "Not selected");
 
   const steps = [
     {
@@ -202,10 +223,46 @@ export default function EnhancedAppointmentFlow({ providers }: { providers: Prov
             <input type="hidden" name="date" value={selectedDate} />
             <input type="hidden" name="time" value={selectedTime} />
             <div className="space-y-4">
+              <div
+                className="rounded-lg border bg-brand-paper p-4"
+                aria-label="Appointment summary"
+              >
+                <h3 className="mb-2 text-sm font-semibold">Appointment summary</h3>
+                <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+                  <div>
+                    <dt className="text-brand-muted">Appointment type</dt>
+                    <dd className="font-medium">{selectedTypeLabel}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-brand-muted">Physician</dt>
+                    <dd className="font-medium">
+                      {selectedProviderDetails
+                        ? `${selectedProviderDetails.name} — ${selectedProviderDetails.specialty}`
+                        : "Not selected"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-brand-muted">Date</dt>
+                    <dd className="font-medium">{formatAppointmentDate(selectedDate)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-brand-muted">Time</dt>
+                    <dd className="font-medium">{selectedTimeLabel}</dd>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <dt className="text-brand-muted">Reason for visit</dt>
+                    <dd className="whitespace-pre-wrap break-words font-medium">
+                      {reason.trim() || "Not provided yet — enter it below"}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
               <div>
                 <label className="block text-sm font-medium mb-1">Reason for visit</label>
                 <textarea
                   name="reason"
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
                   className="w-full border rounded p-2"
                   required
                   minLength={10}
