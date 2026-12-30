@@ -29,6 +29,13 @@ import {
   normalizeAppointmentTime,
 } from "../src/lib/appointment-slot.ts";
 import { planQuotaReconciliation } from "../scripts/ops/reconcile-quotas.ts";
+import {
+  middlewareDisposition,
+  PUBLIC_PATTERNS,
+  ROUTE_AUTH_API_PATTERNS,
+} from "../src/lib/middleware-disposition.ts";
+import { shouldRegisterServiceWorkerNow } from "../src/lib/sw-registration.ts";
+import { resolveAuthToken } from "../mobile/src/token-retry.ts";
 import { formatCorrectedValuesSection, isCorrectedLab } from "../src/lib/record-chat.ts";
 import { plainTextSummary } from "../mobile/src/theme.ts";
 import { ORGAN_IDS, MAX_VISUALIZATIONS_PER_REPORT } from "../src/lib/anatomy/types.ts";
@@ -719,6 +726,113 @@ test("plainTextSummary strips markdown structure and is idempotent", () => {
         assert.ok(out.includes("SENTINEL"), "content words survive stripping");
       }
     }),
+    { numRuns: 250 },
+  );
+});
+
+// ---------------------------------------------------------------------------
+// Middleware disposition (F-SU-56): dashboard + unclassified APIs protect;
+// classified APIs and unknown pages fall through (404 for bad URLs, never
+// a sign-in redirect); home redirects only when signed in.
+
+function sampleForPattern(pattern) {
+  return pattern.endsWith("(.*)") ? `${pattern.slice(0, -4)}x` : pattern;
+}
+
+test("middleware disposition: every public/route-auth API sample falls through", () => {
+  for (const pattern of [...PUBLIC_PATTERNS, ...ROUTE_AUTH_API_PATTERNS]) {
+    const path = sampleForPattern(pattern);
+    if (!path.startsWith("/api")) continue;
+    assert.equal(middlewareDisposition(path, false), "passthrough", `${pattern} -> ${path}`);
+  }
+});
+
+test("middleware disposition: dashboard always protects, unknown pages/APIs classify correctly", () => {
+  fc.assert(
+    fc.property(
+      // Exclude segments that themselves start with a protected prefix:
+      // "/api-3" and "/dashboard-3" DO start with /api and /dashboard, so
+      // "protect" is the correct disposition for them, not passthrough.
+      fc
+        .stringMatching(/^[a-z0-9-]{1,16}$/)
+        .filter((s) => !s.startsWith("api") && !s.startsWith("dashboard")),
+      fc.integer({ min: 0, max: 999 }),
+      fc.boolean(),
+      (segment, n, signedIn) => {
+        assert.equal(middlewareDisposition(`/dashboard/${segment}`, signedIn), "protect");
+        assert.equal(middlewareDisposition(`/dashboard`, signedIn), "protect");
+        // Unknown page paths fall through (404), never protect.
+        assert.equal(middlewareDisposition(`/${segment}-${n}`, signedIn), "passthrough");
+        // Unclassified API paths protect.
+        assert.equal(middlewareDisposition(`/api/zzqx-${segment}-${n}`, signedIn), "protect");
+      },
+    ),
+    { numRuns: 250 },
+  );
+  assert.equal(middlewareDisposition("/", true), "redirect-dashboard");
+  assert.equal(middlewareDisposition("/", false), "passthrough");
+  // Exact classified API stays out of middleware protection (in-route 401).
+  assert.equal(middlewareDisposition("/api/voice/session", false), "passthrough");
+  assert.equal(middlewareDisposition("/api/voice/context", false), "passthrough");
+  assert.equal(middlewareDisposition("/api/health", false), "passthrough");
+});
+
+// ---------------------------------------------------------------------------
+// Service-worker registration timing (F-SU-57): register immediately only
+// when the document is already complete; every other state defers to the
+// load listener (never lost, never early).
+
+test("SW registration decision: immediate iff readyState is exactly complete", () => {
+  fc.assert(
+    fc.property(fc.string({ maxLength: 30 }), (readyState) => {
+      assert.equal(shouldRegisterServiceWorkerNow(readyState), readyState === "complete");
+    }),
+    { numRuns: 200 },
+  );
+  assert.equal(shouldRegisterServiceWorkerNow("complete"), true);
+  assert.equal(shouldRegisterServiceWorkerNow("interactive"), false);
+  assert.equal(shouldRegisterServiceWorkerNow("loading"), false);
+});
+
+// ---------------------------------------------------------------------------
+// Mobile auth-token retry (F-SU-61): bounded attempts through the Clerk
+// session-restore window; provider throws count as misses, never propagate;
+// delays happen only between attempts.
+
+test("token retry: first non-empty token wins within the attempt budget", async () => {
+  const outcomeGen = fc.constantFrom("null", "empty", "throw", "token");
+  await fc.assert(
+    fc.asyncProperty(
+      fc.array(outcomeGen, { maxLength: 8 }),
+      fc.integer({ min: 1, max: 6 }),
+      async (outcomes, attempts) => {
+        let calls = 0;
+        let sleeps = 0;
+        const fetchToken = async () => {
+          const outcome = outcomes[Math.min(calls, outcomes.length - 1)] ?? "null";
+          calls += 1;
+          if (outcome === "throw") throw new Error("provider exploded");
+          return outcome === "token" ? "tok-abc" : outcome === "empty" ? "" : null;
+        };
+        const result = await resolveAuthToken(fetchToken, {
+          attempts,
+          delayMs: 1,
+          sleep: async () => {
+            sleeps += 1;
+          },
+        });
+        const firstTokenAt = outcomes.findIndex((o) => o === "token");
+        if (firstTokenAt >= 0 && firstTokenAt < attempts) {
+          assert.equal(result, "tok-abc");
+          assert.equal(calls, firstTokenAt + 1, "stops at first token");
+          assert.equal(sleeps, firstTokenAt, "sleeps only between attempts");
+        } else {
+          assert.equal(result, null);
+          assert.equal(calls, attempts, "exhausts exactly the budget");
+          assert.equal(sleeps, attempts - 1, "no sleep after final attempt");
+        }
+      },
+    ),
     { numRuns: 250 },
   );
 });

@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import path from "node:path";
+import { PUBLIC_PATTERNS, ROUTE_AUTH_API_PATTERNS } from "../../src/lib/middleware-disposition.ts";
 
 function listRoutePaths(dir, base = "/api") {
   const out = [];
@@ -16,31 +17,20 @@ function listRoutePaths(dir, base = "/api") {
   return out;
 }
 
-function extractMatcherPatterns(source, constName) {
-  const start = source.indexOf(`const ${constName} = createRouteMatcher([`);
-  assert.ok(start !== -1, `missing ${constName} in src/middleware.ts`);
-  const end = source.indexOf("]);", start);
-  assert.ok(end !== -1, `unterminated ${constName} in src/middleware.ts`);
-  const block = source.slice(start, end);
-  return Array.from(block.matchAll(/"([^"]+)"/g), (m) => m[1]);
-}
-
 function patternToRegex(pattern) {
   // Matches Next/Clerk createRouteMatcher glob-like `(.*)` patterns closely enough
   // to verify every route file in src/app/api is explicitly classified.
   const escaped = pattern
-    .replace(/\(\.\*\)/g, "__WILDCARD__")
+    .replaceAll("(.*)", "__WILDCARD__")
     .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-    .replace(/__WILDCARD__/g, ".*");
+    .replaceAll("__WILDCARD__", ".*");
   return new RegExp(`^${escaped}$`);
 }
 
-test("every API route is explicitly classified in src/middleware.ts matchers", () => {
-  const middleware = readFileSync("src/middleware.ts", "utf8");
-  const patterns = [
-    ...extractMatcherPatterns(middleware, "unprotectedRoute"),
-    ...extractMatcherPatterns(middleware, "routeAuthenticatedApi"),
-  ].filter((p) => p.startsWith("/api"));
+test("every API route is explicitly classified in middleware disposition patterns", () => {
+  const patterns = [...PUBLIC_PATTERNS, ...ROUTE_AUTH_API_PATTERNS].filter((p) =>
+    p.startsWith("/api"),
+  );
   const regexes = patterns.map(patternToRegex);
 
   const apiRoutes = listRoutePaths(path.join("src", "app", "api")).map((r) =>
@@ -50,6 +40,6 @@ test("every API route is explicitly classified in src/middleware.ts matchers", (
   assert.deepEqual(
     uncovered,
     [],
-    `API routes missing from middleware matchers (would return HTML 404 on unauth/cron): ${uncovered.join(", ")}`,
+    `API routes missing from middleware patterns (would return HTML 404 on unauth/cron): ${uncovered.join(", ")}`,
   );
 });

@@ -5,6 +5,7 @@
 // via auth() exactly as it does for web cookies.
 import { Platform } from "react-native";
 import * as FileSystem from "expo-file-system/legacy";
+import { resolveAuthToken } from "./token-retry";
 
 export const DEFAULT_PRODUCTION_API_URL = "https://my-mediclarity.vercel.app";
 export const MAX_REPORT_BYTES = 15 * 1024 * 1024;
@@ -82,16 +83,14 @@ export function setTokenProvider(fn: TokenProvider | null): void {
 async function authHeaders(opts?: { skipCache?: boolean }): Promise<Record<string, string>> {
   // Clerk restores the persisted session asynchronously after launch /
   // JS reload; getToken() can transiently return null in that window.
-  const attempts = opts?.skipCache ? 2 : 4;
-  for (let attempt = 0; attempt < attempts; attempt++) {
-    const token = tokenProvider
-      ? await tokenProvider(opts?.skipCache ? { skipCache: true } : undefined).catch(() => null)
-      : null;
-    if (token) return { Authorization: `Bearer ${token}` };
-    if (attempt < attempts - 1) {
-      await new Promise((resolve) => setTimeout(resolve, 250));
-    }
-  }
+  const token = await resolveAuthToken(
+    async () =>
+      tokenProvider
+        ? tokenProvider(opts?.skipCache ? { skipCache: true } : undefined).catch(() => null)
+        : null,
+    { attempts: opts?.skipCache ? 2 : 4 },
+  );
+  if (token) return { Authorization: `Bearer ${token}` };
   throw new ApiError(401, "Your session expired. Please sign in again.");
 }
 
