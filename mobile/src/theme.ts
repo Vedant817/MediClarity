@@ -66,7 +66,7 @@ export function istDateIso(offsetDays = 0): string {
   return ist.toISOString().slice(0, 10);
 }
 
-const lightColors: Record<string, string> = {
+const lightColors = {
   bg: "#f5f8f7",
   card: "#ffffff",
   ink: "#0c2b2a",
@@ -90,25 +90,25 @@ const lightColors: Record<string, string> = {
   line: "#dfe9e5",
   track: "#e6eeeb",
   white: "#ffffff",
-};
+} as const;
 
 /** Live palette: mutated in place by applyMobileColorScheme so every
  *  static import observes the active scheme on re-render. */
-export const colors: Record<string, string> = { ...lightColors };
+export const colors: Record<keyof typeof lightColors, string> = { ...lightColors };
 
-export const darkColors: Record<string, string> = {
+export const darkColors: Record<keyof typeof lightColors, string> = {
   bg: "#071210",
   card: "#0e1e1a",
   ink: "#e6f2ee",
   muted: "#93a5a0",
   faint: "#6b837d",
-  brand: "#14b8a6",
+  brand: "#0f766e",
   brandDark: "#2dd4bf",
   brandDeep: "#04211d",
   brandBright: "#5eead4",
   brandTint: "#12332d",
   brandTint2: "#1c2f2a",
-  danger: "#f87171",
+  danger: "#dc2626",
   dangerBright: "#ef4444",
   dangerTint: "#2a1414",
   dangerLine: "#5f2020",
@@ -129,6 +129,12 @@ export type MobileColorScheme = "light" | "dark";
 export type MobileThemePreference = "light" | "dark" | "system";
 
 let themePreference: MobileThemePreference = "system";
+let resolvedScheme: MobileColorScheme = "light";
+
+/** The scheme currently applied to the live palette. */
+export function getMobileColorScheme(): MobileColorScheme {
+  return resolvedScheme;
+}
 const schemeListeners = new Set<(scheme: MobileColorScheme) => void>();
 
 export function getMobileThemePreference(): MobileThemePreference {
@@ -152,6 +158,7 @@ export function subscribeMobileColorScheme(fn: (scheme: MobileColorScheme) => vo
  */
 export function applyMobileColorScheme(scheme: MobileColorScheme): void {
   const src = scheme === "dark" ? darkColors : lightColors;
+  resolvedScheme = scheme;
   Object.assign(colors, src);
   const repairs: Array<[object, object]> = [
     [styles.screen, { backgroundColor: src.bg }],

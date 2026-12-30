@@ -155,7 +155,7 @@
   --muted-foreground: #93a5a0;
   --accent: #1c2f2a;
   --accent-foreground: #e6f2ee;
-  --destructive: oklch(0.7 0.19 25);
+  --destructive: oklch(0.55 0.22 25);
   --border: #24403a;
   --input: #24403a;
   --ring: #2dd4bf;
