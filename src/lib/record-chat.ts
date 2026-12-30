@@ -88,7 +88,7 @@ const OUT_OF_SCOPE =
 // first in classifyRecordChat). Present-tense "what do you say about..." is
 // deliberately NOT matched without an earlier/just-now marker: that is a
 // fresh opinion ask, not a recall ask.
-const CONVERSATION_REF_PATTERNS: RegExp[] = [
+export const CONVERSATION_REF_PATTERNS: RegExp[] = [
   /\bwhat\s+(?:did|have|had)\s+(?:i|we)\s+(?:just\s+)?(?:ask|asked|mention|mentioned|say|said|tell|told|write|wrote|give|gave)\b/i,
   /\bwhat\s+do\s+(?:i|we)\s+(?:ask|mention|say|tell|write)\b[^?\n]{0,30}\b(?:earlier|just now|before|previously|last time)\b/i,
   /\bwhat\s+(?:did|have|had)\s+you\s+(?:just\s+)?(?:say|said|tell|told|mention|mentioned|answer|answered|reply|replied|give|gave)\b/i,
