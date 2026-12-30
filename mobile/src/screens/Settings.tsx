@@ -478,6 +478,7 @@ export default function SettingsScreen() {
           onPress={async () => {
             clearDashboardStale();
             await clearChatSessionId(user?.id);
+            if (user?.id) await clearLiveTurns(user.id);
             await signOut().catch(() => undefined);
             router.replace("/(auth)/sign-in" as Href);
           }}

@@ -9,10 +9,9 @@ import * as SecureStore from "expo-secure-store";
  * slicing already uses when calling /api/voice/vision (last 50 turns,
  * 500 chars each) to keep the payload bounded.
  *
- * Note: plain sign-out does not delete this key (sign-out sites are owned
- * elsewhere). The entry is per-user and device-local, and is overwritten
- * the next time that same user has a LiveCamera conversation. Account
- * deletion does clear it (Settings finishSignOut calls clearLiveTurns).
+ * Sign-out clears this key (Settings Log out calls clearLiveTurns, as does
+ * account-deletion finishSignOut), so LiveCamera turns do not linger on the
+ * device after the signed-in session ends.
  */
 
 export type PersistedLiveTurn = {
@@ -35,10 +34,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Shape-validate a stored payload. Any malformed entry (or a non-array /
- * unparseable payload) makes the whole thing corrupt -> start empty.
- * Text is truncated to the persisted cap and only the last
- * MAX_PERSISTED_TURNS turns are kept.
+ * Shape-validate a stored payload. A non-array / unparseable payload is
+ * corrupt -> start empty; individual malformed entries are skipped so one
+ * bad entry does not discard the valid history around it. Text is truncated
+ * to the persisted cap and only the last MAX_PERSISTED_TURNS turns are kept.
  */
 export function parsePersistedLiveTurns(raw: string | null): PersistedLiveTurn[] {
   if (!raw) return [];
@@ -52,13 +51,13 @@ export function parsePersistedLiveTurns(raw: string | null): PersistedLiveTurn[]
 
   const turns: PersistedLiveTurn[] = [];
   for (const entry of parsed) {
-    if (!isRecord(entry)) return [];
+    if (!isRecord(entry)) continue;
     const { id, role, text, hasImage, emergency } = entry;
-    if (typeof id !== "string" || id.length === 0 || id.length > 128) return [];
-    if (role !== "user" && role !== "assistant") return [];
-    if (typeof text !== "string") return [];
-    if (hasImage !== undefined && typeof hasImage !== "boolean") return [];
-    if (emergency !== undefined && typeof emergency !== "boolean") return [];
+    if (typeof id !== "string" || id.length === 0 || id.length > 128) continue;
+    if (role !== "user" && role !== "assistant") continue;
+    if (typeof text !== "string") continue;
+    if (hasImage !== undefined && typeof hasImage !== "boolean") continue;
+    if (emergency !== undefined && typeof emergency !== "boolean") continue;
     const turn: PersistedLiveTurn = {
       id,
       role,
