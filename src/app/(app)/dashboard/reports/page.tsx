@@ -15,6 +15,7 @@ import CriticalValuesBanner from "@/components/CriticalValuesBanner";
 import type { CriticalLevel } from "@/lib/critical-level";
 import { formatReferenceRange } from "@/lib/range-display";
 import { roundConvertedDisplay } from "@/lib/lab-display";
+import { paywallDialogFeedback } from "@/lib/paywall-feedback";
 import { deriveValues } from "@/lib/derived-values";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -342,8 +343,9 @@ export default function ReportsPage() {
         // The card renders at page top, behind this dialog, so also set the
         // in-dialog error — without it a Share click appears to do nothing
         // (live-QA find 2026-12-29, F-SU-54).
-        setPaywall("share");
-        setActionError("Sharing requires Pro. Upgrade to create expiring share links.");
+        const feedback = paywallDialogFeedback("share");
+        setPaywall(feedback.paywall);
+        setActionError(feedback.actionError);
         return;
       }
       if (!response.ok || typeof data.url !== "string") {
@@ -390,10 +392,9 @@ export default function ReportsPage() {
     if (plan === "free" && reports.length >= 2) {
       // Same hidden-feedback flaw as Share (F-SU-54): the paywall card
       // renders behind this dialog, so mirror the message in-dialog.
-      setPaywall("packet");
-      setActionError(
-        "Doctor packets are part of Pro for records with more than one report. Upgrade to unlock.",
-      );
+      const feedback = paywallDialogFeedback("packet");
+      setPaywall(feedback.paywall);
+      setActionError(feedback.actionError);
       return;
     }
     setActionBusy("pdf");

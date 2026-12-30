@@ -40,6 +40,7 @@ import { consentRows, CONSENT_LABELS } from "../src/lib/consent-display.ts";
 import { validateUsername } from "../mobile/src/validation.ts";
 import { sha256Hex, matchesModelDigest } from "../src/lib/anatomy/model-digest.ts";
 import { withinTolerance, scoreEntry, curatedCodes } from "../eval/runner/scorer.mjs";
+import { paywallDialogFeedback, PAYWALL_DIALOG_MESSAGES } from "../src/lib/paywall-feedback.ts";
 import { formatCorrectedValuesSection, isCorrectedLab } from "../src/lib/record-chat.ts";
 import { plainTextSummary } from "../mobile/src/theme.ts";
 import { ORGAN_IDS, MAX_VISUALIZATIONS_PER_REPORT } from "../src/lib/anatomy/types.ts";
@@ -931,11 +932,19 @@ test("withinTolerance: reflexive, undefined rules, monotone in tol", () => {
   fc.assert(
     fc.property(
       fc.float({ noNaN: true, min: -1e6, max: 1e6 }),
+      fc.float({ noNaN: true, min: -1e3, max: 1e3 }),
       fc.float({ noNaN: true, min: 0, max: 1 }),
-      (x, tol) => {
-        assert.equal(withinTolerance(x, x, tol), true);
-        const widened = withinTolerance(x, x * 1.5 + tol, tol + 1) || withinTolerance(x, x, tol);
-        assert.equal(widened, true);
+      fc.float({ noNaN: true, min: 0, max: 1 }),
+      (expected, delta, tol, extra) => {
+        assert.equal(withinTolerance(expected, expected, tol), true, "reflexive");
+        const actual = expected + delta;
+        if (withinTolerance(actual, expected, tol)) {
+          assert.equal(
+            withinTolerance(actual, expected, tol + extra),
+            true,
+            "monotone: widening tol preserves acceptance",
+          );
+        }
       },
     ),
     { numRuns: 150 },
@@ -989,5 +998,31 @@ test("scoreEntry flags invented ranges and non-curated codes", () => {
   assert.ok(
     withRange.some((i) => i.startsWith("range_source")),
     withRange.join("; "),
+  );
+});
+
+// ---------------------------------------------------------------------------
+// Paywall dialog feedback (F-SU-54): a paywall raised inside the report
+// dialog must always pair the page-top card with a visible in-dialog
+// message — never one without the other.
+
+test("paywall feedback always pairs card with a non-empty in-dialog message", () => {
+  fc.assert(
+    fc.property(fc.constantFrom(...Object.keys(PAYWALL_DIALOG_MESSAGES)), (feature) => {
+      const feedback = paywallDialogFeedback(feature);
+      assert.equal(feedback.paywall, feature);
+      assert.equal(feedback.actionError, PAYWALL_DIALOG_MESSAGES[feature]);
+      assert.ok(feedback.actionError.length > 0, "in-dialog message present");
+      assert.ok(feedback.actionError.includes("Pro"), "message names the upgrade");
+    }),
+    { numRuns: 50 },
+  );
+  assert.equal(
+    paywallDialogFeedback("share").actionError,
+    "Sharing requires Pro. Upgrade to create expiring share links.",
+  );
+  assert.equal(
+    paywallDialogFeedback("packet").actionError,
+    "Doctor packets are part of Pro for records with more than one report. Upgrade to unlock.",
   );
 });
