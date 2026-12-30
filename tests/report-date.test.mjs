@@ -22,6 +22,14 @@ test("ties break to the earliest date deterministically", () => {
   );
 });
 
+test("rejects ambiguous locale dates instead of guessing (Codex P2)", () => {
+  assert.equal(modalExtractedReportDate([{ reportDate: "01/02/2026" }]), null);
+  assert.equal(
+    modalExtractedReportDate([{ reportDate: "15/12/2026" }, { reportDate: "2026-12-15" }]),
+    "2026-12-15",
+  );
+});
+
 test("ignores missing and unparseable values", () => {
   assert.equal(modalExtractedReportDate([]), null);
   assert.equal(modalExtractedReportDate(null), null);

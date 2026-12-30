@@ -16,6 +16,9 @@ export function modalExtractedReportDate(
   for (const lab of labs) {
     const raw = lab.reportDate?.trim();
     if (!raw) continue;
+    // Same unambiguous-date rule as finiteDate in labs.ts (Codex P2 on
+    // PR #48): locale formats like 01/02/2026 are never guessed at.
+    if (!/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(raw)) continue;
     const parsed = new Date(raw);
     if (Number.isNaN(parsed.getTime())) continue;
     const day = parsed.toISOString().slice(0, 10);

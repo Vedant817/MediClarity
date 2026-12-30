@@ -272,19 +272,33 @@ export default function LiveCameraVoice() {
       try {
         // Bounded start (wave-1 strong QA W26): a permission prompt that
         // never resolves left "Enable camera" looking like a silent no-op.
-        // On timeout the request is invalidated; if the prompt later
-        // resolves, the stale-reqId guard stops its tracks immediately.
+        // On timeout the request is invalidated — and cleanup is attached
+        // to the media promise itself (Codex P1 on PR #48): if permission
+        // is granted AFTER the timeout wins the race, the await never
+        // resumes at the stale guard below, so the late stream's tracks
+        // are stopped here instead of leaking an untracked camera.
+        let startTimedOut = false;
+        const mediaPromise = navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: {
+            facingMode: { ideal: nextFacing },
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+          },
+        });
+        mediaPromise.then(
+          (lateStream) => {
+            if (startTimedOut) lateStream.getTracks().forEach((track) => track.stop());
+          },
+          () => undefined,
+        );
         const stream = await Promise.race([
-          navigator.mediaDevices.getUserMedia({
-            audio: false,
-            video: {
-              facingMode: { ideal: nextFacing },
-              width: { ideal: 640 },
-              height: { ideal: 480 },
-            },
-          }),
+          mediaPromise,
           new Promise<never>((_, reject) => {
-            window.setTimeout(() => reject(new Error("camera-start-timeout")), 8_000);
+            window.setTimeout(() => {
+              startTimedOut = true;
+              reject(new Error("camera-start-timeout"));
+            }, 8_000);
           }),
         ]);
         // Prevent hardware camera LED leaks if user stopped or unmounted during permission prompt.
