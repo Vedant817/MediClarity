@@ -1,0 +1,206 @@
+// Property tests for implicit invariants behind earlier fixed bugs:
+//  - Voice context compaction must NEVER exceed its 56 KiB budget, for any
+//    generated payload (incl. multibyte text), or the worker rejects the
+//    whole snapshot and the voice session cannot start.
+//  - OCR grounding provenance (P13 N2): a reference range may only survive
+//    grounding when its numbers actually appear in the OCR text; invented
+//    ranges are dropped and the flag degrades to "unknown" — never kept.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import fc from "fast-check";
+
+import {
+  compactVoiceContext,
+  MAX_COMPACTED_CONTEXT_BYTES,
+} from "../src/lib/patient-context-compact.ts";
+import { groundExtractedLabsToOcr } from "../src/server/llm/grounding.ts";
+
+const encoder = new TextEncoder();
+const byteLen = (v) => encoder.encode(JSON.stringify(v)).byteLength;
+
+const heavyText = fc
+  .array(fc.constantFrom("report ", "अ ", "😀", "longsummary ".repeat(20), "x".repeat(400)), {
+    minLength: 1,
+    maxLength: 30,
+  })
+  .map((parts) => parts.join(""));
+
+const contextGen = fc.record({
+  generatedAt: fc.constant("2026-12-30T00:00:00.000Z"),
+  displayName: fc.option(fc.string({ minLength: 1, maxLength: 40 }), { nil: null }),
+  preferences: fc.constant({ locale: "en-IN", regionProfile: "IN", dateFormat: "DD/MM/YYYY" }),
+  recentReports: fc.array(
+    fc.record({
+      summary: fc.option(heavyText, { nil: null }),
+      reportDate: fc.constant("2026-12-01"),
+      sourceLab: fc.option(fc.string({ maxLength: 20 }), { nil: null }),
+    }),
+    { maxLength: 12 },
+  ),
+  recentLabs: fc.array(
+    fc.record({
+      test: fc.option(fc.string({ minLength: 1, maxLength: 30 }), { nil: null }),
+      value: fc.float({ min: -1000, max: 1000, noNaN: true }),
+      unit: fc.option(fc.string({ maxLength: 12 }), { nil: null }),
+      referenceRange: fc.record({
+        min: fc.option(fc.float({ min: -100, max: 100, noNaN: true }), { nil: null }),
+        max: fc.option(fc.float({ min: -100, max: 1000, noNaN: true }), { nil: null }),
+      }),
+      flag: fc.constantFrom("normal", "high", "low", "critical", "unknown"),
+      date: fc.constant("2026-12-01"),
+    }),
+    { maxLength: 60 },
+  ),
+  recordCounts: fc.constant({
+    reportCount: 3,
+    labCount: 40,
+    medicationCount: 2,
+    appointmentCount: 1,
+  }),
+  medicationHistory: fc.array(
+    fc.record({
+      name: fc.option(heavyText, { nil: null }),
+      dose: fc.option(fc.string({ maxLength: 20 }), { nil: null }),
+      frequency: fc.option(fc.string({ maxLength: 20 }), { nil: null }),
+      startDate: fc.option(fc.string({ maxLength: 10 }), { nil: null }),
+      endDate: fc.option(fc.string({ maxLength: 10 }), { nil: null }),
+      status: fc.constant("active"),
+    }),
+    { maxLength: 20 },
+  ),
+  activeMedications: fc.array(
+    fc.record({
+      name: fc.option(heavyText, { nil: null }),
+      dose: fc.option(fc.string({ maxLength: 20 }), { nil: null }),
+      frequency: fc.option(fc.string({ maxLength: 20 }), { nil: null }),
+      startDate: fc.option(fc.string({ maxLength: 10 }), { nil: null }),
+    }),
+    { maxLength: 20 },
+  ),
+  appointmentHistory: fc.array(
+    fc.record({
+      providerName: fc.option(heavyText, { nil: null }),
+      specialty: fc.option(fc.string({ maxLength: 24 }), { nil: null }),
+      appointmentType: fc.option(fc.string({ maxLength: 24 }), { nil: null }),
+      date: fc.string({ minLength: 4, maxLength: 12 }),
+      time: fc.string({ maxLength: 8 }),
+      status: fc.option(fc.string({ maxLength: 12 }), { nil: null }),
+    }),
+    { maxLength: 20 },
+  ),
+  upcomingAppointments: fc.array(
+    fc.record({
+      providerName: fc.option(heavyText, { nil: null }),
+      specialty: fc.option(fc.string({ maxLength: 24 }), { nil: null }),
+      appointmentType: fc.option(fc.string({ maxLength: 24 }), { nil: null }),
+      date: fc.string({ minLength: 4, maxLength: 12 }),
+      time: fc.string({ maxLength: 8 }),
+    }),
+    { maxLength: 20 },
+  ),
+});
+
+test("compacted voice context never exceeds the 56 KiB budget", () => {
+  fc.assert(
+    fc.property(contextGen, (context) => {
+      const compacted = compactVoiceContext(context);
+      assert.ok(
+        byteLen(compacted) <= MAX_COMPACTED_CONTEXT_BYTES,
+        `compacted ${byteLen(compacted)} <= ${MAX_COMPACTED_CONTEXT_BYTES}`,
+      );
+    }),
+    { numRuns: 200 },
+  );
+});
+
+test("an already-fitting context is returned byte-identical in size", () => {
+  fc.assert(
+    fc.property(contextGen, (context) => {
+      if (byteLen(context) > MAX_COMPACTED_CONTEXT_BYTES) return;
+      const compacted = compactVoiceContext(context);
+      assert.equal(byteLen(compacted), byteLen(context));
+    }),
+    { numRuns: 100 },
+  );
+});
+
+// ---------------------------------------------------------------------------
+// OCR grounding provenance.
+
+const labGen = fc.record({
+  test: fc.constantFrom("Hemoglobin", "LDL", "Glucose", "TSH"),
+  value: fc.integer({ min: 1, max: 999 }),
+  unit: fc.constantFrom("g/dL", "mg/dL", "mmol/L"),
+  refMin: fc.option(fc.integer({ min: 1, max: 500 }), { nil: null }),
+  refMax: fc.option(fc.integer({ min: 501, max: 2000 }), { nil: null }),
+  flag: fc.constantFrom("normal", "high", "low"),
+  printedCritical: fc.constant(false),
+  source: fc.constant("ocr"),
+});
+
+function numberAppearsInOcr(value, ocrText) {
+  // Grounding normalizes numbers (e.g. 14 -> "14.0"); accept plain or .0 forms.
+  const forms = [String(value), `${value}.0`];
+  return forms.some((f) => ocrText.includes(f));
+}
+
+test("grounded reference ranges only survive when their numbers appear in the OCR text", () => {
+  fc.assert(
+    fc.property(
+      fc.array(labGen, { minLength: 1, maxLength: 4 }),
+      fc.array(fc.string({ minLength: 0, maxLength: 60 }), { maxLength: 8 }),
+      (labs, ocrLines) => {
+        const ocrText = ocrLines.join("\n");
+        const grounded = groundExtractedLabsToOcr(
+          labs.map((l) => ({ ...l, refText: null })),
+          ocrText,
+        );
+        assert.equal(grounded.length, labs.length);
+        for (const g of grounded) {
+          if (g.refMin !== undefined && g.refMin !== null) {
+            assert.ok(
+              numberAppearsInOcr(g.refMin, ocrText),
+              `refMin ${g.refMin} must appear in OCR ${JSON.stringify(ocrText)}`,
+            );
+          }
+          if (g.refMax !== undefined && g.refMax !== null) {
+            assert.ok(
+              numberAppearsInOcr(g.refMax, ocrText),
+              `refMax ${g.refMax} must appear in OCR ${JSON.stringify(ocrText)}`,
+            );
+          }
+          if (g.groundingFailed) {
+            assert.equal(g.flag, "unknown", "failed grounding degrades flag to unknown");
+          }
+        }
+      },
+    ),
+    { numRuns: 300 },
+  );
+});
+
+test("grounding never invents a refText: OCR without the range drops it", () => {
+  fc.assert(
+    fc.property(fc.integer({ min: 2, max: 98 }), fc.integer({ min: 101, max: 900 }), (lo, hi) => {
+      const [grounded] = groundExtractedLabsToOcr(
+        [
+          {
+            test: "Hemoglobin",
+            value: 14,
+            unit: "g/dL",
+            refMin: null,
+            refMax: null,
+            refText: `${lo}-${hi}`,
+            flag: "normal",
+            printedCritical: false,
+            source: "ocr",
+          },
+        ],
+        "Hemoglobin 14.0 g/dL",
+      );
+      assert.equal(grounded.refText, undefined);
+      assert.equal(grounded.flag, "unknown");
+    }),
+    { numRuns: 100 },
+  );
+});
