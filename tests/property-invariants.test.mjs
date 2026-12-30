@@ -15,6 +15,8 @@ import {
 } from "../src/lib/patient-context-compact.ts";
 import { groundExtractedLabsToOcr } from "../src/server/llm/grounding.ts";
 import { suggestOrgans } from "../src/lib/anatomy/organ-keywords.ts";
+import { httpsOriginFrom, voiceConnectSrcFrom, s3ConnectSrcFrom } from "../src/lib/csp-origins.ts";
+import { roundConvertedDisplay, formatConvertedValue } from "../src/lib/lab-display.ts";
 import { ORGAN_IDS, MAX_VISUALIZATIONS_PER_REPORT } from "../src/lib/anatomy/types.ts";
 
 const encoder = new TextEncoder();
@@ -303,4 +305,105 @@ test("anatomy matcher: output contract holds for arbitrary text and labs", () =>
     }),
     { numRuns: 250 },
   );
+});
+
+// ---------------------------------------------------------------------------
+// CSP origin derivation (F-SU-53): only well-formed HTTPS URLs contribute;
+// credentials/paths/queries never leak into the policy.
+
+test("CSP origin derivation only ever emits clean https/wss origins", () => {
+  fc.assert(
+    fc.property(
+      fc.oneof(
+        fc.constant(undefined),
+        fc.string({ maxLength: 80 }),
+        fc
+          .record({
+            scheme: fc.constantFrom("https", "http", "ws", "wss", "javascript", ""),
+            host: fc.stringMatching(/^[a-z0-9.-]{1,30}$/),
+            port: fc.option(fc.integer({ min: 1, max: 65535 }), { nil: undefined }),
+            creds: fc.boolean(),
+            path: fc.stringMatching(/^[/a-z0-9.-]{0,24}$/),
+          })
+          .map((p) => {
+            const auth = p.creds ? "user:pass@" : "";
+            const port = p.port ? `:${p.port}` : "";
+            return `${p.scheme}://${auth}${p.host}${port}${p.path}`;
+          }),
+      ),
+      (raw) => {
+        const host = "[a-z0-9][a-z0-9.-]*[a-z0-9]|[a-z0-9]";
+        const checks = [
+          [httpsOriginFrom(raw), new RegExp(`^https://(${host})(:\\d+)?$`)],
+          [s3ConnectSrcFrom(raw), new RegExp(`^ https://(${host})(:\\d+)?$`)],
+          [
+            voiceConnectSrcFrom(raw),
+            new RegExp(`^ https://(${host})(:\\d+)? wss://(${host})(:\\d+)?$`),
+          ],
+        ];
+        for (const [out, re] of checks) {
+          assert.ok(!out.includes("@"), `no credentials in CSP fragment: ${out}`);
+          assert.ok(!out.includes("javascript:"), `no javascript: in CSP fragment: ${out}`);
+          assert.ok(!/\s{2,}/.test(out.trim()) || out === "", "single-space separated");
+          if (out !== "") {
+            assert.ok(
+              re.test(out),
+              `well-formed origin fragment: ${JSON.stringify(out)} from ${JSON.stringify(raw)}`,
+            );
+          }
+        }
+        // Non-HTTPS schemes and garbage never contribute.
+        if (typeof raw === "string" && !raw.trim().startsWith("https://")) {
+          assert.equal(httpsOriginFrom(raw), "");
+          assert.equal(voiceConnectSrcFrom(raw), "");
+          assert.equal(s3ConnectSrcFrom(raw), "");
+        }
+      },
+    ),
+    { numRuns: 300 },
+  );
+});
+
+// ---------------------------------------------------------------------------
+// Display rounding (F-SU-81): never render non-zero as zero; ≤2dp at ≥1;
+// ≤2 significant figures below 1.
+
+test("converted display rounding preserves significant digits and never zeroes", () => {
+  fc.assert(
+    fc.property(
+      fc.oneof(
+        fc.float({ min: -1e6, max: 1e6, noNaN: true }),
+        fc.double({ min: -1, max: 1, noNaN: true }),
+        fc.double({ min: -1e-12, max: 1e-12, noNaN: true }),
+      ),
+      (value) => {
+        const rounded = roundConvertedDisplay(value);
+        assert.ok(Number.isFinite(rounded) || !Number.isFinite(value));
+        if (value !== 0 && Number.isFinite(value)) {
+          assert.notEqual(rounded, 0, `non-zero ${value} must never round to 0`);
+          assert.equal(Math.sign(rounded), Math.sign(value), "sign preserved");
+        }
+        if (Math.abs(value) >= 1) {
+          const cents = rounded * 100;
+          assert.ok(
+            Math.abs(cents - Math.round(cents)) < 1e-6,
+            `${value} -> ${rounded} has >2 decimal places`,
+          );
+        } else if (value !== 0) {
+          const sig = Number(rounded.toPrecision(2));
+          assert.ok(Math.abs(sig - rounded) <= Math.abs(rounded) * 1e-9 + 1e-300, "2 sig figs");
+        }
+        // String adapter agrees and never prints "0" for non-zero input.
+        const text = formatConvertedValue(value);
+        if (value !== 0) assert.notEqual(text, "0");
+      },
+    ),
+    { numRuns: 300 },
+  );
+  assert.equal(roundConvertedDisplay(0), 0);
+  assert.equal(roundConvertedDisplay(Number.NaN), Number.NaN);
+  // null coerces to 0 via Number(null) — the mobile mirror returns "0".
+  assert.equal(formatConvertedValue(null), "0");
+  assert.equal(formatConvertedValue(undefined), "");
+  assert.equal(formatConvertedValue("abc"), "abc");
 });
