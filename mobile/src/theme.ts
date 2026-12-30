@@ -66,7 +66,7 @@ export function istDateIso(offsetDays = 0): string {
   return ist.toISOString().slice(0, 10);
 }
 
-const lightColors: Record<string, string> = {
+const lightColors = {
   bg: "#f5f8f7",
   card: "#ffffff",
   ink: "#0c2b2a",
@@ -90,25 +90,25 @@ const lightColors: Record<string, string> = {
   line: "#dfe9e5",
   track: "#e6eeeb",
   white: "#ffffff",
-};
+} as const;
 
 /** Live palette: mutated in place by applyMobileColorScheme so every
  *  static import observes the active scheme on re-render. */
-export const colors: Record<string, string> = { ...lightColors };
+export const colors: Record<keyof typeof lightColors, string> = { ...lightColors };
 
-export const darkColors: Record<string, string> = {
+export const darkColors: Record<keyof typeof lightColors, string> = {
   bg: "#071210",
   card: "#0e1e1a",
   ink: "#e6f2ee",
   muted: "#93a5a0",
   faint: "#6b837d",
-  brand: "#14b8a6",
+  brand: "#0f766e",
   brandDark: "#2dd4bf",
   brandDeep: "#04211d",
   brandBright: "#5eead4",
   brandTint: "#12332d",
   brandTint2: "#1c2f2a",
-  danger: "#f87171",
+  danger: "#dc2626",
   dangerBright: "#ef4444",
   dangerTint: "#2a1414",
   dangerLine: "#5f2020",
@@ -129,6 +129,12 @@ export type MobileColorScheme = "light" | "dark";
 export type MobileThemePreference = "light" | "dark" | "system";
 
 let themePreference: MobileThemePreference = "system";
+let resolvedScheme: MobileColorScheme = "light";
+
+/** The scheme currently applied to the live palette. */
+export function getMobileColorScheme(): MobileColorScheme {
+  return resolvedScheme;
+}
 const schemeListeners = new Set<(scheme: MobileColorScheme) => void>();
 
 export function getMobileThemePreference(): MobileThemePreference {
@@ -142,27 +148,46 @@ export function subscribeMobileColorScheme(fn: (scheme: MobileColorScheme) => vo
   };
 }
 
-/** Apply a concrete scheme: mutate the live palette + static styles, then notify. */
+/**
+ * Apply a concrete scheme: mutate the live palette, then REPAIR the static
+ * style objects. RN freezes style objects that have been passed through
+ * components in dev ("object meant to be immutable"), so fields are
+ * replaced wholesale per entry (container stays mutable) and each repair
+ * is guarded — one frozen entry must never abort the palette flip or
+ * the caller's persistence write.
+ */
 export function applyMobileColorScheme(scheme: MobileColorScheme): void {
   const src = scheme === "dark" ? darkColors : lightColors;
+  resolvedScheme = scheme;
   Object.assign(colors, src);
-  styles.screen.backgroundColor = src.bg;
-  styles.card.backgroundColor = src.card;
-  styles.card.borderColor = src.line;
-  styles.h1.color = src.ink;
-  styles.h2.color = src.ink;
-  styles.body.color = src.ink;
-  styles.muted.color = src.muted;
-  styles.input.borderColor = src.line;
-  styles.input.backgroundColor = src.card;
-  styles.input.color = src.ink;
-  styles.button.backgroundColor = src.brand;
-  styles.buttonGhost.borderColor = src.brandTint2;
-  styles.buttonGhost.backgroundColor = src.card;
-  styles.buttonGhostText.color = src.brandDark;
-  styles.error.color = src.danger;
-  styles.warnBox.backgroundColor = src.warnBg;
-  styles.warnBox.borderColor = src.warnLine;
+  const repairs: Array<[object, object]> = [
+    [styles.screen, { backgroundColor: src.bg }],
+    [styles.card, { backgroundColor: src.card, borderColor: src.line }],
+    [styles.h1, { color: src.ink }],
+    [styles.h2, { color: src.ink }],
+    [styles.body, { color: src.ink }],
+    [styles.muted, { color: src.muted }],
+    [styles.input, { borderColor: src.line, backgroundColor: src.card, color: src.ink }],
+    [styles.button, { backgroundColor: src.brand }],
+    [styles.buttonGhost, { borderColor: src.brandTint2, backgroundColor: src.card }],
+    [styles.buttonGhostText, { color: src.brandDark }],
+    [styles.error, { color: src.danger }],
+    [styles.warnBox, { backgroundColor: src.warnBg, borderColor: src.warnLine }],
+  ];
+  for (const [target, patch] of repairs) {
+    try {
+      Object.assign(target, patch);
+    } catch {
+      // Frozen by RN style registration: replace the entry wholesale on
+      // the (mutable) styles container instead.
+      try {
+        const key = (Object.keys(styles) as Array<keyof typeof styles>).find(
+          (k) => styles[k] === target,
+        );
+        if (key) (styles as Record<string, unknown>)[key] = { ...target, ...patch };
+      } catch {}
+    }
+  }
   for (const fn of schemeListeners) fn(scheme);
 }
 

@@ -25,6 +25,7 @@ import {
   colors,
   fonts,
   getMobileThemePreference,
+  subscribeMobileColorScheme,
   radius,
   setMobileThemePreference,
   styles,
@@ -100,6 +101,8 @@ export default function SettingsScreen() {
   const [themeMode, setThemeMode] = useState<MobileThemePreference>(() =>
     getMobileThemePreference(),
   );
+  // Stay in sync when the root layout applies a stored preference after mount.
+  useEffect(() => subscribeMobileColorScheme(() => setThemeMode(getMobileThemePreference())), []);
   const [savingConsentKind, setSavingConsentKind] = useState<string | null>(null);
   const [deleteText, setDeleteText] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -384,10 +387,12 @@ export default function SettingsScreen() {
               active={themeMode === option.value}
               onPress={() => {
                 setThemeMode(option.value);
-                setMobileThemePreference(option.value, Appearance.getColorScheme() === "dark");
+                // Persist first: even if applying ever threw, the choice
+                // survives the relaunch.
                 void SecureStore.setItemAsync(MOBILE_THEME_STORAGE_KEY, option.value).catch(
                   () => undefined,
                 );
+                setMobileThemePreference(option.value, Appearance.getColorScheme() === "dark");
               }}
             />
           ))}

@@ -45,17 +45,17 @@
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
   --color-chart-5: var(--chart-5);
-  --color-brand-cream: #f7f3e9;
-  --color-brand-surface: #fffdf7;
-  --color-brand-paper: #faf7f0;
-  --color-brand-mint: #dcece7;
-  --color-brand-pine: #102c2a;
-  --color-brand-ink-soft: #36514e;
-  --color-brand-teal: #0b766e;
-  --color-brand-teal-deep: #075e58;
-  --color-brand-muted: #526864;
-  --color-brand-line: #e4e0d5;
-  --color-brand-shadow: #c7ddd6;
+  --color-brand-cream: var(--brand-cream);
+  --color-brand-surface: var(--brand-surface);
+  --color-brand-paper: var(--brand-paper);
+  --color-brand-mint: var(--brand-mint);
+  --color-brand-pine: var(--brand-pine);
+  --color-brand-ink-soft: var(--brand-ink-soft);
+  --color-brand-teal: var(--brand-teal);
+  --color-brand-teal-deep: var(--brand-teal-deep);
+  --color-brand-muted: var(--brand-muted);
+  --color-brand-line: var(--brand-line);
+  --color-brand-shadow: var(--brand-shadow);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
   --color-chart-2: var(--chart-2);
@@ -89,6 +89,17 @@
 
 :root {
   --font-geist-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --brand-cream: #f7f3e9;
+  --brand-surface: #fffdf7;
+  --brand-paper: #faf7f0;
+  --brand-mint: #dcece7;
+  --brand-pine: #102c2a;
+  --brand-ink-soft: #36514e;
+  --brand-teal: #0b766e;
+  --brand-teal-deep: #075e58;
+  --brand-muted: #526864;
+  --brand-line: #e4e0d5;
+  --brand-shadow: #c7ddd6;
   --radius: 0.625rem;
   /* The brand palette, tuned for a warm, calm clinical surface. */
   --background: #faf7f0;
@@ -144,7 +155,7 @@
   --muted-foreground: #93a5a0;
   --accent: #1c2f2a;
   --accent-foreground: #e6f2ee;
-  --destructive: oklch(0.7 0.19 25);
+  --destructive: oklch(0.55 0.22 25);
   --border: #24403a;
   --input: #24403a;
   --ring: #2dd4bf;
@@ -161,17 +172,17 @@
   --sidebar-accent-foreground: #e6f2ee;
   --sidebar-border: #24403a;
   --sidebar-ring: #2dd4bf;
-  --color-brand-cream: #0d1a17;
-  --color-brand-surface: #0e1e1a;
-  --color-brand-paper: #071210;
-  --color-brand-mint: #1c2f2a;
-  --color-brand-pine: #e6f2ee;
-  --color-brand-ink-soft: #a7b8b3;
-  --color-brand-teal: #2dd4bf;
-  --color-brand-teal-deep: #14b8a6;
-  --color-brand-muted: #93a5a0;
-  --color-brand-line: #24403a;
-  --color-brand-shadow: #0a1412;
+  --brand-cream: #0d1a17;
+  --brand-surface: #0e1e1a;
+  --brand-paper: #071210;
+  --brand-mint: #1c2f2a;
+  --brand-pine: #e6f2ee;
+  --brand-ink-soft: #a7b8b3;
+  --brand-teal: #2dd4bf;
+  --brand-teal-deep: #14b8a6;
+  --brand-muted: #93a5a0;
+  --brand-line: #24403a;
+  --brand-shadow: #0a1412;
   --wash-glow: radial-gradient(
     60% 50% at 50% 0%,
     rgba(45, 212, 191, 0.16),

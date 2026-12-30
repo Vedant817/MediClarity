@@ -29,7 +29,7 @@ import {
   getMobileThemePreference,
   setMobileThemePreference,
   subscribeMobileColorScheme,
-  darkColors,
+  getMobileColorScheme,
   type MobileThemePreference,
 } from "../theme";
 
@@ -100,8 +100,11 @@ function AuthGate() {
 
   return (
     <>
+      {/* Status-bar strip color follows the Android window theme (RN no
+          longer exposes backgroundColor); barStyle follows the scheme so
+          icons stay legible on either strip treatment. */}
       <StatusBar
-        style={segments[0] === "(auth)" || colors.bg === darkColors.bg ? "light" : "dark"}
+        style={segments[0] === "(auth)" || getMobileColorScheme() === "dark" ? "light" : "dark"}
       />
       <Stack
         screenOptions={{
