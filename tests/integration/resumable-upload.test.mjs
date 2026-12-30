@@ -68,6 +68,15 @@ async function putChunk(user, sessionId, index, bytes) {
   );
 }
 
+async function deleteSession(user, sessionId) {
+  setSession(user);
+  const { DELETE } = await import("../../src/app/api/uploads/sessions/[id]/route.ts");
+  return DELETE(
+    new Request(`http://localhost/api/uploads/sessions/${sessionId}`, { method: "DELETE" }),
+    { params: Promise.resolve({ id: sessionId }) },
+  );
+}
+
 describe("resumable upload sessions", () => {
   test("create -> partial chunks -> resume status -> complete assembles bytes", async () => {
     const createRes = await createSession(ALICE);
@@ -219,5 +228,62 @@ describe("resumable upload sessions", () => {
     // Another user is unaffected.
     const other = await createSession(BOB);
     assert.equal(other.status, 201);
+  });
+
+  test("owner DELETE releases session and chunks; repeat/malformed DELETE is 404", async () => {
+    const createRes = await createSession(ALICE);
+    const { sessionId } = await createRes.json();
+    await putChunk(ALICE, sessionId, 0, PDF_BYTES);
+    assert.equal(await UploadSession.countDocuments({}), 1);
+    assert.equal(await UploadChunk.countDocuments({}), 1);
+
+    const res = await deleteSession(ALICE, sessionId);
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).released, true);
+    assert.equal(await UploadSession.countDocuments({}), 0);
+    assert.equal(await UploadChunk.countDocuments({}), 0);
+
+    // Already-released and malformed ids: 404, consistent with GET/POST
+    // unknown-session handling (effect is idempotent, nothing re-deleted).
+    assert.equal((await deleteSession(ALICE, sessionId)).status, 404);
+    assert.equal((await deleteSession(ALICE, "not-an-objectid")).status, 404);
+  });
+
+  test("cross-user DELETE is 404 and does not delete the owner's session", async () => {
+    const createRes = await createSession(ALICE);
+    const { sessionId } = await createRes.json();
+    await putChunk(ALICE, sessionId, 0, PDF_BYTES);
+
+    assert.equal((await deleteSession(BOB, sessionId)).status, 404);
+    assert.equal(await UploadSession.countDocuments({}), 1);
+    assert.equal(await UploadChunk.countDocuments({}), 1);
+
+    setSession(ALICE);
+    const { GET } = await import("../../src/app/api/uploads/sessions/[id]/route.ts");
+    const statusRes = await GET(new Request("http://localhost/x"), {
+      params: Promise.resolve({ id: sessionId }),
+    });
+    assert.equal(statusRes.status, 200);
+  });
+
+  test("unauthenticated DELETE is 401 and keeps the session", async () => {
+    const createRes = await createSession(ALICE);
+    const { sessionId } = await createRes.json();
+    assert.equal((await deleteSession(null, sessionId)).status, 401);
+    assert.equal(await UploadSession.countDocuments({}), 1);
+  });
+
+  test("releasing a session frees its slot under the 5-session cap", async () => {
+    const ids = [];
+    for (let i = 0; i < 5; i += 1) {
+      const res = await createSession(ALICE);
+      assert.equal(res.status, 201);
+      ids.push((await res.json()).sessionId);
+    }
+    assert.equal((await createSession(ALICE)).status, 429);
+
+    assert.equal((await deleteSession(ALICE, ids[0])).status, 200);
+    const after = await createSession(ALICE);
+    assert.equal(after.status, 201, "released slot must allow a new session");
   });
 });

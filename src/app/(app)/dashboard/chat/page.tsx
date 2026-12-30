@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Send, LoaderCircle, PlusCircle } from "lucide-react";
 import { v4 as uuidv4 } from "uuid";
 import clsx from "clsx";
+import Link from "next/link";
 import { useSessionIdentity } from "@/components/SessionIdentity";
 import MarkdownLazy from "@/components/MarkdownLazy";
 import AiDisclaimer from "@/components/AiDisclaimer";
@@ -50,6 +51,30 @@ const AIChatPage = () => {
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [isSessionInitialized, setIsSessionInitialized] = useState(false);
   const [initError, setInitError] = useState("");
+  const [aiConsentWithdrawn, setAiConsentWithdrawn] = useState(false);
+
+  // UX pre-block only: the server still enforces withdrawn ai_processing
+  // consent on send. Fail open on fetch error so a consent-endpoint blip
+  // never locks a user out of a working chat.
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/account/consent")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        const consents = Array.isArray(data.consents) ? data.consents : [];
+        setAiConsentWithdrawn(
+          consents.some(
+            (c: { kind?: string; granted?: boolean }) =>
+              c.kind === "ai_processing" && c.granted === false,
+          ),
+        );
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const sessionIdRef = useRef<string>("");
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -148,7 +173,8 @@ const AIChatPage = () => {
   }, [fetchSummaryAndOcr]);
 
   const sendMessage = async () => {
-    if (!input.trim() || !user || isLoadingData || !isSessionInitialized) return;
+    if (!input.trim() || !user || isLoadingData || !isSessionInitialized || aiConsentWithdrawn)
+      return;
 
     const userMessage: Message = { role: "user", content: input };
     const updatedMessages = [...messages, userMessage];
@@ -301,6 +327,18 @@ const AIChatPage = () => {
 
       <div className="border-t p-4 bg-card shadow-sm">
         <div className="container mx-auto max-w-4xl space-y-2">
+          {aiConsentWithdrawn && (
+            <p
+              role="status"
+              className="rounded-md border border-brand-line bg-brand-paper px-4 py-3 text-sm text-brand-pine"
+            >
+              AI chat is turned off in your privacy settings. You can turn it back on in{" "}
+              <Link href="/dashboard/settings" className="font-semibold underline">
+                Settings
+              </Link>
+              .
+            </p>
+          )}
           <div className="flex gap-2">
             <Input
               aria-label="Message about medical report"
@@ -309,12 +347,12 @@ const AIChatPage = () => {
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
               className="flex-grow"
-              disabled={isThinking || !isSessionInitialized}
+              disabled={isThinking || !isSessionInitialized || aiConsentWithdrawn}
             />
             <Button
               aria-label="Send message"
               onClick={sendMessage}
-              disabled={isThinking || !input.trim() || !isSessionInitialized}
+              disabled={isThinking || !input.trim() || !isSessionInitialized || aiConsentWithdrawn}
               className="bg-brand-teal"
             >
               {isThinking ? (

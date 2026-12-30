@@ -5,11 +5,21 @@
 // server-side Clerk user; read by server layouts. Display data only —
 // identity/authorisation always come from auth() server-side, never
 // from this cookie. Malformed or mistyped payloads parse to null.
+//
+// The payload is bound to the account it was minted for via
+// `userIdHash` (sha256 of the Clerk user id from auth()). A second
+// account signing in in the same browser profile (without the
+// sign-out purge) must never inherit the previous account's display
+// fields: readers validate the hash against the authenticated user
+// and ignore mismatched (or legacy unbound) cookies.
+
+import { createHash } from "node:crypto";
 
 export const PROFILE_COOKIE_NAME = "mc_profile";
 export const PROFILE_COOKIE_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
 
 export type ProfileSnapshot = {
+  userIdHash: string | null;
   firstName: string | null;
   fullName: string | null;
   imageUrl: string | null;
@@ -17,6 +27,22 @@ export type ProfileSnapshot = {
   primaryPhone: string | null;
   createdAt: string | null; // ISO timestamp
 };
+
+/** Stable binding fingerprint for a Clerk user id (never the raw id). */
+export function hashClerkUserId(userId: string): string {
+  return createHash("sha256").update(userId, "utf8").digest("hex");
+}
+
+/**
+ * True only when the snapshot was minted for `userId`. Legacy cookies
+ * written before binding (no hash) never match.
+ */
+export function profileSnapshotMatchesUser(
+  profile: ProfileSnapshot | null,
+  userId: string,
+): boolean {
+  return profile?.userIdHash != null && profile.userIdHash === hashClerkUserId(userId);
+}
 
 const MAX_FIELD_LENGTH = 512;
 
@@ -40,6 +66,7 @@ export function parseProfileSnapshot(raw: string | undefined | null): ProfileSna
     const o = parsed as Record<string, unknown>;
     const createdAt = cleanString(o.createdAt);
     return {
+      userIdHash: cleanString(o.userIdHash),
       firstName: cleanString(o.firstName),
       fullName: cleanString(o.fullName),
       imageUrl: cleanString(o.imageUrl),

@@ -643,6 +643,16 @@ export default function ReportsPage() {
                   </TabsTrigger>
                 </TabsList>
                 <TabsContent value="summary" className="min-h-0 flex-1 overflow-y-auto pr-1">
+                  {(selectedReport.labs ?? []).some(
+                    (lab) => lab.confidence === "corrected" || (lab.correctionCount ?? 0) > 0,
+                  ) && (
+                    <p
+                      role="status"
+                      className="mb-3 border border-brand-line bg-muted px-3 py-2 text-xs text-brand-muted"
+                    >
+                      Summary reflects the original report text. Corrected values are marked below.
+                    </p>
+                  )}
                   {selectedReport.summaryDegraded && (
                     <p
                       role="status"

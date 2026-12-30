@@ -36,6 +36,40 @@ export async function GET(_req: Request, context: Ctx) {
   }
 }
 
+// Release an owned upload session and its staged chunks so a cancelled
+// upload stops counting against the 5-session cap in the collection POST.
+// Authenticated + owner-scoped like GET/POST above; siblings have no
+// rate limit (only the create cap), so none here either - a DELETE only
+// ever frees a slot. Unknown, other-user, malformed, or already-released
+// ids are 404 (same as GET/POST unknown) - the effect is idempotent and
+// existence of another user's session is never revealed. Expired owned
+// sessions are deleted too (GET would 404 them, but releasing clears the
+// leftover doc/chunks opportunistically). Completed sessions may also be
+// released by their owner before ingest.
+export async function DELETE(_req: Request, context: Ctx) {
+  try {
+    const { userId } = await auth();
+    if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    await connectDB();
+    const { id } = await context.params;
+    if (!/^[0-9a-fA-F]{24}$/.test(id)) {
+      return NextResponse.json({ error: "Upload session not found" }, { status: 404 });
+    }
+    const session = await tenantRepos(userId).uploadSessions.findOne({ _id: id, userId }).lean();
+    if (!session) {
+      return NextResponse.json({ error: "Upload session not found" }, { status: 404 });
+    }
+    await Promise.all([
+      tenantRepos(userId).uploadChunks.deleteMany({ sessionId: session._id, userId }),
+      tenantRepos(userId).uploadSessions.deleteOne({ _id: session._id, userId }),
+    ]);
+    return NextResponse.json({ sessionId: id, released: true });
+  } catch (err) {
+    logger.error({ err });
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+  }
+}
+
 export async function POST(_req: Request, context: Ctx) {
   try {
     const { userId } = await auth();

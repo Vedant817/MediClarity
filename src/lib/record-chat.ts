@@ -66,6 +66,59 @@ const NAV_MEDS = /\b(medication|medications|medicine|medicines|pills?|dose|doses
 const OUT_OF_SCOPE =
   /\b(write (?:me )?code|python|javascript|stock|crypto|homework|essay|poem|joke|weather in|who won the|translate this code)\b/i;
 
+export type CorrectedChatLab = {
+  canonicalName?: string | null;
+  test?: string | null;
+  value?: number | string | null;
+  unit?: string | null;
+  flag?: string | null;
+  confidence?: string | null;
+  correctionCount?: number | null;
+  reportLabel?: string | null;
+  date?: string | Date | null;
+};
+
+// Same corrected signals the reports UI uses (lab-display.ts): the stored
+// `confidence` tier PATCH sets on every correction, plus the LabCorrection
+// history count (legacy rows corrected before the tier existed can carry
+// only the count).
+export function isCorrectedLab(
+  lab: Pick<CorrectedChatLab, "confidence" | "correctionCount">,
+): boolean {
+  return lab.confidence === "corrected" || (lab.correctionCount ?? 0) > 0;
+}
+
+function chatLabDate(value: string | Date | null | undefined): string {
+  if (!value) return "";
+  if (typeof value === "string")
+    return /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : value;
+  return Number.isNaN(value.getTime()) ? "" : value.toISOString().slice(0, 10);
+}
+
+/**
+ * The `value` a PATCH correction writes IS the current value (the printed
+ * snapshot stays immutable in `original`), but the ingest summary was
+ * generated from the pre-correction values and still sits earlier in the
+ * context. This section is appended after the summary (and after any tool
+ * output) with an explicit precedence rule so corrected values win
+ * deterministically instead of relying on the model to prefer the labs
+ * list over summary prose. Empty string when nothing was corrected, so
+ * uncorrected contexts are byte-identical to before.
+ */
+export function formatCorrectedValuesSection(labs: CorrectedChatLab[]): string {
+  const corrected = labs
+    .filter((lab) => (lab.canonicalName || lab.test) && isCorrectedLab(lab))
+    .slice(0, 80);
+  if (corrected.length === 0) return "";
+  const lines = corrected.map((lab) => {
+    const when = [lab.reportLabel, chatLabDate(lab.date)].filter(Boolean).join(" · ");
+    return `- ${when ? `${when} · ` : ""}${lab.canonicalName || lab.test}: ${lab.value ?? "?"} ${lab.unit ?? ""} [${lab.flag ?? "unknown"}] (corrected by you)`
+      .replace(/\s+/g, " ")
+      .trim();
+  });
+  return `CORRECTED VALUES (supersede any different value for the same test in the SAME report's summary above — values from other reports or dates still stand; never quote a superseded value from that report):\n${lines.join("\n")}`;
+}
+
 export function classifyRecordChat(question: string): RecordChatRoute {
   const text = question.trim();
   const recordIntent = parseRecordQuestion(text);
@@ -208,7 +261,7 @@ If they want their own numbers, ask them to phrase it as a question about their 
   if (kind === "mixed") {
     return `${shared}
 Split the answer in two labeled parts:
-1. From your record — values only from SELECTED REPORT DETAIL, each with the report label and ISO date.
+1. From your record — values only from SELECTED REPORT DETAIL or CORRECTED VALUES, each with the report label and ISO date. CORRECTED VALUES supersede any different value for the same test in the same report only; other reports' measurements remain valid for their dates.
 2. General information — education only, not a personal treatment plan.
 Do not present general tips as if they were prescribed for this patient.
 If a value is not in SELECTED REPORT DETAIL, say exactly: "${DIAGNOSIS_REFUSAL}"`;
@@ -221,6 +274,7 @@ Answer only from ACTIVE MEDICATIONS and UPCOMING APPOINTMENTS in the context. If
 Answer patient-specific questions only from MEDICAL-RECORD CONTEXT.
 FIRST-EVER is the oldest report. MOST RECENT / last report is the newest. LAST TWO are the two newest.
 Cite the label and ISO date with every value.
+If a CORRECTED VALUES section appears in the context, it supersedes any different value for the same test in the same report; values from other reports or dates remain valid — when history spans reports, answer per report with its label and date.
 If the fact is not in SELECTED REPORT DETAIL or LAB HISTORY, say exactly: "${DIAGNOSIS_REFUSAL}"
 Never copy a number from the wrong report.`;
 }

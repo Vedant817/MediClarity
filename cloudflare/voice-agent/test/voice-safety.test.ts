@@ -228,6 +228,18 @@ describe("voice safety layer", () => {
       "Take two tablets twice daily.",
       "Aapko malaria hai.",
       "Ye fungal infection lagta hai.",
+      "You have diabetes.",
+      "You have a severe infection.",
+      "You likely have anemia.",
+      "You have a recent infection.",
+      "You have one infection.",
+      "You have a severe medication allergy.",
+      "You have one lab result that shows you have diabetes.",
+      "You have your recent lab results that show you have diabetes.",
+      "You have a report showing diabetes.",
+      "You have diabetes and lab results from yesterday.",
+      "You have asthma and medications listed.",
+      "You have a complete blood count showing leukemia.",
     ];
     for (const phrase of blockedCases) {
       const blocked = sanitizeVoiceAnswer("What is this?", phrase, "en-IN");
@@ -237,6 +249,21 @@ describe("voice safety layer", () => {
 
     const allowedCases = [
       "You have an appointment scheduled for Monday.",
+      "Yes, you have one upcoming appointment with Dr Smith on January 15.",
+      "You have an upcoming appointment on January 15.",
+      "You have a scheduled visit on January 15.",
+      "You have two active medications.",
+      "You have one active medication listed.",
+      "You have 2 upcoming appointments.",
+      "You have a scheduled follow-up visit on Monday.",
+      "You have a virtual visit on Monday.",
+      "You have a morning appointment tomorrow.",
+      "You have an online appointment on Monday.",
+      "You have a complete blood count from today.",
+      "You have a video visit tomorrow.",
+      "You have a report showing elevated glucose.",
+      "You have a report containing your lab results.",
+      "The report lists thyroid stimulating hormone at 2.5 mIU/L.",
       "This is a lab report.",
       "This is health information, not medical advice.",
     ];

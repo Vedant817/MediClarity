@@ -78,6 +78,20 @@ test("factual record phrases with 'you have' are not falsely refused as diagnose
     "You have an appointment scheduled for Friday.",
     "You have two active medications listed on your record.",
     "You have a recent lab report from City Diagnostics.",
+    "Yes, you have one upcoming appointment with Dr Smith on January 15.",
+    "You have an upcoming appointment on January 15.",
+    "You have a scheduled visit on January 15.",
+    "You have one active medication listed.",
+    "You have 2 upcoming appointments.",
+    "You have a scheduled follow-up visit on Monday.",
+    "You have a virtual visit on Monday.",
+    "You have a morning appointment tomorrow.",
+    "You have an online appointment on Monday.",
+    "You have a complete blood count from today.",
+    "You have a video visit tomorrow.",
+    "You have a report showing elevated glucose.",
+    "You have a report containing your lab results.",
+    "The report lists thyroid stimulating hormone at 2.5 mIU/L.",
   ]) {
     const out = sanitizeVisionAnswer("Check my record", reply);
     assert.equal(out.refusedDiagnosis, false, `unexpected refusal for: ${reply}`);
@@ -92,6 +106,12 @@ test("visual diagnosis, prescribing, and false reassurance are refused determini
     "It could be melanoma, watch it.",
     "That looks completely fine and benign.",
     "You have diabetes based on this meter.",
+    "You have diabetes.",
+    "You have a severe infection.",
+    "You likely have anemia.",
+    "You have a recent infection.",
+    "You have one infection.",
+    "You have a severe medication allergy.",
     "Stop taking metformin and take 500 mg twice daily.",
     "This wound appears to be infected.",
     "आपको मधुमेह है",
@@ -108,6 +128,12 @@ test("visual diagnosis, prescribing, and false reassurance are refused determini
     "Take two tablets daily.",
     "Aapko malaria hai.",
     "Ye fungal infection lagta hai.",
+    "You have one lab result that shows you have diabetes.",
+    "You have your recent lab results that show you have diabetes.",
+    "You have a report showing diabetes.",
+    "You have diabetes and lab results from yesterday.",
+    "You have asthma and medications listed.",
+    "You have a complete blood count showing leukemia.",
   ];
   for (const reply of badReplies) {
     const out = sanitizeVisionAnswer("What is this?", reply);

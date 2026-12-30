@@ -7,6 +7,11 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { setSession } from "./stubs/clerk-auth.mjs";
+import {
+  parseProfileSnapshot,
+  profileSnapshotMatchesUser,
+  PROFILE_COOKIE_NAME,
+} from "../../src/lib/profile-snapshot.ts";
 
 after(() => {
   setSession(null);
@@ -22,6 +27,12 @@ test("authenticated POST sets the mc_profile cookie", async () => {
   assert.match(setCookie, /^mc_profile=/);
   assert.match(setCookie, /HttpOnly/);
   assert.match(setCookie, /Max-Age=604800/);
+  // Bound to the authenticated user: a different account in the same
+  // browser must not be shown this snapshot's display fields.
+  const value = setCookie.split(";")[0].slice(PROFILE_COOKIE_NAME.length + 1);
+  const snapshot = parseProfileSnapshot(value);
+  assert.equal(profileSnapshotMatchesUser(snapshot, "user_snapshot"), true);
+  assert.equal(profileSnapshotMatchesUser(snapshot, "user_someone_else"), false);
 });
 
 test("anonymous POST is refused with 401", async () => {

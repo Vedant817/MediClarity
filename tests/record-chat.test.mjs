@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classifyRecordChat, compactChatHistory } from "../src/lib/record-chat.ts";
+import {
+  classifyRecordChat,
+  compactChatHistory,
+  formatCorrectedValuesSection,
+  isCorrectedLab,
+  systemPromptFor,
+} from "../src/lib/record-chat.ts";
 
 test("routes emergencies and diagnosis away from the model", () => {
   assert.equal(classifyRecordChat("I have crushing chest pain").kind, "emergency");
@@ -46,6 +52,84 @@ test("rejects unrelated tasks instead of answering from labs", () => {
     classifyRecordChat("Write me a python script to scrape stock prices").kind,
     "out_of_scope",
   );
+});
+
+test("corrected labs win over the stale ingest summary in chat context", () => {
+  // Wave-3/4 regression: HDL corrected 36 -> 44 mg/dL, but chat quoted the
+  // pre-correction summary value. The stored `value` is the corrected one
+  // (PATCH overwrites it; the printed row stays in `original`), so the
+  // context must carry it after the summary with a precedence marker.
+  const summary = "HDL Cholesterol: 0.93095423 mmol/L (low)";
+  const labs = [
+    {
+      canonicalName: "HDL Cholesterol",
+      value: 44,
+      unit: "mg/dL",
+      flag: "normal",
+      confidence: "corrected",
+      correctionCount: 1,
+      reportLabel: "MOST RECENT",
+      date: "2026-09-10",
+    },
+    {
+      canonicalName: "Hemoglobin",
+      value: 13.2,
+      unit: "g/dL",
+      flag: "normal",
+      confidence: "text",
+      correctionCount: 0,
+    },
+  ];
+  const section = formatCorrectedValuesSection(labs);
+  assert.match(section, /^CORRECTED VALUES \(supersede any different value/);
+  assert.match(
+    section,
+    /MOST RECENT · 2026-09-10 · HDL Cholesterol: 44 mg\/dL \[normal\] \(corrected by you\)/,
+  );
+  assert.doesNotMatch(section, /Hemoglobin/);
+  // Assembled the way the route assembles it: summary first, corrected
+  // section after it, summary text itself untouched.
+  const context = `${summary}\n\n${section}`;
+  assert.ok(context.indexOf(summary) < context.indexOf("CORRECTED VALUES"));
+  assert.match(context, /HDL Cholesterol: 0\.93095423 mmol\/L \(low\)/);
+});
+
+test("correctionCount alone marks a legacy corrected row (reports-UI signal)", () => {
+  assert.equal(isCorrectedLab({ confidence: "ocr", correctionCount: 2 }), true);
+  assert.equal(isCorrectedLab({ confidence: "corrected", correctionCount: 0 }), true);
+  assert.equal(isCorrectedLab({ confidence: "text", correctionCount: 0 }), false);
+  assert.equal(isCorrectedLab({}), false);
+  const section = formatCorrectedValuesSection([
+    {
+      canonicalName: "AST",
+      test: "AST",
+      value: 32,
+      unit: "U/L",
+      flag: "normal",
+      confidence: "ocr",
+      correctionCount: 1,
+      date: new Date("2026-01-10T00:00:00Z"),
+    },
+  ]);
+  assert.match(section, /2026-01-10 · AST: 32 U\/L \[normal\] \(corrected by you\)/);
+});
+
+test("no corrections means no section, so uncorrected context is unchanged", () => {
+  assert.equal(formatCorrectedValuesSection([]), "");
+  assert.equal(
+    formatCorrectedValuesSection([
+      { canonicalName: "Hemoglobin", value: 13.2, unit: "g/dL", confidence: "text" },
+      { canonicalName: "Platelets", value: 250, unit: "x10^9/L", correctionCount: 0 },
+    ]),
+    "",
+  );
+});
+
+test("record system prompts carry the corrected-values precedence rule", () => {
+  assert.match(systemPromptFor("record"), /CORRECTED VALUES section[\s\S]*supersedes/);
+  assert.match(systemPromptFor("mixed"), /CORRECTED VALUES supersede/);
+  assert.doesNotMatch(systemPromptFor("general_education"), /CORRECTED VALUES/);
+  assert.doesNotMatch(systemPromptFor("navigation"), /CORRECTED VALUES/);
 });
 
 test("compacts chat history so older turns cannot blow the window", () => {

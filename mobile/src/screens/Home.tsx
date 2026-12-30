@@ -996,6 +996,9 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
   const sensitivityFlags = ((report?.sensitivityFlags as string[] | undefined) ?? []) as string[];
   const patientMismatch = Boolean(report?.patientMismatch);
   const summaryDegraded = Boolean(report?.summaryDegraded);
+  const hasCorrectedLabs = labs.some(
+    (lab) => lab.confidence === "corrected" || (lab.correctionCount ?? 0) > 0,
+  );
   const hasCritical =
     criticalItems.length > 0 || labs.some((l) => l.labMarkedCritical || l.flag === "critical");
   const createdAt = typeof report?.createdAt === "string" ? report.createdAt : undefined;
@@ -1203,6 +1206,19 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
               >
                 SUMMARY
               </Text>
+              {hasCorrectedLabs && (
+                <Text
+                  style={{
+                    fontFamily: fonts.body,
+                    fontSize: Math.round(12.5 * scale),
+                    color: colors.muted,
+                    lineHeight: Math.round(18 * scale),
+                    marginBottom: 8,
+                  }}
+                >
+                  {"Summary reflects the original report text. Corrected values are marked below."}
+                </Text>
+              )}
               <Text
                 style={{
                   fontFamily: fonts.body,
