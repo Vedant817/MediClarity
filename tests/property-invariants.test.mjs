@@ -597,7 +597,16 @@ test("quota plan partitions pending into stale (expired+missing) and active coun
     fc.property(
       fc.array(rowGen, { maxLength: 5 }),
       fc.array(fc.string({ minLength: 1, maxLength: 8 }), { maxLength: 10 }),
-      (rows, existingIds) => {
+      (rowsInput, existingIds) => {
+        // Production quota rows carry unique _id (Mongo documents); dedupe
+        // generated collisions so the plan-by-id oracle stays well-defined.
+        const seenIds = new Set();
+        const rows = rowsInput.filter((r) => {
+          const key = String(r._id);
+          if (seenIds.has(key)) return false;
+          seenIds.add(key);
+          return true;
+        });
         const existing = new Set(existingIds.map(String));
         const plans = planQuotaReconciliation(rows, existing, NOW);
         const planById = new Map(plans.map((p) => [p.quotaId, p]));
