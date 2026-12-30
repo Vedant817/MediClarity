@@ -468,7 +468,7 @@ export default function UploadReportPage() {
     <ScrollArea className="h-[calc(100dvh-3.5rem)] w-full overflow-hidden md:h-dvh">
       <div className="container mx-auto p-4">
         <h1 className="mb-6 text-2xl font-bold">Upload Medical Reports</h1>
-        <Card>
+        <Card className="rounded-[28px]">
           <CardHeader>
             <CardTitle>Upload Report</CardTitle>
             <CardDescription>
@@ -478,7 +478,7 @@ export default function UploadReportPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div
-              className="rounded-lg border-2 border-dashed border-brand-line p-6 text-center focus-within:ring-2 focus-within:ring-brand-teal"
+              className="rounded-[28px] border-2 border-dashed border-brand-line p-6 text-center focus-within:ring-2 focus-within:ring-brand-teal"
               onDragOver={(event) => event.preventDefault()}
               onDrop={(event) => {
                 event.preventDefault();

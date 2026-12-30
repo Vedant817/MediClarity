@@ -567,7 +567,7 @@ export default function ReportsPage() {
                     }
                   }}
                 >
-                  <Card className="transition-all hover:shadow-md">
+                  <Card className="rounded-[24px] transition-all hover:shadow-md">
                     <CardHeader className="pb-2">
                       <CardTitle className="flex items-center text-lg">
                         <FileText className="mr-2 h-5 w-5 text-muted-foreground" />
