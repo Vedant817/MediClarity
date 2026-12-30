@@ -162,6 +162,15 @@ async function snapshot(page, collected) {
   const data = await page
     .evaluate(() => {
       const w = window;
+      const routeAt = (t) => {
+        const tl = w.__inpRouteTimeline ?? [];
+        let route = location.pathname;
+        for (const seg of tl) {
+          if (seg.at <= t) route = seg.route;
+          else break;
+        }
+        return route;
+      };
       const pack = (list) =>
         list.map((e) => ({
           name: e.name,
@@ -170,7 +179,7 @@ async function snapshot(page, collected) {
           interactionId: e.interactionId ?? 0,
           processingStart: Math.round((e.processingStart ?? 0) * 100) / 100,
           docId: w.__inpDocId ?? "nodoc",
-          route: location.pathname,
+          route: routeAt(e.startTime),
         }));
       return {
         observed: w.__inpEvents ?? [],
@@ -243,6 +252,25 @@ async function measureMode(browser, mode, emailAddress) {
       w.__inpDocId = `${performance.timeOrigin}-${crypto.randomUUID()}`;
     } catch {
       w.__inpDocId = String(performance.timeOrigin);
+    }
+    // Route timeline for buffered entries, which carry no route of their
+    // own: stamp buffered entries by the route active at their startTime
+    // instead of the snapshot-time pathname.
+    w.__inpRouteTimeline = [{ at: performance.now(), route: location.pathname }];
+    const trackRoute = () => {
+      const tl = w.__inpRouteTimeline;
+      if (tl[tl.length - 1]?.route !== location.pathname) {
+        tl.push({ at: performance.now(), route: location.pathname });
+      }
+    };
+    window.addEventListener("popstate", trackRoute);
+    for (const m of ["pushState", "replaceState"]) {
+      const orig = history[m];
+      history[m] = function (...args) {
+        const r = orig.apply(this, args);
+        trackRoute();
+        return r;
+      };
     }
     try {
       new PerformanceObserver((list) => {

@@ -773,7 +773,12 @@ export function ProgressBar({
 export function initialsOf(name?: string | null, email?: string | null): string {
   const src = (name?.trim() || email?.split("@")[0] || "").trim();
   if (!src) return "M";
-  const tokens = src.split(/\s+/).filter(Boolean);
+  // Split on whitespace AND punctuation (jane.doe / mary_jane are two names).
+  const tokens = src
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
+    .map((t) => t.replace(/^\d+/, ""))
+    .filter(Boolean);
   if (tokens.length >= 2) return (tokens[0][0] + tokens[1][0]).toUpperCase();
   // Single token (e.g. "wave2qa1798"): first two characters, digits included —
   // stripping digits first produced nonsense pairs like "WQ".

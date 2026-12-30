@@ -961,10 +961,9 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
         setShareError("Share link created, but no link was returned. Please try again.");
       }
     } catch (err) {
+      // Inline under the Share button only — also setting the report-level
+      // error here would duplicate the same message in the top banner.
       const message = err instanceof ApiError ? err.message : "Could not create share link.";
-      setError(message);
-      setErrorStatus(err instanceof ApiError ? err.status : undefined);
-      setErrorUpgradeUrl(err instanceof ApiError ? err.upgradeUrl : undefined);
       setShareError(message);
       setShareErrorStatus(err instanceof ApiError ? err.status : undefined);
       setShareErrorUpgradeUrl(err instanceof ApiError ? err.upgradeUrl : undefined);
