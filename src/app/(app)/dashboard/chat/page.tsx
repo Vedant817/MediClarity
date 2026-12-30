@@ -368,6 +368,18 @@ const AIChatPage = () => {
       setInput((prev) => (prev === pending.text ? "" : prev));
       setIsThinking(true);
 
+      // Append the assistant reply WITHOUT ever orphaning it (wave-2 web
+      // W17): if any concurrent sync dropped the local user bubble from
+      // state, re-insert it immediately before the reply.
+      const appendAssistant = (assistant: Message) =>
+        setMessages((prev) => {
+          const hasBubble = prev.some((message) => message.id === pending.clientId);
+          const base = hasBubble
+            ? prev
+            : [...prev, { id: pending.clientId, role: "user" as const, content: pending.text }];
+          return [...base, assistant];
+        });
+
       try {
         const res = await fetch("/api/chatbot/chat", {
           method: "POST",
@@ -406,7 +418,7 @@ const AIChatPage = () => {
             content: data.reply,
             sources: Array.isArray(data.sources) ? data.sources : [],
           };
-          setMessages((prev) => [...prev, assistantMessage]);
+          appendAssistant(assistantMessage);
           clearPendingIfCurrent(pending.clientId);
           return "replied";
         }
@@ -419,7 +431,7 @@ const AIChatPage = () => {
                 ? data.error
                 : null;
           if (serverReply) {
-            setMessages((prev) => [...prev, { role: "assistant", content: serverReply }]);
+            appendAssistant({ role: "assistant", content: serverReply });
             clearPendingIfCurrent(pending.clientId);
             return "replied";
           }
@@ -621,15 +633,9 @@ const AIChatPage = () => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isThinking]);
 
-  if (isLoadingData) {
-    return (
-      <div className="flex items-center justify-center h-screen w-full">
-        <LoaderCircle className="w-8 h-8 animate-spin text-brand-teal" />
-        <span className="ml-2">Loading your data...</span>
-      </div>
-    );
-  }
-
+  // No full-screen gate (wave-2 web W11): the composer shell renders
+  // immediately with its preparing-context hint, so a returning user sees
+  // WHY sending is not ready yet instead of a bare spinner with no context.
   return (
     <div className="flex flex-col h-screen w-full">
       <div className="flex-grow overflow-hidden">
@@ -656,7 +662,14 @@ const AIChatPage = () => {
               )}
             </div>
 
-            {messages.length === 0 && (
+            {isLoadingData && (
+              <div className="flex items-center justify-center gap-2 py-8 text-brand-muted">
+                <LoaderCircle className="w-5 h-5 animate-spin text-brand-teal" />
+                <span>Loading your data…</span>
+              </div>
+            )}
+
+            {messages.length === 0 && !isLoadingData && (
               <div className="text-center text-brand-muted py-8">
                 <p>Ask me anything about your medical reports, test results, or precautions.</p>
                 {initError ? (
@@ -708,7 +721,7 @@ const AIChatPage = () => {
 
       <div className="border-t p-4 bg-card shadow-sm">
         <div className="container mx-auto max-w-4xl space-y-2">
-          {!isSessionInitialized && !initError && !aiConsentWithdrawn ? (
+          {(isLoadingData || !isSessionInitialized) && !initError && !aiConsentWithdrawn ? (
             <p role="status" className="flex items-center gap-2 text-sm text-brand-muted">
               <LoaderCircle className="h-4 w-4 animate-spin" />
               Preparing your medical context… sending opens in a moment.
@@ -734,13 +747,14 @@ const AIChatPage = () => {
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
               className="h-11 flex-grow rounded-full px-5"
-              disabled={isThinking || !isSessionInitialized || aiConsentWithdrawn}
+              disabled={isThinking || isLoadingData || !isSessionInitialized || aiConsentWithdrawn}
             />
             <Button
               aria-label="Send message"
               onClick={sendMessage}
               disabled={
                 isThinking ||
+                isLoadingData ||
                 !input.trim() ||
                 !isSessionInitialized ||
                 aiConsentWithdrawn ||

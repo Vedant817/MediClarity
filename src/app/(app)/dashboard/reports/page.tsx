@@ -14,7 +14,12 @@ import { toPlainExcerpt } from "@/lib/summary-excerpt";
 import CriticalValuesBanner from "@/components/CriticalValuesBanner";
 import type { CriticalLevel } from "@/lib/critical-level";
 import { formatReferenceRange } from "@/lib/range-display";
-import { roundConvertedDisplay } from "@/lib/lab-display";
+import {
+  correctedPrintedForm,
+  formatConvertedValue,
+  printedReferenceBounds,
+  roundConvertedDisplay,
+} from "@/lib/lab-display";
 import { paywallDialogFeedback } from "@/lib/paywall-feedback";
 import { deriveValues } from "@/lib/derived-values";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -70,6 +75,7 @@ type Lab = {
   flagDiscrepancy?: boolean;
   correctionCount?: number;
   confidence?: "text" | "ocr" | "corrected";
+  normalization?: { unitConverted?: boolean | null; conversionFactor?: number | null } | null;
   unitConflict?: boolean;
   sourceSpan?: { page: number; x: number; y: number; w: number; h: number; quote: string } | null;
   flag: "normal" | "high" | "low" | "unknown";
@@ -91,6 +97,7 @@ type Report = {
   patientMismatch?: boolean;
   sensitivityFlags?: string[];
   correctionCount?: number;
+  reportDate?: string | null;
   createdAt: string;
   labs?: Lab[];
   education?: EducationCard[];
@@ -119,6 +126,10 @@ function isConvertedRow(lab: Lab): boolean {
 }
 
 function displayValue(lab: Lab): number {
+  // Corrected rows pass the RAW stored value through: labDisplayOptions
+  // inverse-converts it to the printed unit the correction was entered in
+  // (wave-2 regression: rounding here first corrupted the inverse).
+  if ((lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected") return lab.value;
   return isConvertedRow(lab) ? roundConvertedDisplay(lab.value) : lab.value;
 }
 
@@ -456,17 +467,33 @@ export default function ReportsPage() {
         summaryDegraded: fullReport.summaryDegraded ?? false,
         labs: (fullReport.labs ?? []).map((lab) => {
           const isCorrected = (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected";
+          // Corrected rows display in the unit the correction was entered
+          // in (printed form), with bounds in that same unit.
+          const correctedForm = isCorrected ? correctedPrintedForm(lab) : null;
+          const correctedBounds = isCorrected ? printedReferenceBounds(lab) : null;
           return {
             canonicalName: lab.canonicalName ?? null,
             test: lab.test,
-            value: isCorrected ? lab.value : (lab.original?.value ?? lab.value),
-            unit: isCorrected ? (lab.unit ?? null) : (lab.original?.unit ?? lab.unit ?? null),
-            refMin: isCorrected
-              ? (lab.refMin ?? null)
-              : (lab.original?.refMin ?? lab.refMin ?? null),
-            refMax: isCorrected
-              ? (lab.refMax ?? null)
-              : (lab.original?.refMax ?? lab.refMax ?? null),
+            value: correctedForm
+              ? Number(correctedForm.value)
+              : isCorrected
+                ? lab.value
+                : (lab.original?.value ?? lab.value),
+            unit: correctedForm
+              ? correctedForm.unit
+              : isCorrected
+                ? (lab.unit ?? null)
+                : (lab.original?.unit ?? lab.unit ?? null),
+            refMin: correctedBounds
+              ? correctedBounds.min
+              : isCorrected
+                ? (lab.refMin ?? null)
+                : (lab.original?.refMin ?? lab.refMin ?? null),
+            refMax: correctedBounds
+              ? correctedBounds.max
+              : isCorrected
+                ? (lab.refMax ?? null)
+                : (lab.original?.refMax ?? lab.refMax ?? null),
             flag: lab.flag,
             labMarkedCritical: lab.labMarkedCritical ?? null,
             sourceLab: lab.sourceLab ?? null,
@@ -612,7 +639,9 @@ export default function ReportsPage() {
                     </CardContent>
                     <CardFooter className="text-xs text-muted-foreground pt-0 flex items-center">
                       <CalendarIcon className="mr-1 h-3 w-3" />
-                      Uploaded {new Date(report.createdAt).toLocaleString()}
+                      {report.reportDate
+                        ? `Report date ${new Date(report.reportDate).toLocaleDateString()}`
+                        : `Uploaded ${new Date(report.createdAt).toLocaleString()}`}
                     </CardFooter>
                   </Card>
                 </div>
@@ -793,6 +822,7 @@ export default function ReportsPage() {
                                       canonicalValue={displayCanonicalValue(lab)}
                                       confidence={lab.confidence}
                                       correctionCount={lab.correctionCount}
+                                      normalization={lab.normalization}
                                     />
                                   </span>
                                   {lab.confidence ? (
@@ -951,13 +981,16 @@ export default function ReportsPage() {
                               <div className="flex flex-wrap items-baseline gap-2">
                                 <span className="font-medium">{item.label}:</span>
                                 <span className="font-mono">
-                                  {item.value} {item.unit}
+                                  {formatConvertedValue(item.value)} {item.unit}
                                 </span>
                               </div>
                               <div className="text-xs text-brand-muted">
                                 {item.formula} · from{" "}
                                 {item.inputs
-                                  .map((input) => `${input.name} ${input.value} ${input.unit}`)
+                                  .map(
+                                    (input) =>
+                                      `${input.name} ${formatConvertedValue(input.value)} ${input.unit}`,
+                                  )
                                   .join(", ")}{" "}
                                 ·{" "}
                                 <a

@@ -74,6 +74,9 @@ type Lab = {
   referenceRangeSource?: string | null;
   confidence?: string;
   correctionCount?: number;
+  canonicalValue?: number | null;
+  ucumUnit?: string | null;
+  normalization?: { unitConverted?: boolean | null; conversionFactor?: number | null } | null;
   unitConflict?: boolean;
   labMarkedCritical?: boolean | null;
   sourceSpan?: { quote?: string; page?: number } | null;
@@ -131,6 +134,20 @@ function formatCorrectedValue(raw: unknown): string {
 function displayedLabValue(lab: Lab): { value: string; unit: string } {
   const corrected = lab.confidence === "corrected" || (lab.correctionCount ?? 0) > 0;
   if (corrected) {
+    // Corrections are typed in printed units but stored normalized (SI):
+    // inverse-convert via the stored factor so the row shows what was
+    // entered ("96 mg/dL", not "5.33 mmol/L") — mirrors web lab-display.
+    const factor = lab.normalization?.conversionFactor;
+    if (
+      factor &&
+      factor > 0 &&
+      lab.original?.unit &&
+      typeof lab.value === "number" &&
+      Number.isFinite(lab.value)
+    ) {
+      const inverse = Number((lab.value / factor).toPrecision(8));
+      return { value: formatCorrectedValue(inverse), unit: lab.original.unit };
+    }
     return { value: formatCorrectedValue(lab.value), unit: lab.unit ?? "" };
   }
   return {

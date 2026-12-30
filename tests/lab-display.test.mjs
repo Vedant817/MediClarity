@@ -140,6 +140,32 @@ test("formatPrintedLabValue prefers printed units and rounds long SI floats (W06
   });
 });
 
+test("corrected rows display in the entered (printed) unit, not canonical SI (wave-2)", () => {
+  // Stored after correction: 96 mg/dL entered -> 5.328 mmol/L stored.
+  const correctedRow = {
+    value: 5.328,
+    unit: "mmol/L",
+    original: { value: 95, unit: "mg/dL" },
+    ucumUnit: "mmol/L",
+    canonicalValue: 5.328,
+    confidence: "corrected",
+    correctionCount: 1,
+    normalization: { unitConverted: true, conversionFactor: 0.0555 },
+  };
+  const options = labDisplayOptions(correctedRow);
+  assert.deepEqual(options.printed, { value: 96, unit: "mg/dL" });
+  assert.deepEqual(options.si, { value: 5.328, unit: "mmol/L" });
+  // Bounds follow the displayed (printed) unit for corrected rows too.
+  assert.deepEqual(
+    printedReferenceBounds({
+      ...correctedRow,
+      refMin: 3.885,
+      refMax: 5.4945,
+    }),
+    { min: 70, max: 99 },
+  );
+});
+
 test("printedReferenceBounds keeps bounds in the displayed unit (Codex P1+P2)", () => {
   // refText range, NO conversion (sodium already mmol/L): bounds kept.
   assert.deepEqual(
