@@ -1,88 +1,14 @@
-import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+import { clerkMiddleware } from "@clerk/nextjs/server";
+import { middlewareDisposition } from "@/lib/middleware-disposition";
 import { NextResponse } from "next/server";
-
-const unprotectedRoute = createRouteMatcher([
-  "/",
-  "/sample",
-  "/login(.*)",
-  "/signup(.*)",
-  "/contact",
-  "/pricing",
-  "/privacy",
-  "/terms",
-  "/disclaimer",
-  "/refund",
-  "/accuracy",
-  "/trust",
-  "/.well-known/security.txt",
-  "/lab-tests(.*)",
-  "/api-docs",
-  "/status",
-  "/offline",
-  // Public component-state probe for the status page/monitors; booleans
-  // and provider names only, no user data (same posture as /api/health).
-  "/api/status",
-  "/share(.*)",
-  "/api/share/(.*)",
-  "/api/v1(.*)",
-  "/api/webhooks(.*)", //? This is the unprotected api route for the webhook integration using third party services.
-  // Exact service-to-service endpoints; each authenticates the Cloudflare Worker
-  // with a timestamped, single-use HMAC request inside the route.
-  "/api/voice/context",
-  "/api/voice/usage",
-  // Secret-authenticated cron sweeps and signed one-click email unsubscribe.
-  "/api/cron/retention",
-  "/api/reminders/sweep",
-  "/api/reminders/unsubscribe",
-  // Liveness/provider-readiness probe for uptime monitors; returns no user
-  // data (provider status + machine-readable degradation reasons only).
-  "/api/health",
-]);
-
-// These APIs enforce Clerk auth in the route itself so callers receive a
-// machine-readable 401 instead of a middleware rewrite to a 404 page.
-const routeAuthenticatedApi = createRouteMatcher([
-  "/api/account(.*)",
-  "/api/admin(.*)",
-  "/api/feedback",
-  "/api/onboarding",
-  "/api/reminders(.*)",
-  "/api/uploads/sessions(.*)",
-  "/api/user-data",
-  "/api/upload",
-  "/api/ocr",
-  "/api/summaries",
-  "/api/translate",
-  "/api/availability",
-  "/api/reports(.*)",
-  "/api/chat(.*)",
-  "/api/chatbot(.*)",
-  "/api/appointment/scheduler(.*)",
-  "/api/appointments(.*)", // REST twin of the appointment server actions (mobile, ADR-0047)
-  "/api/labs",
-  "/api/triage",
-  "/api/visualize",
-  "/api/meds(.*)",
-  "/api/education",
-  "/api/settings",
-  "/api/billing(.*)",
-  "/api/share",
-  "/api/api-keys(.*)",
-  "/api/lab-brand(.*)",
-  "/api/providers",
-  // Keep this exact: all other voice endpoints remain protected by default.
-  "/api/voice/session",
-  // Live camera + voice assistant (ADR-0050): ephemeral single-frame vision + STT.
-  "/api/voice/vision",
-  "/api/voice/transcribe",
-]);
 
 const clerkProtected = clerkMiddleware(async (auth, req) => {
   // Signed-in visitors never sit on the marketing page: send them home
   // to the dashboard. The route stays static for logged-out visitors.
-  if (req.nextUrl.pathname === "/") {
+  const { pathname } = req.nextUrl;
+  if (pathname === "/") {
     const { userId } = await auth();
-    if (userId) {
+    if (middlewareDisposition(pathname, Boolean(userId)) === "redirect-dashboard") {
       const dashboard = req.nextUrl.clone();
       dashboard.pathname = "/dashboard";
       return NextResponse.redirect(dashboard);
@@ -96,10 +22,7 @@ const clerkProtected = clerkMiddleware(async (auth, req) => {
   // (live-QA find 2026-12-29, F-SU-56; flagged independently by
   // TestSprite local runs). Classified APIs and public pages keep their
   // existing in-route auth / self-gating behavior.
-  const { pathname } = req.nextUrl;
-  if (pathname.startsWith("/dashboard")) {
-    await auth.protect();
-  } else if (pathname.startsWith("/api") && !unprotectedRoute(req) && !routeAuthenticatedApi(req)) {
+  if (middlewareDisposition(pathname, false) === "protect") {
     await auth.protect();
   }
 

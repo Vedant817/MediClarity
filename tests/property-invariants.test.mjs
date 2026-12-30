@@ -29,6 +29,11 @@ import {
   normalizeAppointmentTime,
 } from "../src/lib/appointment-slot.ts";
 import { planQuotaReconciliation } from "../scripts/ops/reconcile-quotas.ts";
+import {
+  middlewareDisposition,
+  PUBLIC_PATTERNS,
+  ROUTE_AUTH_API_PATTERNS,
+} from "../src/lib/middleware-disposition.ts";
 import { formatCorrectedValuesSection, isCorrectedLab } from "../src/lib/record-chat.ts";
 import { plainTextSummary } from "../mobile/src/theme.ts";
 import { ORGAN_IDS, MAX_VISUALIZATIONS_PER_REPORT } from "../src/lib/anatomy/types.ts";
@@ -721,4 +726,46 @@ test("plainTextSummary strips markdown structure and is idempotent", () => {
     }),
     { numRuns: 250 },
   );
+});
+
+// ---------------------------------------------------------------------------
+// Middleware disposition (F-SU-56): dashboard + unclassified APIs protect;
+// classified APIs and unknown pages fall through (404 for bad URLs, never
+// a sign-in redirect); home redirects only when signed in.
+
+function sampleForPattern(pattern) {
+  return pattern.endsWith("(.*)") ? `${pattern.slice(0, -4)}x` : pattern;
+}
+
+test("middleware disposition: every public/route-auth API sample falls through", () => {
+  for (const pattern of [...PUBLIC_PATTERNS, ...ROUTE_AUTH_API_PATTERNS]) {
+    const path = sampleForPattern(pattern);
+    if (!path.startsWith("/api")) continue;
+    assert.equal(middlewareDisposition(path, false), "passthrough", `${pattern} -> ${path}`);
+  }
+});
+
+test("middleware disposition: dashboard always protects, unknown pages/APIs classify correctly", () => {
+  fc.assert(
+    fc.property(
+      fc.stringMatching(/^[a-z0-9-]{1,16}$/),
+      fc.integer({ min: 0, max: 999 }),
+      fc.boolean(),
+      (segment, n, signedIn) => {
+        assert.equal(middlewareDisposition(`/dashboard/${segment}`, signedIn), "protect");
+        assert.equal(middlewareDisposition(`/dashboard`, signedIn), "protect");
+        // Unknown page paths fall through (404), never protect.
+        assert.equal(middlewareDisposition(`/${segment}-${n}`, signedIn), "passthrough");
+        // Unclassified API paths protect.
+        assert.equal(middlewareDisposition(`/api/zzqx-${segment}-${n}`, signedIn), "protect");
+      },
+    ),
+    { numRuns: 250 },
+  );
+  assert.equal(middlewareDisposition("/", true), "redirect-dashboard");
+  assert.equal(middlewareDisposition("/", false), "passthrough");
+  // Exact classified API stays out of middleware protection (in-route 401).
+  assert.equal(middlewareDisposition("/api/voice/session", false), "passthrough");
+  assert.equal(middlewareDisposition("/api/voice/context", false), "passthrough");
+  assert.equal(middlewareDisposition("/api/health", false), "passthrough");
 });
