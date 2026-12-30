@@ -12,3 +12,9 @@ export function consumeDashboardStale(): boolean {
   stale = false;
   return wasStale;
 }
+
+/** Drop any pending invalidation (call on sign-out so the flag never
+ * carries across accounts within one JS context). */
+export function clearDashboardStale(): void {
+  stale = false;
+}
