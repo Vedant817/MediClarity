@@ -169,6 +169,8 @@ async function snapshot(page, collected) {
           duration: Math.round(e.duration * 100) / 100,
           interactionId: e.interactionId ?? 0,
           processingStart: Math.round((e.processingStart ?? 0) * 100) / 100,
+          docId: w.__inpDocId ?? "nodoc",
+          route: location.pathname,
         }));
       return {
         observed: w.__inpEvents ?? [],
@@ -177,8 +179,11 @@ async function snapshot(page, collected) {
     })
     .catch(() => ({ observed: [], buffered: [] }));
   for (const e of [...data.observed, ...data.buffered]) {
-    const key = `${page.url()}|${e.name}|${e.startTime}|${e.duration}|${e.interactionId}`;
-    if (!collected.has(key)) collected.set(key, { ...e, page: page.url() });
+    // Dedupe by document + event identity, independent of the route the
+    // snapshot happens to run on; page attribution is the route captured
+    // when the event was received.
+    const key = `${e.docId ?? "nodoc"}|${e.name}|${e.startTime}|${e.duration}|${e.interactionId}`;
+    if (!collected.has(key)) collected.set(key, { ...e, page: e.route ?? page.url() });
   }
 }
 
@@ -230,6 +235,15 @@ async function measureMode(browser, mode, emailAddress) {
   await context.addInitScript(() => {
     const w = window;
     w.__inpEvents = [];
+    // Per-document identity + route captured WHEN the observer receives an
+    // event (not at snapshot time): client-side navigations keep earlier
+    // events in this array, so snapshot-time attribution would recount one
+    // interaction under every later route.
+    try {
+      w.__inpDocId = `${performance.timeOrigin}-${crypto.randomUUID()}`;
+    } catch {
+      w.__inpDocId = String(performance.timeOrigin);
+    }
     try {
       new PerformanceObserver((list) => {
         for (const e of list.getEntries()) {
@@ -239,6 +253,8 @@ async function measureMode(browser, mode, emailAddress) {
             duration: Math.round(e.duration * 100) / 100,
             interactionId: e.interactionId ?? 0,
             processingStart: Math.round((e.processingStart ?? 0) * 100) / 100,
+            docId: w.__inpDocId ?? "nodoc",
+            route: location.pathname,
           });
         }
         // durationThreshold 16 (not the 104ms default): faster interactions
