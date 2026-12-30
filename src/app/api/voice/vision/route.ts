@@ -25,6 +25,7 @@ import {
   DEFAULT_GROQ_VISION_MODEL,
   EMERGENCY_REPLY_VISION,
   hasValidVisionImageMagic,
+  isConversationReferencingVisionUtterance,
   isEmergencyVisionUtterance,
   MAX_VISION_BASE64_CHARS,
   MAX_VISION_IMAGE_BYTES,
@@ -389,10 +390,16 @@ export async function POST(request: Request) {
             .sanitizedText
         : text;
 
+    // Framing only: emergency intercept and the diagnosis short-circuit
+    // above have already run on the full question, unchanged. This flag
+    // only tells the prompt to answer a conversation-recall turn from the
+    // history messages below instead of refusing it as out of scope.
+    const conversationTurn = isConversationReferencingVisionUtterance(question);
     const systemPrompt = buildVisionSystemPrompt({
       patientContextJson: scrubIfHosted(rawContextJson),
       locale,
       hasImage: Boolean(sanitizedFrame),
+      conversationTurn,
     });
 
     const messages: Array<{ role: string; content: unknown }> = [
@@ -501,6 +508,7 @@ export async function POST(request: Request) {
         locale,
         latencyMs: Date.now() - startedAt,
         refusedDiagnosis: safe.refusedDiagnosis,
+        conversationTurn,
       },
       "voice vision turn complete",
     );

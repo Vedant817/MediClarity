@@ -1,5 +1,11 @@
+export interface VoiceConversationTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+
 export interface PatientContext {
   displayName?: string;
+  conversationSeed?: VoiceConversationTurn[];
   generatedAt?: string;
   preferences: { locale?: string; regionProfile?: string; dateFormat?: string };
   recentReports: Array<{ reportDate?: string; sourceLab?: string; summary: string }>;
@@ -84,7 +90,7 @@ function text(value: unknown, max = 500): string | undefined {
   const cleaned = value
     // Strip control chars, zero-width marks, bidi overrides, and delimiter tokens.
     .replace(/[\u0000-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, " ")
-    .replace(/<\/?patient_context>/gi, " ")
+    .replace(/<\/?(?:patient_context|recent_conversation)>/gi, " ")
     .replace(/<\|[^|]*\|>/g, " ")
     .replace(/\s+/g, " ")
     .trim()
@@ -108,6 +114,60 @@ function reportFindings(value: unknown): string | undefined {
     .replace(/(?:\d+[.)]|[-–—:])?\s*$/u, "")
     .trim();
   return findings || undefined;
+}
+
+const MAX_SEED_TURNS = 12;
+const MAX_SEED_TURN_CHARS = 500;
+// The per-turn and count caps above are the primary bound: 12 turns × 500
+// chars can never exceed 6,000, so this total is a defense-in-depth
+// backstop — it only bites if those caps are ever raised independently —
+// not the mechanism that enforces the total today.
+const MAX_SEED_TOTAL_CHARS = 6_000;
+
+/**
+ * Re-sanitize the per-mint conversation resume seed arriving inside the
+ * context snapshot. Defense in depth: the mint route already sanitized,
+ * but the worker never trusts the wire — newest turns win the char budget
+ * and anything unusable yields `undefined` (no seed section in the prompt).
+ */
+export function normalizeConversationSeed(value: unknown): VoiceConversationTurn[] | undefined {
+  if (!Array.isArray(value) || value.length === 0) return undefined;
+  const cleaned: VoiceConversationTurn[] = [];
+  for (const entry of value.slice(-MAX_SEED_TURNS)) {
+    if (!entry || typeof entry !== "object") continue;
+    const item = entry as Record<string, unknown>;
+    if (item.role !== "user" && item.role !== "assistant") continue;
+    const content = text(item.content, MAX_SEED_TURN_CHARS);
+    if (!content) continue;
+    cleaned.push({ role: item.role, content });
+  }
+  if (cleaned.length === 0) return undefined;
+  let total = 0;
+  const kept: VoiceConversationTurn[] = [];
+  for (let i = cleaned.length - 1; i >= 0; i -= 1) {
+    total += cleaned[i]!.content.length;
+    if (total > MAX_SEED_TOTAL_CHARS) break;
+    kept.push(cleaned[i]!);
+  }
+  kept.reverse();
+  return kept.length > 0 ? kept : undefined;
+}
+
+/**
+ * Newest assistant text in a normalized seed, for priming the deterministic
+ * repeat fast path on a resumed session. The seed reaches the system prompt,
+ * but "repeat that" is answered from session state before the model runs —
+ * without this, a re-minted session has no last answer to repeat even
+ * though the transcript shows one.
+ */
+export function lastSeededAssistantText(
+  seed: VoiceConversationTurn[] | undefined,
+): string | undefined {
+  if (!seed) return undefined;
+  for (let i = seed.length - 1; i >= 0; i -= 1) {
+    if (seed[i]!.role === "assistant") return seed[i]!.content;
+  }
+  return undefined;
 }
 
 export function normalizePatientContext(value: unknown): PatientContext {
@@ -224,7 +284,9 @@ export function normalizePatientContext(value: unknown): PatientContext {
           dateFormat: text((root.preferences as Record<string, unknown>).dateFormat, 50),
         }
       : {};
+  const conversationSeed = normalizeConversationSeed(root.conversationSeed);
   return {
+    ...(conversationSeed ? { conversationSeed } : {}),
     displayName: text(root.displayName, 100),
     generatedAt: text(root.generatedAt, 40),
     preferences,

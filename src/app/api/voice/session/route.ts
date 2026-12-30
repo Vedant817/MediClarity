@@ -23,6 +23,7 @@ import {
   VoiceQuotaExceededError,
   VoiceSessionActiveError,
 } from "@/lib/voice-quota";
+import { sanitizeRecentTurns, storeVoiceConversationSeed } from "@/lib/voice-conversation-seed";
 
 export const runtime = "nodejs";
 
@@ -104,11 +105,18 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as {
     locale?: unknown;
     replaceSessionId?: unknown;
+    recentTurns?: unknown;
   };
   const locale = body.locale ?? "en-IN";
   if (!isVoiceLocale(locale)) {
     return jsonNoStore({ error: "Unsupported voice language" }, 400);
   }
+
+  // Optional conversation resume seed: the client's last spoken turns, sent
+  // only on a fresh mint after a drop so the worker does not restart blank.
+  // Fail-safe — an absent/invalid/hostile shape sanitizes to undefined and
+  // must never fail the mint; the worker re-sanitizes on read regardless.
+  const recentTurns = sanitizeRecentTurns(body.recentTurns);
 
   // Same choke point as every other LLM surface (SysDesign final H1):
   // voice runs a provider LLM on PHI, so it obeys the chat kill switch,
@@ -202,6 +210,16 @@ export async function POST(request: Request) {
     const { token, claims } = createVoiceCapability(userId, sessionId, locale, {
       maxSec: lease.maxSessionSeconds,
     });
+    if (recentTurns) {
+      // Best-effort only: persisted under this sessionId so the worker's
+      // context fetch (which happens after the client connects) can attach
+      // it to the snapshot. A store failure never fails the mint.
+      try {
+        await storeVoiceConversationSeed({ sessionId, userId, turns: recentTurns });
+      } catch {
+        // Seed is best-effort resume context; minting continues without it.
+      }
+    }
     return jsonNoStore({
       sessionId,
       workerUrl: getVoiceWorkerUrl(),

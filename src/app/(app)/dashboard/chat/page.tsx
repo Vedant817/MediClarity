@@ -11,15 +11,59 @@ import Link from "next/link";
 import { useSessionIdentity } from "@/components/SessionIdentity";
 import MarkdownLazy from "@/components/MarkdownLazy";
 import AiDisclaimer from "@/components/AiDisclaimer";
+import { locatePendingServerTurn } from "@/lib/pending-send";
 
 type Message = {
   role: "user" | "assistant";
   content: string;
   /** What the server grounded this answer in (no ids, no values). */
   sources?: Array<{ type: string; label: string; date?: string | null }>;
+  /** Client-only id for a locally appended turn. */
+  id?: string;
+  /** Server-persisted turn id (echoed from clientMessageId) for dedupe. */
+  clientId?: string;
+  /** Client-only delivery state for a local user turn whose send is unresolved. */
+  sendStatus?: "awaiting-reconnect" | "needs-manual-retry";
 };
 
-const ChatBubble = memo(function ChatBubble({ msg }: { msg: Message }) {
+/**
+ * In-flight send lifecycle (one pending turn at a time):
+ *   sending --server reply (ok or error reply)--> resolved (pending cleared)
+ *   sending --network-level failure--> awaiting-reconnect
+ *   awaiting-reconnect --online/visible--> resync via initialize-session:
+ *       server pair present  -> resolved (adopt server messages, no resend)
+ *       only user turn/absent -> sending (one automatic resend per reconnect)
+ *       sync itself fails    -> awaiting-reconnect, or needs-manual-retry at cap
+ *   awaiting-reconnect --attempts reach MAX_AUTO_RESENDS--> needs-manual-retry
+ *   needs-manual-retry --Retry--> sending with autoAttempts reset (manual)
+ */
+type PendingPhase = "sending" | "awaiting-reconnect" | "needs-manual-retry";
+
+type PendingSend = {
+  text: string;
+  clientId: string;
+  /** Bubble index when first appended; expected index of our turn server-side. */
+  index: number;
+  /** Automatic resends already used (initial send and manual retries excluded). */
+  autoAttempts: number;
+  /** Consecutive failed history syncs while online (server restarting/500s). */
+  syncFailures: number;
+  phase: PendingPhase;
+};
+
+const MAX_AUTO_RESENDS = 2;
+/** Sync-failure budget (~1 min at the 3s recovery cadence) before manual retry. */
+const MAX_SYNC_FAILURES = 20;
+
+const ChatBubble = memo(function ChatBubble({
+  msg,
+  onRetry,
+  retryDisabled,
+}: {
+  msg: Message;
+  onRetry?: () => void;
+  retryDisabled?: boolean;
+}) {
   return (
     <div
       className={clsx(
@@ -39,6 +83,28 @@ const ChatBubble = memo(function ChatBubble({ msg }: { msg: Message }) {
             .join(" · ")}
         </p>
       )}
+      {msg.role === "user" && msg.sendStatus && (
+        <div className="mt-2 border-t border-brand-line pt-2">
+          <p className="text-xs font-medium">
+            {msg.sendStatus === "awaiting-reconnect"
+              ? "Couldn't send — retrying when you're back online."
+              : "Couldn't send. Check your connection and try again."}
+          </p>
+          {msg.sendStatus === "needs-manual-retry" && onRetry && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-1.5 bg-white/70 text-xs"
+              onClick={onRetry}
+              disabled={retryDisabled}
+              aria-label="Retry sending message"
+            >
+              Retry
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 });
@@ -52,6 +118,15 @@ const AIChatPage = () => {
   const [isSessionInitialized, setIsSessionInitialized] = useState(false);
   const [initError, setInitError] = useState("");
   const [aiConsentWithdrawn, setAiConsentWithdrawn] = useState(false);
+  const [pendingSend, setPendingSend] = useState<PendingSend | null>(null);
+
+  const pendingSendRef = useRef<PendingSend | null>(null);
+  const resyncInFlightRef = useRef(false);
+
+  const updatePendingSend = useCallback((next: PendingSend | null) => {
+    pendingSendRef.current = next;
+    setPendingSend(next);
+  }, []);
 
   // UX pre-block only: the server still enforces withdrawn ai_processing
   // consent on send. Fail open on fetch error so a consent-endpoint blip
@@ -79,9 +154,11 @@ const AIChatPage = () => {
   const sessionIdRef = useRef<string>("");
   const bottomRef = useRef<HTMLDivElement>(null);
 
+  // Returns the synced server messages (null on failure) so the reconnect
+  // resync can decide whether our pending turn already landed server-side.
   const initializeSession = useCallback(
-    async (reportSummary: string, reportOcr: string) => {
-      if (!user) return;
+    async (reportSummary: string, reportOcr: string): Promise<Message[] | null> => {
+      if (!user) return null;
 
       setIsThinking(true);
       setInitError("");
@@ -98,17 +175,18 @@ const AIChatPage = () => {
 
         if (!res.ok) throw new Error("Failed to initialize session");
         const data = await res.json();
-        if (Array.isArray(data.messages)) {
-          setMessages(
-            data.messages.filter(
+        const synced: Message[] | null = Array.isArray(data.messages)
+          ? data.messages.filter(
               (message: Message) => message.role === "user" || message.role === "assistant",
-            ),
-          );
-        }
+            )
+          : null;
+        if (synced) setMessages(synced);
         setIsSessionInitialized(true);
+        return synced;
       } catch (error) {
         console.error("Session initialization error:", error);
         setInitError("Could not start your chat session. Check your connection and try again.");
+        return null;
       } finally {
         setIsThinking(false);
       }
@@ -116,8 +194,8 @@ const AIChatPage = () => {
     [user],
   );
 
-  const fetchSummaryAndOcr = useCallback(async () => {
-    if (!user) return;
+  const fetchSummaryAndOcr = useCallback(async (): Promise<Message[] | null> => {
+    if (!user) return null;
 
     try {
       const res = await fetch("/api/chatbot/user-data");
@@ -126,16 +204,17 @@ const AIChatPage = () => {
       if (!res.ok) {
         if (res.status !== 404) {
           setInitError("Could not load your report context. Please try again.");
-          return;
+          return null;
         }
       } else {
         const data = await res.json();
         reportSummary = data.summary || "";
         reportOcr = data.ocr || "";
       }
-      await initializeSession(reportSummary, reportOcr);
+      return await initializeSession(reportSummary, reportOcr);
     } catch {
       setInitError("Could not reach MediClarity chat. Check your connection and try again.");
+      return null;
     } finally {
       setIsLoadingData(false);
     }
@@ -168,57 +247,284 @@ const AIChatPage = () => {
     if (typeof window !== "undefined") {
       window.localStorage.setItem(storageKey, newSessionId);
     }
+    // Abandon any unresolved turn: it belongs to the previous session and
+    // must never be resent into the new one.
+    updatePendingSend(null);
     setMessages([]);
     fetchSummaryAndOcr();
-  }, [fetchSummaryAndOcr]);
+  }, [fetchSummaryAndOcr, updatePendingSend, user]);
 
-  const sendMessage = async () => {
-    if (!input.trim() || !user || isLoadingData || !isSessionInitialized || aiConsentWithdrawn)
+  const clearPendingIfCurrent = useCallback(
+    (clientId: string) => {
+      if (pendingSendRef.current?.clientId === clientId) updatePendingSend(null);
+    },
+    [updatePendingSend],
+  );
+
+  const markNeedsManualRetry = useCallback(
+    (pending: PendingSend) => {
+      const next: PendingSend = { ...pending, phase: "needs-manual-retry" };
+      updatePendingSend(next);
+      setMessages((prev) =>
+        prev.map((message) =>
+          message.id === pending.clientId
+            ? { ...message, sendStatus: "needs-manual-retry" as const }
+            : message,
+        ),
+      );
+      // Restore the text so it is not lost; never clobber a newer draft.
+      setInput((prev) => (prev.trim() ? prev : pending.text));
+    },
+    [updatePendingSend],
+  );
+
+  /**
+   * One delivery attempt for an already-visible user bubble. A fetch throw,
+   * a non-OK response with no server reply, or an OK response with no reply
+   * is network-level (the server may already have stored the pair): keep the
+   * bubble, retain the text in pendingSend, and await reconnect resync.
+   * Any server reply — including emergency/diagnosis, consent, budget and
+   * other error replies — is shown unchanged and resolves the turn.
+   */
+  const deliverPending = useCallback(
+    async (pending: PendingSend): Promise<"replied" | "network-failed"> => {
+      const sending: PendingSend = { ...pending, phase: "sending" };
+      updatePendingSend(sending);
+      setMessages((prev) =>
+        prev.map((message) =>
+          message.id === pending.clientId ? { ...message, sendStatus: undefined } : message,
+        ),
+      );
+      setInput((prev) => (prev === pending.text ? "" : prev));
+      setIsThinking(true);
+
+      try {
+        const res = await fetch("/api/chatbot/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sessionId: sessionIdRef.current,
+            userMessage: pending.text,
+            clientMessageId: pending.clientId,
+          }),
+        });
+
+        const data = await res.json().catch(() => ({}));
+
+        // Server is still processing an earlier attempt of this same turn
+        // (idempotency claim): not a failed attempt — keep pending without
+        // burning auto-resend budget; the 3s recovery timer resyncs.
+        if (!res.ok && data?.code === "TURN_IN_PROGRESS") {
+          updatePendingSend({
+            ...pending,
+            autoAttempts: Math.max(0, pending.autoAttempts - 1),
+            phase: "awaiting-reconnect",
+          });
+          setMessages((prev) =>
+            prev.map((message) =>
+              message.id === pending.clientId
+                ? { ...message, sendStatus: "awaiting-reconnect" as const }
+                : message,
+            ),
+          );
+          return "network-failed";
+        }
+
+        if (res.ok && typeof data?.reply === "string") {
+          const assistantMessage: Message = {
+            role: "assistant",
+            content: data.reply,
+            sources: Array.isArray(data.sources) ? data.sources : [],
+          };
+          setMessages((prev) => [...prev, assistantMessage]);
+          clearPendingIfCurrent(pending.clientId);
+          return "replied";
+        }
+
+        if (!res.ok) {
+          const serverReply =
+            typeof data?.reply === "string" && data.reply.trim()
+              ? data.reply
+              : typeof data?.error === "string" && data.error.trim()
+                ? data.error
+                : null;
+          if (serverReply) {
+            setMessages((prev) => [...prev, { role: "assistant", content: serverReply }]);
+            clearPendingIfCurrent(pending.clientId);
+            return "replied";
+          }
+        }
+
+        throw new Error("Chat send failed without a server reply");
+      } catch (error) {
+        console.error("Chat error:", error);
+        if (pending.autoAttempts >= MAX_AUTO_RESENDS) {
+          markNeedsManualRetry(pending);
+        } else {
+          const next: PendingSend = { ...pending, phase: "awaiting-reconnect" };
+          updatePendingSend(next);
+          setMessages((prev) =>
+            prev.map((message) =>
+              message.id === pending.clientId
+                ? { ...message, sendStatus: "awaiting-reconnect" as const }
+                : message,
+            ),
+          );
+        }
+        return "network-failed";
+      } finally {
+        setIsThinking(false);
+      }
+    },
+    [clearPendingIfCurrent, markNeedsManualRetry, updatePendingSend],
+  );
+
+  /**
+   * Reconnect resync: pull server state first. If the server already stored
+   * our turn with its assistant reply, adopt it (no resend). Otherwise resend
+   * exactly once for this reconnect, until the automatic-attempt cap.
+   */
+  const resyncPendingSend = useCallback(async () => {
+    const pending = pendingSendRef.current;
+    if (!pending || pending.phase !== "awaiting-reconnect" || resyncInFlightRef.current) {
       return;
-
-    const userMessage: Message = { role: "user", content: input };
-    const updatedMessages = [...messages, userMessage];
-    setMessages(updatedMessages);
-    setInput("");
-    setIsThinking(true);
-
+    }
+    resyncInFlightRef.current = true;
     try {
-      const res = await fetch("/api/chatbot/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sessionId: sessionIdRef.current,
-          userMessage: input,
-        }),
-      });
-
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        const serverReply =
-          typeof data?.reply === "string" && data.reply.trim()
-            ? data.reply
-            : typeof data?.error === "string" && data.error.trim()
-              ? data.error
-              : "Something went wrong. Please try again.";
-        setMessages((prev) => [...prev, { role: "assistant", content: serverReply }]);
+      const serverMessages = await fetchSummaryAndOcr();
+      const current = pendingSendRef.current;
+      if (
+        !current ||
+        current.clientId !== pending.clientId ||
+        current.phase !== "awaiting-reconnect"
+      ) {
         return;
       }
 
-      const assistantMessage: Message = {
-        role: "assistant",
-        content: data.reply,
-        sources: Array.isArray(data.sources) ? data.sources : [],
+      if (!serverMessages) {
+        // A failed sync is not a send attempt and must not burn the bounded
+        // auto-resend budget: the 3s recovery timer would otherwise exhaust
+        // it within seconds whenever the server is restarting or erroring,
+        // long before it stabilizes. While the browser reports offline it
+        // never counts (the 'online' event drives the real resync; identity
+        // refresh re-arms the timer). Online sync failures count against a
+        // separate generous budget (~1 min) before manual retry.
+        if (typeof navigator !== "undefined" && !navigator.onLine) {
+          updatePendingSend({ ...current, syncFailures: current.syncFailures });
+          return;
+        }
+        const failures = current.syncFailures + 1;
+        if (failures >= MAX_SYNC_FAILURES) {
+          markNeedsManualRetry({ ...current, syncFailures: failures });
+        } else {
+          updatePendingSend({ ...current, syncFailures: failures });
+        }
+        return;
+      }
+
+      const match = locatePendingServerTurn(serverMessages, current);
+      if (match.hasAssistantReply) {
+        // initializeSession already replaced local messages with server state.
+        clearPendingIfCurrent(current.clientId);
+        return;
+      }
+
+      const resending: PendingSend = {
+        ...current,
+        autoAttempts: current.autoAttempts + 1,
+        syncFailures: 0,
+        phase: "sending",
+        index: match.userIndex >= 0 ? match.userIndex : serverMessages.length,
       };
-      setMessages((prev) => [...prev, assistantMessage]);
-    } catch (error) {
-      console.error("Chat error:", error);
-      setMessages((prev) => [
-        ...prev,
-        { role: "assistant", content: "❌ Something went wrong. Please try again." },
-      ]);
+      updatePendingSend(resending);
+      setMessages(
+        match.userIndex >= 0
+          ? serverMessages.map((message, idx) =>
+              idx === match.userIndex ? { ...message, id: current.clientId } : message,
+            )
+          : [
+              ...serverMessages,
+              { id: current.clientId, role: "user" as const, content: current.text },
+            ],
+      );
+      await deliverPending(resending);
     } finally {
-      setIsThinking(false);
+      resyncInFlightRef.current = false;
     }
+  }, [
+    clearPendingIfCurrent,
+    deliverPending,
+    fetchSummaryAndOcr,
+    markNeedsManualRetry,
+    updatePendingSend,
+  ]);
+
+  useEffect(() => {
+    const onOnline = () => {
+      void resyncPendingSend();
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") void resyncPendingSend();
+    };
+    window.addEventListener("online", onOnline);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [resyncPendingSend]);
+
+  // Recovery while the browser stays online/visible: a transient failure
+  // (connection reset, server restart) fires no 'online' event, so schedule
+  // a bounded resync shortly after entering awaiting-reconnect instead of
+  // waiting indefinitely for a connectivity/visibility change.
+  useEffect(() => {
+    if (pendingSend?.phase !== "awaiting-reconnect") return;
+    const timer = window.setTimeout(() => {
+      void resyncPendingSend();
+    }, 3_000);
+    return () => window.clearTimeout(timer);
+  }, [pendingSend, resyncPendingSend]);
+
+  const handleRetryPending = useCallback(() => {
+    const pending = pendingSendRef.current;
+    if (!pending || pending.phase !== "needs-manual-retry" || aiConsentWithdrawn) return;
+    // Restore the retained text to the input only when no newer draft
+    // exists (mirrors markNeedsManualRetry); deliverPending clears it
+    // once sending. Never clobber what the user typed since the failure.
+    setInput((prev) => (prev.trim() ? prev : pending.text));
+    void deliverPending({ ...pending, autoAttempts: 0, syncFailures: 0, phase: "sending" });
+  }, [aiConsentWithdrawn, deliverPending]);
+
+  const sendMessage = () => {
+    if (!input.trim() || !user || isLoadingData || !isSessionInitialized || aiConsentWithdrawn)
+      return;
+
+    const pending = pendingSendRef.current;
+    if (pending && pending.phase !== "sending") {
+      // The restored failed text reuses its bubble; any other send is held
+      // until the in-flight turn resolves (one pending turn at a time).
+      if (input.trim() === pending.text.trim() && pending.phase === "needs-manual-retry") {
+        handleRetryPending();
+      }
+      return;
+    }
+    if (pending) return;
+
+    const clientId = uuidv4();
+    const userMessage: Message = { id: clientId, role: "user", content: input };
+    const fresh: PendingSend = {
+      text: input,
+      clientId,
+      index: messages.length,
+      autoAttempts: 0,
+      syncFailures: 0,
+      phase: "sending",
+    };
+    setMessages((prev) => [...prev, userMessage]);
+    setInput("");
+    updatePendingSend(fresh);
+    void deliverPending(fresh);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -310,7 +616,12 @@ const AIChatPage = () => {
             )}
 
             {messages.map((msg, index) => (
-              <ChatBubble key={index} msg={msg} />
+              <ChatBubble
+                key={msg.id ?? index}
+                msg={msg}
+                onRetry={handleRetryPending}
+                retryDisabled={isThinking || aiConsentWithdrawn}
+              />
             ))}
 
             {isThinking && (
@@ -352,7 +663,17 @@ const AIChatPage = () => {
             <Button
               aria-label="Send message"
               onClick={sendMessage}
-              disabled={isThinking || !input.trim() || !isSessionInitialized || aiConsentWithdrawn}
+              disabled={
+                isThinking ||
+                !input.trim() ||
+                !isSessionInitialized ||
+                aiConsentWithdrawn ||
+                (!!pendingSend &&
+                  !(
+                    pendingSend.phase === "needs-manual-retry" &&
+                    input.trim() === pendingSend.text.trim()
+                  ))
+              }
               className="bg-brand-teal"
             >
               {isThinking ? (

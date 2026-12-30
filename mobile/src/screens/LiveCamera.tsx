@@ -24,6 +24,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import * as Speech from "expo-speech";
 import { useRouter, type Href } from "expo-router";
+import { useUser } from "@clerk/expo";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Camera,
@@ -39,14 +40,14 @@ import { api, ApiError, MAX_AUDIO_BYTES, safeUpgradeUrl, transcribeAudioClip } f
 import { Banner, Button, Disclaimer, SelectChip, hapticLight } from "../components/ui";
 import { useTextSize } from "../text-size";
 import { DISCLAIMER_AI, EMERGENCY_SHORT, WEB_APP_URL, colors, fonts, radius } from "../theme";
+import {
+  loadLiveTurns,
+  MAX_PERSISTED_TURNS,
+  saveLiveTurns,
+  type PersistedLiveTurn,
+} from "../turns-store";
 
-type Turn = {
-  id: string;
-  role: "user" | "assistant";
-  text: string;
-  hasImage?: boolean;
-  emergency?: boolean;
-};
+type Turn = PersistedLiveTurn;
 
 // Matches src/config/voice-languages.ts (all 10 Indian languages).
 const LANGUAGES = [
@@ -92,6 +93,8 @@ export default function LiveCameraScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { scale } = useTextSize();
+  const { user, isLoaded } = useUser();
+  const userId = user?.id ?? null;
   const [cameraPerm, requestCameraPerm] = useCameraPermissions();
   const [cameraOn, setCameraOn] = useState(false);
   const [facing, setFacing] = useState<CameraType>("back");
@@ -112,6 +115,12 @@ export default function LiveCameraScreen() {
   const cameraRef = useRef<CameraView | null>(null);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const turnsRef = useRef<Turn[]>([]);
+  // undefined = restore in flight / not yet restored for any user.
+  const restoredUserRef = useRef<string | null | undefined>(undefined);
+  const restoreSeqRef = useRef(0);
+  // In-flight restoration promise for the current user; sends await it
+  // before building request history (see askQuestion).
+  const restorePromiseRef = useRef<Promise<void> | null>(null);
   const busyRef = useRef(false);
   const mountedRef = useRef(true);
   const recordingRef = useRef(false);
@@ -126,6 +135,56 @@ export default function LiveCameraScreen() {
   recorderRef.current = recorder;
 
   const hasEmergencyTurn = turns.some((t) => t.emergency);
+
+  // Restore this user's persisted turns on mount (and on account switch) so
+  // a restart/background-kill does not lose the conversation, and the turns
+  // are back in state before the next send builds its /api/voice/vision
+  // history. Per-user SecureStore keying (turns-store) means a different
+  // account's turns are never loaded here; switching accounts discards the
+  // previous user's in-memory turns instead of carrying them over.
+  useEffect(() => {
+    if (!isLoaded) return;
+    const targetUserId = userId;
+    const previousUserId = restoredUserRef.current;
+    const seq = ++restoreSeqRef.current;
+    restoredUserRef.current = undefined;
+    if (previousUserId !== undefined && previousUserId !== targetUserId) {
+      setTurns([]);
+    }
+    let cancelled = false;
+    const promise = (async () => {
+      const restored = targetUserId ? await loadLiveTurns(targetUserId) : [];
+      if (cancelled || seq !== restoreSeqRef.current || !mountedRef.current) return;
+      restoredUserRef.current = targetUserId;
+      // Turns appended while the restore was in flight stay after the
+      // restored ones (append-only), de-duplicated by id. Computed from
+      // the turnsRef snapshot and synced back into the ref synchronously
+      // so a send awaiting this promise reads the merged history even
+      // before the render lands.
+      const currentTurns = turnsRef.current;
+      let merged = restored;
+      if (currentTurns.length > 0) {
+        const restoredIds = new Set(restored.map((t) => t.id));
+        const addedWhileRestoring = currentTurns.filter((t) => !restoredIds.has(t.id));
+        merged = [...restored, ...addedWhileRestoring].slice(-MAX_PERSISTED_TURNS);
+      }
+      turnsRef.current = merged;
+      setTurns(merged);
+    })();
+    restorePromiseRef.current = promise;
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoaded, userId]);
+
+  // Persist every turns change for the restored user. The restoredUserRef
+  // guard stops the initial empty state — and a previous user's turns
+  // during an account switch — from overwriting the target user's entry
+  // before its restore has completed.
+  useEffect(() => {
+    if (!userId || restoredUserRef.current !== userId) return;
+    void saveLiveTurns(userId, turns);
+  }, [turns, userId]);
 
   useEffect(() => {
     if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
@@ -336,6 +395,21 @@ export default function LiveCameraScreen() {
         return;
       }
 
+      // Await SecureStore restoration before building history: a follow-up
+      // sent while the load is still pending must carry the restored
+      // conversation, not an empty history (merging turns into state
+      // afterwards cannot repair an already-dispatched request). The
+      // merged turns are synced into turnsRef before the promise
+      // resolves; re-check once for an account switch during the await.
+      if (restorePromiseRef.current) await restorePromiseRef.current;
+      if (restoredUserRef.current !== userId && restorePromiseRef.current) {
+        await restorePromiseRef.current;
+      }
+      if (!mountedRef.current) {
+        busyRef.current = false;
+        return;
+      }
+
       const history = turnsRef.current.slice(-6).map((t) => ({
         role: t.role,
         content: t.text.slice(0, 500),
@@ -395,7 +469,7 @@ export default function LiveCameraScreen() {
         if (mountedRef.current) setThinking(false);
       }
     },
-    [cameraOn, flashFrameNotice, locale, speakReply, stopSpeaking],
+    [cameraOn, flashFrameNotice, locale, speakReply, stopSpeaking, userId],
   );
 
   const stopAndTranscribe = useCallback(async () => {

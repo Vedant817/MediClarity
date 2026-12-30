@@ -42,6 +42,8 @@ import ApiRateBucket from "@/models/apiRateBucket";
 import ApiJob from "@/models/apiJob";
 import FeedbackReport from "@/models/feedbackReport";
 import VoiceUsage from "@/models/voiceUsage";
+import VoiceConversationSeed from "@/models/voiceConversationSeed";
+import ChatTurnClaim from "@/models/chatTurnClaim";
 import Organization from "@/models/organization";
 import Membership from "@/models/membership";
 import Profile from "@/models/profile";
@@ -260,6 +262,8 @@ export async function deleteUserAccount(
     wipe("retestReminders", () => RetestReminder.deleteMany({ userId }).exec()),
     wipe("shares", () => VaultShare.deleteMany({ ownerId: userId }).exec()),
     wipe("conversations", () => Conversation.deleteMany({ userId }).exec()),
+    wipe("voiceConversationSeeds", () => VoiceConversationSeed.deleteMany({ userId }).exec()),
+    wipe("chatTurnClaims", () => ChatTurnClaim.deleteMany({ userId }).exec()),
     wipe("consents", () => ConsentRecord.deleteMany({ userId }).exec()),
     wipe("uploadChunks", () => UploadChunk.deleteMany({ userId }).exec()),
     wipe("uploadSessions", () => UploadSession.deleteMany({ userId }).exec()),

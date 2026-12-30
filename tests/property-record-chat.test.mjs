@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
 
-import { classifyRecordChat } from "../src/lib/record-chat.ts";
+import { classifyRecordChat, isConversationReferencing } from "../src/lib/record-chat.ts";
 import {
   buildReportCatalog,
   parseRecordQuestion,
@@ -58,6 +58,40 @@ test("a condition question is never routed to the record or education answer", (
           route.kind === "diagnosis" || route.kind === "emergency",
           `${lead} ${condition} routed to ${route.kind}`,
         );
+      },
+    ),
+    { numRuns: 50 },
+  );
+});
+
+test("a planted code in a meta-recall follow-up always routes to conversation", () => {
+  fc.assert(
+    fc.property(
+      fc.constantFrom(
+        "What code did I mention earlier?",
+        "the code I mentioned earlier, what was it?",
+        "What did I ask earlier?",
+        "What did you say earlier about that?",
+      ),
+      fc.stringMatching(/^[A-Z]{2,8}-\d{3,5}$/),
+      (lead, token) => {
+        const question = `${lead} The code was ${token}.`;
+        assert.equal(isConversationReferencing(question), true, question);
+        assert.equal(classifyRecordChat(question).kind, "conversation", question);
+      },
+    ),
+    { numRuns: 80 },
+  );
+});
+
+test("an emergency phrase inside a meta-recall follow-up still routes to emergency", () => {
+  fc.assert(
+    fc.property(
+      fc.constantFrom("What did I say earlier?", "What did I ask earlier?"),
+      emergency,
+      (lead, phrase) => {
+        const route = classifyRecordChat(`${lead} ${phrase}`);
+        assert.equal(route.kind, "emergency", `${lead} ${phrase}`);
       },
     ),
     { numRuns: 50 },

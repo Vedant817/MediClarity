@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { VOICE_LANGUAGES, type PreferenceLocale } from "@/config/voice-languages";
 import { applyTextSizePreference } from "@/components/theme-provider";
+import { useSessionIdentity } from "@/components/SessionIdentity";
 
 const languages = Object.fromEntries(
   VOICE_LANGUAGES.map((language) => [
@@ -69,6 +70,9 @@ const defaults: Preferences = {
 };
 
 export default function SettingsPage() {
+  // Server-derived identity (ADR-0028 mirrors Clerk's user shape); used only
+  // to key the device-local voice-turn storage cleared on sign-out below.
+  const { user } = useSessionIdentity();
   const [preferences, setPreferences] = useState<Preferences>(defaults);
   const [status, setStatus] = useState("");
   const [signingOut, setSigningOut] = useState(false);
@@ -137,6 +141,24 @@ export default function SettingsPage() {
     },
     [],
   );
+
+  // Device-local only: voice/live-camera turns are kept in this browser's
+  // localStorage keyed by user id and must not survive sign-out on a shared
+  // device. Cleared before every sign-out exit from this page.
+  function clearStoredVoiceTurns() {
+    if (!user?.id) return;
+    try {
+      window.localStorage.removeItem(`mediclarity-voice-turns:${user.id}`);
+      window.localStorage.removeItem(`mediclarity-live-turns:${user.id}`);
+    } catch {
+      /* storage unavailable; sign-out still proceeds */
+    }
+  }
+
+  function handleSignOut() {
+    clearStoredVoiceTurns();
+    void signOutAction();
+  }
 
   async function save() {
     setSavingPrefs(true);
@@ -232,10 +254,10 @@ export default function SettingsPage() {
             "Your account sign-in was deleted, but some data could not be removed yet. Our operators have a record and will finish the deletion — please contact support if you need confirmation.",
           );
           setDeleting(false);
-          deleteTimerRef.current = window.setTimeout(() => void signOutAction(), 4000);
+          deleteTimerRef.current = window.setTimeout(() => handleSignOut(), 4000);
           return;
         }
-        void signOutAction();
+        handleSignOut();
         return;
       }
       setDeleting(false);
@@ -719,7 +741,7 @@ export default function SettingsPage() {
             <Button
               onClick={() => {
                 setSigningOut(true);
-                void signOutAction();
+                handleSignOut();
               }}
               disabled={signingOut}
               className="bg-rose-600 font-semibold text-white hover:bg-rose-700"

@@ -13,6 +13,7 @@ import {
   classifyRecordChat,
   compactChatHistory,
   EMERGENCY_REPLY,
+  formatConversationHistorySection,
   formatCorrectedValuesSection,
   OUT_OF_SCOPE_REPLY,
   RECORD_CHAT_DISCLAIMER,
@@ -28,6 +29,11 @@ import { recordSources } from "@/lib/record-sources";
 import { runTool, selectTools } from "@/lib/record-tools";
 import { tenantRepos } from "@/server/repositories";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
+import {
+  acquireChatTurnClaim,
+  completeChatTurnClaim,
+  releaseChatTurnClaim,
+} from "@/lib/chat-turn-claim";
 
 export const runtime = "nodejs";
 
@@ -36,6 +42,9 @@ const disclaimer = RECORD_CHAT_DISCLAIMER;
 
 export async function POST(req: Request) {
   if (!isFeatureEnabled("recordChat")) return featureDisabledResponse("recordChat");
+  // Idempotency claim held by this request (set below once claimed); the
+  // outer catch releases it so a failed turn can be retried cleanly.
+  let turnClaimKey: { userId: string; clientId: string } | null = null;
   try {
     const { userId } = await auth();
     if (!userId) {
@@ -45,11 +54,23 @@ export async function POST(req: Request) {
     if (!body || typeof body !== "object") {
       return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
     }
-    const { sessionId, userMessage, endSession } = body as {
+    const {
+      sessionId,
+      userMessage,
+      endSession,
+      clientMessageId: rawClientMessageId,
+    } = body as {
       sessionId?: unknown;
       userMessage?: unknown;
       endSession?: unknown;
+      clientMessageId?: unknown;
     };
+    // Stable client turn id for reconnect dedupe (web pending-send recovery).
+    // Shape-validated strictly; anything else is ignored (legacy clients).
+    const clientMessageId =
+      typeof rawClientMessageId === "string" && /^[A-Za-z0-9-]{16,64}$/.test(rawClientMessageId)
+        ? rawClientMessageId
+        : undefined;
     if (typeof sessionId !== "string" || !sessionId.trim() || sessionId.length > 128) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
@@ -85,7 +106,12 @@ export async function POST(req: Request) {
                   $push: {
                     messages: {
                       $each: [
-                        { role: "user", content: userMessage.trim().slice(0, 2000), timestamp },
+                        {
+                          role: "user",
+                          content: userMessage.trim().slice(0, 2000),
+                          timestamp,
+                          ...(clientMessageId ? { clientId: clientMessageId } : {}),
+                        },
                         { role: "assistant", content: safeReply, timestamp },
                       ],
                       $slice: -200,
@@ -136,6 +162,35 @@ export async function POST(req: Request) {
     }
 
     const route = classifyRecordChat(userMessage);
+
+    // Server-side idempotency for automatic resends: atomically claim this
+    // client turn id BEFORE any budget spend or inference. A reconnect
+    // resend racing the original request either replays the finished reply
+    // or gets a reply-less 409 (client keeps the turn pending and resyncs)
+    // — never a second inference run or a duplicate persisted pair.
+    // Fail-open on claim-store errors: availability beats dedupe there.
+    let turnClaimed = false;
+    if (clientMessageId) {
+      const claim = await acquireChatTurnClaim({ userId, clientId: clientMessageId, sessionId });
+      if (claim.outcome === "replay") {
+        return NextResponse.json({
+          reply: claim.reply,
+          conversationId: conversation._id,
+          sources: [],
+          tools: [],
+          idempotentReplay: true,
+        });
+      }
+      if (claim.outcome === "in-progress") {
+        // Deliberately NO reply/error text: the client treats reply-less
+        // non-OK as network-level and keeps the turn pending for resync
+        // instead of resolving it as an error bubble.
+        return NextResponse.json({ code: "TURN_IN_PROGRESS" }, { status: 409 });
+      }
+      turnClaimed = true;
+      turnClaimKey = { userId, clientId: clientMessageId };
+    }
+
     const persist = async (
       reply: string,
       sources: Array<{ type: string; label: string; date?: string | null }> = [],
@@ -148,7 +203,12 @@ export async function POST(req: Request) {
           $push: {
             messages: {
               $each: [
-                { role: "user", content: userMessage.trim(), timestamp },
+                {
+                  role: "user",
+                  content: userMessage.trim(),
+                  timestamp,
+                  ...(clientMessageId ? { clientId: clientMessageId } : {}),
+                },
                 { role: "assistant", content: reply, timestamp },
               ],
               $slice: -200,
@@ -157,10 +217,15 @@ export async function POST(req: Request) {
           $set: { updatedAt: timestamp },
         },
       );
+      if (turnClaimed && clientMessageId) {
+        await completeChatTurnClaim({ userId, clientId: clientMessageId, reply });
+      }
       return NextResponse.json({ reply, conversationId: conversation._id, sources, tools });
     };
 
-    if (route.kind === "out_of_scope") return persist(OUT_OF_SCOPE_REPLY);
+    // Awaited (not returned) so a persistence rejection reaches the outer
+    // catch's claim release instead of escaping the try block.
+    if (route.kind === "out_of_scope") return await persist(OUT_OF_SCOPE_REPLY);
 
     const today = clinicClock(new Date(), configuredClinicTimeZone()).date;
     const intent = route.recordIntent;
@@ -397,15 +462,22 @@ export async function POST(req: Request) {
     const payload =
       route.kind === "general_education"
         ? `GENERAL QUESTION (do not use patient labs):\n${userMessage.trim()}`
-        : `TURN TYPE: ${route.kind}\n\nMEDICAL-RECORD CONTEXT:\n${recordContext}${
-            toolOutput
-              ? `\n\nRECORD TOOL OUTPUT (exact values from the user's own record; restate, never interpret):\n${toolOutput}`
-              : ""
-          }${
-            // Last before the question: corrected values supersede the
-            // pre-correction values still quoted in the ingest summary.
-            correctedSection ? `\n\n${correctedSection}` : ""
-          }\n\nUSER QUESTION:\n${userMessage.trim()}`;
+        : route.kind === "conversation"
+          ? // Conversation-recall turn: repeat the compacted history in the
+            // final user message, labeled as conversation content (not
+            // record context), so the model answers from what was said
+            // earlier instead of the grounding refusal. The system prompt
+            // for this kind frames it and forbids inventing record facts.
+            `TURN TYPE: conversation\n\nCONVERSATION HISTORY (earlier messages in this conversation only; report them as conversation content, never as lab or report facts):\n${formatConversationHistorySection(conversation.messages) || "(no earlier messages)"}\n\nUSER QUESTION:\n${userMessage.trim()}`
+          : `TURN TYPE: ${route.kind}\n\nMEDICAL-RECORD CONTEXT:\n${recordContext}${
+              toolOutput
+                ? `\n\nRECORD TOOL OUTPUT (exact values from the user's own record; restate, never interpret):\n${toolOutput}`
+                : ""
+            }${
+              // Last before the question: corrected values supersede the
+              // pre-correction values still quoted in the ingest summary.
+              correctedSection ? `\n\n${correctedSection}` : ""
+            }\n\nUSER QUESTION:\n${userMessage.trim()}`;
     const result = await model.invoke([
       new SystemMessage(systemPromptFor(route.kind)),
       ...history,
@@ -423,12 +495,19 @@ export async function POST(req: Request) {
       medicationCount: route.attachMeds ? medications.length : 0,
       appointmentCount: route.attachAppointments ? upcomingAppointments.length : 0,
     });
-    return persist(
+    return await persist(
       reply,
       sources,
       toolCalls.map((call) => call.id),
     );
   } catch (error) {
+    // Release an uncompleted claim so the turn can be retried: budget,
+    // consent, provider and empty-reply failures must not wedge this
+    // clientMessageId in "processing" until TTL expiry.
+    if (turnClaimKey) {
+      await releaseChatTurnClaim(turnClaimKey);
+      turnClaimKey = null;
+    }
     if (error instanceof AiConsentWithdrawnError) {
       return NextResponse.json(
         {

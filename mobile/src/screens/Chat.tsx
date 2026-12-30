@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { useRouter, type Href } from "expo-router";
+import { useUser } from "@clerk/expo";
 import { Bot, PlusCircle, Send } from "lucide-react-native";
 import Animated, {
   useAnimatedStyle,
@@ -19,6 +20,7 @@ import Animated, {
 } from "react-native-reanimated";
 import * as Crypto from "expo-crypto";
 import { api, ApiError } from "../api";
+import { loadChatSessionId, saveChatSessionId } from "../chat-session";
 import { Button, Enter, hapticLight } from "../components/ui";
 import { useTextSize } from "../text-size";
 import { DISCLAIMER_AI, EMERGENCY_SHORT, colors, fonts, plainTextSummary, radius } from "../theme";
@@ -32,6 +34,10 @@ type Msg = {
   failedQuestion?: string;
   errorStatus?: number;
   errorCode?: string;
+  /** On error bubbles: whether this attempt's user bubble was appended
+   * (false when it failed before appending, e.g. session init failure —
+   * retry must then append it instead of skipping). */
+  userBubbleAppended?: boolean;
 };
 
 let msgSeq = 0;
@@ -49,6 +55,26 @@ const WELCOME_MSG: Msg = {
   role: "assistant",
   text: "Ask me anything about your medical reports, test results, or precautions.",
 };
+
+// Shape returned by POST /api/chatbot/initialize-session: the stored
+// conversation messages (sources are not persisted server-side).
+type StoredMessage = { role?: unknown; content?: unknown; timestamp?: unknown };
+
+function restoredMessages(stored: StoredMessage[] | undefined): Msg[] {
+  if (!Array.isArray(stored)) return [];
+  const msgs: Msg[] = [];
+  stored.forEach((m, index) => {
+    if (!m || (m.role !== "user" && m.role !== "assistant") || typeof m.content !== "string") {
+      return;
+    }
+    const ts =
+      typeof m.timestamp === "string" || typeof m.timestamp === "number"
+        ? String(m.timestamp)
+        : "unknown-time";
+    msgs.push({ id: `restored-${index}-${ts}`, role: m.role, text: m.content });
+  });
+  return msgs;
+}
 
 const SUGGESTIONS = [
   "Summarize my latest report",
@@ -121,6 +147,8 @@ function TypingBubble() {
 export default function ChatScreen() {
   const router = useRouter();
   const { scale } = useTextSize();
+  const { user, isLoaded } = useUser();
+  const userId = user?.id ?? null;
   const [messages, setMessages] = useState<Msg[]>([WELCOME_MSG]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -128,26 +156,106 @@ export default function ChatScreen() {
   const sessionReady = useRef(false);
   const busyRef = useRef(false);
   const listRef = useRef<FlatList<Msg>>(null);
-
-  const ensureSession = useCallback(async (force = false): Promise<boolean> => {
-    if (sessionReady.current && !force) return true;
-    try {
-      await api.post("/api/chatbot/initialize-session", {
-        sessionId: sessionId.current,
-        summary: "",
-        ocr: "",
-      });
-      sessionReady.current = true;
-      return true;
-    } catch {
-      sessionReady.current = false;
-      return false;
-    }
-  }, []);
+  const userIdRef = useRef<string | null>(null);
+  // In-flight persisted-id load (deduped per user) and a generation counter
+  // bumped by "New chat" so a late load/init response for the previous
+  // session can never overwrite the new session's id or messages.
+  const sessionLoadRef = useRef<Promise<void> | null>(null);
+  const sessionLoadUserRef = useRef<string | null>(null);
+  const sessionGenerationRef = useRef(0);
 
   useEffect(() => {
-    void ensureSession();
-  }, [ensureSession]);
+    userIdRef.current = userId;
+  }, [userId]);
+
+  const startSessionLoad = useCallback((uid: string): Promise<void> => {
+    if (sessionLoadRef.current && sessionLoadUserRef.current === uid) {
+      return sessionLoadRef.current;
+    }
+    const previousUser = sessionLoadUserRef.current;
+    sessionLoadUserRef.current = uid;
+    const generation = sessionGenerationRef.current;
+    const promise = (async () => {
+      const persisted = await loadChatSessionId(uid);
+      // "New chat" superseded this load while SecureStore was reading.
+      if (sessionGenerationRef.current !== generation) return;
+      sessionReady.current = false;
+      if (persisted) {
+        sessionId.current = persisted;
+      } else {
+        // No persisted id for this user: persist the placeholder id, unless
+        // it belongs to a previous account on this mount (account switch).
+        if (previousUser && previousUser !== uid) {
+          sessionId.current = randomSessionId();
+        }
+        await saveChatSessionId(uid, sessionId.current);
+      }
+    })();
+    sessionLoadRef.current = promise;
+    return promise;
+  }, []);
+
+  const ensureSession = useCallback(
+    async (force = false): Promise<boolean> => {
+      // Start (or await) the persisted-id load before the ready check so a
+      // send issued before SecureStore resolves can't race ahead on the
+      // placeholder id, and a stale ready flag from a previous account on
+      // this mount can't skip initializing this user's session.
+      const uid = userIdRef.current;
+      if (uid && sessionLoadUserRef.current !== uid) {
+        startSessionLoad(uid);
+      }
+      if (sessionLoadRef.current) {
+        await sessionLoadRef.current.catch(() => undefined);
+      }
+      if (sessionReady.current && !force) return true;
+      const requestedId = sessionId.current;
+      const generation = sessionGenerationRef.current;
+      try {
+        const data = await api.post<{ messages?: StoredMessage[] }>(
+          "/api/chatbot/initialize-session",
+          {
+            sessionId: requestedId,
+            summary: "",
+            ocr: "",
+          },
+        );
+        // A newer session superseded this request while it was in flight:
+        // don't mark it ready or seed its messages into the new conversation.
+        if (sessionId.current !== requestedId || sessionGenerationRef.current !== generation) {
+          return sessionReady.current;
+        }
+        sessionReady.current = true;
+        const restored = restoredMessages(data?.messages);
+        if (restored.length > 0) {
+          // Seed only a pristine welcome-only list: never overwrite messages
+          // the user already sent/restored on this mount (remount, 404
+          // re-init mid-conversation). Empty server history keeps welcome.
+          setMessages((prev) =>
+            prev.length === 1 && prev[0].id === WELCOME_MSG.id ? restored : prev,
+          );
+        }
+        return true;
+      } catch {
+        if (sessionId.current === requestedId) sessionReady.current = false;
+        return false;
+      }
+    },
+    [startSessionLoad],
+  );
+
+  useEffect(() => {
+    if (!isLoaded || !userId) return;
+    let cancelled = false;
+    void (async () => {
+      await startSessionLoad(userId);
+      if (cancelled) return;
+      await ensureSession();
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoaded, userId, ensureSession, startSessionLoad]);
 
   useEffect(() => {
     const t = setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 60);
@@ -157,8 +265,17 @@ export default function ChatScreen() {
   function startNewChat() {
     if (busyRef.current) return;
     hapticLight();
+    sessionGenerationRef.current += 1;
     sessionId.current = randomSessionId();
     sessionReady.current = false;
+    // Persist the new id now and mark this user as already loaded with it,
+    // so a late mount-load resolution can't resurrect the previous id.
+    const uid = userIdRef.current;
+    if (uid) {
+      sessionLoadUserRef.current = uid;
+      sessionLoadRef.current = Promise.resolve();
+      void saveChatSessionId(uid, sessionId.current);
+    }
     setMessages([WELCOME_MSG]);
     void ensureSession(true);
   }
@@ -167,19 +284,28 @@ export default function ChatScreen() {
     const text = raw.trim();
     if (!text || busyRef.current) return;
     busyRef.current = true;
-    if (!opts?.skipUserBubble) {
-      setInput("");
-      setMessages((prev) => [...prev, { id: nextMsgId("u"), role: "user", text }]);
-    }
     setBusy(true);
     hapticLight();
+    // True when this attempt's user bubble is (or will be) in the list:
+    // a retry reusing an existing bubble starts true; a fresh send flips
+    // true at append time below. Recorded on error bubbles so their Retry
+    // knows whether to append or skip.
+    let bubbleAppended = Boolean(opts?.skipUserBubble);
     try {
+      // Await session restoration BEFORE appending the optimistic bubble:
+      // seeding only applies to a welcome-only list, so appending first
+      // would discard the restored history on this mount.
       const ready = await ensureSession();
       if (!ready) {
         throw new ApiError(
           0,
           "Could not start chat right now. Check your internet connection and try again.",
         );
+      }
+      if (!opts?.skipUserBubble) {
+        setInput("");
+        bubbleAppended = true;
+        setMessages((prev) => [...prev, { id: nextMsgId("u"), role: "user", text }]);
       }
       let data: { reply?: string; sources?: Source[] };
       try {
@@ -223,6 +349,7 @@ export default function ChatScreen() {
           role: "assistant",
           text: msg,
           failedQuestion: text,
+          userBubbleAppended: bubbleAppended,
           errorStatus: status,
           errorCode: code,
         },
@@ -390,7 +517,9 @@ export default function ChatScreen() {
                         onPress={() => {
                           const retryText = item.failedQuestion!;
                           setMessages((prev) => prev.filter((m) => m.id !== item.id));
-                          void sendMessage(retryText, { skipUserBubble: true });
+                          void sendMessage(retryText, {
+                            skipUserBubble: item.userBubbleAppended ?? false,
+                          });
                         }}
                         style={{ marginBottom: 0 }}
                       />

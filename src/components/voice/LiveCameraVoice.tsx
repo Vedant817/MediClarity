@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import AiDisclaimer from "@/components/AiDisclaimer";
+import { useSessionIdentity } from "@/components/SessionIdentity";
 import { VOICE_LANGUAGES, isVoiceLocale, type VoiceLocale } from "@/config/voice-languages";
 import { speechWatchdogMs, splitSpeechChunks } from "@/lib/speech-timing";
 
@@ -76,6 +77,47 @@ const MAX_FRAME_DIM = 768;
 const MAX_AUDIO_BYTES = 2 * 1024 * 1024;
 const REQUEST_TIMEOUT_MS = 35_000;
 
+// Device-local only: turns live in this browser's localStorage (never
+// server-stored state), keyed by signed-in user id, capped, and cleared on
+// Clear / sign-out. Restored turns feed the per-request history slice below
+// (turnsRef), so reload/navigation no longer drops conversation context.
+const LIVE_TURNS_STORAGE_PREFIX = "mediclarity-live-turns:";
+const MAX_STORED_TURNS = 50;
+const MAX_STORED_TURN_TEXT = 500;
+
+function parseStoredLiveTurns(raw: string | null): Turn[] | null {
+  if (raw === null) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parsed)) return null;
+  const turns: Turn[] = [];
+  for (const entry of parsed) {
+    if (!entry || typeof entry !== "object") continue;
+    const candidate = entry as Record<string, unknown>;
+    if (
+      typeof candidate.id !== "string" ||
+      !candidate.id ||
+      (candidate.role !== "user" && candidate.role !== "assistant") ||
+      typeof candidate.text !== "string" ||
+      !candidate.text
+    ) {
+      continue;
+    }
+    turns.push({
+      id: candidate.id,
+      role: candidate.role,
+      text: candidate.text.slice(0, MAX_STORED_TURN_TEXT),
+      ...(candidate.hasImage === true ? { hasImage: true } : {}),
+      ...(candidate.emergency === true ? { emergency: true } : {}),
+    });
+  }
+  return turns.slice(-MAX_STORED_TURNS);
+}
+
 export default function LiveCameraVoice() {
   const [cameraOn, setCameraOn] = useState(false);
   const [facing, setFacing] = useState<"environment" | "user">("environment");
@@ -90,6 +132,11 @@ export default function LiveCameraVoice() {
   const [interimText, setInterimText] = useState("");
   const [typed, setTyped] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
+  // Server-derived identity (ADR-0028 mirrors Clerk's user shape); absent
+  // user id means persistence is skipped entirely.
+  const { user } = useSessionIdentity();
+  const userId = user?.id ?? null;
+  const [hydratedUserId, setHydratedUserId] = useState<string | null>(null);
   const [error, setError] = useState<ErrorState | null>(null);
   const [speechSupported, setSpeechSupported] = useState(false);
   const [mediaRecorderSupported, setMediaRecorderSupported] = useState(false);
@@ -115,6 +162,52 @@ export default function LiveCameraVoice() {
 
   turnsRef.current = turns;
   const hasEmergencyTurn = turns.some((t) => t.emergency);
+
+  // Restore this user's stored turns once; the hydrated flag gates saving
+  // until the restore render lands, so the initial [] can never wipe storage.
+  useEffect(() => {
+    if (!userId) return;
+    const key = `${LIVE_TURNS_STORAGE_PREFIX}${userId}`;
+    let restored: Turn[] = [];
+    try {
+      const parsed = parseStoredLiveTurns(window.localStorage.getItem(key));
+      if (parsed === null) {
+        // Corrupted storage: start empty and overwrite it.
+        try {
+          window.localStorage.setItem(key, "[]");
+        } catch {
+          /* storage unavailable */
+        }
+      } else {
+        restored = parsed;
+      }
+    } catch {
+      restored = [];
+    }
+    setTurns(restored);
+    setHydratedUserId(userId);
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId || hydratedUserId !== userId) return;
+    const key = `${LIVE_TURNS_STORAGE_PREFIX}${userId}`;
+    try {
+      if (turns.length === 0) {
+        window.localStorage.removeItem(key);
+        return;
+      }
+      window.localStorage.setItem(
+        key,
+        JSON.stringify(
+          turns
+            .slice(-MAX_STORED_TURNS)
+            .map((turn) => ({ ...turn, text: turn.text.slice(0, MAX_STORED_TURN_TEXT) })),
+        ),
+      );
+    } catch {
+      /* device-local persistence is best-effort */
+    }
+  }, [hydratedUserId, turns, userId]);
 
   const scheduleTimer = useCallback((fn: () => void, ms: number) => {
     const id = window.setTimeout(() => {
@@ -980,10 +1073,24 @@ export default function LiveCameraVoice() {
                 type="button"
                 className="inline-flex items-center gap-1 text-brand-teal hover:underline"
                 onClick={() => {
+                  // Stop hands-free live mode and listening too: a pending
+                  // speakReply onDone (or recognition restart) checks
+                  // liveModeRef and would otherwise restart listening
+                  // right after the clear.
+                  liveModeRef.current = false;
+                  setLiveMode(false);
+                  stopListening();
                   abortRef.current?.abort();
                   thinkingRef.current = false;
                   setThinking(false);
                   stopSpeaking();
+                  if (userId) {
+                    try {
+                      window.localStorage.removeItem(`${LIVE_TURNS_STORAGE_PREFIX}${userId}`);
+                    } catch {
+                      /* storage unavailable */
+                    }
+                  }
                   setTurns([]);
                   setError(null);
                 }}

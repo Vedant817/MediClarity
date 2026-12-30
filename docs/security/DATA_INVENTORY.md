@@ -43,13 +43,17 @@ Each comma-separated path inherits the row's controls.
 | billingprofiles | userId, legalName, gstin, address.line1, address.line2, address.city, address.state, address.postalCode | PII | Plain | Account | userId |
 | billingprofiles | address.country, _id, createdAt, updatedAt | PII | Plain | Account | userId |
 | billingprofiles | __v | Operational | Plain | Account | userId |
+| chatturnclaims | userId | PII | Plain | Account | userId |
+| chatturnclaims | reply | PHI | Plain | Account | userId |
+| chatturnclaims | clientId, sessionId, state, expiresAt, createdAt, updatedAt, _id | Operational | Plain | Account | userId |
+| chatturnclaims | __v | Operational | Plain | Account | userId |
 | consentrecords | userId, kind, version, granted, source, userAgent, capturedAt, _id | PII | Plain | Account | userId |
 | consentrecords | ipHash | PII | Digest | Account | userId |
 | consentrecords | __v | Operational | Plain | Account | userId |
 | conversations | userId | PII | Plain | Account | userId |
 | conversations | kind, sessionId, context.summary, context.ocr, messages, messages.role, messages.content, messages.timestamp | PHI | Plain | Account | userId |
 | conversations | messages._id, consumedProposal, createdAt, updatedAt, _id | PHI | Plain | Account | userId |
-| conversations | __v | Operational | Plain | Account | userId |
+| conversations | __v, messages.clientId | Operational | Plain | Account | userId |
 | creditledgers | userId, balance, entries, entries.amount, entries.kind, entries.reason, entries.idempotencyKey, entries.at | PII | Plain | Account | userId |
 | creditledgers | entries._id, _id, createdAt, updatedAt | PII | Plain | Account | userId |
 | creditledgers | __v | Operational | Plain | Account | userId |
@@ -142,5 +146,9 @@ Each comma-separated path inherits the row's controls.
 | vaultshares | pinKind, failedAttempts, lockedUntil, maxViews, viewCount | Operational | Plain | Share | ownerId |
 | vaultshares | watermarkLabel | PHI | Plain | Share | ownerId |
 | vaultshares | __v | Operational | Plain | Share | ownerId |
+| voiceconversationseeds | turns, turns.role, turns.content | PHI | Plain | Voice | userId |
+| voiceconversationseeds | userId | PII | Plain | Voice | userId |
+| voiceconversationseeds | expiresAt, createdAt, updatedAt, _id | Operational | Plain | Voice | userId |
+| voiceconversationseeds | __v | Operational | Plain | Voice | userId |
 | voiceusages | userId, month, usedSeconds, activeSessionId, activeLeaseExpiresAt, _id, createdAt, updatedAt | PII | Plain | Account | userId |
 | voiceusages | __v | Operational | Plain | Account | userId |

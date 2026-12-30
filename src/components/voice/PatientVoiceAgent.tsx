@@ -1,7 +1,7 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { useVoiceAgent, type VoiceStatus } from "@cloudflare/voice/react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useVoiceAgent, type TranscriptMessage, type VoiceStatus } from "@cloudflare/voice/react";
 import {
   AlertCircle,
   Bot,
@@ -35,6 +35,7 @@ import {
   voiceLocaleForPreference,
 } from "@/config/voice-languages";
 import { speechWatchdogMs, splitSpeechChunks } from "@/lib/speech-timing";
+import { useSessionIdentity } from "@/components/SessionIdentity";
 
 type VoiceSession = {
   host: string;
@@ -141,6 +142,47 @@ function describeSdkError(error: string | null, micPromptSucceeded = false): str
 const waveform = [0.45, 0.72, 0.38, 0.88, 0.58, 1, 0.64, 0.82, 0.42, 0.7, 0.5];
 const MAX_SPOKEN_MESSAGE_IDS = 200;
 
+// Device-local only: turns live in this browser's localStorage (never
+// server-stored state), keyed by signed-in user id, capped, and cleared on
+// Clear / sign-out. The SDK owns the live transcript and resets it to [] on
+// every new session, so completed segments are frozen into pastTurns below
+// and restored turns seed that list — reload/WS teardown no longer loses
+// the visible conversation.
+const VOICE_TURNS_STORAGE_PREFIX = "mediclarity-voice-turns:";
+const MAX_STORED_TURNS = 50;
+const MAX_STORED_TURN_TEXT = 500;
+
+function parseStoredVoiceTurns(raw: string | null): TranscriptMessage[] | null {
+  if (raw === null) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parsed)) return null;
+  const turns: TranscriptMessage[] = [];
+  for (const entry of parsed) {
+    if (!entry || typeof entry !== "object") continue;
+    const candidate = entry as Record<string, unknown>;
+    if (
+      (candidate.role !== "user" && candidate.role !== "assistant") ||
+      typeof candidate.text !== "string" ||
+      !candidate.text ||
+      typeof candidate.timestamp !== "number" ||
+      !Number.isFinite(candidate.timestamp)
+    ) {
+      continue;
+    }
+    turns.push({
+      role: candidate.role,
+      text: candidate.text.slice(0, MAX_STORED_TURN_TEXT),
+      timestamp: candidate.timestamp,
+    });
+  }
+  return turns.slice(-MAX_STORED_TURNS);
+}
+
 function normalizeHost(host: string) {
   return host
     .replace(/^https?:\/\//, "")
@@ -240,6 +282,20 @@ export default function PatientVoiceAgent() {
   const [capNotice, setCapNotice] = useState<string | null>(null);
   const [reconnectNotice, setReconnectNotice] = useState(false);
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
+  // Server-derived identity (ADR-0028 mirrors Clerk's user shape); absent
+  // user id means persistence is skipped entirely.
+  const { user } = useSessionIdentity();
+  const userId = user?.id ?? null;
+  const [hydratedUserId, setHydratedUserId] = useState<string | null>(null);
+  // Owner of the turns currently in pastTurns / the live segment. During an
+  // account switch this still names the previous user until the restore
+  // effect below lands, which is how display/persistence know to hide and
+  // never save the previous user's turns under the new user's key.
+  const [turnsOwnerId, setTurnsOwnerId] = useState<string | null>(null);
+  // Frozen turns: restored storage plus completed SDK segments. The live
+  // SDK segment is appended for display; see the freeze logic below.
+  const [pastTurns, setPastTurns] = useState<TranscriptMessage[]>([]);
+  const [segmentHiddenCount, setSegmentHiddenCount] = useState(0);
 
   const transcriptEndRef = useRef<HTMLDivElement>(null);
   const spokenMessageIdsRef = useRef(new Set<string>());
@@ -255,6 +311,14 @@ export default function PatientVoiceAgent() {
   const renewedSessionRef = useRef<string | null>(null);
   const localeUserSelectedRef = useRef(false);
   const activeSessionIdRef = useRef<string | null>(null);
+  // Mirrors for the mint-time resume seed (see loadSession): the last spoken
+  // turns must be readable inside its stable useCallback without re-creating it.
+  const transcriptRef = useRef<Array<{ role: string; text: string }>>([]);
+  // Combined visible history (restored pastTurns + live segment, Clear-hidden
+  // excluded): the resume seed must come from here, not the SDK transcript
+  // alone, or a reload-resumed session would seed nothing.
+  const visibleTurnsRef = useRef<Array<{ role: string; text: string }>>([]);
+  const connectedRef = useRef(false);
 
   const reconnectTimerRef = useRef<number | null>(null);
   const headphonesModeRef = useRef(headphonesMode);
@@ -272,10 +336,34 @@ export default function PatientVoiceAgent() {
     setCapNotice(null);
 
     try {
+      // Resume seed: only on a fresh mint with no live connection (first
+      // start after a drop/reload, or a deliberate new session) and only
+      // when turns exist — a first-ever start sends none. The server
+      // sanitizes and caps this; it is never sent while a call is active.
+      const recentTurns = connectedRef.current
+        ? []
+        : visibleTurnsRef.current
+            .slice(-12)
+            .flatMap((message) =>
+              (message.role === "user" || message.role === "assistant") && message.text.trim()
+                ? [{ role: message.role, content: message.text.slice(0, 500) }]
+                : [],
+            );
       const response = await fetch("/api/voice/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ locale }),
+        body: JSON.stringify({
+          locale,
+          // A previous mint whose start failed (e.g. mic unavailable) may
+          // still hold the server session lease. Naming it lets the server
+          // release that lease in this same request instead of rejecting
+          // this retry with a 409 "already active" while the UI is idle.
+          // Never sent while connected: a live call keeps its lease.
+          ...(!connectedRef.current && activeSessionIdRef.current
+            ? { replaceSessionId: activeSessionIdRef.current }
+            : {}),
+          ...(recentTurns.length > 0 ? { recentTurns } : {}),
+        }),
         cache: "no-store",
         credentials: "same-origin",
       });
@@ -297,6 +385,7 @@ export default function PatientVoiceAgent() {
       setStartAttemptPending(startAfterConnect);
     } catch (error) {
       setSession(null);
+      setStartRequested(false);
       setStartAttemptPending(false);
       setRemainingSeconds(null);
       setSessionError(
@@ -349,6 +438,160 @@ export default function PatientVoiceAgent() {
       reconnectTimerRef.current = window.setTimeout(() => setReconnectNotice(false), 3500);
     },
   });
+
+  transcriptRef.current = transcript;
+  connectedRef.current = connected;
+
+  // A start that fails before the call becomes active must release both the
+  // SDK call and the server session lease. The lease otherwise survives
+  // until its expiry (session allowance + grace), so the next mint — the
+  // error banner's Retry — is rejected 409 "A voice session is already
+  // active." while the UI sits idle. Mirrors finishCall's teardown.
+  const abandonFailedStart = useCallback(() => {
+    const id = activeSessionIdRef.current;
+    callWasActiveRef.current = false;
+    micFailureRef.current = false;
+    endCall();
+    if (id) releaseSessionLeaseKeepalive(id);
+    setSession(null);
+    setRemainingSeconds(null);
+    setStartRequested(false);
+    setStartAttemptPending(false);
+    setIsStartingCall(false);
+  }, [endCall]);
+
+  // The SDK resets its transcript to [] whenever a new session client is
+  // created (new/renewed session) and streams assistant text by replacing
+  // the last entry. Freeze the completed segment into pastTurns during
+  // render when the array shrinks, so nothing is lost or duplicated and
+  // streaming updates keep flowing through the live segment.
+  const [prevTranscript, setPrevTranscript] = useState<TranscriptMessage[]>(transcript);
+  if (transcript !== prevTranscript) {
+    if (transcript.length < prevTranscript.length && prevTranscript.length > 0) {
+      const completed = prevTranscript.slice(segmentHiddenCount);
+      if (completed.length > 0) {
+        setPastTurns((prev) => [...prev, ...completed]);
+      }
+      setSegmentHiddenCount(0);
+    }
+    setPrevTranscript(transcript);
+  }
+  // Turns are only visible while they belong to the signed-in user. On an
+  // account switch (or sign-out) the owner still names the previous user
+  // until the restore effect lands, so the previous user's turns render as
+  // nothing instead of flashing — or being saved — under the new identity.
+  const turnsVisible = turnsOwnerId === userId;
+  const liveTurns = useMemo(
+    () => transcript.slice(segmentHiddenCount),
+    [segmentHiddenCount, transcript],
+  );
+  const displayTurns = useMemo(
+    () => (turnsVisible ? [...pastTurns, ...liveTurns] : []),
+    [liveTurns, pastTurns, turnsVisible],
+  );
+  visibleTurnsRef.current = displayTurns;
+  // Persist only completed turns: frozen pastTurns plus the live segment
+  // minus an in-flight last assistant entry. The SDK streams assistant
+  // text by replacing that entry chunk by chunk, so persisting it would
+  // restore a partial reply as if complete (and rewrite storage per
+  // chunk). Completion is tracked separately from the connection: once
+  // the last assistant entry's text is stable for a short settle window
+  // it counts as finished and persists even while still connected, so a
+  // reload/navigation after the answer loses neither display nor seed.
+  // On disconnect everything is finalized and saved. User entries and
+  // non-final assistant entries are complete as soon as a newer entry
+  // follows them.
+  const [settledAssistantKey, setSettledAssistantKey] = useState<string | null>(null);
+  useEffect(() => {
+    const last = liveTurns[liveTurns.length - 1];
+    if (!connected || last?.role !== "assistant") return;
+    // Never settle while the worker is still generating ("thinking"): a
+    // mid-stream stall longer than the window would otherwise persist a
+    // partial reply as if it were the finished answer. Text stability
+    // plus a non-generating status is the completion signal available.
+    if (status === "thinking") return;
+    const key = `${last.timestamp}:${last.text}`;
+    const timer = window.setTimeout(() => setSettledAssistantKey(key), 3_000);
+    return () => window.clearTimeout(timer);
+  }, [connected, liveTurns, status]);
+  const persistedTurns = useMemo(() => {
+    if (!turnsVisible) return [];
+    const lastLive = liveTurns[liveTurns.length - 1];
+    const lastSettled =
+      lastLive?.role === "assistant" &&
+      settledAssistantKey === `${lastLive.timestamp}:${lastLive.text}`;
+    const completedLive =
+      connected && lastLive?.role === "assistant" && !lastSettled
+        ? liveTurns.slice(0, -1)
+        : liveTurns;
+    return [...pastTurns, ...completedLive];
+  }, [connected, liveTurns, pastTurns, settledAssistantKey, turnsVisible]);
+
+  // Restore this user's stored turns once; the hydrated flag gates saving
+  // until the restore render lands, so the initial [] can never wipe storage.
+  // Hiding the live segment at the current transcript length keeps any
+  // segment owned by a previous user (or started before hydration) out of
+  // the new user's display and storage; entries appended after the switch
+  // belong to the new owner and become visible/persisted normally.
+  useEffect(() => {
+    if (!userId) {
+      setPastTurns([]);
+      setSegmentHiddenCount(transcriptRef.current.length);
+      setTurnsOwnerId(null);
+      setHydratedUserId(null);
+      return;
+    }
+    const key = `${VOICE_TURNS_STORAGE_PREFIX}${userId}`;
+    let restored: TranscriptMessage[] = [];
+    try {
+      const parsed = parseStoredVoiceTurns(window.localStorage.getItem(key));
+      if (parsed === null) {
+        // Corrupted storage: start empty and overwrite it.
+        try {
+          window.localStorage.setItem(key, "[]");
+        } catch {
+          /* storage unavailable */
+        }
+      } else {
+        restored = parsed;
+      }
+    } catch {
+      restored = [];
+    }
+    setPastTurns(restored);
+    setSegmentHiddenCount(transcriptRef.current.length);
+    setTurnsOwnerId(userId);
+    setHydratedUserId(userId);
+  }, [userId]);
+
+  // Last serialized payload written per mount, so streaming re-renders
+  // whose persisted content is unchanged never rewrite storage.
+  const lastPersistedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!userId || hydratedUserId !== userId || turnsOwnerId !== userId) return;
+    const key = `${VOICE_TURNS_STORAGE_PREFIX}${userId}`;
+    const serialized =
+      persistedTurns.length === 0
+        ? null
+        : JSON.stringify(
+            persistedTurns.slice(-MAX_STORED_TURNS).map((message) => ({
+              role: message.role,
+              text: message.text.slice(0, MAX_STORED_TURN_TEXT),
+              timestamp: message.timestamp,
+            })),
+          );
+    if (serialized === lastPersistedRef.current) return;
+    lastPersistedRef.current = serialized;
+    try {
+      if (serialized === null) {
+        window.localStorage.removeItem(key);
+        return;
+      }
+      window.localStorage.setItem(key, serialized);
+    } catch {
+      /* device-local persistence is best-effort */
+    }
+  }, [hydratedUserId, persistedTurns, turnsOwnerId, userId]);
 
   useEffect(() => {
     if (connected) everConnectedRef.current = true;
@@ -498,7 +741,7 @@ export default function PatientVoiceAgent() {
 
   useEffect(() => {
     transcriptEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [transcript, interimTranscript]);
+  }, [displayTurns, interimTranscript]);
 
   useEffect(() => {
     if (!startRequested || !connected || !session) return;
@@ -509,11 +752,12 @@ export default function PatientVoiceAgent() {
     micFailureRef.current = false;
     void startCall()
       .catch((callError: unknown) => {
-        setStartAttemptPending(false);
-        setLocalError(startCallErrorCopy(callError, callWasActiveRef.current));
+        const copy = startCallErrorCopy(callError, callWasActiveRef.current);
+        abandonFailedStart();
+        setLocalError(copy);
       })
       .finally(() => setIsStartingCall(false));
-  }, [connected, session, startCall, startRequested]);
+  }, [abandonFailedStart, connected, session, startCall, startRequested]);
 
   useEffect(() => {
     if (!("speechSynthesis" in window)) {
@@ -647,8 +891,9 @@ export default function PatientVoiceAgent() {
       }
       await startCall();
     } catch (callError) {
-      setStartAttemptPending(false);
-      setLocalError(startCallErrorCopy(callError, callWasActiveRef.current));
+      const copy = startCallErrorCopy(callError, callWasActiveRef.current);
+      abandonFailedStart();
+      setLocalError(copy);
     } finally {
       setIsStartingCall(false);
     }
@@ -666,6 +911,28 @@ export default function PatientVoiceAgent() {
     setRemainingSeconds(null);
     setStartRequested(false);
     setIsStartingCall(false);
+  };
+
+  // Explicit new-conversation action: the SDK has no transcript-clear API,
+  // so hide the current live segment by offset and drop frozen turns.
+  // If a session is active it must also END: the worker retains its
+  // conversation context for the life of the call (including the repeat
+  // fast path), so merely hiding turns would let the next question — or
+  // "repeat that" — recover the cleared exchange. Ending the call wipes
+  // the worker-side context; the next start mints fresh with no resume
+  // seed because the visible history is now empty.
+  const clearConversation = () => {
+    setPastTurns([]);
+    setSegmentHiddenCount(transcript.length);
+    setSettledAssistantKey(null);
+    lastSpokenRef.current = null;
+    if (connectedRef.current || activeSessionIdRef.current) finishCall();
+    if (!userId) return;
+    try {
+      window.localStorage.removeItem(`${VOICE_TURNS_STORAGE_PREFIX}${userId}`);
+    } catch {
+      /* storage unavailable */
+    }
   };
 
   const submitText = (event: FormEvent<HTMLFormElement>) => {
@@ -703,13 +970,10 @@ export default function PatientVoiceAgent() {
     if (!(isPreparing || startAttemptPending) || active) return;
     const timer = window.setTimeout(() => {
       setLocalError((prev) => prev ?? MIC_UNAVAILABLE_COPY);
-      setStartRequested(false);
-      setStartAttemptPending(false);
-      setIsStartingCall(false);
-      endCall();
+      abandonFailedStart();
     }, PREPARING_TIMEOUT_MS);
     return () => window.clearTimeout(timer);
-  }, [active, endCall, isPreparing, startAttemptPending]);
+  }, [abandonFailedStart, active, isPreparing, startAttemptPending]);
 
   // A late successful start supersedes the preparing-timeout notice.
   useEffect(() => {
@@ -732,11 +996,10 @@ export default function PatientVoiceAgent() {
     const wasActive = prevActiveRef.current;
     prevActiveRef.current = active;
     if (wasActive && !active && micFailureRef.current && !capNotice) {
-      micFailureRef.current = false;
-      callWasActiveRef.current = false;
+      abandonFailedStart();
       setLocalError(MIC_UNAVAILABLE_COPY);
     }
-  }, [active, capNotice]);
+  }, [abandonFailedStart, active, capNotice]);
   const selectedLanguage =
     VOICE_LANGUAGES.find((language) => language.locale === selectedLocale) ?? VOICE_LANGUAGES[0];
 
@@ -973,10 +1236,21 @@ export default function PatientVoiceAgent() {
                   Voice and typed questions appear here.
                 </p>
               </div>
-              <Volume2
-                className={`h-4 w-4 ${effectiveStatus === "speaking" ? "text-brand-teal" : "text-brand-line"}`}
-                aria-hidden="true"
-              />
+              <div className="flex items-center gap-2">
+                {displayTurns.length > 0 && (
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1 text-xs text-brand-teal hover:underline"
+                    onClick={clearConversation}
+                  >
+                    <RefreshCw className="h-3 w-3" /> Clear
+                  </button>
+                )}
+                <Volume2
+                  className={`h-4 w-4 ${effectiveStatus === "speaking" ? "text-brand-teal" : "text-brand-line"}`}
+                  aria-hidden="true"
+                />
+              </div>
             </div>
 
             <ScrollArea
@@ -985,7 +1259,7 @@ export default function PatientVoiceAgent() {
               role="log"
               aria-live="polite"
             >
-              {transcript.length === 0 && !interimTranscript ? (
+              {displayTurns.length === 0 && !interimTranscript ? (
                 <div className="grid h-full min-h-28 place-items-center text-center">
                   <div className="max-w-xs">
                     <Bot className="mx-auto h-6 w-6 text-brand-muted" aria-hidden="true" />
@@ -997,7 +1271,7 @@ export default function PatientVoiceAgent() {
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {transcript.map((message, index) => {
+                  {displayTurns.map((message, index) => {
                     const fromPatient = message.role === "user";
                     return (
                       <div
