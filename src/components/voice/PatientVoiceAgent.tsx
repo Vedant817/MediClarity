@@ -349,6 +349,14 @@ export default function PatientVoiceAgent() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           locale,
+          // A previous mint whose start failed (e.g. mic unavailable) may
+          // still hold the server session lease. Naming it lets the server
+          // release that lease in this same request instead of rejecting
+          // this retry with a 409 "already active" while the UI is idle.
+          // Never sent while connected: a live call keeps its lease.
+          ...(!connectedRef.current && activeSessionIdRef.current
+            ? { replaceSessionId: activeSessionIdRef.current }
+            : {}),
           ...(recentTurns.length > 0 ? { recentTurns } : {}),
         }),
         cache: "no-store",
@@ -372,6 +380,7 @@ export default function PatientVoiceAgent() {
       setStartAttemptPending(startAfterConnect);
     } catch (error) {
       setSession(null);
+      setStartRequested(false);
       setStartAttemptPending(false);
       setRemainingSeconds(null);
       setSessionError(
@@ -427,6 +436,24 @@ export default function PatientVoiceAgent() {
 
   transcriptRef.current = transcript;
   connectedRef.current = connected;
+
+  // A start that fails before the call becomes active must release both the
+  // SDK call and the server session lease. The lease otherwise survives
+  // until its expiry (session allowance + grace), so the next mint — the
+  // error banner's Retry — is rejected 409 "A voice session is already
+  // active." while the UI sits idle. Mirrors finishCall's teardown.
+  const abandonFailedStart = useCallback(() => {
+    const id = activeSessionIdRef.current;
+    callWasActiveRef.current = false;
+    micFailureRef.current = false;
+    endCall();
+    if (id) releaseSessionLeaseKeepalive(id);
+    setSession(null);
+    setRemainingSeconds(null);
+    setStartRequested(false);
+    setStartAttemptPending(false);
+    setIsStartingCall(false);
+  }, [endCall]);
 
   // The SDK resets its transcript to [] whenever a new session client is
   // created (new/renewed session) and streams assistant text by replacing
@@ -658,11 +685,12 @@ export default function PatientVoiceAgent() {
     micFailureRef.current = false;
     void startCall()
       .catch((callError: unknown) => {
-        setStartAttemptPending(false);
-        setLocalError(startCallErrorCopy(callError, callWasActiveRef.current));
+        const copy = startCallErrorCopy(callError, callWasActiveRef.current);
+        abandonFailedStart();
+        setLocalError(copy);
       })
       .finally(() => setIsStartingCall(false));
-  }, [connected, session, startCall, startRequested]);
+  }, [abandonFailedStart, connected, session, startCall, startRequested]);
 
   useEffect(() => {
     if (!("speechSynthesis" in window)) {
@@ -796,8 +824,9 @@ export default function PatientVoiceAgent() {
       }
       await startCall();
     } catch (callError) {
-      setStartAttemptPending(false);
-      setLocalError(startCallErrorCopy(callError, callWasActiveRef.current));
+      const copy = startCallErrorCopy(callError, callWasActiveRef.current);
+      abandonFailedStart();
+      setLocalError(copy);
     } finally {
       setIsStartingCall(false);
     }
@@ -865,13 +894,10 @@ export default function PatientVoiceAgent() {
     if (!(isPreparing || startAttemptPending) || active) return;
     const timer = window.setTimeout(() => {
       setLocalError((prev) => prev ?? MIC_UNAVAILABLE_COPY);
-      setStartRequested(false);
-      setStartAttemptPending(false);
-      setIsStartingCall(false);
-      endCall();
+      abandonFailedStart();
     }, PREPARING_TIMEOUT_MS);
     return () => window.clearTimeout(timer);
-  }, [active, endCall, isPreparing, startAttemptPending]);
+  }, [abandonFailedStart, active, isPreparing, startAttemptPending]);
 
   // A late successful start supersedes the preparing-timeout notice.
   useEffect(() => {
@@ -894,11 +920,10 @@ export default function PatientVoiceAgent() {
     const wasActive = prevActiveRef.current;
     prevActiveRef.current = active;
     if (wasActive && !active && micFailureRef.current && !capNotice) {
-      micFailureRef.current = false;
-      callWasActiveRef.current = false;
+      abandonFailedStart();
       setLocalError(MIC_UNAVAILABLE_COPY);
     }
-  }, [active, capNotice]);
+  }, [abandonFailedStart, active, capNotice]);
   const selectedLanguage =
     VOICE_LANGUAGES.find((language) => language.locale === selectedLocale) ?? VOICE_LANGUAGES[0];
 

@@ -49,7 +49,7 @@ Each comma-separated path inherits the row's controls.
 | conversations | userId | PII | Plain | Account | userId |
 | conversations | kind, sessionId, context.summary, context.ocr, messages, messages.role, messages.content, messages.timestamp | PHI | Plain | Account | userId |
 | conversations | messages._id, consumedProposal, createdAt, updatedAt, _id | PHI | Plain | Account | userId |
-| conversations | __v | Operational | Plain | Account | userId |
+| conversations | __v, messages.clientId | Operational | Plain | Account | userId |
 | creditledgers | userId, balance, entries, entries.amount, entries.kind, entries.reason, entries.idempotencyKey, entries.at | PII | Plain | Account | userId |
 | creditledgers | entries._id, _id, createdAt, updatedAt | PII | Plain | Account | userId |
 | creditledgers | __v | Operational | Plain | Account | userId |

@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useSessionIdentity } from "@/components/SessionIdentity";
 import MarkdownLazy from "@/components/MarkdownLazy";
 import AiDisclaimer from "@/components/AiDisclaimer";
+import { locatePendingServerTurn } from "@/lib/pending-send";
 
 type Message = {
   role: "user" | "assistant";
@@ -49,43 +50,6 @@ type PendingSend = {
 };
 
 const MAX_AUTO_RESENDS = 2;
-
-/**
- * Decide whether the synced server history already holds our pending turn
- * paired with an assistant reply. The server persists pairs atomically, so a
- * trailing lone user turn means the reply never landed (or never persisted).
- */
-function locatePendingServerTurn(
-  serverMessages: Message[],
-  pending: PendingSend,
-): { hasAssistantReply: boolean; userIndex: number } {
-  const hasAssistantAt = (idx: number) => serverMessages[idx + 1]?.role === "assistant";
-
-  // Primary: stable client turn id persisted by the server. Bounded
-  // history ($slice: -200) shifts absolute indices, so index matching
-  // alone can miss a persisted pair (or false-adopt an earlier identical
-  // question's reply). The client id is exact.
-  const byClientId = serverMessages.findIndex(
-    (message) => message.role === "user" && message.clientId === pending.clientId,
-  );
-  if (byClientId >= 0) {
-    return { hasAssistantReply: hasAssistantAt(byClientId), userIndex: byClientId };
-  }
-
-  // Legacy fallback (turns sent before client ids existed): only the LAST
-  // user turn can be ours — pairs persist atomically at the tail, and an
-  // identical earlier question must never adopt as this turn's reply.
-  const target = pending.text.trim();
-  for (let i = serverMessages.length - 1; i >= 0; i -= 1) {
-    const message = serverMessages[i]!;
-    if (message.role !== "user") continue;
-    if (message.content.trim() !== target) {
-      return { hasAssistantReply: false, userIndex: -1 };
-    }
-    return { hasAssistantReply: hasAssistantAt(i), userIndex: i };
-  }
-  return { hasAssistantReply: false, userIndex: -1 };
-}
 
 const ChatBubble = memo(function ChatBubble({
   msg,
@@ -415,6 +379,16 @@ const AIChatPage = () => {
       }
 
       if (!serverMessages) {
+        // A failed sync is not a send attempt. While offline it must not
+        // burn the bounded auto-resend budget: the 3s recovery timer would
+        // otherwise exhaust it before reconnect (phase -> needs-manual-retry)
+        // and the 'online' resync guard would then refuse automatic delivery.
+        // Refresh the pending identity so the recovery timer re-arms; the
+        // 'online' event drives the real resync once connectivity returns.
+        if (typeof navigator !== "undefined" && !navigator.onLine) {
+          updatePendingSend({ ...current });
+          return;
+        }
         const attempts = current.autoAttempts + 1;
         if (attempts >= MAX_AUTO_RESENDS) {
           markNeedsManualRetry({ ...current, autoAttempts: attempts });

@@ -4,6 +4,8 @@ export interface IMessage {
   role: "user" | "assistant" | "system";
   content: string;
   timestamp: Date;
+  /** Client-generated turn id (web pending-send recovery dedupe); user turns only. */
+  clientId?: string;
 }
 
 export interface IConversation extends Document {
@@ -40,6 +42,10 @@ const MessageSchema = new Schema<IMessage>({
   timestamp: {
     type: Date,
     default: Date.now,
+  },
+  clientId: {
+    type: String,
+    maxlength: 64,
   },
 });
 
