@@ -239,6 +239,7 @@ describe("voice safety layer", () => {
       "You have a report showing diabetes.",
       "You have diabetes and lab results from yesterday.",
       "You have asthma and medications listed.",
+      "You have a complete blood count showing leukemia.",
     ];
     for (const phrase of blockedCases) {
       const blocked = sanitizeVoiceAnswer("What is this?", phrase, "en-IN");
@@ -262,6 +263,7 @@ describe("voice safety layer", () => {
       "You have a video visit tomorrow.",
       "You have a report showing elevated glucose.",
       "You have a report containing your lab results.",
+      "The report lists thyroid stimulating hormone at 2.5 mIU/L.",
       "This is a lab report.",
       "This is health information, not medical advice.",
     ];

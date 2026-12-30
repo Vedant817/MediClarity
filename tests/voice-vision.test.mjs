@@ -91,6 +91,7 @@ test("factual record phrases with 'you have' are not falsely refused as diagnose
     "You have a video visit tomorrow.",
     "You have a report showing elevated glucose.",
     "You have a report containing your lab results.",
+    "The report lists thyroid stimulating hormone at 2.5 mIU/L.",
   ]) {
     const out = sanitizeVisionAnswer("Check my record", reply);
     assert.equal(out.refusedDiagnosis, false, `unexpected refusal for: ${reply}`);
@@ -132,6 +133,7 @@ test("visual diagnosis, prescribing, and false reassurance are refused determini
     "You have a report showing diabetes.",
     "You have diabetes and lab results from yesterday.",
     "You have asthma and medications listed.",
+    "You have a complete blood count showing leukemia.",
   ];
   for (const reply of badReplies) {
     const out = sanitizeVisionAnswer("What is this?", reply);

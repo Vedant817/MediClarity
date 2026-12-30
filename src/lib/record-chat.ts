@@ -116,7 +116,7 @@ export function formatCorrectedValuesSection(labs: CorrectedChatLab[]): string {
       .replace(/\s+/g, " ")
       .trim();
   });
-  return `CORRECTED VALUES (supersede any different value for the same test in the summary or labs above — always use these current values, never quote a superseded value):\n${lines.join("\n")}`;
+  return `CORRECTED VALUES (supersede any different value for the same test in the SAME report's summary above — values from other reports or dates still stand; never quote a superseded value from that report):\n${lines.join("\n")}`;
 }
 
 export function classifyRecordChat(question: string): RecordChatRoute {
@@ -261,7 +261,7 @@ If they want their own numbers, ask them to phrase it as a question about their 
   if (kind === "mixed") {
     return `${shared}
 Split the answer in two labeled parts:
-1. From your record — values only from SELECTED REPORT DETAIL or CORRECTED VALUES, each with the report label and ISO date. CORRECTED VALUES supersede any different value for the same test elsewhere in the context.
+1. From your record — values only from SELECTED REPORT DETAIL or CORRECTED VALUES, each with the report label and ISO date. CORRECTED VALUES supersede any different value for the same test in the same report only; other reports' measurements remain valid for their dates.
 2. General information — education only, not a personal treatment plan.
 Do not present general tips as if they were prescribed for this patient.
 If a value is not in SELECTED REPORT DETAIL, say exactly: "${DIAGNOSIS_REFUSAL}"`;
@@ -274,7 +274,7 @@ Answer only from ACTIVE MEDICATIONS and UPCOMING APPOINTMENTS in the context. If
 Answer patient-specific questions only from MEDICAL-RECORD CONTEXT.
 FIRST-EVER is the oldest report. MOST RECENT / last report is the newest. LAST TWO are the two newest.
 Cite the label and ISO date with every value.
-If a CORRECTED VALUES section appears in the context, it supersedes any different value for the same test elsewhere in the context; always use the corrected value.
+If a CORRECTED VALUES section appears in the context, it supersedes any different value for the same test in the same report; values from other reports or dates remain valid — when history spans reports, answer per report with its label and date.
 If the fact is not in SELECTED REPORT DETAIL or LAB HISTORY, say exactly: "${DIAGNOSIS_REFUSAL}"
 Never copy a number from the wrong report.`;
 }
