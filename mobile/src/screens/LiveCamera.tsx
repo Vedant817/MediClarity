@@ -348,19 +348,14 @@ export default function LiveCameraScreen() {
       };
       setTurns((prev) => [...prev, userTurn]);
       setThinking(true);
-      // No frame captured (camera off, or capture failed/too large): this is a
-      // record question, not a visual one. Say so explicitly so the reply is
-      // never framed as describing something seen in an image ("tests shown
-      // are…" from the last report). The displayed turn keeps the raw question.
-      // The instruction is a SUFFIX sliced to the route's 1,000-char cap:
-      // the patient's own words are never truncated (a symptom at the tail
-      // of a 1,000-char question must still reach the emergency intercept).
-      const framedQuestion = imageBase64
-        ? question
-        : (
-            question +
-            " [No image captured — answer from the saved record only; do not refer to anything shown in an image.]"
-          ).slice(0, 1_000);
+      // No frame captured (camera off, or capture failed/too large): send the
+      // question UNCHANGED. The vision route's system prompt already branches
+      // on hasImage=false ("No camera image is attached… do not refer to
+      // anything shown in an image"), and appending that instruction to the
+      // patient utterance would pollute the deterministic diagnosis/emergency
+      // guards (and risk truncating the patient's own words). The displayed
+      // turn keeps the raw question either way.
+      const framedQuestion = question;
       try {
         const data = await api.post<{ reply?: string; emergency?: boolean }>(
           "/api/voice/vision",
