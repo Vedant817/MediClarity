@@ -257,9 +257,17 @@ export default function UploadScreen() {
       }
       const summary = data?.report?.summary || data?.summary || "";
       setSavedReportId(data?.report?.id || data?.id || null);
+      // Dedupe: server summaries already open with a "Your results" heading
+      // followed by "<n> results were read…", so prepending "Upload successful!"
+      // to the raw text repeated the results wording. Strip that heading (and
+      // any repeated success prefix) before adding ours.
+      const plainSummary = plainTextSummary(summary)
+        .replace(/^upload successful!?\s*/i, "")
+        .replace(/^your results\s*\n+/i, "")
+        .trim();
       setSuccess(
-        summary
-          ? `Upload successful! ${plainTextSummary(summary)}`
+        plainSummary
+          ? `Upload successful! ${plainSummary}`
           : "Upload successful! Your report is ready.",
       );
     } catch (err) {
@@ -439,6 +447,67 @@ export default function UploadScreen() {
           </View>
         </Enter>
 
+        {!!error && (
+          <View style={{ marginBottom: 14 }}>
+            <Banner tone="danger">{error}</Banner>
+            {permSettingsPrompt && (
+              <Button
+                label="Open App Settings"
+                variant="ghost"
+                onPress={() => void Linking.openSettings().catch(() => undefined)}
+                style={{ marginBottom: 8 }}
+              />
+            )}
+            {errorStatus === 402 && (
+              <Button
+                label="Compare plans on web"
+                variant="ghost"
+                onPress={() =>
+                  void Linking.openURL(safeUpgradeUrl(WEB_APP_URL, errorUpgradeUrl)).catch(
+                    () => undefined,
+                  )
+                }
+                style={{ marginBottom: 0 }}
+              />
+            )}
+            {errorCode === "AI_CONSENT_WITHDRAWN" && (
+              <Button
+                label="Open Privacy Settings"
+                variant="ghost"
+                onPress={() => router.push("/more/settings" as Href)}
+                style={{ marginBottom: 0 }}
+              />
+            )}
+          </View>
+        )}
+
+        {!!success && (
+          <View style={{ marginBottom: 14 }}>
+            <Banner
+              tone="ok"
+              icon={<Check size={19} color={colors.brandDark} style={{ marginTop: 1 }} />}
+            >
+              <Text
+                style={{
+                  fontFamily: fonts.medium,
+                  fontSize: Math.round(14 * scale),
+                  color: colors.brandDark,
+                  lineHeight: Math.round(20 * scale),
+                }}
+              >
+                {success}
+              </Text>
+            </Banner>
+            <Button
+              label={isDuplicate ? "Open existing report" : "View report"}
+              onPress={() =>
+                router.push((savedReportId ? `/reports/${savedReportId}` : "/reports") as Href)
+              }
+              style={{ marginBottom: 0 }}
+            />
+          </View>
+        )}
+
         {picked && (
           <Enter index={4}>
             <View
@@ -541,67 +610,6 @@ export default function UploadScreen() {
               {progressLabel}
             </Text>
           </Banner>
-        )}
-
-        {!!error && (
-          <View style={{ marginBottom: 14 }}>
-            <Banner tone="danger">{error}</Banner>
-            {permSettingsPrompt && (
-              <Button
-                label="Open App Settings"
-                variant="ghost"
-                onPress={() => void Linking.openSettings().catch(() => undefined)}
-                style={{ marginBottom: 8 }}
-              />
-            )}
-            {errorStatus === 402 && (
-              <Button
-                label="Compare plans on web"
-                variant="ghost"
-                onPress={() =>
-                  void Linking.openURL(safeUpgradeUrl(WEB_APP_URL, errorUpgradeUrl)).catch(
-                    () => undefined,
-                  )
-                }
-                style={{ marginBottom: 0 }}
-              />
-            )}
-            {errorCode === "AI_CONSENT_WITHDRAWN" && (
-              <Button
-                label="Open Privacy Settings"
-                variant="ghost"
-                onPress={() => router.push("/more/settings" as Href)}
-                style={{ marginBottom: 0 }}
-              />
-            )}
-          </View>
-        )}
-
-        {!!success && (
-          <View style={{ marginBottom: 14 }}>
-            <Banner
-              tone="ok"
-              icon={<Check size={19} color={colors.brandDark} style={{ marginTop: 1 }} />}
-            >
-              <Text
-                style={{
-                  fontFamily: fonts.medium,
-                  fontSize: Math.round(14 * scale),
-                  color: colors.brandDark,
-                  lineHeight: Math.round(20 * scale),
-                }}
-              >
-                {success}
-              </Text>
-            </Banner>
-            <Button
-              label={isDuplicate ? "Open existing report" : "View report"}
-              onPress={() =>
-                router.push((savedReportId ? `/reports/${savedReportId}` : "/reports") as Href)
-              }
-              style={{ marginBottom: 0 }}
-            />
-          </View>
         )}
 
         <Button

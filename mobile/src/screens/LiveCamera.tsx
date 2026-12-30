@@ -348,11 +348,22 @@ export default function LiveCameraScreen() {
       };
       setTurns((prev) => [...prev, userTurn]);
       setThinking(true);
+      // No frame captured (camera off, or capture failed/too large): this is a
+      // record question, not a visual one. Say so explicitly so the reply is
+      // never framed as describing something seen in an image ("tests shown
+      // are…" from the last report). The displayed turn keeps the raw question.
+      // Sliced to the vision route's 1,000-char question cap.
+      const framedQuestion = imageBase64
+        ? question
+        : (
+            "[No image was captured for this question — answer from the saved record and the question itself only; do not refer to anything shown or seen in an image.] " +
+            question
+          ).slice(0, 1_000);
       try {
         const data = await api.post<{ reply?: string; emergency?: boolean }>(
           "/api/voice/vision",
           {
-            question,
+            question: framedQuestion,
             imageBase64,
             mimeType: imageBase64 ? "image/jpeg" : undefined,
             locale,
@@ -817,7 +828,7 @@ export default function LiveCameraScreen() {
                 {turn.role === "user"
                   ? turn.hasImage
                     ? "You · Frame attached"
-                    : "You"
+                    : "You · No image (record question)"
                   : turn.emergency
                     ? "Emergency guidance"
                     : "MediClarity Live"}
@@ -935,7 +946,11 @@ export default function LiveCameraScreen() {
               onChangeText={setTyped}
               maxLength={1000}
               placeholder={
-                recording ? "Recording (max 60s) — tap stop to send" : "Or type a question…"
+                recording
+                  ? "Recording (max 60s) — tap stop to send"
+                  : cameraOn
+                    ? "Or type a question…"
+                    : "Ask about your saved records…"
               }
               placeholderTextColor={colors.faint}
               editable={!recording}

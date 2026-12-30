@@ -334,12 +334,22 @@ export default function ChatScreen() {
           ) : (
             <Enter index={0}>
               <View
-                style={{ flexDirection: "row", alignItems: "flex-end", gap: 8, marginBottom: 10 }}
+                style={{
+                  flexDirection: "row",
+                  // Error bubbles are taller (Retry actions below the text); pinning
+                  // the avatar to the bottom (flex-end) left it detached from the
+                  // message, so align both to the top for failed turns.
+                  alignItems: item.failedQuestion ? "flex-start" : "flex-end",
+                  gap: 8,
+                  marginBottom: 10,
+                }}
               >
                 <View
                   style={{
                     width: 28,
                     height: 28,
+                    flexShrink: 0,
+                    marginTop: item.failedQuestion ? 4 : 0,
                     borderRadius: 14,
                     backgroundColor: item.failedQuestion ? colors.dangerTint : colors.brandTint,
                     alignItems: "center",
@@ -350,6 +360,7 @@ export default function ChatScreen() {
                 </View>
                 <View
                   style={{
+                    flexShrink: 1,
                     backgroundColor: item.failedQuestion ? colors.dangerTint : colors.card,
                     borderWidth: 1,
                     borderColor: item.failedQuestion ? colors.dangerLine : colors.line,

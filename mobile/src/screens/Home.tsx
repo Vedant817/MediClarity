@@ -308,7 +308,7 @@ export function DashboardScreen() {
                   }}
                 >
                   {abnormal.length > 0
-                    ? `${abnormal.length} recent out-of-range result${abnormal.length === 1 ? "" : "s"}`
+                    ? "Latest out-of-range results from your recent reports"
                     : "No high or low structured results yet."}
                 </Text>
                 {quotaLimit !== null ? (
@@ -858,6 +858,9 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
   const [editValue, setEditValue] = useState("");
   const [notice, setNotice] = useState("");
   const [shareUrl, setShareUrl] = useState("");
+  const [shareError, setShareError] = useState("");
+  const [shareErrorStatus, setShareErrorStatus] = useState<number | undefined>();
+  const [shareErrorUpgradeUrl, setShareErrorUpgradeUrl] = useState<string | undefined>();
   const [fhirText, setFhirText] = useState("");
   const [fhirTruncated, setFhirTruncated] = useState(false);
   const [fhirFullText, setFhirFullText] = useState("");
@@ -902,11 +905,21 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
     }
     setSavingCorrection(true);
     setError("");
-    try {
-      await api.patch(
+    const patchCorrection = () =>
+      api.patch(
         `/api/reports/${encodeURIComponent(reportId)}/labs/${encodeURIComponent(lab._id)}`,
         { value },
       );
+    try {
+      try {
+        await patchCorrection();
+      } catch (firstErr) {
+        // First-save timeout/network failures (ApiError status 0) often succeed
+        // on an immediate retry; this PATCH sets an absolute value, so it is idempotent.
+        const retryable = !(firstErr instanceof ApiError) || firstErr.status === 0;
+        if (!retryable) throw firstErr;
+        await patchCorrection();
+      }
       setEditLabId(null);
       setNotice("Correction saved. The lab's printed reference range was kept unchanged.");
       hapticSuccess();
@@ -925,6 +938,10 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
     setErrorStatus(undefined);
     setErrorUpgradeUrl(undefined);
     setNotice("");
+    setShareError("");
+    setShareErrorStatus(undefined);
+    setShareErrorUpgradeUrl(undefined);
+    setShareUrl("");
     try {
       const data = await api.post<{ url?: string }>("/api/share", {
         reportId,
@@ -935,16 +952,22 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
         setShareUrl(data.url);
         setNotice("Share link created (expires in 7 days).");
         hapticSuccess();
+        // The inline link under the Share button is the visible fallback if
+        // the system sheet is unavailable or dismissed.
         await Share.share({
           message: `MediClarity report link (expires in 7 days): ${data.url}`,
         }).catch(() => undefined);
       } else {
-        setNotice("Share link created.");
+        setShareError("Share link created, but no link was returned. Please try again.");
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not create share link.");
+      const message = err instanceof ApiError ? err.message : "Could not create share link.";
+      setError(message);
       setErrorStatus(err instanceof ApiError ? err.status : undefined);
       setErrorUpgradeUrl(err instanceof ApiError ? err.upgradeUrl : undefined);
+      setShareError(message);
+      setShareErrorStatus(err instanceof ApiError ? err.status : undefined);
+      setShareErrorUpgradeUrl(err instanceof ApiError ? err.upgradeUrl : undefined);
     } finally {
       setSharing(false);
     }
@@ -1068,32 +1091,6 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
             </Text>
           </Banner>
         )}
-        {!!shareUrl && (
-          <View style={{ marginBottom: 14 }}>
-            <Text
-              selectable
-              style={{
-                fontFamily: fonts.body,
-                fontSize: 12.5,
-                color: colors.brandDark,
-                marginBottom: 8,
-              }}
-            >
-              {shareUrl}
-            </Text>
-            <Button
-              label="Share link again"
-              variant="ghost"
-              onPress={() =>
-                void Share.share({
-                  message: `MediClarity report link (expires in 7 days): ${shareUrl}`,
-                }).catch(() => undefined)
-              }
-              style={{ marginBottom: 0 }}
-            />
-          </View>
-        )}
-
         {!report && !error && (
           <View>
             <Skeleton style={{ height: 130, borderRadius: radius.xl, marginBottom: 14 }} />
@@ -1480,8 +1477,60 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
             <Button
               label={sharing ? "Creating share link…" : "Share 7 days"}
               loading={sharing}
-              onPress={share}
+              onPress={() => void share()}
             />
+            {!!shareError && (
+              <View style={{ marginBottom: 12 }}>
+                <Banner tone="danger">{shareError}</Banner>
+                {shareErrorStatus === 402 && (
+                  <Button
+                    label="Compare plans on web"
+                    variant="ghost"
+                    onPress={() =>
+                      void Linking.openURL(safeUpgradeUrl(WEB_APP_URL, shareErrorUpgradeUrl)).catch(
+                        () => undefined,
+                      )
+                    }
+                    style={{ marginBottom: 0 }}
+                  />
+                )}
+              </View>
+            )}
+            {!!shareUrl && (
+              <View style={{ marginBottom: 12 }}>
+                <Text
+                  style={{
+                    fontFamily: fonts.medium,
+                    fontSize: 13.5,
+                    color: colors.brandDark,
+                    marginBottom: 6,
+                  }}
+                >
+                  Share link created (expires in 7 days):
+                </Text>
+                <Text
+                  selectable
+                  style={{
+                    fontFamily: fonts.body,
+                    fontSize: 12.5,
+                    color: colors.brandDark,
+                    marginBottom: 8,
+                  }}
+                >
+                  {shareUrl}
+                </Text>
+                <Button
+                  label="Share link again"
+                  variant="ghost"
+                  onPress={() =>
+                    void Share.share({
+                      message: `MediClarity report link (expires in 7 days): ${shareUrl}`,
+                    }).catch(() => undefined)
+                  }
+                  style={{ marginBottom: 0 }}
+                />
+              </View>
+            )}
             <Button
               label={showPacket ? "Hide doctor visit summary" : "Doctor visit summary"}
               variant="ghost"
