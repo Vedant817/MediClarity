@@ -250,7 +250,7 @@ export default function Home() {
                 <Button
                   size="lg"
                   asChild
-                  className="bg-brand-teal text-white hover:bg-brand-teal-deep"
+                  className="rounded-full bg-brand-teal text-white hover:bg-brand-teal-deep"
                 >
                   <Link href="/signup">
                     Start with 3 free reports <ArrowRight aria-hidden="true" />
@@ -260,7 +260,7 @@ export default function Home() {
                   size="lg"
                   variant="outline"
                   asChild
-                  className="border-brand-pine/30 bg-transparent"
+                  className="rounded-full border-brand-pine/30 bg-transparent"
                 >
                   <Link href="#product">See how it works</Link>
                 </Button>
@@ -291,7 +291,7 @@ export default function Home() {
               <HeroDisclaimer />
             </div>
 
-            <div className="self-center overflow-hidden rounded-2xl border border-brand-pine/20 bg-brand-surface shadow-[12px_12px_0_var(--color-brand-shadow)]">
+            <div className="self-center overflow-hidden rounded-[28px] border border-brand-pine/20 bg-brand-surface shadow-[12px_12px_0_var(--color-brand-shadow)]">
               <div className="flex items-center justify-between border-b border-brand-pine/15 px-5 py-4 font-mono text-xs uppercase tracking-widest">
                 <span>Result provenance</span>
                 <span className="text-brand-teal">Traceable pipeline</span>
@@ -349,7 +349,7 @@ export default function Home() {
                 keeps each result readable, comparable, and ready to share.
               </p>
             </div>
-            <div className="grid gap-px overflow-hidden rounded-2xl border border-brand-pine/15 bg-brand-pine/15 sm:grid-cols-2">
+            <div className="grid gap-px overflow-hidden rounded-[24px] border border-brand-pine/15 bg-brand-pine/15 sm:grid-cols-2">
               {productLayers.map((feature) => (
                 <article key={feature.title} className="bg-brand-surface p-7">
                   <feature.icon className="size-6 text-brand-teal" aria-hidden="true" />
@@ -390,7 +390,7 @@ export default function Home() {
                   {group.features.map((feature) => (
                     <article
                       key={feature.title}
-                      className="flex flex-col rounded-2xl border border-brand-pine/15 bg-brand-surface p-7 shadow-[4px_4px_0_rgba(16,44,42,0.06)]"
+                      className="flex flex-col rounded-[24px] border border-brand-pine/15 bg-brand-surface p-7 shadow-[4px_4px_0_rgba(16,44,42,0.06)]"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <feature.icon
@@ -474,7 +474,7 @@ export default function Home() {
             {plans.map((plan) => (
               <article
                 key={plan.name}
-                className={`flex flex-col rounded-2xl border p-7 ${plan.name === "Pro" ? "border-brand-teal bg-brand-surface shadow-[7px_7px_0_#0b766e]" : "border-brand-pine/20 bg-brand-surface"}`}
+                className={`flex flex-col rounded-[28px] border p-7 ${plan.name === "Pro" ? "border-brand-teal bg-brand-surface shadow-[7px_7px_0_#0b766e]" : "border-brand-pine/20 bg-brand-surface"}`}
               >
                 <p className="font-mono text-xs uppercase tracking-widest text-brand-teal">
                   {plan.name}
@@ -551,7 +551,7 @@ export default function Home() {
         </section>
 
         <section className="mx-auto max-w-7xl px-5 py-20 lg:px-8">
-          <div className="rounded-2xl bg-brand-teal p-8 text-brand-cream md:flex md:items-end md:justify-between md:p-12">
+          <div className="rounded-[28px] bg-brand-teal p-8 text-brand-cream md:flex md:items-end md:justify-between md:p-12">
             <div className="max-w-2xl">
               <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[#eef6f3]">
                 Start with the source

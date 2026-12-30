@@ -1020,7 +1020,7 @@ export default function ReportsPage() {
 
 function ReportSkeleton() {
   return (
-    <Card className="w-full">
+    <Card className="w-full rounded-[24px]">
       <CardHeader className="pb-2">
         <Skeleton className="h-6 w-40" />
       </CardHeader>
