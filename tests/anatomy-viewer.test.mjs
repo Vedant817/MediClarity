@@ -6,7 +6,7 @@ import { ORGAN_IDS, visualizationSuggestionSchema } from "../src/lib/anatomy/typ
 
 test("renders mesh only for verified organs", () => {
   for (const id of ORGAN_IDS) {
-    const pending = ["thyroid", "stomach", "nose-sinus"].includes(id);
+    const pending = ["thyroid", "stomach", "nose-sinus", "right-kidney"].includes(id);
     assert.equal(shouldRenderMesh(getOrganModel(id)), !pending);
     assert.equal(shouldRenderMesh({ ...getOrganModel(id), meshStatus: "pending" }), false);
   }

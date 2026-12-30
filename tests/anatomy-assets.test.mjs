@@ -3,7 +3,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { MODEL_REGISTRY, registeredOrganIds } from "../src/lib/anatomy/registry.ts";
+import {
+  MODEL_REGISTRY,
+  RIGHT_KIDNEY_MODEL,
+  registeredOrganIds,
+} from "../src/lib/anatomy/registry.ts";
 import { ORGAN_IDS } from "../src/lib/anatomy/types.ts";
 
 const MODELS_DIR = join(process.cwd(), "public", "models");
@@ -59,6 +63,52 @@ test("registry mesh status mirrors the manifest", () => {
     } else {
       assert.equal(entry.meshStatus, "pending", `${organId} meshStatus drift`);
     }
+  }
+});
+
+const RIGHT_KIDNEY_SHA256 = "d80ee5a109a5cd5c90ca0770d1087e28786e2c545747cbae15a5ea22b4b0af86";
+
+test("right kidney is a pending taxonomy entry, local-only and hash-pinned in the manifest", () => {
+  assert.equal(RIGHT_KIDNEY_MODEL.organId, "right-kidney");
+  assert.equal(MODEL_REGISTRY["right-kidney"], RIGHT_KIDNEY_MODEL);
+  assert.equal(RIGHT_KIDNEY_MODEL.meshStatus, "pending");
+  assert.equal(RIGHT_KIDNEY_MODEL.license, "CC-BY 4.0");
+  assert.equal(RIGHT_KIDNEY_MODEL.glb, "/models/right-kidney.glb");
+  assert.equal(RIGHT_KIDNEY_MODEL.fallbackGlb, "/models/right-kidney.glb");
+  assert.equal(RIGHT_KIDNEY_MODEL.attribution, MODEL_REGISTRY.kidney.attribution);
+  assert.ok(
+    !existsSync(join(MODELS_DIR, "right-kidney.glb")),
+    "Review asset must stay out of public",
+  );
+  // Pending local models (stomach/thyroid/nose-sinus) carry a manifest row
+  // with status pending and sha256, but no GLB file in public/. Mirror that.
+  assert.deepEqual(loadManifest()["right-kidney"], {
+    url: "/models/right-kidney.glb",
+    license: "CC-BY 4.0",
+    attribution: MODEL_REGISTRY.kidney.attribution,
+    sha256: RIGHT_KIDNEY_SHA256,
+    status: "pending",
+  });
+  const file = join("output", "atlas-review", "right-kidney.glb");
+  if (!existsSync(file)) return;
+  const bytes = readFileSync(file);
+  assert.equal(bytes.length, 1383740);
+  assert.equal(bytes.subarray(0, 4).toString("ascii"), "glTF");
+  assert.equal(bytes.length, bytes.readUInt32LE(8));
+  assert.equal(createHash("sha256").update(bytes).digest("hex"), RIGHT_KIDNEY_SHA256);
+  const doc = JSON.parse(bytes.toString("utf8", 20, 20 + bytes.readUInt32LE(12)));
+  assert.doesNotMatch(doc.asset.copyright ?? "", /Z-Anatomy/);
+  assert.equal(doc.buffers.length, 1);
+  assert.equal(doc.buffers[0].uri, undefined);
+  assert.ok(!doc.images?.length && !doc.animations);
+  for (const name of [
+    "VH_F_outer_cortex_of_kidney_R",
+    "VH_F_kidney_capsule_R",
+    "VH_F_hilum_of_kidney_R",
+  ]) {
+    const nodes = doc.nodes.filter((node) => node.name === name && node.mesh !== undefined);
+    assert.equal(nodes.length, 1, name);
+    assert.ok(doc.meshes[nodes[0].mesh].primitives.length, name);
   }
 });
 

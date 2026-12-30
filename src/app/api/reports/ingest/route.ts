@@ -45,7 +45,7 @@ import {
   patientNameMismatch,
   sensitivityFlagsFromText,
 } from "@/lib/report-signals";
-import { assembleUploadSession } from "@/lib/upload-session";
+import { assembleUploadSession, discardS3SessionChunks } from "@/lib/upload-session";
 import { AiProviderKilledError, isAiTaskKilled } from "@/lib/llm";
 import { AiBudgetExceededError, AiConsentWithdrawnError, consumeAiBudget } from "@/lib/ai-budget";
 import { rateLimit } from "@/lib/rate-limit";
@@ -146,6 +146,11 @@ export async function POST(request: Request) {
   // assembles into the same File the multipart path would carry.
   let file: File | null = null;
   let sessionId: string | null = null;
+  // Assembled session record, retained so terminal cleanup below can
+  // route staged-byte deletion by the session's stored backend (S3
+  // chunk objects vs Mongo UploadChunk docs) without a re-read.
+  let chunkSession: { _id?: unknown; storageBackend?: string | null; chunkCount?: number } | null =
+    null;
   let metadataSource: Record<string, unknown> = {};
   const contentType = request.headers.get("content-type") ?? "";
   if (contentType.includes("application/json")) {
@@ -167,6 +172,7 @@ export async function POST(request: Request) {
         { status: 409 },
       );
     }
+    chunkSession = assembled.session;
     file = new File([assembled.bytes], assembled.session.filename, {
       type: assembled.session.mimeType,
     });
@@ -197,6 +203,7 @@ export async function POST(request: Request) {
     await Promise.allSettled([
       tenantRepos(userId).uploadChunks.deleteMany({ sessionId, userId }),
       tenantRepos(userId).uploadSessions.deleteOne({ _id: sessionId, userId }),
+      discardS3SessionChunks(chunkSession),
     ]);
   };
   const cleanMeta = (v: unknown) =>
@@ -478,6 +485,7 @@ export async function POST(request: Request) {
       await Promise.allSettled([
         tenantRepos(userId).uploadChunks.deleteMany({ sessionId, userId }),
         tenantRepos(userId).uploadSessions.deleteOne({ _id: sessionId, userId }),
+        discardS3SessionChunks(chunkSession),
       ]);
     }
     const enrichmentEntitlements = reservation.entitlements;

@@ -70,3 +70,28 @@ synthetic staging report, read it back through its signed URL) before
 pointing production traffic at it. For an AWS S3 / MinIO replacement store
 this whole file is unnecessary — set `S3_ENDPOINT` to that store and drop
 the `s3` service (`HA-012`).
+
+## 5. Staged-upload expiry (defense in depth)
+
+Resumable-upload chunk objects live under `uploads/<sessionId>/<index>.part`
+and upload sessions expire after 24h. The app's retention cron sweeps
+expired S3 sessions (objects first, then the session doc), but also add a
+bucket lifecycle rule for the `uploads/` prefix so abandoned objects are
+bounded even if the cron is down:
+
+```json
+{
+  "Rules": [
+    {
+      "ID": "expire-staged-uploads",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "uploads/" },
+      "Expiration": { "Days": 2 }
+    }
+  ]
+}
+```
+
+Apply with your S3 client's lifecycle API (`aws s3api put-bucket-lifecycle`
+or MinIO equivalent). Two days gives the app sweep a full day of margin
+over the 24h session TTL before the store itself reclaims bytes.

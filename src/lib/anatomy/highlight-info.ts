@@ -58,6 +58,17 @@ export const ORGAN_HIGHLIGHT_INFO: Record<OrganId, HighlightInfo> = {
         "Funnel that collects urine toward the bladder. Kidney-stone topics are often discussed with this area.",
     },
   },
+  "right-kidney": {
+    summary: "The right kidney filters waste from the blood into urine.",
+    regions: {
+      cortex:
+        "Outer layer holding most of the tiny filters. Creatinine and eGFR results are often discussed with filtering.",
+      capsule:
+        "Thin covering around the outside of the right kidney. Kidney topics are often discussed with the kidney generally.",
+      hilum:
+        "Inner notch where blood vessels and the urine tube connect. Kidney topics are often discussed with this area.",
+    },
+  },
   liver: {
     summary: "The liver cleans blood, helps digestion, and stores energy.",
     regions: {

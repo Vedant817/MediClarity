@@ -545,7 +545,14 @@ export function suggestOrgans(
     if (!skip) {
       hasRight ||= rightKidney.test(line) || bothKidneys.test(line);
       hasLeft ||= leftKidney.test(line) || bothKidneys.test(line);
-      if (hasRight) ambiguous.add("kidney");
+      if (hasLeft && hasRight) {
+        // Both sides mentioned: neither side-specific organ may select a
+        // part; the unsided kidney overview represents the report.
+        ambiguous.add("kidney");
+        ambiguous.add("right-kidney");
+      } else if (hasRight) {
+        ambiguous.add("kidney");
+      }
     }
     // Gastric tissue mentioned in another location cannot identify this lining.
     const outsideStomach =
@@ -592,6 +599,15 @@ export function suggestOrgans(
         continue;
       if (entry.organId === "stomach" && outsideStomach) continue;
       if (keywords.has(entry) || matched.has(entry.organId)) continue;
+      // A right-kidney part on this line already represents the kidney
+      // keyword there; do not also bump the left/unsided kidney organ,
+      // unless the line is ambiguous (both sides), where the overview stays.
+      if (
+        entry.organId === "kidney" &&
+        matched.has("right-kidney") &&
+        !ambiguous.has("right-kidney")
+      )
+        continue;
       if (
         entry.organId === "nose-sinus" &&
         /\b(?:(?:renal|coronary|venous|cavernous|dural|sagittal|aortic|carotid) sinus|sinus (?:of|rhythm|tachycardia|bradycardia|arrhythmia|node|tract))\b/i.test(
@@ -640,7 +656,7 @@ export function suggestOrgans(
         evidence: score.evidence,
         laterality:
           part?.side ??
-          (score.organId === "kidney" && hasRight && !hasLeft
+          (score.organId === "right-kidney" || (score.organId === "kidney" && hasRight && !hasLeft)
             ? ("right" as const)
             : ("unknown" as const)),
         rawScore: score.score,
@@ -648,7 +664,11 @@ export function suggestOrgans(
       };
     })
     .filter(
-      (s) => s.confidence >= MIN_VISUALIZATION_CONFIDENCE && (s.keywordBacked || s.rawScore >= 3),
+      (s) =>
+        s.confidence >= MIN_VISUALIZATION_CONFIDENCE &&
+        (s.keywordBacked || s.rawScore >= 3) &&
+        // Conflicting/both sides: keep only the unsided kidney overview.
+        !(s.organId === "right-kidney" && hasLeft && hasRight),
     )
     .sort((a, b) => b.confidence - a.confidence || b.rawScore - a.rawScore)
     .slice(0, MAX_VISUALIZATIONS_PER_REPORT)

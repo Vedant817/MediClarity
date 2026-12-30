@@ -2,7 +2,7 @@ import { logger } from "@/lib/logger";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import { auth } from "@clerk/nextjs/server";
-import { assembleUploadSession } from "@/lib/upload-session";
+import { assembleUploadSession, discardS3SessionChunks } from "@/lib/upload-session";
 import { validateReportFile } from "@/lib/upload-security";
 import { tenantRepos } from "@/server/repositories";
 
@@ -59,6 +59,14 @@ export async function DELETE(_req: Request, context: Ctx) {
     if (!session) {
       return NextResponse.json({ error: "Upload session not found" }, { status: 404 });
     }
+    // S3-staged chunks first (no-op unless the session recorded the s3
+    // backend): once the Mongo session doc is gone nothing can route a
+    // retry here, so a failed bucket delete is logged, not surfaced -
+    // the session is released either way. Mongo deletes stay
+    // authoritative and still throw to the 500 below on failure.
+    await discardS3SessionChunks(session).catch((err) =>
+      logger.warn({ err, sessionId: id }, "Failed to delete staged S3 upload chunks on release"),
+    );
     await Promise.all([
       tenantRepos(userId).uploadChunks.deleteMany({ sessionId: session._id, userId }),
       tenantRepos(userId).uploadSessions.deleteOne({ _id: session._id, userId }),
@@ -102,6 +110,7 @@ export async function POST(_req: Request, context: Ctx) {
         await Promise.allSettled([
           tenantRepos(userId).uploadChunks.deleteMany({ sessionId: session._id, userId }),
           tenantRepos(userId).uploadSessions.deleteOne({ _id: session._id, userId }),
+          discardS3SessionChunks(session),
         ]);
         return NextResponse.json(
           {
@@ -130,6 +139,7 @@ export async function POST(_req: Request, context: Ctx) {
       await Promise.allSettled([
         tenantRepos(userId).uploadChunks.deleteMany({ sessionId: assembled.session._id, userId }),
         tenantRepos(userId).uploadSessions.deleteOne({ _id: assembled.session._id, userId }),
+        discardS3SessionChunks(assembled.session),
       ]);
       return NextResponse.json(
         {

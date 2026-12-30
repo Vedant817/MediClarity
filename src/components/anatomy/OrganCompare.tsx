@@ -48,11 +48,15 @@ export default function OrganCompare({
 }: OrganCompareProps) {
   const { organId } = entry;
   const atlas = entry.license === "CC-BY-SA 4.0";
+  // The picker (ReportVisualize) is taxonomy-driven, so right-kidney appears
+  // automatically. Its local-review file picker is not license-driven like
+  // the CC-BY-SA atlas models: right-kidney is a pending HRA CC-BY file.
+  const localReview = atlas || organId === "right-kidney";
   const name = ORGAN_DISPLAY_NAMES[organId];
   const wrongSide = !manual && organId === "kidney" && suggestion.laterality === "right";
   const [scene, setScene] = useState<Group>();
   const [fileState, setFileState] = useState<"idle" | "reading" | "invalid">("idle");
-  const reviewScene = allowReview && atlas ? scene : undefined;
+  const reviewScene = allowReview && localReview ? scene : undefined;
   const available = (shouldRenderMesh(entry) || !!reviewScene) && !wrongSide;
   const linked =
     available && !manual && suggestion.organId === organId ? reportPart(suggestion) : undefined;
@@ -73,7 +77,11 @@ export default function OrganCompare({
     setFileState("reading");
     try {
       const row = manifest[organId];
-      if (!allowReview || !atlas || !("sha256" in row) || file.size > 500 * 1024) throw new Error();
+      // The right-kidney HRA file is 1,383,740 bytes; the atlas cap stays
+      // 500 KiB for the adapted files. The SHA-256 pin still decides.
+      const maxReviewBytes = organId === "right-kidney" ? 2 * 1024 * 1024 : 500 * 1024;
+      if (!allowReview || !localReview || !("sha256" in row) || file.size > maxReviewBytes)
+        throw new Error();
       const bytes = await file.arrayBuffer();
       const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
       if (Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("") !== row.sha256)
@@ -137,7 +145,7 @@ export default function OrganCompare({
       {organId === "intestine" && (
         <p className="text-sm font-medium">Only the large intestine is shown.</p>
       )}
-      {allowReview && atlas && !reviewScene && (
+      {allowReview && localReview && !reviewScene && (
         <div className="rounded-xl border border-brand-line p-4 text-sm">
           <label className="block font-medium">
             Open {organId}.glb for local review
@@ -162,7 +170,7 @@ export default function OrganCompare({
           </p>
         </div>
       )}
-      {available && atlas && (
+      {available && localReview && (
         <p className="text-xs font-medium text-brand-muted">
           Local preview · Awaiting clinical and licensing review
         </p>

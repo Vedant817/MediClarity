@@ -13,6 +13,8 @@ import EducationCard from "@/models/educationCard";
 import VaultShare from "@/models/vaultShare";
 import LlmUsageRecord from "@/models/llmUsage";
 import UserPreference from "@/models/userPreference";
+import UploadSession from "@/models/uploadSession";
+import { discardS3SessionChunks } from "./upload-session.ts";
 import { storage } from "./storage.ts";
 import { appendAuditEvent } from "./audit-log.ts";
 import { logger } from "./logger.ts";
@@ -159,4 +161,47 @@ async function purgeExpiredReportsInner(
     }
   }
   return { users: prefs.length, reportsDeleted, storageFailures };
+}
+
+/**
+ * Expired S3-staged upload sessions: Mongo's TTL removes the session doc
+ * but cannot delete S3 chunk objects, and once the doc is gone its keys
+ * are undiscoverable. Sweep expired s3 sessions here: delete the chunk
+ * objects FIRST (failures keep the session for the next sweep), then the
+ * doc. Mongo-backed sessions need no sweep (UploadChunk TTL owns bytes).
+ */
+export async function purgeExpiredUploadSessions(
+  options: {
+    now?: Date;
+    batchLimit?: number;
+  } = {},
+): Promise<{ uploadSessionsDeleted: number; uploadStorageFailures: number }> {
+  await connectDB();
+  const now = options.now ?? new Date();
+  const limit = options.batchLimit ?? 500;
+  const expired = await UploadSession.find({
+    storageBackend: "s3",
+    expiresAt: { $lt: now },
+  })
+    .select({ _id: 1, chunkCount: 1, storageBackend: 1 })
+    .limit(limit)
+    .lean();
+
+  let uploadSessionsDeleted = 0;
+  let uploadStorageFailures = 0;
+  for (const session of expired) {
+    try {
+      await discardS3SessionChunks(session);
+    } catch (err) {
+      uploadStorageFailures += 1;
+      logger.warn(
+        { errName: err instanceof Error ? err.name : "unknown", sessionId: String(session._id) },
+        "retention purge: expired S3 session chunk cleanup failed (session kept for next sweep)",
+      );
+      continue;
+    }
+    await UploadSession.deleteOne({ _id: session._id });
+    uploadSessionsDeleted += 1;
+  }
+  return { uploadSessionsDeleted, uploadStorageFailures };
 }

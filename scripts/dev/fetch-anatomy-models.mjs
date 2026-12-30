@@ -71,6 +71,14 @@ const SOURCES = {
     license: "CC-BY 4.0",
     attribution: "Human Reference Atlas 3D Reference Object Library (CC-BY 4.0)",
   },
+  // Pending local-only entry like the atlas models below: the pinned file
+  // lives in output/atlas-review/, never public/ (sha256 branch below).
+  "right-kidney": {
+    url: "/models/right-kidney.glb",
+    license: "CC-BY 4.0",
+    attribution: "Human Reference Atlas 3D Reference Object Library (CC-BY 4.0)",
+    sha256: "d80ee5a109a5cd5c90ca0770d1087e28786e2c545747cbae15a5ea22b4b0af86",
+  },
   ...Object.fromEntries(
     Object.entries(atlasHashes).map(([id, sha256]) => [
       id,
