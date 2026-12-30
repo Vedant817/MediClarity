@@ -22,6 +22,12 @@ import {
   labDisplayOptions,
   labDisplay,
 } from "../src/lib/lab-display.ts";
+import { configuredSlotsOnDate, firstOpenDate } from "../src/lib/clinic-hours.ts";
+import {
+  addIsoDays,
+  isAppointmentSlotPast,
+  normalizeAppointmentTime,
+} from "../src/lib/appointment-slot.ts";
 import { ORGAN_IDS, MAX_VISUALIZATIONS_PER_REPORT } from "../src/lib/anatomy/types.ts";
 
 const encoder = new TextEncoder();
@@ -486,6 +492,74 @@ test("lab display: SI toggle only when an original exists and forms differ; si m
         assert.deepEqual(labDisplay(lab, "si"), labDisplay(lab, "printed"));
       }
     }),
+    { numRuns: 250 },
+  );
+});
+
+// ---------------------------------------------------------------------------
+// Availability seek (F-SU-55): firstOpenDate returns the FIRST horizon date
+// with an unbooked, non-past slot — or null only when the whole horizon
+// has none. Oracle recomputed here from the primitive slot/normalize/past
+// helpers, not by re-calling the function under test.
+
+const SLOT_POOL = ["09:00", "10:00", "11:00", "14:00", "15:00", "16:30"];
+
+test("firstOpenDate returns the first date with an available slot, else null", () => {
+  const scheduleGen = fc.array(
+    fc.record({
+      weekday: fc.integer({ min: 0, max: 6 }),
+      slots: fc.subarray(SLOT_POOL, { minLength: 0 }),
+    }),
+    { minLength: 1, maxLength: 7 },
+  );
+  fc.assert(
+    fc.property(
+      scheduleGen,
+      fc.integer({ min: 0, max: 13 }),
+      fc.array(fc.subarray(SLOT_POOL, { minLength: 0 }), { maxLength: 14 }),
+      fc.constantFrom(
+        "2026-01-05T00:00:00.000Z",
+        "2026-06-15T10:30:00.000Z",
+        "2027-03-01T23:59:00.000Z",
+      ),
+      (schedule, startOffset, bookedSets, nowIso) => {
+        const startDate = addIsoDays("2026-01-05", startOffset);
+        const now = new Date(nowIso);
+        const bookedByDate = new Map();
+        for (let i = 0; i < bookedSets.length; i += 1) {
+          bookedByDate.set(addIsoDays(startDate, i), bookedSets[i]);
+        }
+        const hasOpen = (date) => {
+          const booked = new Set((bookedByDate.get(date) ?? []).map(normalizeAppointmentTime));
+          return configuredSlotsOnDate(schedule, date).some(
+            (time) => !booked.has(time) && !isAppointmentSlotPast(date, time, now),
+          );
+        };
+        const result = firstOpenDate(schedule, startDate, bookedByDate, 14, now);
+        if (result === null) {
+          for (let i = 0; i < 14; i += 1) {
+            assert.equal(
+              hasOpen(addIsoDays(startDate, i)),
+              false,
+              `horizon day ${i} must be closed`,
+            );
+          }
+        } else {
+          assert.ok(hasOpen(result), "result date must have an open slot");
+          const resultOffset = Math.round(
+            (Date.parse(`${result}T00:00:00Z`) - Date.parse(`${startDate}T00:00:00Z`)) / 86_400_000,
+          );
+          assert.ok(resultOffset >= 0 && resultOffset < 14, "result inside horizon");
+          for (let i = 0; i < resultOffset; i += 1) {
+            assert.equal(
+              hasOpen(addIsoDays(startDate, i)),
+              false,
+              `earlier day ${i} must be closed`,
+            );
+          }
+        }
+      },
+    ),
     { numRuns: 250 },
   );
 });
