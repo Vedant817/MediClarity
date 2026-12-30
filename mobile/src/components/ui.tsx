@@ -466,7 +466,7 @@ export function Field({
           borderWidth: 1.5,
           borderColor: focused ? colors.brand : colors.line,
           borderRadius: 16,
-          backgroundColor: focused ? "#f2faf8" : "#fff",
+          backgroundColor: focused ? colors.brandTint : colors.card,
           paddingHorizontal: 14,
         }}
       >
@@ -514,7 +514,7 @@ export function selectableChipStyle(active: boolean) {
     borderRadius: radius.pill,
     paddingVertical: 10,
     paddingHorizontal: 16,
-    backgroundColor: active ? colors.brand : "#fff",
+    backgroundColor: active ? colors.brand : colors.card,
     borderWidth: 1.5,
     borderColor: active ? colors.brand : colors.brandTint2,
   } as const;

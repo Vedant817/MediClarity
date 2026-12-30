@@ -169,7 +169,7 @@ function FloatingTabBar({ state, navigateToTab }: FloatingTabBarProps) {
       <View
         style={{
           flexDirection: "row",
-          backgroundColor: "#fff",
+          backgroundColor: colors.card,
           borderRadius: 28,
           borderWidth: 1,
           borderColor: colors.line,

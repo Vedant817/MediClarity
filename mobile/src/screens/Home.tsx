@@ -255,8 +255,8 @@ export function DashboardScreen() {
                   below the header, then melts back into the page bg. */}
               <Stop offset="0" stopColor={colors.bg} stopOpacity={1} />
               <Stop offset="0.14" stopColor={colors.bg} stopOpacity={1} />
-              <Stop offset="0.32" stopColor="#cde9dd" stopOpacity={0.85} />
-              <Stop offset="0.62" stopColor="#dcefe6" stopOpacity={0.3} />
+              <Stop offset="0.32" stopColor={colors.brandTint2} stopOpacity={0.85} />
+              <Stop offset="0.62" stopColor={colors.brandTint} stopOpacity={0.45} />
               <Stop offset="0.85" stopColor={colors.bg} stopOpacity={0} />
             </LinearGradient>
           </Defs>

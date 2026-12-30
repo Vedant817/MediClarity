@@ -100,6 +100,9 @@ function AuthGate() {
 
   return (
     <>
+      {/* Status-bar strip color follows the Android window theme (RN no
+          longer exposes backgroundColor); barStyle follows the scheme so
+          icons stay legible on either strip treatment. */}
       <StatusBar
         style={segments[0] === "(auth)" || colors.bg === darkColors.bg ? "light" : "dark"}
       />
