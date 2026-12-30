@@ -14,7 +14,10 @@ import type { ReactNode } from "react";
  * Retry button that remounts the Clerk component. It never fires on the
  * normal fast path (no submit attempt, or loading clears, resets it), and
  * it never fakes success — the Clerk widget stays mounted and usable until
- * the user explicitly retries.
+ * the user explicitly retries. A submit that ends with no Clerk error, no
+ * field change and no navigation died on the network (ClerkJS reports
+ * nothing for a rejected fetch): after a short grace window the wrapper
+ * says so instead of leaving the user clicking into a void.
  */
 const STALL_AFTER_MS = 20_000;
 const POLL_MS = 500;
@@ -52,10 +55,44 @@ function hasFormContent(root: HTMLElement): boolean {
   return root.querySelector("input:not([type='hidden'])") !== null;
 }
 
+/**
+ * Field identity (names/ids only, never values): a completed step changes
+ * the set of fields, a silently-failed submit leaves it identical.
+ */
+function formSignature(root: HTMLElement): string {
+  return Array.from(root.querySelectorAll("input, select, textarea"))
+    .map((el) => {
+      const field = el as HTMLInputElement;
+      return field.name || field.id || el.tagName;
+    })
+    .join("|");
+}
+
+function hasClerkError(root: HTMLElement): boolean {
+  return (
+    root.querySelector('[class*="errorText" i], [class*="formFieldError" i], [role="alert"]') !==
+    null
+  );
+}
+
+function isPrimarySubmitButton(button: HTMLElement): boolean {
+  return (
+    button.tagName === "BUTTON" &&
+    ((button as HTMLButtonElement).type === "submit" ||
+      button.getAttribute("data-localization-key") === "formButtonPrimary" ||
+      button.className.includes("formButtonPrimary"))
+  );
+}
+
 export default function ClerkStallWatchdog({ renderClerk }: { renderClerk: () => ReactNode }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [attempt, setAttempt] = useState(0);
   const [stalled, setStalled] = useState(false);
+  // A submit that ends with no Clerk error, no step change and no redirect
+  // almost certainly died on the network (ClerkJS surfaces nothing for a
+  // rejected fetch). Shown once per attempt; cleared on the next attempt
+  // or as soon as Clerk renders a real error.
+  const [networkHint, setNetworkHint] = useState(false);
   const stalledRef = useRef(false);
   const mountedAtRef = useRef(0);
   const mountReadyRef = useRef(false);
@@ -63,6 +100,11 @@ export default function ClerkStallWatchdog({ renderClerk }: { renderClerk: () =>
   const submitAtRef = useRef(0);
   const sawLoadingRef = useRef(false);
   const loadingSinceRef = useRef<number | null>(null);
+  const hintEligibleRef = useRef(false);
+  const attemptEndedAtRef = useRef<number | null>(null);
+  const hintCheckedRef = useRef(true);
+  const submitPathRef = useRef("");
+  const submitSignatureRef = useRef("");
 
   const setStalledValue = (value: boolean) => {
     if (stalledRef.current !== value) {
@@ -85,6 +127,8 @@ export default function ClerkStallWatchdog({ renderClerk }: { renderClerk: () =>
 
       if (!mountReadyRef.current && hasFormContent(root)) {
         mountReadyRef.current = true;
+        // The widget finally rendered: any never-rendered stall is stale.
+        setStalledValue(false);
       }
 
       if (submitSeenRef.current && isClerkLoading(root)) {
@@ -95,18 +139,47 @@ export default function ClerkStallWatchdog({ renderClerk }: { renderClerk: () =>
         }
       } else {
         loadingSinceRef.current = null;
+        // Not loading and the widget is up: no stall alert may linger
+        // (attempt over, step advanced, or widget arrived late).
+        if (mountReadyRef.current) {
+          setStalledValue(false);
+        }
         if (sawLoadingRef.current) {
           // Loading cleared (error shown, next step, or redirect in flight):
           // the attempt is over, so reset without showing the message again.
           sawLoadingRef.current = false;
           submitSeenRef.current = false;
-          if (mountReadyRef.current) {
-            setStalledValue(false);
-          }
+          attemptEndedAtRef.current ??= now;
         } else if (submitSeenRef.current && now - submitAtRef.current > 2_000) {
           // Attempt never entered a visible loading state (e.g. a password
           // visibility toggle): forget it rather than ever stalling on it.
+          // A primary-submit attempt that also never showed loading (fetch
+          // died before Clerk could paint its spinner) still ends here and
+          // becomes eligible for the silent-failure hint below.
           submitSeenRef.current = false;
+          attemptEndedAtRef.current ??= now;
+        }
+      }
+
+      // Silent-failure hint: the attempt ended, nothing is loading, Clerk
+      // shows no error, the page did not navigate, and the form fields are
+      // exactly what they were at submit — the request died invisibly.
+      if (hasClerkError(root)) {
+        setNetworkHint(false);
+      } else if (
+        attemptEndedAtRef.current !== null &&
+        !hintCheckedRef.current &&
+        now - attemptEndedAtRef.current >= 1_500
+      ) {
+        hintCheckedRef.current = true;
+        attemptEndedAtRef.current = null;
+        if (
+          hintEligibleRef.current &&
+          mountReadyRef.current &&
+          window.location.pathname === submitPathRef.current &&
+          formSignature(root) === submitSignatureRef.current
+        ) {
+          setNetworkHint(true);
         }
       }
 
@@ -119,19 +192,30 @@ export default function ClerkStallWatchdog({ renderClerk }: { renderClerk: () =>
     return () => window.clearInterval(poll);
   }, [attempt]);
 
-  const noteSubmitAttempt = () => {
+  const noteSubmitAttempt = (hintEligible: boolean) => {
     submitSeenRef.current = true;
     submitAtRef.current = Date.now();
     sawLoadingRef.current = false;
     loadingSinceRef.current = null;
+    hintEligibleRef.current = hintEligible;
+    attemptEndedAtRef.current = null;
+    hintCheckedRef.current = false;
+    submitPathRef.current = window.location.pathname;
+    const root = containerRef.current;
+    submitSignatureRef.current = root ? formSignature(root) : "";
     setStalledValue(false);
+    setNetworkHint(false);
   };
 
   const retry = () => {
     setStalledValue(false);
+    setNetworkHint(false);
     submitSeenRef.current = false;
     sawLoadingRef.current = false;
     loadingSinceRef.current = null;
+    attemptEndedAtRef.current = null;
+    hintCheckedRef.current = true;
+    hintEligibleRef.current = false;
     mountReadyRef.current = false;
     setAttempt((value) => value + 1);
   };
@@ -141,11 +225,14 @@ export default function ClerkStallWatchdog({ renderClerk }: { renderClerk: () =>
       <div
         key={attempt}
         ref={containerRef}
-        onSubmitCapture={noteSubmitAttempt}
+        onSubmitCapture={() => noteSubmitAttempt(true)}
         onClickCapture={(event) => {
           // Fallback for primary buttons Clerk handles without a form submit.
-          if ((event.target as HTMLElement).closest("button")) {
-            noteSubmitAttempt();
+          // Non-primary buttons (visibility toggles etc.) still count as an
+          // attempt for stall purposes but never for the silent-failure hint.
+          const button = (event.target as HTMLElement).closest("button");
+          if (button) {
+            noteSubmitAttempt(isPrimarySubmitButton(button));
           }
         }}
       >
@@ -167,6 +254,17 @@ export default function ClerkStallWatchdog({ renderClerk }: { renderClerk: () =>
           >
             Retry
           </button>
+        </div>
+      )}
+      {networkHint && !stalled && (
+        <div
+          role="alert"
+          className="mt-4 w-full rounded-lg border border-amber-300 bg-amber-50 p-4 text-left text-sm text-amber-900"
+        >
+          <p>
+            That didn’t go through, and verification showed no error — this usually means the
+            connection dropped or a VPN/ad-blocker blocked it. Check your connection and try again.
+          </p>
         </div>
       )}
     </div>

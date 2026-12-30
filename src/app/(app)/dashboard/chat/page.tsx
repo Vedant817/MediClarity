@@ -241,18 +241,38 @@ const AIChatPage = () => {
 
   useEffect(() => {
     let didInit = false;
+    let cancelled = false;
     if (user) {
       const storageKey = `mediclarity-records-chat-session:${user.id}`;
       const existingSessionId = window.localStorage.getItem(storageKey);
-      sessionIdRef.current = existingSessionId || uuidv4();
-      if (!existingSessionId) {
-        window.localStorage.setItem(storageKey, sessionIdRef.current);
-      }
       didInit = true;
-      void fetchSummaryAndOcr();
+      void (async () => {
+        let sessionId = existingSessionId;
+        if (!sessionId) {
+          // Storage was cleared/evicted: adopt the server-side conversation
+          // instead of minting a fresh id over orphaned history (W1-04).
+          try {
+            const res = await fetch("/api/chatbot/session");
+            if (res.ok) {
+              const data = await res.json();
+              if (typeof data?.sessionId === "string" && data.sessionId) {
+                sessionId = data.sessionId;
+              }
+            }
+          } catch {}
+        }
+        sessionId ??= uuidv4();
+        if (cancelled) return;
+        sessionIdRef.current = sessionId;
+        if (!existingSessionId) {
+          window.localStorage.setItem(storageKey, sessionId);
+        }
+        void fetchSummaryAndOcr();
+      })();
     }
 
     return () => {
+      cancelled = true;
       if (didInit && sessionIdRef.current) endSession();
     };
   }, [user, fetchSummaryAndOcr]);
