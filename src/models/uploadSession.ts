@@ -1,10 +1,14 @@
 import mongoose, { Schema } from "mongoose";
 
 /**
- * Resumable-upload sessions (Goal 5/7): chunks land in Mongo
- * (UploadChunk) until the assembled file is ingested or expires.
- * Single-instance beta store; a durable object-store staging area
- * can replace it without changing the session protocol.
+ * Resumable-upload sessions (Goal 5/7): session metadata always lives
+ * here in Mongo. Chunk BYTES live either in UploadChunk docs ("mongo",
+ * the default and every pre-existing session) or, when the session was
+ * created under STORAGE_PROVIDER=s3, as objects in the S3 bucket under
+ * uploads/<sessionId>/<index>.part ("s3", see lib/storage.ts). The
+ * stored storageBackend field - never the live env - routes chunk
+ * writes, assembly, and cleanup, so changing provider cannot strand
+ * an in-flight session.
  */
 const UploadSessionSchema = new Schema(
   {
@@ -15,6 +19,7 @@ const UploadSessionSchema = new Schema(
     chunkSize: { type: Number, required: true, min: 1 },
     chunkCount: { type: Number, required: true, min: 1 },
     received: { type: [Number], default: [] },
+    storageBackend: { type: String, enum: ["mongo", "s3"], default: "mongo" },
     completedHash: { type: String, default: null },
     expiresAt: { type: Date, required: true },
   },

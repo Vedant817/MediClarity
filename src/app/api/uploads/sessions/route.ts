@@ -6,6 +6,7 @@ import { auth } from "@clerk/nextjs/server";
 import { allowedMimeTypes, MAX_REPORT_BYTES } from "@/lib/upload-security";
 import { tenantRepos } from "@/server/repositories";
 import { UPLOAD_SESSION_TTL_MS } from "@/lib/upload-session";
+import { activeChunkBackend } from "@/lib/storage";
 
 export const runtime = "nodejs";
 
@@ -72,6 +73,10 @@ export async function POST(request: Request) {
       chunkSize,
       chunkCount,
       received: [],
+      // Recorded once, at creation: chunk writes, assembly, and cleanup
+      // route by this stored field, so a later STORAGE_PROVIDER flip
+      // cannot strand this session (see lib/storage.ts).
+      storageBackend: activeChunkBackend(),
       expiresAt: new Date(Date.now() + UPLOAD_SESSION_TTL_MS),
     });
     return NextResponse.json(

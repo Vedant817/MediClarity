@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import { auth } from "@clerk/nextjs/server";
 import { tenantRepos } from "@/server/repositories";
+import { chunkObjectKey, s3ChunkObjectStore, sessionChunkBackend } from "@/lib/storage";
 
 export const runtime = "nodejs";
 
@@ -43,11 +44,19 @@ export async function PUT(
     if (data.byteLength === 0 || data.byteLength > session.chunkSize + 1024) {
       return NextResponse.json({ error: "Chunk size out of bounds" }, { status: 413 });
     }
-    await tenantRepos(userId).uploadChunks.updateOne(
-      { sessionId: session._id, index, userId },
-      { $set: { data: Buffer.from(data), expiresAt: session.expiresAt } },
-      { upsert: true, setDefaultsOnInsert: true },
-    );
+    if (sessionChunkBackend(session) === "s3") {
+      // Bytes go to the bucket BEFORE the index is marked received
+      // below: a crash in between leaves an unmarked object that a
+      // retry PUT overwrites at the same key (cleanup deletes the full
+      // index range, so it can never orphan - see upload-session.ts).
+      await s3ChunkObjectStore.put(chunkObjectKey(id, index), data);
+    } else {
+      await tenantRepos(userId).uploadChunks.updateOne(
+        { sessionId: session._id, index, userId },
+        { $set: { data: Buffer.from(data), expiresAt: session.expiresAt } },
+        { upsert: true, setDefaultsOnInsert: true },
+      );
+    }
     const updatedSession = await tenantRepos(userId)
       .uploadSessions.findOneAndUpdate(
         { _id: session._id, userId },

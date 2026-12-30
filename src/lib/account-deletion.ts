@@ -52,6 +52,7 @@ import { getStripe } from "./stripe.ts";
 import { cancelRazorpaySubscription } from "./billing/razorpay.ts";
 import { parseStorageRef } from "./retention.ts";
 import { appendAuditEvent } from "./audit-log.ts";
+import { discardS3SessionChunks } from "./upload-session.ts";
 import { logger } from "./logger.ts";
 
 export type DeletionReport = {
@@ -227,6 +228,27 @@ export async function deleteUserAccount(
   // user's credential can never survive erasure (Tech delta MAJOR).
   const apiKeys = await ApiKey.find({ userId }).select({ _id: 1 }).lean();
   const apiKeyIds = apiKeys.map((k) => k._id);
+  // S3-staged resumable chunks live in the bucket, outside Mongo: delete
+  // them before the uploadSessions wipe below, or erasure would orphan
+  // PHI bytes with no session left to route a later cleanup. Best-effort
+  // like the report-object destroys above; failures are logged. (Session
+  // ids are gone after the wipe, so a failed delete here leaves objects
+  // for the bucket's uploads/ lifecycle rule - see F-SU-30 residual.)
+  const s3ChunkSessions = await UploadSession.find({ userId, storageBackend: "s3" })
+    .select("_id storageBackend chunkCount")
+    .lean()
+    .catch(() => []);
+  const chunkResults = await Promise.allSettled(
+    s3ChunkSessions.map((session) => discardS3SessionChunks(session)),
+  );
+  for (const result of chunkResults) {
+    if (result.status === "rejected") {
+      logger.warn(
+        { errName: result.reason instanceof Error ? result.reason.name : "unknown" },
+        "account deletion: staged S3 chunk delete failed",
+      );
+    }
+  }
   const entries = await Promise.all([
     wipe("apiRateBuckets", () => ApiRateBucket.deleteMany({ apiKeyId: { $in: apiKeyIds } }).exec()),
     wipe("apiKeys", () => ApiKey.deleteMany({ userId }).exec()),

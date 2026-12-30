@@ -15,6 +15,7 @@
 import {
   CreateBucketCommand,
   DeleteObjectCommand,
+  DeleteObjectsCommand,
   GetObjectCommand,
   HeadBucketCommand,
   PutObjectCommand,
@@ -203,6 +204,101 @@ const cloudinaryProvider: StorageProvider = {
 export function storageProvider(): StorageProvider {
   return serverEnv.STORAGE_PROVIDER === "s3" ? s3Provider : cloudinaryProvider;
 }
+
+// --- Resumable-upload chunk staging (F-SU-30 remainder) -------------------
+//
+// When STORAGE_PROVIDER=s3, a new upload session records
+// storageBackend="s3" and its chunk BYTES live in this bucket under
+// uploads/<sessionId>/<index>.part; session metadata (including the
+// received-index list) stays in Mongo. Sessions recorded as "mongo"
+// (the default, and every pre-existing session with no field) keep
+// their bytes in UploadChunk docs. Routing always follows the STORED
+// field, never the live env, so flipping STORAGE_PROVIDER mid-flight
+// cannot strand an in-progress session on the wrong backend.
+
+export type ChunkStorageBackend = "mongo" | "s3";
+
+/** Backend a NEW session is staged on, from the live configuration. */
+export function activeChunkBackend(): ChunkStorageBackend {
+  return serverEnv.STORAGE_PROVIDER === "s3" ? "s3" : "mongo";
+}
+
+/** Backend a session's bytes actually live on (legacy sessions: mongo). */
+export function sessionChunkBackend(
+  session: { storageBackend?: string | null } | null | undefined,
+): ChunkStorageBackend {
+  return session?.storageBackend === "s3" ? "s3" : "mongo";
+}
+
+/** Per-session chunk object key. Session ids are ObjectIds (24 hex). */
+export function chunkObjectKey(sessionId: string, index: number): string {
+  if (!/^[0-9a-fA-F]{24}$/.test(sessionId)) {
+    throw new Error("Invalid upload session id for chunk key");
+  }
+  if (!Number.isSafeInteger(index) || index < 0) {
+    throw new Error("Invalid chunk index for chunk key");
+  }
+  return `uploads/${sessionId}/${index}.part`;
+}
+
+export interface ChunkObjectStore {
+  put(key: string, bytes: Uint8Array): Promise<void>;
+  /** Null = no such object (incomplete session), never an empty success. */
+  get(key: string): Promise<Uint8Array | null>;
+  deleteMany(keys: string[]): Promise<void>;
+}
+
+async function putS3Object(key: string, bytes: Uint8Array): Promise<void> {
+  const { client, bucket, region } = s3Client();
+  await ensureBucket(client, bucket, region);
+  await client.send(
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: key,
+      Body: bytes,
+      ContentLength: bytes.byteLength,
+      ContentType: "application/octet-stream",
+    }),
+  );
+}
+
+async function getS3Object(key: string): Promise<Uint8Array | null> {
+  const { client, bucket } = s3Client();
+  try {
+    const out = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+    if (!out.Body) return null;
+    return new Uint8Array(await out.Body.transformToByteArray());
+  } catch (err) {
+    const name = (err as { name?: string })?.name ?? "";
+    const status = (err as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode;
+    if (name === "NoSuchKey" || name === "NotFound" || name === "NoSuchBucket" || status === 404) {
+      return null;
+    }
+    throw err;
+  }
+}
+
+async function deleteS3Objects(keys: string[]): Promise<void> {
+  const unique = [...new Set(keys)].filter(Boolean);
+  if (unique.length === 0) return;
+  const { client, bucket } = s3Client();
+  // S3 delete is idempotent and the multi-object form caps at 1000 keys;
+  // session chunk counts are far below that, but slice regardless.
+  for (let i = 0; i < unique.length; i += 1000) {
+    await client.send(
+      new DeleteObjectsCommand({
+        Bucket: bucket,
+        Delete: { Objects: unique.slice(i, i + 1000).map((Key) => ({ Key })), Quiet: true },
+      }),
+    );
+  }
+}
+
+export const s3ChunkObjectStore: ChunkObjectStore = {
+  put: putS3Object,
+  get: getS3Object,
+  deleteMany: deleteS3Objects,
+};
 
 /** Same shape as the old uploader, so call sites only change their import. */
 export const storage = {

@@ -125,7 +125,7 @@ Each comma-separated path inherits the row's controls.
 | subscriptions | status, currentPeriodEnd, cancelAtPeriodEnd, lastEventCreated, _id, createdAt, updatedAt | PII | Plain | Account | userId |
 | subscriptions | __v | Operational | Plain | Account | userId |
 | uploadsessions | userId | PII | Plain | Upload | userId |
-| uploadsessions | filename, mimeType, totalSize, chunkSize, chunkCount, received, expiresAt, _id | PHI | Plain | Upload | userId |
+| uploadsessions | filename, mimeType, totalSize, chunkSize, chunkCount, received, storageBackend, expiresAt, _id | PHI | Plain | Upload | userId |
 | uploadsessions | createdAt, updatedAt | PHI | Plain | Upload | userId |
 | uploadsessions | completedHash | PHI | Digest | Upload | userId |
 | uploadsessions | __v | Operational | Plain | Upload | userId |
