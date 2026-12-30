@@ -16,7 +16,12 @@ import {
 import { groundExtractedLabsToOcr } from "../src/server/llm/grounding.ts";
 import { suggestOrgans } from "../src/lib/anatomy/organ-keywords.ts";
 import { httpsOriginFrom, voiceConnectSrcFrom, s3ConnectSrcFrom } from "../src/lib/csp-origins.ts";
-import { roundConvertedDisplay, formatConvertedValue } from "../src/lib/lab-display.ts";
+import {
+  roundConvertedDisplay,
+  formatConvertedValue,
+  labDisplayOptions,
+  labDisplay,
+} from "../src/lib/lab-display.ts";
 import { ORGAN_IDS, MAX_VISUALIZATIONS_PER_REPORT } from "../src/lib/anatomy/types.ts";
 
 const encoder = new TextEncoder();
@@ -414,4 +419,73 @@ test("converted display rounding preserves significant digits and never zeroes",
   assert.equal(formatConvertedValue(null), "0");
   assert.equal(formatConvertedValue(undefined), "");
   assert.equal(formatConvertedValue("abc"), "abc");
+});
+
+// ---------------------------------------------------------------------------
+// Lab display precedence (F-SU-33/37 family): a corrected row must DISPLAY
+// the corrected current value, never the pre-correction printed original;
+// the SI toggle only appears when it would show something different.
+
+const labDisplayGen = fc.record({
+  value: fc.oneof(
+    fc.float({ min: -1000, max: 1000, noNaN: true }),
+    fc.string({ minLength: 1, maxLength: 12 }),
+  ),
+  unit: fc.option(fc.string({ maxLength: 12 }), { nil: null }),
+  original: fc.option(
+    fc.record({
+      value: fc.oneof(
+        fc.float({ min: -1000, max: 1000, noNaN: true }),
+        fc.string({ minLength: 1, maxLength: 12 }),
+      ),
+      unit: fc.option(fc.string({ maxLength: 12 }), { nil: null }),
+    }),
+    { nil: null },
+  ),
+  ucumUnit: fc.option(fc.string({ maxLength: 12 }), { nil: null }),
+  canonicalValue: fc.option(fc.float({ min: -1000, max: 1000, noNaN: true }), { nil: null }),
+  confidence: fc.option(fc.constantFrom("corrected", "extracted", "verified"), { nil: null }),
+  correctionCount: fc.option(fc.integer({ min: 0, max: 5 }), { nil: undefined }),
+});
+
+test("lab display: corrected rows always show the corrected value, never the original", () => {
+  fc.assert(
+    fc.property(labDisplayGen, (lab) => {
+      const corrected = (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected";
+      const options = labDisplayOptions(lab);
+      if (corrected) {
+        assert.equal(options.printed.value, lab.value);
+        assert.equal(options.printed.unit, lab.unit ?? "");
+      } else if (lab.original != null) {
+        assert.equal(options.printed.value, lab.original.value);
+        assert.equal(options.printed.unit, lab.original.unit ?? lab.unit ?? "");
+      } else {
+        assert.equal(options.printed.value, lab.value);
+      }
+    }),
+    { numRuns: 250 },
+  );
+});
+
+test("lab display: SI toggle only when an original exists and forms differ; si mode falls back to printed", () => {
+  fc.assert(
+    fc.property(labDisplayGen, (lab) => {
+      const options = labDisplayOptions(lab);
+      if (lab.original == null) {
+        assert.equal(options.canToggle, false, "no original => nothing to toggle");
+      }
+      if (options.canToggle) {
+        const printed = labDisplay(lab, "printed");
+        const si = labDisplay(lab, "si");
+        assert.ok(
+          printed.value !== si.value || printed.unit !== si.unit,
+          "toggle must show something different",
+        );
+      }
+      if (!options.canToggle) {
+        assert.deepEqual(labDisplay(lab, "si"), labDisplay(lab, "printed"));
+      }
+    }),
+    { numRuns: 250 },
+  );
 });
