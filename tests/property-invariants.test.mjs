@@ -14,6 +14,8 @@ import {
   MAX_COMPACTED_CONTEXT_BYTES,
 } from "../src/lib/patient-context-compact.ts";
 import { groundExtractedLabsToOcr } from "../src/server/llm/grounding.ts";
+import { suggestOrgans } from "../src/lib/anatomy/organ-keywords.ts";
+import { ORGAN_IDS, MAX_VISUALIZATIONS_PER_REPORT } from "../src/lib/anatomy/types.ts";
 
 const encoder = new TextEncoder();
 const byteLen = (v) => encoder.encode(JSON.stringify(v)).byteLength;
@@ -169,8 +171,15 @@ test("grounded reference ranges only survive when their numbers appear in the OC
               `refMax ${g.refMax} must appear in OCR ${JSON.stringify(ocrText)}`,
             );
           }
-          if (g.groundingFailed) {
-            assert.equal(g.flag, "unknown", "failed grounding degrades flag to unknown");
+          // Contract (grounding.ts doc): range failure (or no range at all)
+          // drops the range and degrades flag to "unknown"; a value-only
+          // grounding failure preserves the row/flag for auditability.
+          if (g.referenceRangeSource === "missing") {
+            assert.equal(g.flag, "unknown", "missing range degrades flag to unknown");
+            assert.equal(g.refMin, undefined);
+            assert.equal(g.refMax, undefined);
+          } else {
+            assert.equal(g.referenceRangeSource, "lab_provided");
           }
         }
       },
@@ -202,5 +211,90 @@ test("grounding never invents a refText: OCR without the range drops it", () => 
       assert.equal(grounded.flag, "unknown");
     }),
     { numRuns: 100 },
+  );
+});
+
+// ---------------------------------------------------------------------------
+// Anatomy matcher (F-SU-63/64/65): closed taxonomy, negation, laterality.
+
+const CORPUS = [
+  ["Gastric mucosa", "stomach"],
+  ["lining of the stomach", "stomach"],
+  ["frontal sinus", "nose-sinus"],
+  ["sphenoidal sinus", "nose-sinus"],
+  ["ethmoid air cells", "nose-sinus"],
+  ["left ventricle", "heart"],
+  ["Right cardiac atrium", "heart"],
+  ["Aortic valve", "heart"],
+  ["left lobe of liver", "liver"],
+  ["right hepatic lobe", "liver"],
+  ["pancreatic tail", "pancreas"],
+  ["head of the pancreas", "pancreas"],
+  ["cortex of the left kidney", "kidney"],
+  ["descending colon", "intestine"],
+  ["bladder dome", "bladder"],
+  ["splenic hilum", "spleen"],
+];
+
+test("anatomy matcher: every corpus phrase suggests its own organ first", () => {
+  for (const [phrase, organ] of CORPUS) {
+    assert.equal(suggestOrgans([], phrase)[0]?.organId, organ, phrase);
+  }
+});
+
+test("anatomy matcher: negated corpus phrases suggest nothing", () => {
+  fc.assert(
+    fc.property(fc.constantFrom(...CORPUS.map(([p]) => p)), (phrase) => {
+      assert.deepEqual(suggestOrgans([], `No ${phrase} seen`), [], `No ${phrase} seen`);
+      assert.deepEqual(suggestOrgans([], `${phrase} nahi dikha`), [], `${phrase} nahi dikha`);
+    }),
+    { numRuns: 150 },
+  );
+});
+
+test("anatomy matcher: explicit single side is preserved; both sides never pick right-kidney", () => {
+  assert.equal(suggestOrgans([], "left lobe of liver")[0]?.laterality, "left");
+  assert.equal(suggestOrgans([], "right hepatic lobe")[0]?.laterality, "right");
+  assert.equal(suggestOrgans([], "cortex of the left kidney")[0]?.laterality, "left");
+  fc.assert(
+    fc.property(fc.constantFrom("left", "right"), (side) => {
+      const other = side === "left" ? "right" : "left";
+      const suggestions = suggestOrgans([], `${side} and ${other} kidney`);
+      assert.ok(
+        !suggestions.some((s) => s.organId === "right-kidney"),
+        "conflicting sides must not resolve to right-kidney",
+      );
+    }),
+    { numRuns: 50 },
+  );
+});
+
+test("anatomy matcher: output contract holds for arbitrary text and labs", () => {
+  const labGen = fc.record({
+    test: fc.option(fc.string({ minLength: 1, maxLength: 40 }), { nil: undefined }),
+    canonicalName: fc.option(fc.string({ minLength: 1, maxLength: 40 }), { nil: undefined }),
+    flag: fc.option(fc.constantFrom("high", "low", "normal", "unknown"), { nil: undefined }),
+  });
+  fc.assert(
+    fc.property(fc.array(labGen, { maxLength: 6 }), fc.string({ maxLength: 300 }), (labs, text) => {
+      const suggestions = suggestOrgans(labs, text);
+      assert.ok(suggestions.length <= MAX_VISUALIZATIONS_PER_REPORT, "max 3 visualizations");
+      for (let i = 0; i < suggestions.length; i += 1) {
+        const s = suggestions[i];
+        assert.ok(ORGAN_IDS.includes(s.organId), `closed taxonomy: ${s.organId}`);
+        assert.ok(s.confidence >= 0.5 && s.confidence <= 1, "confidence in [0.5, 1]");
+        assert.ok(s.evidence.length <= 6, "evidence capped at 6");
+        for (const e of s.evidence) {
+          assert.ok(e.trim().length >= 1 && e.length <= 200, "evidence item bounds");
+        }
+        if (i > 0) {
+          assert.ok(
+            suggestions[i - 1].confidence >= s.confidence,
+            "sorted by confidence descending",
+          );
+        }
+      }
+    }),
+    { numRuns: 250 },
   );
 });
