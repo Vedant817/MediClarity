@@ -31,15 +31,17 @@ export async function POST(req: Request) {
     }
 
     await connectDB();
+    // Only overwrite context fields the client actually sent: a cached
+    // (304) user-data response sends empty strings, and wiping the stored
+    // context on every resync would force a full re-upload next time.
+    const contextSet: Record<string, string> = {};
+    if (typeof summary === "string" && summary)
+      contextSet["context.summary"] = summary.slice(0, 200_000);
+    if (typeof ocr === "string" && ocr) contextSet["context.ocr"] = ocr.slice(0, 500_000);
     const conversation = await tenantRepos(userId).conversations.findOneAndUpdate(
       { userId, kind: conversationKind, sessionId },
       {
-        $set: {
-          context: {
-            summary: typeof summary === "string" ? summary.slice(0, 200_000) : "",
-            ocr: typeof ocr === "string" ? ocr.slice(0, 500_000) : "",
-          },
-        },
+        $set: contextSet,
         $setOnInsert: { userId, kind: conversationKind, sessionId, messages: [] },
       },
       { new: true, upsert: true, setDefaultsOnInsert: true },

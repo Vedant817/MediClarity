@@ -198,10 +198,23 @@ const AIChatPage = () => {
     if (!user) return null;
 
     try {
-      const res = await fetch("/api/chatbot/user-data");
+      const etagKey = `mediclarity-chat-context-etag:${sessionIdRef.current}`;
+      const cachedEtag = (() => {
+        try {
+          return window.sessionStorage.getItem(etagKey);
+        } catch {
+          return null;
+        }
+      })();
+      const res = await fetch("/api/chatbot/user-data", {
+        headers: cachedEtag ? { "If-None-Match": cachedEtag } : undefined,
+      });
       let reportSummary = "";
       let reportOcr = "";
-      if (!res.ok) {
+      if (res.status === 304) {
+        // Unchanged: server keeps the stored conversation context and
+        // initialize-session below only re-syncs stored messages.
+      } else if (!res.ok) {
         if (res.status !== 404) {
           setInitError("Could not load your report context. Please try again.");
           return null;
@@ -210,6 +223,12 @@ const AIChatPage = () => {
         const data = await res.json();
         reportSummary = data.summary || "";
         reportOcr = data.ocr || "";
+        const etag = res.headers.get("ETag");
+        if (etag) {
+          try {
+            window.sessionStorage.setItem(etagKey, etag);
+          } catch {}
+        }
       }
       return await initializeSession(reportSummary, reportOcr);
     } catch {
