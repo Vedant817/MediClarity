@@ -28,6 +28,11 @@ import { recordSources } from "@/lib/record-sources";
 import { runTool, selectTools } from "@/lib/record-tools";
 import { tenantRepos } from "@/server/repositories";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
+import {
+  acquireChatTurnClaim,
+  completeChatTurnClaim,
+  releaseChatTurnClaim,
+} from "@/lib/chat-turn-claim";
 
 export const runtime = "nodejs";
 
@@ -36,6 +41,9 @@ const disclaimer = RECORD_CHAT_DISCLAIMER;
 
 export async function POST(req: Request) {
   if (!isFeatureEnabled("recordChat")) return featureDisabledResponse("recordChat");
+  // Idempotency claim held by this request (set below once claimed); the
+  // outer catch releases it so a failed turn can be retried cleanly.
+  let turnClaimKey: { userId: string; clientId: string } | null = null;
   try {
     const { userId } = await auth();
     if (!userId) {
@@ -153,6 +161,35 @@ export async function POST(req: Request) {
     }
 
     const route = classifyRecordChat(userMessage);
+
+    // Server-side idempotency for automatic resends: atomically claim this
+    // client turn id BEFORE any budget spend or inference. A reconnect
+    // resend racing the original request either replays the finished reply
+    // or gets a reply-less 409 (client keeps the turn pending and resyncs)
+    // — never a second inference run or a duplicate persisted pair.
+    // Fail-open on claim-store errors: availability beats dedupe there.
+    let turnClaimed = false;
+    if (clientMessageId) {
+      const claim = await acquireChatTurnClaim({ userId, clientId: clientMessageId, sessionId });
+      if (claim.outcome === "replay") {
+        return NextResponse.json({
+          reply: claim.reply,
+          conversationId: conversation._id,
+          sources: [],
+          tools: [],
+          idempotentReplay: true,
+        });
+      }
+      if (claim.outcome === "in-progress") {
+        // Deliberately NO reply/error text: the client treats reply-less
+        // non-OK as network-level and keeps the turn pending for resync
+        // instead of resolving it as an error bubble.
+        return NextResponse.json({ code: "TURN_IN_PROGRESS" }, { status: 409 });
+      }
+      turnClaimed = true;
+      turnClaimKey = { userId, clientId: clientMessageId };
+    }
+
     const persist = async (
       reply: string,
       sources: Array<{ type: string; label: string; date?: string | null }> = [],
@@ -179,6 +216,9 @@ export async function POST(req: Request) {
           $set: { updatedAt: timestamp },
         },
       );
+      if (turnClaimed && clientMessageId) {
+        await completeChatTurnClaim({ userId, clientId: clientMessageId, reply });
+      }
       return NextResponse.json({ reply, conversationId: conversation._id, sources, tools });
     };
 
@@ -451,6 +491,13 @@ export async function POST(req: Request) {
       toolCalls.map((call) => call.id),
     );
   } catch (error) {
+    // Release an uncompleted claim so the turn can be retried: budget,
+    // consent, provider and empty-reply failures must not wedge this
+    // clientMessageId in "processing" until TTL expiry.
+    if (turnClaimKey) {
+      await releaseChatTurnClaim(turnClaimKey);
+      turnClaimKey = null;
+    }
     if (error instanceof AiConsentWithdrawnError) {
       return NextResponse.json(
         {

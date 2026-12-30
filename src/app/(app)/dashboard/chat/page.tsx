@@ -307,6 +307,25 @@ const AIChatPage = () => {
 
         const data = await res.json().catch(() => ({}));
 
+        // Server is still processing an earlier attempt of this same turn
+        // (idempotency claim): not a failed attempt — keep pending without
+        // burning auto-resend budget; the 3s recovery timer resyncs.
+        if (!res.ok && data?.code === "TURN_IN_PROGRESS") {
+          updatePendingSend({
+            ...pending,
+            autoAttempts: Math.max(0, pending.autoAttempts - 1),
+            phase: "awaiting-reconnect",
+          });
+          setMessages((prev) =>
+            prev.map((message) =>
+              message.id === pending.clientId
+                ? { ...message, sendStatus: "awaiting-reconnect" as const }
+                : message,
+            ),
+          );
+          return "network-failed";
+        }
+
         if (res.ok && typeof data?.reply === "string") {
           const assistantMessage: Message = {
             role: "assistant",
@@ -464,9 +483,10 @@ const AIChatPage = () => {
   const handleRetryPending = useCallback(() => {
     const pending = pendingSendRef.current;
     if (!pending || pending.phase !== "needs-manual-retry" || aiConsentWithdrawn) return;
-    // Restore the retained text to the input, then send it without
-    // appending a duplicate bubble (deliverPending clears it once sending).
-    setInput(pending.text);
+    // Restore the retained text to the input only when no newer draft
+    // exists (mirrors markNeedsManualRetry); deliverPending clears it
+    // once sending. Never clobber what the user typed since the failure.
+    setInput((prev) => (prev.trim() ? prev : pending.text));
     void deliverPending({ ...pending, autoAttempts: 0, phase: "sending" });
   }, [aiConsentWithdrawn, deliverPending]);
 

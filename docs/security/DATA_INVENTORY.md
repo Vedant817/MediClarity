@@ -43,6 +43,10 @@ Each comma-separated path inherits the row's controls.
 | billingprofiles | userId, legalName, gstin, address.line1, address.line2, address.city, address.state, address.postalCode | PII | Plain | Account | userId |
 | billingprofiles | address.country, _id, createdAt, updatedAt | PII | Plain | Account | userId |
 | billingprofiles | __v | Operational | Plain | Account | userId |
+| chatturnclaims | userId | PII | Plain | Account | userId |
+| chatturnclaims | reply | PHI | Plain | Account | userId |
+| chatturnclaims | clientId, sessionId, state, expiresAt, createdAt, updatedAt, _id | Operational | Plain | Account | userId |
+| chatturnclaims | __v | Operational | Plain | Account | userId |
 | consentrecords | userId, kind, version, granted, source, userAgent, capturedAt, _id | PII | Plain | Account | userId |
 | consentrecords | ipHash | PII | Digest | Account | userId |
 | consentrecords | __v | Operational | Plain | Account | userId |

@@ -4,6 +4,7 @@ import { useClerk, useUser } from "@clerk/expo";
 import { useRouter, type Href } from "expo-router";
 import { api, apiBaseUrl, ApiError } from "../api";
 import { clearChatSessionId } from "../chat-session";
+import { clearLiveTurns } from "../turns-store";
 import { Banner, Button, Disclaimer, Field, ScreenHeader, SelectChip } from "../components/ui";
 import { clearDashboardStale } from "../dashboard-cache";
 import { useTextSize } from "../text-size";
@@ -270,6 +271,9 @@ export default function SettingsScreen() {
       const finishSignOut = async () => {
         clearDashboardStale();
         await clearChatSessionId(user?.id);
+        // Account deletion must also erase device-local LiveCamera
+        // transcripts: server erasure cannot reach SecureStore.
+        if (user?.id) await clearLiveTurns(user.id);
         await signOut().catch(() => undefined);
         router.replace("/(auth)/sign-in" as Href);
       };

@@ -9,9 +9,10 @@ import * as SecureStore from "expo-secure-store";
  * slicing already uses when calling /api/voice/vision (last 50 turns,
  * 500 chars each) to keep the payload bounded.
  *
- * Note: sign-out does not delete this key (sign-out sites are owned
+ * Note: plain sign-out does not delete this key (sign-out sites are owned
  * elsewhere). The entry is per-user and device-local, and is overwritten
- * the next time that same user has a LiveCamera conversation.
+ * the next time that same user has a LiveCamera conversation. Account
+ * deletion does clear it (Settings finishSignOut calls clearLiveTurns).
  */
 
 export type PersistedLiveTurn = {
