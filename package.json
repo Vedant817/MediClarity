@@ -13,7 +13,7 @@
     "predev": "node scripts/ops/sync-pdf-worker.mjs",
     "dev": "next dev --turbopack",
     "prebuild": "node scripts/ops/sync-pdf-worker.mjs",
-    "build": "next build",
+    "build": "next build --turbopack",
     "start": "next start",
     "lint": "eslint src scripts --cache",
     "typecheck": "tsc --noEmit",
