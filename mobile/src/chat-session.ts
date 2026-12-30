@@ -9,7 +9,8 @@
 // still works (with a fresh ephemeral session) if SecureStore is missing.
 import * as SecureStore from "expo-secure-store";
 
-const KEY_PREFIX = "mc-records-chat-session:";
+// SecureStore rejects keys outside /^[\w.-]+$/ — no ':' allowed.
+const KEY_PREFIX = "mc-records-chat-session-";
 
 function storageKey(userId: string): string {
   return `${KEY_PREFIX}${userId}`;

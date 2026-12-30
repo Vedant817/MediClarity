@@ -64,20 +64,18 @@ function locatePendingServerTurn(
   });
   const hasAssistantAt = (idx: number) => serverMessages[idx + 1]?.role === "assistant";
 
-  if (matches.includes(pending.index)) {
-    if (hasAssistantAt(pending.index)) {
-      return { hasAssistantReply: true, userIndex: pending.index };
-    }
-    if (pending.index === serverMessages.length - 1) {
-      return { hasAssistantReply: false, userIndex: pending.index };
-    }
-    // A later identical turn may be the paired resend; fall through to last match.
+  // Only an occurrence at or after the pending turn's own index can be OUR
+  // persisted turn (append-only server history; another tab's intervening
+  // pair can shift it later, never earlier). An identical question asked
+  // and answered BEFORE this send must never adopt as this turn's reply.
+  const candidate = matches.find((idx) => idx >= pending.index);
+  if (candidate === undefined) {
+    return { hasAssistantReply: false, userIndex: -1 };
   }
-  if (matches.length > 0) {
-    const last = matches[matches.length - 1];
-    return { hasAssistantReply: hasAssistantAt(last), userIndex: last };
+  if (hasAssistantAt(candidate)) {
+    return { hasAssistantReply: true, userIndex: candidate };
   }
-  return { hasAssistantReply: false, userIndex: -1 };
+  return { hasAssistantReply: false, userIndex: candidate };
 }
 
 const ChatBubble = memo(function ChatBubble({

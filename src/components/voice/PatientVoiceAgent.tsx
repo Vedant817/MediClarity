@@ -309,6 +309,10 @@ export default function PatientVoiceAgent() {
   // Mirrors for the mint-time resume seed (see loadSession): the last spoken
   // turns must be readable inside its stable useCallback without re-creating it.
   const transcriptRef = useRef<Array<{ role: string; text: string }>>([]);
+  // Combined visible history (restored pastTurns + live segment, Clear-hidden
+  // excluded): the resume seed must come from here, not the SDK transcript
+  // alone, or a reload-resumed session would seed nothing.
+  const visibleTurnsRef = useRef<Array<{ role: string; text: string }>>([]);
   const connectedRef = useRef(false);
 
   const reconnectTimerRef = useRef<number | null>(null);
@@ -333,7 +337,7 @@ export default function PatientVoiceAgent() {
       // sanitizes and caps this; it is never sent while a call is active.
       const recentTurns = connectedRef.current
         ? []
-        : transcriptRef.current
+        : visibleTurnsRef.current
             .slice(-12)
             .flatMap((message) =>
               (message.role === "user" || message.role === "assistant") && message.text.trim()
@@ -444,6 +448,7 @@ export default function PatientVoiceAgent() {
     () => [...pastTurns, ...transcript.slice(segmentHiddenCount)],
     [pastTurns, segmentHiddenCount, transcript],
   );
+  visibleTurnsRef.current = displayTurns;
 
   // Restore this user's stored turns once; the hydrated flag gates saving
   // until the restore render lands, so the initial [] can never wipe storage.
