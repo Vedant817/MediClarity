@@ -168,7 +168,6 @@
       "cloudflare/voice-agent/**/*.{ts,mjs}"
     ],
     "ignore": [
-      "src/components/AvailabilityCalendar.tsx",
       "src/components/ui/alert.tsx",
       "src/components/ui/progress.tsx",
       "src/components/ui/textarea.tsx",
