@@ -7,13 +7,9 @@ import { assertAllowedGatewayUrl, assertProductionReady } from "../src/lib/env.t
 import { withTenantFilter } from "../src/server/repositories/context.ts";
 import { createScopedCollection } from "../src/server/repositories/scoped.ts";
 import {
-  buildRadiologyExplanation,
-  formatWhatsAppReportNotice,
-  isDosingOrPrescribingRequest,
   maskClinicalTokens,
   restoreAndVerifyClinicalTokens,
-  structurePrescriptionLines,
-} from "../src/lib/expansion/index.ts";
+} from "../src/lib/expansion/translation-mask.ts";
 
 test("P13 N2 BLOCKER: refText-only invented range is dropped by groundExtractedLabsToOcr", () => {
   const [grounded] = groundExtractedLabsToOcr(
@@ -160,7 +156,7 @@ test("P13 N6 MAJOR: tenant repo blocks nested $where, pipeline updates, $setOnIn
   );
 });
 
-test("P13 N1/N11/integrity MAJOR: P10 expansion modules protect comparators, %, red flags, and dosing asks", () => {
+test("P13 N1/N11/integrity MAJOR: translation masking protects comparators and % through round-trip", () => {
   const { maskedText, tokens } = maskClinicalTokens("LDL <= 100 mg/dL, HbA1c 6.5%, HDL >40 mg/dL", {
     enabled: true,
   });
@@ -170,37 +166,8 @@ test("P13 N1/N11/integrity MAJOR: P10 expansion modules protect comparators, %, 
   assert.ok(restored.includes("<= 100 mg/dL"));
   assert.ok(restored.includes("6.5%"));
   assert.ok(restored.includes(">40 mg/dL"));
-
-  assert.throws(
-    () =>
-      buildRadiologyExplanation({
-        enabled: true,
-        impressionText: "Small pneumothorax noted.",
-        plainLanguageExplanation: "Nothing to worry about, this appears fine.",
-      }),
-    /reassure/,
-  );
-  assert.throws(
-    () =>
-      buildRadiologyExplanation({
-        enabled: true,
-        impressionText: "Mild opacity.",
-        plainLanguageExplanation: "This is consistent with pneumonia.",
-      }),
-    /diagnostic assertions/,
-  );
-
-  assert.equal(isDosingOrPrescribingRequest("skip a dose today"), true);
-  assert.equal(isDosingOrPrescribingRequest("stop taking metformin"), true);
-  assert.equal(isDosingOrPrescribingRequest("prescribe something stronger"), true);
-  assert.throws(() => structurePrescriptionLines([{ printedName: "   " }], { enabled: true }));
-  assert.throws(() =>
-    formatWhatsAppReportNotice({
-      enabled: true,
-      optedIn: true,
-      reportLabel: "CBC",
-      flaggedCount: 1,
-      reportLink: "javascript:alert(1)",
-    }),
-  );
+  // NOTE: assertions for the deleted default-OFF P10 expansion modules
+  // (radiology/prescription explainers, WhatsApp notice, dosing detector)
+  // were removed with those unwired scaffolds; translation-mask above is
+  // the one live expansion module (used by /api/translate).
 });

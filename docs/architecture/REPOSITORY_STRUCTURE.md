@@ -20,7 +20,6 @@ MediClarity stays a single root Next.js package (`src/`) with standalone non-Nex
 ├── sample-reports/           Fixture index only (sample-reports/*.pdf gitignored)
 ├── scripts/                  Domain-grouped maintenance, CI, benchmark, dev, ops, security, seed scripts
 ├── sdks/                     Lab API client SDKs (ts/, python/)
-├── services/                 Standalone Python OCR microservices (ocr-docling/, ocr-paddleocr/)
 ├── src/                      Next.js 15 application and server core
 └── tests/                    Unit, property, integration, security, e2e, and suite benchmarks
 ```
@@ -35,7 +34,7 @@ MediClarity stays a single root Next.js package (`src/`) with standalone non-Nex
 | `src/config/`     | Product plans, entitlements, voice languages, and static configuration.                               | Pure constants/helpers.                                                                |
 | `src/data/`       | Curated data tables (`analytes.v1.json`, `disposable-email-domains.json`).                            | Only curated, reviewed codes (`N3`).                                                   |
 | `src/models/`     | Mongoose schemas.                                                                                     | Imported through `src/server/repositories/` from app routes/actions.                   |
-| `src/server/`     | Server-only boundaries: `crypto/`, `repositories/`, `llm/`, `ocr/`, `scale/`, `security/`.            | Envelope encryption, tenant scoping, PHI provider routing (`N7`), egress scrubbing.    |
+| `src/server/`     | Server-only boundaries: `crypto/`, `repositories/`, `llm/`, `security/`.                              | Envelope encryption, tenant scoping, PHI provider routing (`N7`), egress scrubbing.    |
 | `src/lib/`        | Pure domain helpers and integrations (extraction, FHIR, interop, billing, authz, expansion, anatomy). | Read env exclusively via `serverEnv`/`clientEnv` in `src/lib/env.ts` (`no-stray-env`). |
 | `src/store/`      | Client state stores.                                                                                  | Never holds secrets or authoritative tenant/role identity (`N6`).                      |
 | `src/types/`      | Shared TypeScript ambient/domain types.                                                               | Types only.                                                                            |

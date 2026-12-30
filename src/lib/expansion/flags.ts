@@ -1,30 +1,6 @@
-// P10 (T10.1–T10.6): shared default-OFF feature flags and error guard.
-// All expansion modules remain disabled unless explicitly enabled by verified config.
-export const EXPANSION_FEATURE_NAMES = [
-  "whatsapp",
-  "translation",
-  "radiologyExplainer",
-  "prescriptionExplainer",
-  "trendInsights",
-  "insurancePacket",
-  "dischargeSummary",
-  "cultureAst",
-] as const;
-
-export type ExpansionFeatureName = (typeof EXPANSION_FEATURE_NAMES)[number];
-
-/** Canonical defaults: every P10 expansion feature ships OFF. */
-export const DEFAULT_EXPANSION_FLAGS: Readonly<Record<ExpansionFeatureName, boolean>> =
-  Object.freeze({
-    whatsapp: false,
-    translation: false,
-    radiologyExplainer: false,
-    prescriptionExplainer: false,
-    trendInsights: false,
-    insurancePacket: false,
-    dischargeSummary: false,
-    cultureAst: false,
-  });
+// Feature gate for the one surviving expansion module (translation-mask,
+// used live by /api/translate). Default OFF: callers must pass enabled.
+export type ExpansionFeatureName = "translation";
 
 export class ExpansionFeatureDisabledError extends Error {
   readonly feature: ExpansionFeatureName;
