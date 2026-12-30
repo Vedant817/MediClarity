@@ -64,17 +64,30 @@ export default function MedicationsPage() {
         return;
       }
       setPaywalled(false);
+      let medsList: Medication[] = [];
       if (medsResponse.ok) {
         const data = await medsResponse.json();
-        setMedications(data.medications ?? []);
+        medsList = data.medications ?? [];
+        setMedications(medsList);
       } else {
         setError("We couldn't load your medications. Please try again.");
       }
       setLoadingMeds(false);
+      // Nothing to check with zero medicines (wave-1 strong QA W20): skip
+      // the call entirely instead of manufacturing an unavailable error.
+      if (medsList.length === 0) {
+        setLoadingSignals(false);
+        return;
+      }
       const signalsResponse = await fetch("/api/meds/interactions");
       if (signalsResponse.ok) {
         const data = await signalsResponse.json();
         setSignals(data.signals ?? []);
+      } else if (signalsResponse.status === 402) {
+        // Gated is not down: say so plainly instead of crying outage.
+        setSignalError(
+          "Interaction checking is part of Pro. Always verify combinations with your pharmacist.",
+        );
       } else {
         setSignalError(
           "FDA interaction check is temporarily unavailable. Always verify combinations with your pharmacist.",

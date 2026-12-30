@@ -9,6 +9,7 @@ import { Types } from "mongoose";
 import { setLlmUsageContext } from "@/lib/llm-usage";
 import { extractStructuredLabs } from "@/lib/lab-extraction";
 import { normalizeLabs } from "@/lib/labs";
+import { modalExtractedReportDate } from "@/lib/report-date";
 import {
   ocrSettings,
   OcrUnavailableError,
@@ -352,9 +353,15 @@ export async function POST(request: Request) {
     // gates the call, not just the inserts - SysCrit [2/7] MAJOR-3).
 
     await connectDB();
+    // Form date wins; otherwise derive from the document's own extracted
+    // lab dates (modal day) so chat/reminders/reports cite the printed
+    // report date, not the upload date (wave-1 strong QA W15).
+    const modalDay = modalExtractedReportDate(extractedLabs);
     const reportDate = metadata.data.reportDate
       ? new Date(`${metadata.data.reportDate}T00:00:00.000Z`)
-      : undefined;
+      : modalDay
+        ? new Date(`${modalDay}T00:00:00.000Z`)
+        : undefined;
     const normalizedLabs = await withSpan(
       "ingest.normalize",
       { "pipeline.step": "normalize", "labs.count": extractedLabs.length },

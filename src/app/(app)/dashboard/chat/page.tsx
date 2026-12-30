@@ -180,7 +180,38 @@ const AIChatPage = () => {
               (message: Message) => message.role === "user" || message.role === "assistant",
             )
           : null;
-        if (synced) setMessages(synced);
+        if (synced) {
+          // Never clobber an unsent local turn (wave-1 strong QA W17): any
+          // sync landing while a bubble awaits reconnect (timer, visibility,
+          // a second tab init) replaced the transcript with server state
+          // and the pending question vanished live (orphan answer) until
+          // reload. Re-attach it unless the server already holds the turn.
+          const pending = pendingSendRef.current;
+          if (pending && pending.phase === "awaiting-reconnect") {
+            const match = locatePendingServerTurn(synced, pending);
+            if (!match.hasAssistantReply && match.userIndex < 0) {
+              setMessages([
+                ...synced,
+                {
+                  id: pending.clientId,
+                  role: "user" as const,
+                  content: pending.text,
+                  sendStatus: "awaiting-reconnect" as const,
+                },
+              ]);
+            } else if (match.userIndex >= 0 && !match.hasAssistantReply) {
+              setMessages(
+                synced.map((message, idx) =>
+                  idx === match.userIndex ? { ...message, id: pending.clientId } : message,
+                ),
+              );
+            } else {
+              setMessages(synced);
+            }
+          } else {
+            setMessages(synced);
+          }
+        }
         setIsSessionInitialized(true);
         return synced;
       } catch (error) {

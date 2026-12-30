@@ -23,6 +23,7 @@ type Reminder = {
 };
 type Payload = {
   reminders: Reminder[];
+  previews?: Array<{ bundleId: string; lastReportDay: string }>;
   bundles: Bundle[];
   intervals: number[];
   emailEnabled?: boolean;
@@ -41,11 +42,13 @@ function formatDay(day: string | null): string {
 function Row({
   bundle,
   reminder,
+  previewDay,
   intervals,
   onSaved,
 }: {
   bundle: Bundle;
   reminder: Reminder | undefined;
+  previewDay?: string | null;
   intervals: number[];
   onSaved: () => void;
 }) {
@@ -136,7 +139,9 @@ function Row({
       <span className="text-xs text-brand-muted">
         {reminder?.nextDueDay
           ? `next due ${formatDay(reminder.nextDueDay)} (last report ${formatDay(reminder.lastReportDay)})`
-          : "Will start after your first matching report"}
+          : previewDay
+            ? `Last matching report ${formatDay(previewDay)} — turn on to start reminders`
+            : "Will start after your first matching report"}
       </span>
       <span className="ml-auto text-xs text-brand-muted" role="status">
         {saving ? "Saving…" : status}
@@ -211,6 +216,10 @@ export default function RemindersPage() {
                       key={bundle.id}
                       bundle={bundle}
                       reminder={data.reminders.find((item) => item.bundleId === bundle.id)}
+                      previewDay={
+                        data.previews?.find((item) => item.bundleId === bundle.id)?.lastReportDay ??
+                        null
+                      }
                       intervals={data.intervals}
                       onSaved={load}
                     />
