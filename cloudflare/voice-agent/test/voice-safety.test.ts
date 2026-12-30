@@ -264,6 +264,9 @@ describe("voice safety layer", () => {
       "You have a report showing elevated glucose.",
       "You have a report containing your lab results.",
       "The report lists thyroid stimulating hormone at 2.5 mIU/L.",
+      "Yes, you have a check-up appointment with Dr. Smith on January 15, 2027 at 9:30 AM.",
+      "You have a medical appointment tomorrow.",
+      "You have a check up appointment tomorrow.",
       "This is a lab report.",
       "This is health information, not medical advice.",
     ];
