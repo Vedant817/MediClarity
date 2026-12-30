@@ -34,6 +34,7 @@ import {
   PUBLIC_PATTERNS,
   ROUTE_AUTH_API_PATTERNS,
 } from "../src/lib/middleware-disposition.ts";
+import { shouldRegisterServiceWorkerNow } from "../src/lib/sw-registration.ts";
 import { formatCorrectedValuesSection, isCorrectedLab } from "../src/lib/record-chat.ts";
 import { plainTextSummary } from "../mobile/src/theme.ts";
 import { ORGAN_IDS, MAX_VISUALIZATIONS_PER_REPORT } from "../src/lib/anatomy/types.ts";
@@ -748,7 +749,12 @@ test("middleware disposition: every public/route-auth API sample falls through",
 test("middleware disposition: dashboard always protects, unknown pages/APIs classify correctly", () => {
   fc.assert(
     fc.property(
-      fc.stringMatching(/^[a-z0-9-]{1,16}$/),
+      // Exclude segments that themselves start with a protected prefix:
+      // "/api-3" and "/dashboard-3" DO start with /api and /dashboard, so
+      // "protect" is the correct disposition for them, not passthrough.
+      fc
+        .stringMatching(/^[a-z0-9-]{1,16}$/)
+        .filter((s) => !s.startsWith("api") && !s.startsWith("dashboard")),
       fc.integer({ min: 0, max: 999 }),
       fc.boolean(),
       (segment, n, signedIn) => {
@@ -768,4 +774,21 @@ test("middleware disposition: dashboard always protects, unknown pages/APIs clas
   assert.equal(middlewareDisposition("/api/voice/session", false), "passthrough");
   assert.equal(middlewareDisposition("/api/voice/context", false), "passthrough");
   assert.equal(middlewareDisposition("/api/health", false), "passthrough");
+});
+
+// ---------------------------------------------------------------------------
+// Service-worker registration timing (F-SU-57): register immediately only
+// when the document is already complete; every other state defers to the
+// load listener (never lost, never early).
+
+test("SW registration decision: immediate iff readyState is exactly complete", () => {
+  fc.assert(
+    fc.property(fc.string({ maxLength: 30 }), (readyState) => {
+      assert.equal(shouldRegisterServiceWorkerNow(readyState), readyState === "complete");
+    }),
+    { numRuns: 200 },
+  );
+  assert.equal(shouldRegisterServiceWorkerNow("complete"), true);
+  assert.equal(shouldRegisterServiceWorkerNow("interactive"), false);
+  assert.equal(shouldRegisterServiceWorkerNow("loading"), false);
 });
