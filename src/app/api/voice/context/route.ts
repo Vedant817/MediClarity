@@ -13,6 +13,7 @@ import { consentWithdrawn } from "@/lib/consent";
 import { getEntitlements } from "@/lib/entitlements";
 import { getVoiceQuotaStatus } from "@/lib/voice-quota";
 import { loadVoiceConversationSeed } from "@/lib/voice-conversation-seed";
+import { fitConversationSeedWithinBudget } from "@/lib/patient-context-compact";
 
 export const runtime = "nodejs";
 
@@ -94,11 +95,17 @@ export async function POST(request: NextRequest) {
     // Attach the per-mint conversation resume seed (if the client sent one)
     // to the existing snapshot. Best-effort: any failure serves the plain
     // DB-rebuilt snapshot exactly as before. The worker re-sanitizes the
-    // seed and treats it as untrusted data, never instructions.
+    // seed and treats it as untrusted data, never instructions. The seed is
+    // byte-fitted against the worker's 64 KiB response cap first: its char
+    // caps alone can exceed the headroom left by the 56 KiB-compacted base
+    // context when turns carry multibyte text.
     const conversationSeed = await loadVoiceConversationSeed(capability.sid, capability.sub).catch(
       () => undefined,
     );
-    const patientContext = conversationSeed ? { ...baseContext, conversationSeed } : baseContext;
+    const fittedSeed = fitConversationSeedWithinBudget(baseContext, conversationSeed);
+    const patientContext = fittedSeed
+      ? { ...baseContext, conversationSeed: fittedSeed }
+      : baseContext;
     return NextResponse.json(
       {
         sessionId: capability.sid,

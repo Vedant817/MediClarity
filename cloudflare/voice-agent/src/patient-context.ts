@@ -118,6 +118,10 @@ function reportFindings(value: unknown): string | undefined {
 
 const MAX_SEED_TURNS = 12;
 const MAX_SEED_TURN_CHARS = 500;
+// The per-turn and count caps above are the primary bound: 12 turns × 500
+// chars can never exceed 6,000, so this total is a defense-in-depth
+// backstop — it only bites if those caps are ever raised independently —
+// not the mechanism that enforces the total today.
 const MAX_SEED_TOTAL_CHARS = 6_000;
 
 /**

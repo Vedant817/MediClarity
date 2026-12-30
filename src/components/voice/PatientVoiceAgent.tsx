@@ -287,6 +287,11 @@ export default function PatientVoiceAgent() {
   const { user } = useSessionIdentity();
   const userId = user?.id ?? null;
   const [hydratedUserId, setHydratedUserId] = useState<string | null>(null);
+  // Owner of the turns currently in pastTurns / the live segment. During an
+  // account switch this still names the previous user until the restore
+  // effect below lands, which is how display/persistence know to hide and
+  // never save the previous user's turns under the new user's key.
+  const [turnsOwnerId, setTurnsOwnerId] = useState<string | null>(null);
   // Frozen turns: restored storage plus completed SDK segments. The live
   // SDK segment is appended for display; see the freeze logic below.
   const [pastTurns, setPastTurns] = useState<TranscriptMessage[]>([]);
@@ -471,16 +476,49 @@ export default function PatientVoiceAgent() {
     }
     setPrevTranscript(transcript);
   }
+  // Turns are only visible while they belong to the signed-in user. On an
+  // account switch (or sign-out) the owner still names the previous user
+  // until the restore effect lands, so the previous user's turns render as
+  // nothing instead of flashing — or being saved — under the new identity.
+  const turnsVisible = turnsOwnerId === userId;
+  const liveTurns = useMemo(
+    () => transcript.slice(segmentHiddenCount),
+    [segmentHiddenCount, transcript],
+  );
   const displayTurns = useMemo(
-    () => [...pastTurns, ...transcript.slice(segmentHiddenCount)],
-    [pastTurns, segmentHiddenCount, transcript],
+    () => (turnsVisible ? [...pastTurns, ...liveTurns] : []),
+    [liveTurns, pastTurns, turnsVisible],
   );
   visibleTurnsRef.current = displayTurns;
+  // Persist only completed turns: frozen pastTurns plus the live segment
+  // minus an in-flight last assistant entry. The SDK streams assistant
+  // text by replacing that entry chunk by chunk, so persisting it would
+  // restore a partial reply as if complete (and rewrite storage per
+  // chunk). While connected it stays excluded; on disconnect it is
+  // finalized and saved once. User entries and non-final assistant
+  // entries are complete as soon as a newer entry follows them.
+  const persistedTurns = useMemo(() => {
+    if (!turnsVisible) return [];
+    const lastLive = liveTurns[liveTurns.length - 1];
+    const completedLive =
+      connected && lastLive?.role === "assistant" ? liveTurns.slice(0, -1) : liveTurns;
+    return [...pastTurns, ...completedLive];
+  }, [connected, liveTurns, pastTurns, turnsVisible]);
 
   // Restore this user's stored turns once; the hydrated flag gates saving
   // until the restore render lands, so the initial [] can never wipe storage.
+  // Hiding the live segment at the current transcript length keeps any
+  // segment owned by a previous user (or started before hydration) out of
+  // the new user's display and storage; entries appended after the switch
+  // belong to the new owner and become visible/persisted normally.
   useEffect(() => {
-    if (!userId) return;
+    if (!userId) {
+      setPastTurns([]);
+      setSegmentHiddenCount(transcriptRef.current.length);
+      setTurnsOwnerId(null);
+      setHydratedUserId(null);
+      return;
+    }
     const key = `${VOICE_TURNS_STORAGE_PREFIX}${userId}`;
     let restored: TranscriptMessage[] = [];
     try {
@@ -499,32 +537,39 @@ export default function PatientVoiceAgent() {
       restored = [];
     }
     setPastTurns(restored);
-    setSegmentHiddenCount(0);
+    setSegmentHiddenCount(transcriptRef.current.length);
+    setTurnsOwnerId(userId);
     setHydratedUserId(userId);
   }, [userId]);
 
+  // Last serialized payload written per mount, so streaming re-renders
+  // whose persisted content is unchanged never rewrite storage.
+  const lastPersistedRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!userId || hydratedUserId !== userId) return;
+    if (!userId || hydratedUserId !== userId || turnsOwnerId !== userId) return;
     const key = `${VOICE_TURNS_STORAGE_PREFIX}${userId}`;
+    const serialized =
+      persistedTurns.length === 0
+        ? null
+        : JSON.stringify(
+            persistedTurns.slice(-MAX_STORED_TURNS).map((message) => ({
+              role: message.role,
+              text: message.text.slice(0, MAX_STORED_TURN_TEXT),
+              timestamp: message.timestamp,
+            })),
+          );
+    if (serialized === lastPersistedRef.current) return;
+    lastPersistedRef.current = serialized;
     try {
-      if (displayTurns.length === 0) {
+      if (serialized === null) {
         window.localStorage.removeItem(key);
         return;
       }
-      window.localStorage.setItem(
-        key,
-        JSON.stringify(
-          displayTurns.slice(-MAX_STORED_TURNS).map((message) => ({
-            role: message.role,
-            text: message.text.slice(0, MAX_STORED_TURN_TEXT),
-            timestamp: message.timestamp,
-          })),
-        ),
-      );
+      window.localStorage.setItem(key, serialized);
     } catch {
       /* device-local persistence is best-effort */
     }
-  }, [displayTurns, hydratedUserId, userId]);
+  }, [hydratedUserId, persistedTurns, turnsOwnerId, userId]);
 
   useEffect(() => {
     if (connected) everConnectedRef.current = true;

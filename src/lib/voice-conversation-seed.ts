@@ -23,6 +23,10 @@ export interface VoiceConversationTurn {
 
 export const VOICE_CONVERSATION_SEED_MAX_TURNS = 12;
 export const VOICE_CONVERSATION_SEED_MAX_TURN_CHARS = 500;
+// The per-turn and count caps above are the primary bound: 12 turns × 500
+// chars can never exceed 6,000, so this total is a defense-in-depth
+// backstop — it only bites if those caps are ever raised independently —
+// not the mechanism that enforces the total today.
 export const VOICE_CONVERSATION_SEED_MAX_TOTAL_CHARS = 6_000;
 const SEED_TTL_MS = 10 * 60_000;
 

@@ -1073,6 +1073,13 @@ export default function LiveCameraVoice() {
                 type="button"
                 className="inline-flex items-center gap-1 text-brand-teal hover:underline"
                 onClick={() => {
+                  // Stop hands-free live mode and listening too: a pending
+                  // speakReply onDone (or recognition restart) checks
+                  // liveModeRef and would otherwise restart listening
+                  // right after the clear.
+                  liveModeRef.current = false;
+                  setLiveMode(false);
+                  stopListening();
                   abortRef.current?.abort();
                   thinkingRef.current = false;
                   setThinking(false);
