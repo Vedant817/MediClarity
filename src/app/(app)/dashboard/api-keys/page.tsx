@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Copy, KeyRound, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -53,6 +54,8 @@ export default function ApiKeysPage() {
   const [creating, setCreating] = useState(false);
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [createError, setCreateError] = useState("");
+  const [planRequired, setPlanRequired] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -63,7 +66,12 @@ export default function ApiKeysPage() {
         setSummary(data.summary ?? null);
         setRecentJobs(data.recentJobs ?? []);
         setError("");
+        setPlanRequired(false);
       } else {
+        // 402 means the account has no Lab API plan (GET and POST agree):
+        // remember it so Create is disabled/annotated instead of silently
+        // failing on every click (Wave-2 tester).
+        if (response.status === 402) setPlanRequired(true);
         setError(data.error || "API keys could not be loaded");
       }
     } catch {
@@ -76,9 +84,10 @@ export default function ApiKeysPage() {
 
   async function create(event: FormEvent) {
     event.preventDefault();
-    if (creating) return;
+    if (creating || planRequired) return;
     setCreating(true);
     setError("");
+    setCreateError("");
     setCreatedKey("");
     setCopyStatus("");
     try {
@@ -89,14 +98,21 @@ export default function ApiKeysPage() {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        setError(data.error || "Could not create API key");
+        const message = data.error || "Could not create API key";
+        // Inline (under the form) + toast: the shared top alert alone read
+        // as "nothing happened" when the click was at the form (402 case).
+        setCreateError(message);
+        if (response.status === 402) setPlanRequired(true);
+        toast.error("Could not create API key", { description: message });
         return;
       }
       setCreatedKey(data.key);
       setName("");
       await refresh();
     } catch {
-      setError("Could not create API key. Check your connection and try again.");
+      const message = "Could not create API key. Check your connection and try again.";
+      setCreateError(message);
+      toast.error("Could not create API key", { description: message });
     } finally {
       setCreating(false);
     }
@@ -201,11 +217,24 @@ export default function ApiKeysPage() {
           placeholder="Production importer"
           required
         />
-        <Button disabled={creating} className="bg-brand-teal hover:bg-brand-teal-deep">
+        <Button
+          disabled={creating || planRequired}
+          className="bg-brand-teal hover:bg-brand-teal-deep"
+        >
           <KeyRound className="mr-2 h-4 w-4" aria-hidden="true" />
           {creating ? "Creating…" : "Create key"}
         </Button>
       </form>
+      {planRequired && (
+        <p className="text-sm text-brand-muted" role="note">
+          Lab API plan required to create API keys.
+        </p>
+      )}
+      {createError && (
+        <p className="border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800" role="alert">
+          {createError}
+        </p>
+      )}
       {createdKey && (
         <section className="border border-amber-300 bg-amber-50 p-5" aria-live="polite">
           <p className="font-semibold">Copy this key now. It will not be shown again.</p>

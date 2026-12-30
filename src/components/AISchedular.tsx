@@ -10,6 +10,7 @@ import { BookingData, Doctor } from "@/types";
 import { useSessionIdentity } from "@/components/SessionIdentity";
 import { useRouter } from "next/navigation";
 import { formatSlotTimeLabel } from "@/lib/appointment-slot";
+import { appointmentTypes } from "@/lib/data";
 import {
   doctorDisplayName,
   extractAvailableSlots,
@@ -831,13 +832,22 @@ export default function ConversationalScheduler() {
             </CardHeader>
             <CardContent>
               <p>
+                <strong>Appointment type:</strong>{" "}
+                {appointmentTypes.find((type) => type.id === bookingData.appointmentType)?.name ??
+                  bookingData.appointmentType}
+              </p>
+              <p>
                 <strong>Provider:</strong> {bookingData.providerName}
+                {providerCatalog.find((entry) => entry.id === bookingData.providerId)?.specialty
+                  ? ` — ${providerCatalog.find((entry) => entry.id === bookingData.providerId)?.specialty}`
+                  : null}
               </p>
               <p>
                 <strong>Date:</strong> {bookingData.date}
               </p>
               <p>
-                <strong>Time:</strong> {bookingData.time}
+                <strong>Time:</strong>{" "}
+                {bookingData.time ? formatSlotTimeLabel(bookingData.time) : bookingData.time}
               </p>
               <p>
                 <strong>Reason:</strong> {bookingData.reason}

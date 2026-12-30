@@ -91,7 +91,10 @@ const historyTurnSchema = z
 
 const requestSchema = z
   .object({
-    question: z.string().trim().min(1).max(1_000),
+    // Generous cap so safety guards below always see the FULL utterance
+    // (an emergency symptom at the tail must never be truncated away);
+    // only the LLM-bound copy is sliced to 1,000 chars further down.
+    question: z.string().trim().min(1).max(4_000),
     imageBase64: z.string().max(MAX_VISION_BASE64_CHARS).optional(),
     mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]).optional(),
     locale: z.string().trim().max(16).optional(),
@@ -240,6 +243,9 @@ export async function POST(request: Request) {
   }
 
   const { question, imageBase64, history = [] } = parsed.data;
+  // Guards above/below run on the full question; only the LLM-bound copy
+  // is capped, so truncation can never hide a symptom from the checks.
+  const llmQuestion = question.slice(0, 1_000);
   const locale =
     parsed.data.locale && isVoiceLocale(parsed.data.locale) ? parsed.data.locale : "en-IN";
 
@@ -399,10 +405,10 @@ export async function POST(request: Request) {
         role: "user",
         content: sanitizedFrame
           ? [
-              { type: "text", text: scrubIfHosted(question) },
+              { type: "text", text: scrubIfHosted(llmQuestion) },
               { type: "image_url", image_url: { url: sanitizedFrame.dataUrl } },
             ]
-          : scrubIfHosted(question),
+          : scrubIfHosted(llmQuestion),
       },
     ];
 

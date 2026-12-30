@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { SignIn, useUser } from "@clerk/nextjs";
 import { safeRedirectTarget } from "@/lib/redirect";
 import AuthShell from "@/components/AuthShell";
+import ClerkStallWatchdog from "@/components/ClerkStallWatchdog";
 
 const LoginForm = () => {
   const { isSignedIn, user, isLoaded } = useUser();
@@ -27,7 +28,7 @@ const LoginForm = () => {
 
   return (
     <AuthShell title="Welcome back">
-      <SignIn fallbackRedirectUrl={redirectUrl} />
+      <ClerkStallWatchdog renderClerk={() => <SignIn fallbackRedirectUrl={redirectUrl} />} />
     </AuthShell>
   );
 };

@@ -188,24 +188,40 @@ export default function SettingsScreen() {
     setExportInfo("");
     setExportBusy(true);
     try {
+      // Server summary shape (route.ts): flat numeric fields —
+      // { summaryOnly, reports, labResults, medications, appointments, conversations, truncated }.
+      // Legacy counts/reports[] shapes are kept as a sane fallback.
       const data = await api.get<{
-        summary?: boolean;
+        summaryOnly?: boolean;
+        reports?: number | unknown[];
+        labResults?: number;
+        medications?: number;
+        appointments?: number;
+        conversations?: number;
+        truncated?: boolean;
         counts?: Record<string, number>;
-        reports?: unknown[];
       }>("/api/account/export?summary=1");
-      if (data.counts && typeof data.counts === "object") {
-        const reports = data.counts.reports ?? 0;
-        const labs = data.counts.labResults ?? 0;
-        const meds = data.counts.medications ?? 0;
-        const appts = data.counts.appointments ?? 0;
+      const reports =
+        typeof data.reports === "number"
+          ? data.reports
+          : (data.counts?.reports ??
+            (Array.isArray(data.reports) ? data.reports.length : undefined));
+      const labs = data.labResults ?? data.counts?.labResults;
+      const meds = data.medications ?? data.counts?.medications;
+      const appts = data.appointments ?? data.counts?.appointments;
+      if (
+        reports !== undefined &&
+        labs !== undefined &&
+        meds !== undefined &&
+        appts !== undefined
+      ) {
         setExportInfo(
           `Your export is ready: ${reports} report(s), ${labs} lab result(s), ${meds} medicine(s), ${appts} appointment(s). ` +
             "Credential hashes are never included. Use the button below to download the full JSON file in your browser.",
         );
       } else {
-        const reports = Array.isArray(data.reports) ? data.reports.length : 0;
         setExportInfo(
-          `Your export is ready: ${reports} report(s), ${Object.keys(data).length} section(s). ` +
+          `Your export is ready: ${reports ?? 0} report(s), ${Object.keys(data).length} section(s). ` +
             "Credential hashes are never included. Use the button below to download the full JSON file in your browser.",
         );
       }

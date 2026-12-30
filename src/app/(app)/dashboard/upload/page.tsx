@@ -1,7 +1,6 @@
 "use client";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { uploadViaChunks } from "@/lib/resumable-upload";
-import { useRouter } from "next/navigation";
 import { Upload, File as FileIcon, CheckCircle, AlertCircle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,7 +33,6 @@ const UploadResults = dynamic(() => import("@/components/UploadResults"), {
 });
 
 export default function UploadReportPage() {
-  const router = useRouter();
   const [files, setFiles] = useState<File[]>([]);
   const [fileUrl, setFileUrl] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
@@ -47,6 +45,16 @@ export default function UploadReportPage() {
   const [translating, setTranslating] = useState(false);
   const [translationError, setTranslationError] = useState("");
   const translateRequestRef = useRef(0);
+  const uploadAbortRef = useRef<AbortController | null>(null);
+
+  // No uploads-session cancel endpoint exists (sessions/[id] is GET/POST
+  // only), so Cancel aborts the in-flight requests client-side; a request
+  // the server already received may still finish there.
+  function handleCancelUpload() {
+    uploadAbortRef.current?.abort();
+  }
+
+  useEffect(() => () => uploadAbortRef.current?.abort(), []);
   const [sourceLab, setSourceLab] = useState("");
   const [sourceCountry, setSourceCountry] = useState("");
   const [reportDate, setReportDate] = useState("");
@@ -262,6 +270,12 @@ export default function UploadReportPage() {
     }
 
     let limitHit = false;
+    const controller = new AbortController();
+    const { signal } = controller;
+    uploadAbortRef.current = controller;
+    const throwIfAborted = () => {
+      if (signal.aborted) throw new DOMException("Upload cancelled", "AbortError");
+    };
     try {
       setUploading(true);
       setStatusMessage("Preparing your file…");
@@ -274,11 +288,22 @@ export default function UploadReportPage() {
           : cropFrac
             ? await cropImageForUpload(files[0], cropFrac)
             : await prepareImageForUpload(files[0]);
+      throwIfAborted();
       setStatusMessage("Uploading your report…");
-      const session = await uploadViaChunks(preparedFile, (pct) =>
-        setStatusMessage(`Uploading… ${pct}%`),
+      const session = await uploadViaChunks(
+        preparedFile,
+        (pct) => {
+          if (signal.aborted) return;
+          // Bytes are sent at 100% — from there the wait is server-side
+          // processing (session assembly, then ingest), not uploading.
+          setStatusMessage(
+            pct >= 100 ? "Processing… reading and structuring your report…" : `Uploading… ${pct}%`,
+          );
+        },
+        signal,
       );
-      setStatusMessage("Reading and structuring your report…");
+      throwIfAborted();
+      setStatusMessage("Processing… reading and structuring your report…");
       let response: Response;
       if (session) {
         response = await fetch("/api/reports/ingest", {
@@ -290,6 +315,7 @@ export default function UploadReportPage() {
             ...(sourceCountry.trim() ? { sourceCountry: sourceCountry.trim() } : {}),
             ...(reportDate ? { reportDate } : {}),
           }),
+          signal,
         });
       } else {
         const formData = new FormData();
@@ -300,6 +326,7 @@ export default function UploadReportPage() {
         response = await fetch("/api/reports/ingest", {
           method: "POST",
           body: formData,
+          signal,
         });
       }
 
@@ -314,6 +341,7 @@ export default function UploadReportPage() {
       }
 
       const data = await response.json();
+      throwIfAborted();
       if (data.duplicate) {
         session?.acknowledge();
         setFiles([]);
@@ -337,15 +365,20 @@ export default function UploadReportPage() {
         description: `${data.labResultCount ?? 0} structured lab result${data.labResultCount === 1 ? "" : "s"} saved.`,
       });
     } catch (error) {
+      if (signal.aborted || (error instanceof Error && error.name === "AbortError")) {
+        setUploadStatus("cancelled");
+        setStatusMessage(
+          "Upload cancelled. If the server had already received your report, it may still finish — check your reports list.",
+        );
+        return;
+      }
       setUploadStatus("error");
 
       if (limitHit) {
+        // The quota alert above the footer carries the single Upgrade CTA;
+        // the toast stays action-free so "Upgrade plan" appears only once.
         toast.error("Free plan limit reached.", {
           description: "Upgrade to keep uploading reports.",
-          action: {
-            label: "Upgrade plan",
-            onClick: () => router.push("/pricing"),
-          },
           duration: 8000,
         });
       } else {
@@ -356,6 +389,7 @@ export default function UploadReportPage() {
         );
       }
     } finally {
+      if (uploadAbortRef.current === controller) uploadAbortRef.current = null;
       setUploading(false);
     }
   };
@@ -464,6 +498,11 @@ export default function UploadReportPage() {
                   <p className="text-xs text-brand-muted">
                     Support for images and PDF files. Pick several photos of one report and
                     we&apos;ll stitch them into a single upload.
+                  </p>
+                  {/* Limits mirror the server caps (MAX_REPORT_BYTES and
+                      allowedMimeTypes in src/lib/upload-security.ts). */}
+                  <p className="text-xs font-medium text-brand-pine">
+                    PDF, JPEG, PNG, WebP, HEIC or HEIF — up to 15 MB per file
                   </p>
                 </div>
               </label>
@@ -610,10 +649,21 @@ export default function UploadReportPage() {
                   className="h-3 w-3 animate-pulse rounded-full bg-brand-teal"
                   aria-hidden="true"
                 />
-                <p role="status" className="text-xs text-brand-pine">
+                <p role="status" className="flex-1 text-xs text-brand-pine">
                   {statusMessage}
                 </p>
+                <Button type="button" variant="outline" size="sm" onClick={handleCancelUpload}>
+                  Cancel upload
+                </Button>
               </div>
+            )}
+            {uploadStatus === "cancelled" && !uploading && (
+              <p
+                role="status"
+                className="rounded-md border border-brand-line bg-brand-paper px-4 py-3 text-sm text-brand-pine"
+              >
+                {statusMessage}
+              </p>
             )}
             {uploadStatus === "error" && !quotaExhausted && (
               <p
@@ -643,19 +693,24 @@ export default function UploadReportPage() {
               </div>
             )}
           </CardContent>
-          <CardFooter>
-            <Button
-              onClick={handleUpload}
-              disabled={files.length === 0 || uploading}
-              className="w-full bg-brand-teal hover:bg-brand-teal"
-            >
-              {uploading
-                ? statusMessage
-                : uploadStatus === "error"
-                  ? "Retry upload"
-                  : "Upload Report"}
-            </Button>
-          </CardFooter>
+          {/* A quota (402) rejection cannot succeed on retry — the quota
+              alert above carries the single Upgrade CTA, so no footer
+              Retry is shown for it. Retry remains for other errors. */}
+          {!quotaExhausted && (
+            <CardFooter>
+              <Button
+                onClick={handleUpload}
+                disabled={files.length === 0 || uploading}
+                className="w-full bg-brand-teal hover:bg-brand-teal"
+              >
+                {uploading
+                  ? statusMessage
+                  : uploadStatus === "error"
+                    ? "Retry upload"
+                    : "Upload Report"}
+              </Button>
+            </CardFooter>
+          )}
           {summary && (
             <UploadResults
               summary={summary}

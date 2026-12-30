@@ -14,7 +14,13 @@ import {
   type ViewStyle,
 } from "react-native";
 import * as Haptics from "expo-haptics";
-import { ChevronRight, ShieldCheck, TriangleAlert, type LucideIcon } from "lucide-react-native";
+import {
+  CheckCircle2,
+  ChevronRight,
+  ShieldCheck,
+  TriangleAlert,
+  type LucideIcon,
+} from "lucide-react-native";
 import Animated, {
   FadeInDown,
   cancelAnimation,
@@ -67,12 +73,19 @@ export function PressScale({
   disabled,
   style,
   accessibilityLabel,
+  accessibilityState,
 }: {
   children: ReactNode;
   onPress?: () => void;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
+  accessibilityState?: {
+    disabled?: boolean;
+    selected?: boolean;
+    busy?: boolean;
+    checked?: boolean | "mixed";
+  };
 }) {
   const scale = useSharedValue(1);
   const anim = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
@@ -81,6 +94,7 @@ export function PressScale({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
+        accessibilityState={accessibilityState}
         disabled={disabled}
         onPress={() => {
           hapticLight();
@@ -516,7 +530,11 @@ export function SelectChip({
   onPress: () => void;
 }) {
   return (
-    <PressScale onPress={onPress}>
+    <PressScale
+      onPress={onPress}
+      accessibilityLabel={label}
+      accessibilityState={{ selected: active }}
+    >
       <View style={selectableChipStyle(active)}>
         <Text
           style={{
@@ -609,7 +627,12 @@ export function Banner({
         marginBottom: 14,
       }}
     >
-      {icon ?? <TriangleAlert size={19} color={t.ink} style={{ marginTop: 1 }} />}
+      {icon ??
+        (tone === "ok" ? (
+          <CheckCircle2 size={19} color={t.ink} style={{ marginTop: 1 }} />
+        ) : (
+          <TriangleAlert size={19} color={t.ink} style={{ marginTop: 1 }} />
+        ))}
       <View style={{ flex: 1 }}>
         {typeof children === "string" ? (
           <Text
@@ -750,10 +773,14 @@ export function ProgressBar({
 export function initialsOf(name?: string | null, email?: string | null): string {
   const src = (name?.trim() || email?.split("@")[0] || "").trim();
   if (!src) return "M";
-  const parts = src
-    .replace(/[^A-Za-z\s]/g, " ")
-    .split(/\s+/)
+  // Split on whitespace AND punctuation (jane.doe / mary_jane are two names).
+  const tokens = src
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
+    .map((t) => t.replace(/^\d+/, ""))
     .filter(Boolean);
-  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  if (tokens.length >= 2) return (tokens[0][0] + tokens[1][0]).toUpperCase();
+  // Single token (e.g. "wave2qa1798"): first two characters, digits included —
+  // stripping digits first produced nonsense pairs like "WQ".
   return src.slice(0, 2).toUpperCase();
 }
