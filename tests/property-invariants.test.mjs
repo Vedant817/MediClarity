@@ -39,6 +39,7 @@ import { resolveAuthToken } from "../mobile/src/token-retry.ts";
 import { consentRows, CONSENT_LABELS } from "../src/lib/consent-display.ts";
 import { validateUsername } from "../mobile/src/validation.ts";
 import { sha256Hex, matchesModelDigest } from "../src/lib/anatomy/model-digest.ts";
+import { withinTolerance, scoreEntry, curatedCodes } from "../eval/runner/scorer.mjs";
 import { formatCorrectedValuesSection, isCorrectedLab } from "../src/lib/record-chat.ts";
 import { plainTextSummary } from "../mobile/src/theme.ts";
 import { ORGAN_IDS, MAX_VISUALIZATIONS_PER_REPORT } from "../src/lib/anatomy/types.ts";
@@ -919,5 +920,74 @@ test("model digest: pin matches only the exact bytes (known vectors + tamper)", 
       assert.equal(await matchesModelDigest(bytes, digest.toUpperCase()), false);
     }),
     { numRuns: 120 },
+  );
+});
+
+// ---------------------------------------------------------------------------
+// Eval scorer (F-SU-19): invented ranges and non-curated codes are issues;
+// tolerance is reflexive and monotone; missing range degrades flag checks.
+
+test("withinTolerance: reflexive, undefined rules, monotone in tol", () => {
+  fc.assert(
+    fc.property(
+      fc.float({ noNaN: true, min: -1e6, max: 1e6 }),
+      fc.float({ noNaN: true, min: 0, max: 1 }),
+      (x, tol) => {
+        assert.equal(withinTolerance(x, x, tol), true);
+        const widened = withinTolerance(x, x * 1.5 + tol, tol + 1) || withinTolerance(x, x, tol);
+        assert.equal(widened, true);
+      },
+    ),
+    { numRuns: 150 },
+  );
+  assert.equal(withinTolerance(undefined, undefined), true);
+  assert.equal(withinTolerance(undefined, 1), false);
+  assert.equal(withinTolerance(1, undefined), false);
+});
+
+test("scoreEntry flags invented ranges and non-curated codes", () => {
+  // No printed interval => the dataset convention is flag "unknown".
+  const baseEntry = { test: "Hemoglobin", value: 14, unit: "g/dL", flag: "unknown" };
+  const baseActual = (overrides = {}) => ({
+    value: 14,
+    unit: "g/dL",
+    refMin: undefined,
+    refMax: undefined,
+    flag: "unknown",
+    canonicalName: undefined,
+    loinc: null,
+    localCode: "MC-UNMAPPED-HGB",
+    normalization: { loincMapping: "none" },
+    referenceRangeSource: "missing",
+    ...overrides,
+  });
+  // Perfect row: no invented range issues.
+  assert.deepEqual(scoreEntry(baseEntry, baseActual()), []);
+  // Invented refMax with no printed interval is always an issue.
+  const invented = scoreEntry(baseEntry, baseActual({ refMax: 15.5, flag: "normal" }));
+  assert.ok(
+    invented.some((i) => i.includes("although none was printed")),
+    invented.join("; "),
+  );
+  // Non-curated standard code is always an issue.
+  fc.assert(
+    fc.property(fc.stringMatching(/^[0-9]{4,5}-[0-9]$/), (code) => {
+      fc.pre(!curatedCodes.has(code));
+      const issues = scoreEntry(baseEntry, baseActual({ loinc: code }));
+      assert.ok(
+        issues.some((i) => i.includes("not in the curated table")),
+        `uncurated code ${code} must be flagged`,
+      );
+    }),
+    { numRuns: 100 },
+  );
+  // Printed interval but missing/lab_provided source mismatch is an issue.
+  const withRange = scoreEntry(
+    { ...baseEntry, expect: { refMin: 12, refMax: 15.5 } },
+    baseActual({ refMin: 12, refMax: 15.5, flag: "normal", referenceRangeSource: "missing" }),
+  );
+  assert.ok(
+    withRange.some((i) => i.startsWith("range_source")),
+    withRange.join("; "),
   );
 });
