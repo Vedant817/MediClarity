@@ -240,6 +240,9 @@ describe("voice safety layer", () => {
       "You have diabetes and lab results from yesterday.",
       "You have asthma and medications listed.",
       "You have a complete blood count showing leukemia.",
+      "You have a severe infection appointment tomorrow.",
+      "You have HIV and medications listed.",
+      "You have scabies and lab results from yesterday.",
     ];
     for (const phrase of blockedCases) {
       const blocked = sanitizeVoiceAnswer("What is this?", phrase, "en-IN");
@@ -267,6 +270,10 @@ describe("voice safety layer", () => {
       "Yes, you have a check-up appointment with Dr. Smith on January 15, 2027 at 9:30 AM.",
       "You have a medical appointment tomorrow.",
       "You have a check up appointment tomorrow.",
+      "You have a doctor appointment tomorrow.",
+      "You have an endocrinology appointment on Friday.",
+      "You have a family medicine visit next week.",
+      "You have a cardiology appointment on Monday.",
       "This is a lab report.",
       "This is health information, not medical advice.",
     ];

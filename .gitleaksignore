@@ -37,3 +37,17 @@ ca5a78a0f63968641d0fafee766f119b0ccce49b:.env.example:generic-api-key:21
 # Synthetic test fixture hex literal (counting 00..ff twice) in tests/crypto.test.mjs
 # at commit 845576e (replaced in HEAD with .repeat(2) expression). Not a credential.
 845576e9c2f49defa5d54aaf985d0dde4199b13d:tests/crypto.test.mjs:generic-api-key:28
+
+# Synthetic test fixtures on preserved WIP branches (2026-12-30): dummy
+# capability secrets, guard-test JWT strings, and the crypto pattern key.
+# All values are synthetic test data by design; exact fingerprints only.
+e1e0b215b32370a515b794cd1498920c789c429c:tests/voice-auth.test.mjs:generic-api-key:12
+877d2c8474bf5632479921b3b7893ab144faa87c:tests/egress-guard.test.mjs:jwt:94
+f82c7e10ea761f97ba3129b3f263e298b9262a1c:tests/egress-guard.test.mjs:jwt:94
+2975b4eab523212f2dc1ba999f686cd136686545:tests/egress-guard.test.mjs:jwt:94
+ba0eaa203be44bad29f1ebe632718a9cf7e02b76:tests/voice-auth.test.mjs:generic-api-key:12
+9f00c3603aa83eeb79d9d2c957bf242b89a2732e:tests/voice-auth.test.mjs:generic-api-key:12
+e7d8410dbf840c054d27b7192e0d8f5c1f1cac30:tests/voice-auth.test.mjs:generic-api-key:12
+b8f94031235a8a818d18356d74e58d3a7c9bbd97:tests/voice-auth.test.mjs:generic-api-key:12
+5f5c3d6e804d2f19c174cc8c886affc1485e6604:tests/voice-auth.test.mjs:generic-api-key:12
+2406fd9644becc19c7f896adeaf8524958a8e672:tests/crypto.test.mjs:generic-api-key:28

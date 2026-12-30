@@ -4,6 +4,7 @@ import { useClerk } from "@clerk/expo";
 import { useRouter, type Href } from "expo-router";
 import { api, apiBaseUrl, ApiError } from "../api";
 import { Banner, Button, Disclaimer, Field, ScreenHeader, SelectChip } from "../components/ui";
+import { clearDashboardStale } from "../dashboard-cache";
 import { useTextSize } from "../text-size";
 import { DISCLAIMER_RECORDS, WEB_APP_URL, colors, fonts, radius, styles } from "../theme";
 
@@ -265,6 +266,7 @@ export default function SettingsScreen() {
         accountDeleted?: boolean;
       }>("/api/account", { confirm: "DELETE" });
       const finishSignOut = async () => {
+        clearDashboardStale();
         await signOut().catch(() => undefined);
         router.replace("/(auth)/sign-in" as Href);
       };
@@ -467,6 +469,7 @@ export default function SettingsScreen() {
           variant="ghost"
           style={{ marginBottom: 0 }}
           onPress={async () => {
+            clearDashboardStale();
             await signOut().catch(() => undefined);
             router.replace("/(auth)/sign-in" as Href);
           }}

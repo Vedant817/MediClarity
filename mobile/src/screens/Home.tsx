@@ -38,6 +38,7 @@ import {
   Skeleton,
   hapticSuccess,
 } from "../components/ui";
+import { consumeDashboardStale } from "../dashboard-cache";
 import { useTextSize } from "../text-size";
 import {
   DISCLAIMER_RECORDS,
@@ -203,6 +204,9 @@ export function DashboardScreen() {
       if (!hasFocusedOnceRef.current) {
         hasFocusedOnceRef.current = true;
       }
+      // After a successful upload, drop retained numbers so the skeleton
+      // shows instead of stale pre-upload counts during the refetch.
+      if (consumeDashboardStale()) setData(null);
       void load();
     }, [load]),
   );
