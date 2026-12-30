@@ -61,12 +61,12 @@ $env:CI = "1"
 Push-Location $ShortDir
 try {
   # Prebuild when forced, when android/ is absent, OR when the generated
-  # gradle predates the local abi-splits plugin (stale C:\m/android from an
-  # older tree silently shipped a universal APK — caught 2026-12-31).
+  # gradle predates the local release-size plugin (stale C:\m/android from
+  # an older tree silently shipped a universal APK — caught 2026-12-31).
   $AppGradleEarly = Join-Path $ShortDir "android\app\build.gradle"
   $NeedsPrebuild = $CleanPrebuild -or -not (Test-Path $AppGradleEarly)
   if (-not $NeedsPrebuild -and (Test-Path $AppGradleEarly)) {
-    $NeedsPrebuild = -not ((Get-Content $AppGradleEarly -Raw) -match "withAbiSplits")
+    $NeedsPrebuild = -not ((Get-Content $AppGradleEarly -Raw) -match "withReleaseSizeOpts")
   }
   if ($NeedsPrebuild) {
     Write-Host "Running expo prebuild --platform android --no-install --clean..."
@@ -104,7 +104,7 @@ try {
     Pop-Location
   }
 
-  # Per-ABI splits (plugins/withAbiSplits): prefer the arm64 device APK as
+  # Per-ABI splits (plugins/withReleaseSizeOpts): prefer the arm64 device APK as
   # the shareable release; also publish the x86_64 emulator APK alongside.
   # Falls back to the universal APK if splits are ever disabled.
   $OutDir = Join-Path $ShortDir "android\app\build\outputs\apk\release"
