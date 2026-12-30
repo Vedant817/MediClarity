@@ -98,6 +98,7 @@ test("factual record phrases with 'you have' are not falsely refused as diagnose
     "You have a doctor appointment tomorrow.",
     "You have an endocrinology appointment on Friday.",
     "You have a family medicine visit next week.",
+    "You have a cardiology appointment on Monday.",
   ]) {
     const out = sanitizeVisionAnswer("Check my record", reply);
     assert.equal(out.refusedDiagnosis, false, `unexpected refusal for: ${reply}`);
@@ -141,6 +142,8 @@ test("visual diagnosis, prescribing, and false reassurance are refused determini
     "You have asthma and medications listed.",
     "You have a complete blood count showing leukemia.",
     "You have a severe infection appointment tomorrow.",
+    "You have HIV and medications listed.",
+    "You have scabies and lab results from yesterday.",
   ];
   for (const reply of badReplies) {
     const out = sanitizeVisionAnswer("What is this?", reply);
