@@ -1,0 +1,68 @@
+{
+  "currency": "USD",
+  "modelNote": "Prices are measured from src/config/product.ts (USD is the live Stripe price set per that file's header; INR values there are proposed experiment config, not charges). Every other field is an explicit assumption (TBD - verify with vendor quotes / live analytics before external use).",
+  "pricesUsd": {
+    "freeReportsPerMonthMax": 3,
+    "proMonthly": 19.0,
+    "proAnnual": 190.0,
+    "labMonthly": 99.0,
+    "labAnnual": 990.0,
+    "labUsagePerReport": 0.05,
+    "creditPackReports": 10,
+    "creditPackPrice": 5.0
+  },
+  "assumptions": {
+    "freeAvgReportsPerMonth": 1.5,
+    "freeMonthlyRetention": 0.8,
+    "paymentFeePct": 0.029,
+    "paymentFeeFixedUsd": 0.3,
+    "months": 24
+  },
+  "scenarios": {
+    "low": {
+      "label": "Low (pessimistic outcome)",
+      "signupsMonth1": 30,
+      "signupGrowthPctPerMonth": 0.05,
+      "freeToProPctOfSignups": 0.015,
+      "newLabTenantsPerMonth": 0.1,
+      "proMonthlyChurnPct": 0.1,
+      "labMonthlyChurnPct": 0.03,
+      "reportsPerProPerMonth": 3,
+      "reportsPerLabPerMonth": 500,
+      "cogsPerReportUsd": 0.2,
+      "cacProUsd": 50,
+      "cacLabUsd": 3000,
+      "fixedInfraUsdPerMonth": 500
+    },
+    "base": {
+      "label": "Base (central assumption)",
+      "signupsMonth1": 100,
+      "signupGrowthPctPerMonth": 0.12,
+      "freeToProPctOfSignups": 0.03,
+      "newLabTenantsPerMonth": 0.5,
+      "proMonthlyChurnPct": 0.06,
+      "labMonthlyChurnPct": 0.02,
+      "reportsPerProPerMonth": 4,
+      "reportsPerLabPerMonth": 1000,
+      "cogsPerReportUsd": 0.08,
+      "cacProUsd": 25,
+      "cacLabUsd": 1500,
+      "fixedInfraUsdPerMonth": 250
+    },
+    "high": {
+      "label": "High (optimistic outcome)",
+      "signupsMonth1": 250,
+      "signupGrowthPctPerMonth": 0.2,
+      "freeToProPctOfSignups": 0.05,
+      "newLabTenantsPerMonth": 1.5,
+      "proMonthlyChurnPct": 0.04,
+      "labMonthlyChurnPct": 0.01,
+      "reportsPerProPerMonth": 6,
+      "reportsPerLabPerMonth": 2500,
+      "cogsPerReportUsd": 0.03,
+      "cacProUsd": 12,
+      "cacLabUsd": 800,
+      "fixedInfraUsdPerMonth": 120
+    }
+  }
+}
