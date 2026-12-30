@@ -43,6 +43,9 @@ export default function RootLayout({
       <body className={`${geistMono.variable} antialiased font-sans`}>
         <ThemeProvider>
           {serverEnv.NODE_ENV === "production" ? <ServiceWorkerRegister /> : null}
+          <Script id="theme-init" strategy="beforeInteractive">
+            {`try{var t=localStorage.getItem("mediclarity-theme");var d=t==="dark"||((t==="system"||!t)&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d){document.documentElement.classList.add("dark")}}catch(e){}`}
+          </Script>
           <Script id="text-size-init" strategy="beforeInteractive">
             {`try{var v=localStorage.getItem("mediclarity-text-size");if(v==="large"){document.documentElement.dataset.textSize="large"}}catch(e){}`}
           </Script>

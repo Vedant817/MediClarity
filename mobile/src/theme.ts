@@ -66,7 +66,7 @@ export function istDateIso(offsetDays = 0): string {
   return ist.toISOString().slice(0, 10);
 }
 
-export const colors = {
+const lightColors: Record<string, string> = {
   bg: "#f5f8f7",
   card: "#ffffff",
   ink: "#0c2b2a",
@@ -90,7 +90,93 @@ export const colors = {
   line: "#dfe9e5",
   track: "#e6eeeb",
   white: "#ffffff",
-} as const;
+};
+
+/** Live palette: mutated in place by applyMobileColorScheme so every
+ *  static import observes the active scheme on re-render. */
+export const colors: Record<string, string> = { ...lightColors };
+
+export const darkColors: Record<string, string> = {
+  bg: "#071210",
+  card: "#0e1e1a",
+  ink: "#e6f2ee",
+  muted: "#93a5a0",
+  faint: "#6b837d",
+  brand: "#14b8a6",
+  brandDark: "#2dd4bf",
+  brandDeep: "#04211d",
+  brandBright: "#5eead4",
+  brandTint: "#12332d",
+  brandTint2: "#1c2f2a",
+  danger: "#f87171",
+  dangerBright: "#ef4444",
+  dangerTint: "#2a1414",
+  dangerLine: "#5f2020",
+  warnBg: "#2b2110",
+  warnInk: "#fbbf24",
+  warnLine: "#54400f",
+  ok: "#4ade80",
+  okTint: "#0f2b1a",
+  line: "#24403a",
+  track: "#1c2f2a",
+  white: "#ffffff",
+};
+
+/** SecureStore key for the user theme preference (device-local). */
+export const MOBILE_THEME_STORAGE_KEY = "mc-theme-mode";
+
+export type MobileColorScheme = "light" | "dark";
+export type MobileThemePreference = "light" | "dark" | "system";
+
+let themePreference: MobileThemePreference = "system";
+const schemeListeners = new Set<(scheme: MobileColorScheme) => void>();
+
+export function getMobileThemePreference(): MobileThemePreference {
+  return themePreference;
+}
+
+export function subscribeMobileColorScheme(fn: (scheme: MobileColorScheme) => void): () => void {
+  schemeListeners.add(fn);
+  return () => {
+    schemeListeners.delete(fn);
+  };
+}
+
+/** Apply a concrete scheme: mutate the live palette + static styles, then notify. */
+export function applyMobileColorScheme(scheme: MobileColorScheme): void {
+  const src = scheme === "dark" ? darkColors : lightColors;
+  Object.assign(colors, src);
+  styles.screen.backgroundColor = src.bg;
+  styles.card.backgroundColor = src.card;
+  styles.card.borderColor = src.line;
+  styles.h1.color = src.ink;
+  styles.h2.color = src.ink;
+  styles.body.color = src.ink;
+  styles.muted.color = src.muted;
+  styles.input.borderColor = src.line;
+  styles.input.backgroundColor = src.card;
+  styles.input.color = src.ink;
+  styles.button.backgroundColor = src.brand;
+  styles.buttonGhost.borderColor = src.brandTint2;
+  styles.buttonGhost.backgroundColor = src.card;
+  styles.buttonGhostText.color = src.brandDark;
+  styles.error.color = src.danger;
+  styles.warnBox.backgroundColor = src.warnBg;
+  styles.warnBox.borderColor = src.warnLine;
+  for (const fn of schemeListeners) fn(scheme);
+}
+
+/** Set the stored preference and apply its resolution right away. */
+export function setMobileThemePreference(
+  mode: MobileThemePreference,
+  systemIsDark: boolean,
+): MobileColorScheme {
+  themePreference = mode;
+  const scheme: MobileColorScheme =
+    mode === "dark" || (mode === "system" && systemIsDark) ? "dark" : "light";
+  applyMobileColorScheme(scheme);
+  return scheme;
+}
 
 export const radius = { sm: 10, md: 16, lg: 20, xl: 24, xxl: 28, pill: 999 } as const;
 
@@ -139,7 +225,7 @@ export function flagPalette(flag?: string): { ink: string; bg: string; label: st
 }
 
 export const styles = {
-  screen: { flex: 1, backgroundColor: colors.bg, padding: 16 } as const,
+  screen: { flex: 1, backgroundColor: colors.bg, padding: 16 },
   card: {
     backgroundColor: colors.card,
     borderColor: colors.line,
@@ -148,23 +234,23 @@ export const styles = {
     padding: 18,
     marginBottom: 14,
     ...shadowCard,
-  } as const,
+  },
   h1: {
     fontFamily: fonts.display,
     fontSize: 26,
     letterSpacing: -0.4,
     color: colors.ink,
     marginBottom: 8,
-  } as const,
+  },
   h2: {
     fontFamily: fonts.displayBold,
     fontSize: 17,
     letterSpacing: -0.2,
     color: colors.ink,
     marginBottom: 6,
-  } as const,
-  body: { fontFamily: fonts.body, fontSize: 15, color: colors.ink, lineHeight: 22 } as const,
-  muted: { fontFamily: fonts.body, fontSize: 13, color: colors.muted, lineHeight: 19 } as const,
+  },
+  body: { fontFamily: fonts.body, fontSize: 15, color: colors.ink, lineHeight: 22 },
+  muted: { fontFamily: fonts.body, fontSize: 13, color: colors.muted, lineHeight: 19 },
   input: {
     fontFamily: fonts.body,
     borderColor: colors.line,
@@ -176,7 +262,7 @@ export const styles = {
     backgroundColor: "#fff",
     marginBottom: 12,
     color: colors.ink,
-  } as const,
+  },
   button: {
     backgroundColor: colors.brand,
     borderRadius: 18,
@@ -192,7 +278,7 @@ export const styles = {
     fontFamily: fonts.displayBold,
     fontSize: 16,
     letterSpacing: 0.1,
-  } as const,
+  },
   buttonGhost: {
     borderColor: colors.brandTint2,
     borderWidth: 1.5,
@@ -208,14 +294,14 @@ export const styles = {
     color: colors.brandDark,
     fontFamily: fonts.displayBold,
     fontSize: 15,
-  } as const,
+  },
   error: {
     fontFamily: fonts.medium,
     color: colors.danger,
     fontSize: 14,
     lineHeight: 19,
     marginBottom: 10,
-  } as const,
+  },
   warnBox: {
     backgroundColor: colors.warnBg,
     borderColor: colors.warnLine,
@@ -223,5 +309,5 @@ export const styles = {
     borderRadius: radius.xl,
     padding: 16,
     marginBottom: 14,
-  } as const,
+  },
 };
