@@ -188,7 +188,12 @@ export function printedReferenceBounds(lab: ReferenceBoundsInput): {
     if (corrected) return canonical ?? null;
     if (canonical == null) return null;
     if (lab.normalization?.unitConverted === false) return canonical;
-    return factor ? roundConvertedDisplay(canonical / factor) : null;
+    // De-noise only (toPrecision 8 trims float residue from the round trip
+    // printed x ()=> canonical  x ()=> printed). Measurement-display
+    // rounding must NOT apply to thresholds: a printed bound of 1.234
+    // mg/dL would come back 1.23 and invert the flag for a 1.232 result
+    // (Codex P2 on PR #46).
+    return factor ? Number((canonical / factor).toPrecision(8)) : null;
   };
   return {
     min: bound(lab.refMin),

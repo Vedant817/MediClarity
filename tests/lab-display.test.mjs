@@ -207,5 +207,17 @@ test("printedReferenceBounds keeps bounds in the displayed unit (Codex P1+P2)", 
     }),
     { min: 4, max: 13 },
   );
+  // Inverse conversion preserves printed bound precision (Codex P2):
+  // creatinine bound printed 1.234 mg/dL (x88.4 = 109.0856) survives the
+  // round trip instead of collapsing to 1.23.
+  assert.deepEqual(
+    printedReferenceBounds({
+      refMin: null,
+      refMax: 109.0856,
+      original: { value: 1.232 },
+      normalization: { unitConverted: true, conversionFactor: 88.4 },
+    }),
+    { min: null, max: 1.234 },
+  );
   assert.deepEqual(printedReferenceBounds({}), { min: null, max: null });
 });
