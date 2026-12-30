@@ -142,5 +142,9 @@ Each comma-separated path inherits the row's controls.
 | vaultshares | pinKind, failedAttempts, lockedUntil, maxViews, viewCount | Operational | Plain | Share | ownerId |
 | vaultshares | watermarkLabel | PHI | Plain | Share | ownerId |
 | vaultshares | __v | Operational | Plain | Share | ownerId |
+| voiceconversationseeds | turns, turns.role, turns.content | PHI | Plain | Voice | userId |
+| voiceconversationseeds | userId | PII | Plain | Voice | userId |
+| voiceconversationseeds | expiresAt, createdAt, updatedAt, _id | Operational | Plain | Voice | userId |
+| voiceconversationseeds | __v | Operational | Plain | Voice | userId |
 | voiceusages | userId, month, usedSeconds, activeSessionId, activeLeaseExpiresAt, _id, createdAt, updatedAt | PII | Plain | Account | userId |
 | voiceusages | __v | Operational | Plain | Account | userId |

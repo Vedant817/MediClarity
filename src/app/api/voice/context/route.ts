@@ -12,6 +12,7 @@ import { isAiTaskKilled } from "@/lib/llm";
 import { consentWithdrawn } from "@/lib/consent";
 import { getEntitlements } from "@/lib/entitlements";
 import { getVoiceQuotaStatus } from "@/lib/voice-quota";
+import { loadVoiceConversationSeed } from "@/lib/voice-conversation-seed";
 
 export const runtime = "nodejs";
 
@@ -89,7 +90,15 @@ export async function POST(request: NextRequest) {
       typeof capability.maxSec === "number"
         ? Math.min(capability.maxSec, quota.maxSessionSeconds)
         : quota.maxSessionSeconds;
-    const patientContext = await getPatientVoiceContext(capability.sub, capability.locale);
+    const baseContext = await getPatientVoiceContext(capability.sub, capability.locale);
+    // Attach the per-mint conversation resume seed (if the client sent one)
+    // to the existing snapshot. Best-effort: any failure serves the plain
+    // DB-rebuilt snapshot exactly as before. The worker re-sanitizes the
+    // seed and treats it as untrusted data, never instructions.
+    const conversationSeed = await loadVoiceConversationSeed(capability.sid, capability.sub).catch(
+      () => undefined,
+    );
+    const patientContext = conversationSeed ? { ...baseContext, conversationSeed } : baseContext;
     return NextResponse.json(
       {
         sessionId: capability.sid,

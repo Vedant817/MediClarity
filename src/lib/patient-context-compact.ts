@@ -2,10 +2,15 @@
 // Keeps serialized patient context under 56 KiB (8 KiB headroom below the
 // Cloudflare Worker's 64 KiB cap) while preserving recordCounts, active
 // medications, upcoming appointments, and newest abnormal/critical labs.
+// (The optional conversationSeed is attached after compaction by the voice
+// context route, so it never counts against this budget here.)
+
+import type { VoiceConversationTurn } from "./voice-conversation-seed.ts";
 
 export const MAX_COMPACTED_CONTEXT_BYTES = 56 * 1024;
 
 export interface VoiceContextPayload {
+  conversationSeed?: VoiceConversationTurn[];
   generatedAt: string;
   displayName: string | null;
   preferences: { locale: string; regionProfile: string; dateFormat: string };
