@@ -51,6 +51,7 @@ import {
   istDateIso,
   radius,
   styles,
+  useMobileColorScheme,
 } from "../theme";
 
 function errText(err: unknown): string {
@@ -87,6 +88,7 @@ type TriageResult = {
 };
 
 export function TriageScreen() {
+  useMobileColorScheme();
   const router = useRouter();
   const [symptoms, setSymptoms] = useState("");
   const [age, setAge] = useState("");
@@ -277,6 +279,7 @@ type Medication = {
 };
 
 export function MedsScreen() {
+  useMobileColorScheme();
   const [meds, setMeds] = useState<Medication[] | null>(null);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
@@ -365,6 +368,7 @@ export function MedsScreen() {
 type EduCard = { _id: string; title?: string; summary?: string };
 
 export function LearnScreen() {
+  useMobileColorScheme();
   const [cards, setCards] = useState<EduCard[] | null>(null);
   const [error, setError] = useState("");
   const [upgradeRequired, setUpgradeRequired] = useState(false);
@@ -487,6 +491,7 @@ function safeShortDate(value?: string): string {
 }
 
 export function TrendsScreen() {
+  useMobileColorScheme();
   const [groups, setGroups] = useState<Array<{
     key: string;
     label: string;
@@ -752,6 +757,7 @@ type RemindersData = {
 };
 
 export function RemindersScreen() {
+  useMobileColorScheme();
   const [data, setData] = useState<RemindersData | null>(null);
   const [error, setError] = useState("");
   const [savingIds, setSavingIds] = useState<string[]>([]);
@@ -893,6 +899,7 @@ type Appointment = {
 type Provider = { id: string; name?: string; specialty?: string };
 
 export function AppointmentsScreen() {
+  useMobileColorScheme();
   const [items, setItems] = useState<Appointment[] | null>(null);
   const [providers, setProviders] = useState<Provider[] | null>(null);
   const [providersError, setProvidersError] = useState("");
@@ -1207,6 +1214,7 @@ export function AppointmentsScreen() {
 /* ---------------- Voice ---------------- */
 
 export function VoiceScreen() {
+  useMobileColorScheme();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState("");
@@ -1308,6 +1316,7 @@ type ApiKeyRow = {
 };
 
 export function ApiKeysScreen() {
+  useMobileColorScheme();
   const [keys, setKeys] = useState<ApiKeyRow[] | null>(null);
   const [name, setName] = useState("");
   const [createdKey, setCreatedKey] = useState("");
@@ -1498,6 +1507,7 @@ export function ApiKeysScreen() {
 /* ---------------- Profile ---------------- */
 
 export function ProfileScreen() {
+  useMobileColorScheme();
   const router = useRouter();
   const { user, isLoaded } = useUser();
   const [accountMeta, setAccountMeta] = useState<{

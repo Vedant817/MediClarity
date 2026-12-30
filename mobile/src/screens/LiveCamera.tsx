@@ -39,7 +39,15 @@ import {
 import { api, ApiError, MAX_AUDIO_BYTES, safeUpgradeUrl, transcribeAudioClip } from "../api";
 import { Banner, Button, Disclaimer, SelectChip, hapticLight } from "../components/ui";
 import { useTextSize } from "../text-size";
-import { DISCLAIMER_AI, EMERGENCY_SHORT, WEB_APP_URL, colors, fonts, radius } from "../theme";
+import {
+  DISCLAIMER_AI,
+  EMERGENCY_SHORT,
+  WEB_APP_URL,
+  colors,
+  fonts,
+  radius,
+  useMobileColorScheme,
+} from "../theme";
 import {
   loadLiveTurns,
   MAX_PERSISTED_TURNS,
@@ -90,6 +98,7 @@ const VOICE_CLIP_OPTIONS: RecordingOptions = {
 const MAX_FRAME_BASE64_CHARS = 2_800_000;
 
 export default function LiveCameraScreen() {
+  useMobileColorScheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { scale } = useTextSize();
@@ -110,6 +119,7 @@ export default function LiveCameraScreen() {
   const [errorStatus, setErrorStatus] = useState<number | undefined>();
   const [errorCode, setErrorCode] = useState<string | undefined>();
   const [errorUpgradeUrl, setErrorUpgradeUrl] = useState<string | undefined>();
+  const [lastFailedTurn, setLastFailedTurn] = useState<{ id: string; text: string } | null>(null);
   const [permSettingsPrompt, setPermSettingsPrompt] = useState(false);
 
   const cameraRef = useRef<CameraView | null>(null);
@@ -454,8 +464,12 @@ export default function LiveCameraScreen() {
           },
         ]);
         speakReply(reply);
+        setLastFailedTurn(null);
       } catch (err) {
         if (!mountedRef.current) return;
+        // Remember the failed turn so the error banner can offer a true
+        // retry (wave-1 mobile QA B14) instead of forcing a retype.
+        setLastFailedTurn({ id: userTurn.id, text: question });
         if (err instanceof ApiError) {
           setError(err.message);
           setErrorStatus(err.status);
@@ -930,6 +944,19 @@ export default function LiveCameraScreen() {
         {!!error && (
           <View style={{ marginBottom: 8 }}>
             <Banner tone="danger">{error}</Banner>
+            {lastFailedTurn && !thinking ? (
+              <Button
+                label="Retry question"
+                variant="ghost"
+                style={{ marginBottom: 8 }}
+                onPress={() => {
+                  const failed = lastFailedTurn;
+                  setLastFailedTurn(null);
+                  setTurns((prev) => prev.filter((t) => t.id !== failed.id));
+                  void askQuestion(failed.text);
+                }}
+              />
+            ) : null}
             {permSettingsPrompt && (
               <Button
                 label="Open App Settings"

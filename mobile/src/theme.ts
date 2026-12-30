@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+
 // Shared copy/styles for the mobile app. Disclaimer strings mirror the
 // web AiDisclaimer variants verbatim so every patient-facing mobile
 // surface carries the same information-only notice (N4).
@@ -146,6 +148,22 @@ export function subscribeMobileColorScheme(fn: (scheme: MobileColorScheme) => vo
   return () => {
     schemeListeners.delete(fn);
   };
+}
+
+/**
+ * Subscribe a mounted screen to palette flips (wave-1 mobile QA B6):
+ * screens read the mutable `colors` palette at render, but an already-
+ * mounted screen (Home after a Settings dark toggle) never re-renders on
+ * its own and kept the previous scheme's styles. Calling this hook at a
+ * screen's top level re-renders it on every flip; the return value is
+ * informational (palette reads stay the source of truth).
+ */
+export function useMobileColorScheme(): MobileColorScheme {
+  return useSyncExternalStore(
+    subscribeMobileColorScheme,
+    getMobileColorScheme,
+    getMobileColorScheme,
+  );
 }
 
 /**

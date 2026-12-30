@@ -281,7 +281,18 @@ export default function ReportsPage() {
         {
           method: "PATCH",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ value, unit: editDraft.unit.trim() || lab.unit || undefined }),
+          // Unit fallback must stay in the DISPLAYED (printed) unit, never
+          // the stored normalized unit (mobile B5 class): erasing the unit
+          // field re-sends the printed unit the value was typed against.
+          body: JSON.stringify({
+            value,
+            unit:
+              editDraft.unit.trim() ||
+              ((lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected"
+                ? lab.unit
+                : (lab.original?.unit ?? lab.unit)) ||
+              undefined,
+          }),
         },
       );
       const data = await response.json().catch(() => ({}));
@@ -864,7 +875,7 @@ export default function ReportsPage() {
                                         className="text-brand-teal hover:underline disabled:opacity-50"
                                         onClick={() => saveLabCorrection(lab)}
                                       >
-                                        Save
+                                        {editSaving ? "Saving…" : "Save"}
                                       </button>
                                       <button
                                         type="button"

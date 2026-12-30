@@ -50,6 +50,7 @@ import {
   plainTextSummary,
   radius,
   shadowCard,
+  useMobileColorScheme,
 } from "../theme";
 
 type Picked = { uri: string; name: string; type: string; size?: number };
@@ -86,6 +87,7 @@ function isValidIsoDate(value: string): boolean {
 }
 
 export default function UploadScreen() {
+  useMobileColorScheme();
   const router = useRouter();
   const { scale } = useTextSize();
   const [picked, setPicked] = useState<Picked | null>(null);
@@ -101,6 +103,7 @@ export default function UploadScreen() {
   const [success, setSuccess] = useState("");
   const [savedReportId, setSavedReportId] = useState<string | null>(null);
   const [isDuplicate, setIsDuplicate] = useState(false);
+  const [uncertainUpload, setUncertainUpload] = useState(false);
   const uploadAbortRef = useRef<AbortController | null>(null);
 
   function resetFeedback() {
@@ -112,6 +115,7 @@ export default function UploadScreen() {
     setSuccess("");
     setSavedReportId(null);
     setIsDuplicate(false);
+    setUncertainUpload(false);
     setProgressLabel("");
   }
 
@@ -280,6 +284,13 @@ export default function UploadScreen() {
         setErrorUpgradeUrl(err.upgradeUrl);
       } else {
         setError("Upload could not finish. Check your connection and try again.");
+      }
+      // A network-level failure (no HTTP response) leaves the outcome
+      // unknown: the server may have ingested the report while the client
+      // lost the reply (wave-1 mobile QA B13). Say so and point at Reports
+      // instead of asserting failure; retry dedupes safely either way.
+      if (!(err instanceof ApiError) || err.status === 0) {
+        setUncertainUpload(true);
       }
     } finally {
       uploadAbortRef.current = null;
@@ -452,6 +463,21 @@ export default function UploadScreen() {
         {!!error && (
           <View style={{ marginBottom: 14 }}>
             <Banner tone="danger">{error}</Banner>
+            {uncertainUpload && (
+              <>
+                <Banner tone="warn">
+                  We couldn&apos;t confirm whether this upload finished — the report may already be
+                  in your account. Check Reports before uploading again; duplicates are rejected
+                  safely.
+                </Banner>
+                <Button
+                  label="Check Reports"
+                  variant="ghost"
+                  onPress={() => router.push("/reports" as Href)}
+                  style={{ marginBottom: 8 }}
+                />
+              </>
+            )}
             {permSettingsPrompt && (
               <Button
                 label="Open App Settings"
@@ -594,6 +620,7 @@ export default function UploadScreen() {
             maxLength={160}
             placeholder="e.g. City Diagnostics"
             autoCapitalize="words"
+            editable={!busy}
           />
           <Field
             label="Report date (optional, YYYY-MM-DD)"
@@ -603,6 +630,7 @@ export default function UploadScreen() {
             placeholder="2026-12-29"
             keyboardType="numbers-and-punctuation"
             autoCapitalize="none"
+            editable={!busy}
           />
         </Enter>
 
