@@ -232,7 +232,7 @@ export function DashboardScreen() {
       ink: colors.brandDark,
     },
     { label: "Reports", icon: FileText, href: "/reports", tint: "#fdf3e3", ink: "#b45309" },
-    { label: "Live", icon: Camera, href: "/more/live", tint: "#fdecec", ink: "#b91c1c" },
+    { label: "Live", icon: Camera, href: "/more/live", tint: "#efeafd", ink: "#6d28d9" },
     { label: "Ask chat", icon: MessageCircle, href: "/chat", tint: "#e8f0fe", ink: "#2563eb" },
   ] as const;
 
