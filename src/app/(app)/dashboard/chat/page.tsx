@@ -67,10 +67,10 @@ const ChatBubble = memo(function ChatBubble({
   return (
     <div
       className={clsx(
-        "px-4 py-3 rounded-lg shadow-sm",
+        "px-4 py-3 rounded-[24px] shadow-sm",
         msg.role === "user"
-          ? "ml-auto max-w-md md:max-w-lg bg-brand-mint text-brand-pine whitespace-pre-wrap"
-          : "mr-auto max-w-2xl lg:max-w-3xl w-full bg-brand-paper border border-brand-line text-brand-pine",
+          ? "ml-auto max-w-md md:max-w-lg bg-brand-mint text-brand-pine whitespace-pre-wrap rounded-br-md"
+          : "mr-auto max-w-2xl lg:max-w-3xl w-full bg-brand-paper border border-brand-line text-brand-pine rounded-bl-md",
       )}
     >
       <MarkdownLazy>{msg.content}</MarkdownLazy>
@@ -657,7 +657,7 @@ const AIChatPage = () => {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              className="flex-grow"
+              className="h-11 flex-grow rounded-full px-5"
               disabled={isThinking || !isSessionInitialized || aiConsentWithdrawn}
             />
             <Button
@@ -674,7 +674,7 @@ const AIChatPage = () => {
                     input.trim() === pendingSend.text.trim()
                   ))
               }
-              className="bg-brand-teal"
+              className="h-11 w-11 shrink-0 rounded-full bg-brand-teal px-0"
             >
               {isThinking ? (
                 <LoaderCircle className="w-4 h-4 animate-spin" />
