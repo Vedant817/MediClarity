@@ -77,14 +77,19 @@ const MIC_BLOCKED_COPY =
   "Microphone access was blocked — allow microphone permission for this site in your browser settings, then try again.";
 const NETWORK_COPY =
   "Could not connect to the voice service. Check your connection, then try again.";
-const PREPARING_TIMEOUT_COPY =
-  "Starting the voice session is taking longer than usual. If a microphone permission prompt is waiting, allow microphone access for this site. If not, check your connection, then try again.";
+// Shown when a start attempt fails or times out before the microphone ever
+// succeeded (no prompt granted): actionable mic guidance, distinct from the
+// network copy reserved for genuine mid-call drops.
+const MIC_UNAVAILABLE_COPY =
+  "Microphone access seems unavailable — allow microphone permission for this site in your browser settings, then try again.";
 const PREPARING_TIMEOUT_MS = 15_000;
+const MIC_DENIED_RE =
+  /microphone access denied|microphone access is blocked|permission denied|notallowed/i;
 
 // The voice SDK swallows getUserMedia failures into its own error string, so
 // classify by DOMException name first (NotAllowedError on denial) and only
 // then by message text.
-function startCallErrorCopy(error: unknown): string {
+function startCallErrorCopy(error: unknown, micPromptSucceeded = false): string {
   const name = error instanceof Error ? error.name : "";
   const message = error instanceof Error ? error.message : "";
   const haystack = `${name} ${message}`.toLowerCase();
@@ -104,24 +109,32 @@ function startCallErrorCopy(error: unknown): string {
   ) {
     return "Your microphone could not be opened — it may be in use by another app. Close it there, then try again.";
   }
-  if (/not connected|connection/.test(haystack)) return NETWORK_COPY;
-  return (
-    message || "Microphone access failed. Check your browser microphone settings, then try again."
-  );
+  if (/not connected|connection/.test(haystack)) {
+    return micPromptSucceeded ? NETWORK_COPY : MIC_UNAVAILABLE_COPY;
+  }
+  // Pre-active failures that are not recognizably microphone-specific get
+  // the actionable microphone guidance instead of a raw SDK string.
+  return micPromptSucceeded
+    ? message || "Microphone access failed. Check your browser microphone settings, then try again."
+    : MIC_UNAVAILABLE_COPY;
 }
 
-// Map SDK error strings onto the same guidance; network failures (e.g. the
-// SDK's "Connection lost. Reconnecting...") keep their distinct copy.
-function describeSdkError(error: string | null): string | null {
+// Map SDK error strings onto the same guidance. A "Connection lost" (or
+// not-connected) failure before the call ever became active means the
+// microphone/start never succeeded, so surface the microphone guidance;
+// after a successful start it is a genuine mid-call drop and keeps the
+// SDK's own copy.
+function describeSdkError(error: string | null, micPromptSucceeded = false): string | null {
   if (!error) return null;
-  if (
-    /microphone access denied|microphone access is blocked|permission denied|notallowed/i.test(
-      error,
-    )
-  ) {
+  if (MIC_DENIED_RE.test(error)) {
     return MIC_BLOCKED_COPY;
   }
-  if (/cannot start call: not connected/i.test(error)) return NETWORK_COPY;
+  if (/connection lost/i.test(error)) {
+    return micPromptSucceeded ? error : MIC_UNAVAILABLE_COPY;
+  }
+  if (/cannot start call: not connected/i.test(error)) {
+    return micPromptSucceeded ? NETWORK_COPY : MIC_UNAVAILABLE_COPY;
+  }
   return error;
 }
 
@@ -214,6 +227,7 @@ export default function PatientVoiceAgent() {
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [isLoadingSession, setIsLoadingSession] = useState(false);
   const [isStartingCall, setIsStartingCall] = useState(false);
+  const [startAttemptPending, setStartAttemptPending] = useState(false);
   const [selectedLocale, setSelectedLocale] = useState<VoiceLocale>("en-IN");
   const [startRequested, setStartRequested] = useState(false);
   const [noiseMode, setNoiseMode] = useState<"standard" | "noisy">("standard");
@@ -245,6 +259,9 @@ export default function PatientVoiceAgent() {
   const reconnectTimerRef = useRef<number | null>(null);
   const headphonesModeRef = useRef(headphonesMode);
   const everConnectedRef = useRef(false);
+  const callWasActiveRef = useRef(false);
+  const micFailureRef = useRef(false);
+  const prevActiveRef = useRef(false);
   headphonesModeRef.current = headphonesMode;
   activeSessionIdRef.current = session?.name ?? null;
 
@@ -277,8 +294,10 @@ export default function PatientVoiceAgent() {
       setSession(nextSession);
       setRemainingSeconds(nextSession.maxSeconds ?? null);
       setStartRequested(startAfterConnect);
+      setStartAttemptPending(startAfterConnect);
     } catch (error) {
       setSession(null);
+      setStartAttemptPending(false);
       setRemainingSeconds(null);
       setSessionError(
         error instanceof Error ? error.message : "Could not connect to the voice service.",
@@ -485,9 +504,13 @@ export default function PatientVoiceAgent() {
     if (!startRequested || !connected || !session) return;
     setStartRequested(false);
     setIsStartingCall(true);
+    setStartAttemptPending(true);
+    callWasActiveRef.current = false;
+    micFailureRef.current = false;
     void startCall()
       .catch((callError: unknown) => {
-        setLocalError(startCallErrorCopy(callError));
+        setStartAttemptPending(false);
+        setLocalError(startCallErrorCopy(callError, callWasActiveRef.current));
       })
       .finally(() => setIsStartingCall(false));
   }, [connected, session, startCall, startRequested]);
@@ -611,6 +634,9 @@ export default function PatientVoiceAgent() {
   const beginCall = async () => {
     setLocalError(null);
     setCapNotice(null);
+    setStartAttemptPending(true);
+    callWasActiveRef.current = false;
+    micFailureRef.current = false;
     setIsStartingCall(true);
     try {
       if (!session) {
@@ -621,7 +647,8 @@ export default function PatientVoiceAgent() {
       }
       await startCall();
     } catch (callError) {
-      setLocalError(startCallErrorCopy(callError));
+      setStartAttemptPending(false);
+      setLocalError(startCallErrorCopy(callError, callWasActiveRef.current));
     } finally {
       setIsStartingCall(false);
     }
@@ -629,6 +656,9 @@ export default function PatientVoiceAgent() {
 
   const finishCall = () => {
     const id = activeSessionIdRef.current;
+    setStartAttemptPending(false);
+    callWasActiveRef.current = false;
+    micFailureRef.current = false;
     stopSpeaking(false);
     endCall();
     if (id) releaseSessionLeaseKeepalive(id);
@@ -656,29 +686,57 @@ export default function PatientVoiceAgent() {
   const effectiveStatus: VoiceStatus = browserSpeaking ? "speaking" : status;
   const active = effectiveStatus !== "idle";
   const currentState = stateCopy[effectiveStatus];
-  const displayError = localError || describeSdkError(error) || outputDeviceError || sessionError;
+  const displayError =
+    localError ||
+    describeSdkError(error, callWasActiveRef.current) ||
+    outputDeviceError ||
+    sessionError;
   const isPreparing = isLoadingSession || startRequested || isStartingCall;
 
   // Bound the "Preparing private session" state: an unanswered microphone
   // prompt or a stalled connection must surface actionable copy instead of
-  // hanging. endCall() also abandons any late mic grant in the SDK.
+  // hanging. The SDK swallows getUserMedia/start failures (startCall still
+  // resolves), so the bound runs on the start attempt — not just the
+  // preparing flags — until the call actually becomes active. endCall()
+  // also abandons any late mic grant in the SDK.
   useEffect(() => {
-    if (!isPreparing || active) return;
+    if (!(isPreparing || startAttemptPending) || active) return;
     const timer = window.setTimeout(() => {
-      setLocalError(PREPARING_TIMEOUT_COPY);
+      setLocalError((prev) => prev ?? MIC_UNAVAILABLE_COPY);
       setStartRequested(false);
+      setStartAttemptPending(false);
       setIsStartingCall(false);
       endCall();
     }, PREPARING_TIMEOUT_MS);
     return () => window.clearTimeout(timer);
-  }, [active, endCall, isPreparing]);
+  }, [active, endCall, isPreparing, startAttemptPending]);
 
   // A late successful start supersedes the preparing-timeout notice.
   useEffect(() => {
     if (active) {
-      setLocalError((prev) => (prev === PREPARING_TIMEOUT_COPY ? null : prev));
+      callWasActiveRef.current = true;
+      setStartAttemptPending(false);
+      setLocalError((prev) => (prev === MIC_UNAVAILABLE_COPY ? null : prev));
     }
   }, [active]);
+
+  // The SDK clears its microphone-denied error when the server acks
+  // "listening" (the ack precedes the local mic result), so a dead mic can
+  // show Listening and then silently revert to Ready. Remember the mic
+  // failure and surface the guidance when the call falls back to idle.
+  useEffect(() => {
+    if (error && MIC_DENIED_RE.test(error)) micFailureRef.current = true;
+  }, [error]);
+
+  useEffect(() => {
+    const wasActive = prevActiveRef.current;
+    prevActiveRef.current = active;
+    if (wasActive && !active && micFailureRef.current && !capNotice) {
+      micFailureRef.current = false;
+      callWasActiveRef.current = false;
+      setLocalError(MIC_UNAVAILABLE_COPY);
+    }
+  }, [active, capNotice]);
   const selectedLanguage =
     VOICE_LANGUAGES.find((language) => language.locale === selectedLocale) ?? VOICE_LANGUAGES[0];
 

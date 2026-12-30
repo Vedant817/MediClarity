@@ -11,6 +11,7 @@
 // data. No ids, no values beyond the user's own rows, no interpretation.
 
 import { rankDocuments, type SearchDocument } from "./local-retrieval.ts";
+import { namedAnalyteTermsForQuestion } from "./record-retrieval.ts";
 
 export type RecordToolId =
   | "latest_value"
@@ -66,12 +67,97 @@ function formatRange(min?: number | null, max?: number | null): string {
   return ` (range printed: ${min}-${max})`;
 }
 
-/** The analyte a question names, if any (longest match wins). */
+/**
+ * The analyte a question names, if any (longest match wins).
+ *
+ * Two matchers compete by span in the question: the longest exact
+ * record-name match (word-boundary aligned, so a stored non-curated
+ * analyte containing a curated alias — "Thyroglobulin" ⊃ "Globulin" —
+ * keeps its own identity, and "LDL" inside "VLDL" never matches), and
+ * curated display-alias resolution via retrieval's helper (bare "LDL"
+ * or "LDL-C" → canonical "LDL Cholesterol"; "hemoglobin A1c" beats
+ * "hemoglobin" because its alias span is longer). The resolved
+ * canonical is matched back onto the caller's known set, so a name
+ * this record does not carry is still no match. No analyte code is
+ * ever invented here.
+ */
 export function mentionedAnalyte(question: string, known: string[]): string | undefined {
   const text = question.toLowerCase();
-  return [...known]
-    .sort((a, b) => b.length - a.length)
-    .find((name) => name.length >= 2 && text.includes(name.toLowerCase()));
+  // Exact record-name match (word-boundary aligned, longest first): a
+  // stored non-curated analyte that merely CONTAINS a curated alias
+  // ("Thyroglobulin" ⊃ "Globulin") must keep its own identity, and a
+  // name inside another word ("LDL" inside "VLDL") must not match.
+  const boundary = (name: string) =>
+    name.length >= 2 &&
+    new RegExp(
+      `(?<![a-z0-9])${name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z0-9])`,
+    ).test(text);
+  const exact = [...known].sort((a, b) => b.length - a.length).find(boundary);
+  const named = namedAnalyteTermsForQuestion(question);
+  const curatedKnown = named
+    ? known.find((name) => name.toLowerCase() === named.canonicalName.toLowerCase())
+    : undefined;
+  if (exact && curatedKnown && exact.toLowerCase() !== curatedKnown.toLowerCase()) {
+    // More specific mention in the question wins: compare the exact name's
+    // span against the longest curated alias actually present ("hemoglobin
+    // a1c" beats exact "Hemoglobin"; "globulin" loses to "Thyroglobulin").
+    const curatedSpan = Math.max(
+      0,
+      ...[...named!.terms].filter((t) => text.includes(t.toLowerCase())).map((t) => t.length),
+    );
+    return curatedSpan > exact.length ? curatedKnown : exact;
+  }
+  return exact ?? curatedKnown;
+}
+
+const BARE_ASK_FILLER = new Set([
+  "my",
+  "what",
+  "s",
+  "is",
+  "was",
+  "current",
+  "latest",
+  "last",
+  "most",
+  "recent",
+  "value",
+  "values",
+  "level",
+  "levels",
+  "result",
+  "results",
+  "reading",
+  "readings",
+  "please",
+  "the",
+  "tell",
+  "me",
+  "about",
+  "show",
+  "give",
+  "get",
+]);
+
+/**
+ * A question that is only the analyte mention (plus filler: "LDL",
+ * "my LDL value?") is a direct latest-value ask, even with no latest
+ * trigger word. Anything with other content words ("explain LDL",
+ * "when was my LDL high") is not bare and keeps its previous routing.
+ */
+function isBareAnalyteAsk(question: string, analyte: string): boolean {
+  const tokens = question
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .filter((token) => !BARE_ASK_FILLER.has(token));
+  if (tokens.length === 1) return true;
+  const canonicalTokens = analyte
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .join(" ");
+  return tokens.join(" ") === canonicalTokens;
 }
 
 /**
@@ -79,7 +165,7 @@ export function mentionedAnalyte(question: string, known: string[]): string | un
  * the caller routes those away before any tool could run.
  */
 export function selectTools(question: string, knownAnalytes: string[] = []): ToolCall[] {
-  const text = question.toLowerCase();
+  const text = question.toLowerCase().replace(/[’]/g, "'");
   if (
     /\b(chest pain|can'?t breathe|suicid|kill myself|severe bleeding|stroke|overdose|emergency)\b/.test(
       text,
@@ -110,7 +196,13 @@ export function selectTools(question: string, knownAnalytes: string[] = []): Too
     /\b(chang(?:e|ed)|compare|difference|delta|since (?:my )?last|trend|went (?:up|down)|higher|lower)\b/.test(
       text,
     );
-  const latest = /\b(latest|last|most recent|current|what (?:is|was) my)\b/.test(text);
+  // "what's my …" (and the apostrophe-less "whats my") is the same direct
+  // ask as "what is my …"; a bare analyte mention ("LDL") asks for its
+  // latest value too. Mirrors the direct-named-value routing in
+  // record-chat.ts, which retrieval already aligned with.
+  const latest =
+    /\b(latest|last|most recent|current|what(?:'s| is| was) my|whats my)\b/.test(text) ||
+    (analyte ? isBareAnalyteAsk(question, analyte) : false);
 
   if (analyte && compare) calls.push({ id: "compare_last_two", analyte });
   else if (analyte && latest) calls.push({ id: "latest_value", analyte });

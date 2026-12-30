@@ -1,4 +1,5 @@
 import { mentionsKnownLab } from "./labs.ts";
+import { analyteTable, normalizeAnalyteName } from "./analyte-table.ts";
 
 export type ReportIndexEntry = {
   id: string;
@@ -68,6 +69,73 @@ const NUMBER_WORDS: Record<string, number> = {
   four: 4,
   five: 5,
 };
+
+// Display-alias resolution for named-test questions: "LDL", "LDL-C" and
+// "LDL cholesterol" all resolve to the curated table's canonical name
+// ("LDL Cholesterol", src/data/analytes.v1.json). This invents no codes
+// (N3) — it only lets retrieval surface the named test's own stored rows
+// instead of slicing them away. Matching mirrors mentionsKnownLab in
+// labs.ts (long terms substring, short terms whole-token), longest first
+// so "VLDL cholesterol" beats the "LDL cholesterol" inside it and
+// "hemoglobin A1c" beats "hemoglobin".
+const namedAnalyteTerms: Array<{ term: string; canonicalName: string }> = (() => {
+  const entries: Array<{ term: string; canonicalName: string }> = [];
+  for (const analyte of analyteTable.analytes) {
+    entries.push({
+      term: normalizeAnalyteName(analyte.canonicalName),
+      canonicalName: analyte.canonicalName,
+    });
+    for (const alias of analyte.aliases)
+      entries.push({ term: alias, canonicalName: analyte.canonicalName });
+  }
+  return entries.sort((left, right) => right.term.length - left.term.length);
+})();
+
+export function findNamedAnalyteInQuestion(question: string): string | null {
+  if (!question?.trim()) return null;
+  const lower = question.toLowerCase().replace(/[’]/g, "'");
+  const tokens = new Set(lower.split(/[^a-z0-9]+/).filter(Boolean));
+  for (const entry of namedAnalyteTerms) {
+    if (entry.term.length > 3 ? lower.includes(entry.term) : tokens.has(entry.term))
+      return entry.canonicalName;
+  }
+  return null;
+}
+
+type NamedAnalyte = { canonicalName: string; terms: Set<string> };
+
+export function namedAnalyteTermsForQuestion(question?: string | null): NamedAnalyte | null {
+  const canonicalName = question ? findNamedAnalyteInQuestion(question) : null;
+  if (!canonicalName) return null;
+  const terms = new Set<string>();
+  for (const analyte of analyteTable.analytes) {
+    if (analyte.canonicalName !== canonicalName) continue;
+    terms.add(normalizeAnalyteName(analyte.canonicalName));
+    for (const alias of analyte.aliases) terms.add(alias);
+  }
+  return { canonicalName, terms };
+}
+
+function labMatchesNamedAnalyte(
+  lab: { canonicalName?: string | null; test?: string | null },
+  named: NamedAnalyte | null,
+): boolean {
+  if (!named) return false;
+  return named.terms.has(normalizeAnalyteName(lab.canonicalName || lab.test || ""));
+}
+
+/** Stable named-first ordering so a named test cannot fall past the
+ *  detail/history slice limits in storage order. */
+function namedFirst<T extends { canonicalName?: string | null; test?: string | null }>(
+  labs: T[],
+  named: NamedAnalyte | null,
+): T[] {
+  if (!named) return labs;
+  return [...labs].sort(
+    (left, right) =>
+      Number(labMatchesNamedAnalyte(right, named)) - Number(labMatchesNamedAnalyte(left, named)),
+  );
+}
 
 function toIsoDate(value: string | Date | null | undefined): string {
   if (!value) return "";
@@ -291,6 +359,9 @@ export function formatScopedRecordContext(input: {
   catalog: CatalogReport[];
   selected: SelectedReportDetail[];
   intent: RecordQuestionIntent;
+  /** Raw user question; a named test in it is surfaced ahead of the
+   *  slice limits instead of depending on storage order. */
+  question?: string;
   medications?: Array<{ name?: string | null; dose?: string | null; frequency?: string | null }>;
   upcomingAppointments?: Array<{
     providerId?: string | null;
@@ -308,6 +379,7 @@ export function formatScopedRecordContext(input: {
   }>;
 }): string {
   const sections: string[] = [];
+  const named = namedAnalyteTermsForQuestion(input.question);
   const total = input.catalog[0]?.total ?? input.catalog.length;
 
   if (input.catalog.length === 0) {
@@ -330,7 +402,7 @@ export function formatScopedRecordContext(input: {
     );
   } else {
     const details = input.selected.map((report) => {
-      const labs = (report.labs ?? [])
+      const labs = namedFirst(report.labs ?? [], named)
         .filter((lab) => lab.canonicalName || lab.test)
         .slice(0, 40)
         .map((lab) =>
@@ -350,7 +422,10 @@ export function formatScopedRecordContext(input: {
 
   if (input.intent.includeLabHistory && input.labHistory && input.labHistory.length > 0) {
     sections.push(
-      `LAB HISTORY (dated; use when the question asks what changed or for a named test across time):\n${input.labHistory
+      `LAB HISTORY (dated; use when the question asks what changed or for a named test across time):\n${namedFirst(
+        input.labHistory,
+        named,
+      )
         .slice(0, 80)
         .map((lab) =>
           `- ${toIsoDate(lab.date) || "undated"} · ${lab.canonicalName || lab.test}: ${lab.value ?? "?"} ${lab.unit ?? ""} [${lab.flag ?? "unknown"}]`

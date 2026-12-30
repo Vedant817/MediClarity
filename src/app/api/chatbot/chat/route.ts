@@ -300,6 +300,7 @@ export async function POST(req: Request) {
         })),
       })),
       intent,
+      question: userMessage,
       medications: medications.map((medication) => ({
         name: medication.name,
         dose: medication.dose,

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   buildReportCatalog,
   describeScope,
+  findNamedAnalyteInQuestion,
   formatScopedRecordContext,
   parseRecordQuestion,
   selectReports,
@@ -115,6 +116,49 @@ test("no matching dated report forces the not-in-report instruction", () => {
   assert.equal(selected.length, 0);
   const out = formatScopedRecordContext({ catalog: six, selected, intent });
   assert.match(out, /Not in report - ask your doctor/);
+});
+
+test("resolves named tests in a question to their canonical analyte (incl. bare aliases)", () => {
+  // Display-alias resolution only: the canonical name comes from the
+  // curated table (src/data/analytes.v1.json); no code is invented here.
+  assert.equal(findNamedAnalyteInQuestion("What is my LDL cholesterol?"), "LDL Cholesterol");
+  assert.equal(findNamedAnalyteInQuestion("What is my LDL?"), "LDL Cholesterol");
+  assert.equal(findNamedAnalyteInQuestion("What's my current LDL-C value?"), "LDL Cholesterol");
+  assert.equal(findNamedAnalyteInQuestion("What is my VLDL cholesterol?"), "VLDL Cholesterol");
+  assert.equal(findNamedAnalyteInQuestion("What is my hemoglobin A1c?"), "HbA1c");
+  assert.equal(findNamedAnalyteInQuestion("What is my cholesterol?"), "Total Cholesterol");
+  assert.equal(findNamedAnalyteInQuestion("What is my current Hemoglobin value?"), "Hemoglobin");
+  assert.equal(findNamedAnalyteInQuestion("What is my next appointment?"), null);
+});
+
+test("a named test beyond the detail/history slices still grounds (Wave-6 B2)", () => {
+  // LDL sits past the 40-lab SELECTED slice (and past the 80-row LAB
+  // HISTORY slice) in storage order; a direct question naming it must
+  // surface it first instead of being sliced away. Value mirrors the
+  // live corrected LDL: 111 mg/dL entered, stored canonically.
+  const filler = (prefix, count) =>
+    Array.from({ length: count }, (_, index) => ({
+      canonicalName: `${prefix} ${index + 1}`,
+      value: index + 1,
+      unit: "u",
+      flag: "unknown",
+    }));
+  const ldl = { canonicalName: "LDL Cholesterol", value: 111, unit: "mg/dL", flag: "normal" };
+  const report = {
+    ...six[5],
+    summary: "Lipid panel summary.",
+    labs: [...filler("Other", 44), ldl],
+  };
+  const intent = parseRecordQuestion("What is my LDL cholesterol?");
+  const out = formatScopedRecordContext({
+    catalog: six,
+    selected: [report],
+    intent,
+    question: "What is my LDL cholesterol?",
+    labHistory: [...filler("History", 84), { ...ldl, date: "2026-09-10" }],
+  });
+  assert.match(out, /Labs:\n- LDL Cholesterol: 111 mg\/dL \[normal\]/);
+  assert.match(out, /LAB HISTORY[\s\S]*- 2026-09-10 · LDL Cholesterol: 111 mg\/dL \[normal\]/);
 });
 
 test("empty catalog does not invent reports", () => {

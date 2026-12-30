@@ -87,6 +87,43 @@ const SENSITIVITY_LABELS: Record<string, string> = {
 };
 
 /**
+ * Display-only rounding for converted rows in the labs table: server-side
+ * conversion stores toPrecision(8) values (e.g. LDL 2.8704422 mmol/L),
+ * while printed sibling rows show the lab's own precision. Converted
+ * values render at max 2 decimals, matching their siblings. Formatting
+ * only — stored value/unit semantics are unchanged and no conversion is
+ * invented here.
+ */
+function isConvertedRow(lab: Lab): boolean {
+  const originalUnit = lab.original?.unit?.trim().toLowerCase();
+  const storedUnit = lab.unit?.trim().toLowerCase();
+  return Boolean(originalUnit && storedUnit && originalUnit !== storedUnit);
+}
+
+function roundConvertedDisplay(value: number): number {
+  if (!Number.isFinite(value) || value === 0) return value;
+  // Below 1, two decimals destroys significant digits (0.014 TSH → 0.01);
+  // keep 2 significant figures there. At/above 1, max 2 decimals matches
+  // sibling printed precision. Never render a non-zero result as zero.
+  if (Math.abs(value) < 1) {
+    const sig = Number(value.toPrecision(2));
+    return sig === 0 ? value : sig;
+  }
+  const rounded = Number(value.toFixed(2));
+  return rounded === 0 ? value : rounded;
+}
+
+function displayValue(lab: Lab): number {
+  return isConvertedRow(lab) ? roundConvertedDisplay(lab.value) : lab.value;
+}
+
+function displayCanonicalValue(lab: Lab): number | null | undefined {
+  return isConvertedRow(lab) && lab.canonicalValue != null
+    ? roundConvertedDisplay(lab.canonicalValue)
+    : lab.canonicalValue;
+}
+
+/**
  * Tap-to-highlight source panel (Goal 5/7 extraction trust): renders
  * the born-digital PDF page holding the value and overlays the stored
  * span. Falls back to the exact source quote when the PDF cannot be
@@ -727,11 +764,11 @@ export default function ReportsPage() {
                                     }}
                                   >
                                     <LabValue
-                                      value={lab.value}
+                                      value={displayValue(lab)}
                                       unit={lab.unit}
                                       original={lab.original}
                                       ucumUnit={lab.ucumUnit}
-                                      canonicalValue={lab.canonicalValue}
+                                      canonicalValue={displayCanonicalValue(lab)}
                                       confidence={lab.confidence}
                                       correctionCount={lab.correctionCount}
                                     />
