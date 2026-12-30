@@ -111,6 +111,15 @@ export default function SettingsScreen() {
   const [feedbackBusy, setFeedbackBusy] = useState(false);
   const [feedbackNotice, setFeedbackNotice] = useState("");
 
+  const fetchConsents = useCallback(async (): Promise<ConsentEntry[] | null> => {
+    try {
+      const data = await api.get<{ consents: ConsentEntry[] }>("/api/account/consent");
+      return data.consents ?? [];
+    } catch {
+      return null;
+    }
+  }, []);
+
   const load = useCallback(async () => {
     setError("");
     setPrefsFailed(false);
@@ -194,14 +203,30 @@ export default function SettingsScreen() {
       setNotice(granted ? "Consent saved." : "Consent withdrawn.");
       await load();
     } catch {
-      // Reload first (switch returns to the server truth), then say
-      // plainly that the save did NOT happen (wave-1 mobile QA B8: a dropped
-      // backend silently lost withdrawals behind a generic banner while
-      // chat kept answering on the old consent).
-      await load();
-      setConsentError(
-        "Couldn't save your privacy choice — nothing was changed on the server. Check your connection and try again.",
-      );
+      // A rejected request does NOT prove the write failed: the server
+      // persists before responding, so the reply itself may have been lost
+      // (Codex on PR #47). Reconcile against a fresh fetch: matching choice
+      // = the save landed; differing choice = provably unchanged; no fetch
+      // = genuinely unconfirmed. Never assert "unchanged" without evidence.
+      const fresh = await fetchConsents().catch(() => null);
+      if (fresh) {
+        setConsents(fresh);
+        setConsentsFailed(false);
+        const entry = fresh.find((c) => c.kind === kind);
+        const serverGranted = entry ? entry.granted : true;
+        if (serverGranted === granted) {
+          setNotice(granted ? "Consent saved." : "Consent withdrawn.");
+        } else {
+          setConsentError(
+            "Couldn't save your privacy choice — it was not changed. Check your connection and try again.",
+          );
+        }
+      } else {
+        setConsentError(
+          "We couldn't confirm whether that privacy choice was saved. Reload your choices above, and try again if the switch doesn't match what you picked.",
+        );
+        await load();
+      }
     } finally {
       setSavingConsentKind(null);
     }

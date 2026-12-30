@@ -60,7 +60,15 @@ $env:CI = "1"
 
 Push-Location $ShortDir
 try {
-  if ($CleanPrebuild -or -not (Test-Path (Join-Path $ShortDir "android\app\build.gradle"))) {
+  # Prebuild when forced, when android/ is absent, OR when the generated
+  # gradle predates the local abi-splits plugin (stale C:\m/android from an
+  # older tree silently shipped a universal APK — caught 2026-12-31).
+  $AppGradleEarly = Join-Path $ShortDir "android\app\build.gradle"
+  $NeedsPrebuild = $CleanPrebuild -or -not (Test-Path $AppGradleEarly)
+  if (-not $NeedsPrebuild -and (Test-Path $AppGradleEarly)) {
+    $NeedsPrebuild = -not ((Get-Content $AppGradleEarly -Raw) -match "withAbiSplits")
+  }
+  if ($NeedsPrebuild) {
     Write-Host "Running expo prebuild --platform android --no-install --clean..."
     npx expo prebuild --platform android --no-install --clean
     if ($LASTEXITCODE -ne 0) { throw "expo prebuild failed ($LASTEXITCODE)" }
