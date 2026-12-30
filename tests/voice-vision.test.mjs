@@ -94,6 +94,7 @@ test("factual record phrases with 'you have' are not falsely refused as diagnose
     "The report lists thyroid stimulating hormone at 2.5 mIU/L.",
     "Yes, you have a check-up appointment with Dr. Smith on January 15, 2027 at 9:30 AM.",
     "You have a medical appointment tomorrow.",
+    "You have a check up appointment tomorrow.",
   ]) {
     const out = sanitizeVisionAnswer("Check my record", reply);
     assert.equal(out.refusedDiagnosis, false, `unexpected refusal for: ${reply}`);
