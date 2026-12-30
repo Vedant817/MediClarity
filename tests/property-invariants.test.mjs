@@ -28,6 +28,7 @@ import {
   isAppointmentSlotPast,
   normalizeAppointmentTime,
 } from "../src/lib/appointment-slot.ts";
+import { planQuotaReconciliation } from "../scripts/ops/reconcile-quotas.ts";
 import { ORGAN_IDS, MAX_VISUALIZATIONS_PER_REPORT } from "../src/lib/anatomy/types.ts";
 
 const encoder = new TextEncoder();
@@ -556,6 +557,73 @@ test("firstOpenDate returns the first date with an available slot, else null", (
               false,
               `earlier day ${i} must be closed`,
             );
+          }
+        }
+      },
+    ),
+    { numRuns: 250 },
+  );
+});
+
+// ---------------------------------------------------------------------------
+// Quota reconciliation planning (F-SU-30): stale pending entries are exactly
+// the expired ones whose report never landed; active + stale partition the
+// pending list; existing reports are never stale; unparseable expiries are
+// never treated as expired.
+
+test("quota plan partitions pending into stale (expired+missing) and active counts", () => {
+  const NOW = Date.parse("2026-12-30T12:00:00.000Z");
+  const entryGen = fc.record({
+    reportId: fc.oneof(
+      fc.string({ minLength: 1, maxLength: 8 }),
+      fc.integer({ min: 0, max: 99999 }),
+    ),
+    expiresAt: fc.oneof(
+      fc.integer({ min: NOW - 10_000_000, max: NOW + 10_000_000 }).map((ms) => new Date(ms)),
+      fc
+        .integer({ min: NOW - 10_000_000, max: NOW + 10_000_000 })
+        .map((ms) => new Date(ms).toISOString()),
+      fc.constant("not-a-date"),
+    ),
+  });
+  const rowGen = fc.record({
+    _id: fc.string({ minLength: 1, maxLength: 10 }),
+    userId: fc.string({ minLength: 1, maxLength: 10 }),
+    month: fc.constant("2026-12"),
+    used: fc.integer({ min: 0, max: 100 }),
+    pending: fc.array(entryGen, { maxLength: 8 }),
+  });
+  fc.assert(
+    fc.property(
+      fc.array(rowGen, { maxLength: 5 }),
+      fc.array(fc.string({ minLength: 1, maxLength: 8 }), { maxLength: 10 }),
+      (rows, existingIds) => {
+        const existing = new Set(existingIds.map(String));
+        const plans = planQuotaReconciliation(rows, existing, NOW);
+        const planById = new Map(plans.map((p) => [p.quotaId, p]));
+        for (const row of rows) {
+          const pending = row.pending ?? [];
+          const expectedStale = pending.filter((e) => {
+            const ms = new Date(e.expiresAt).getTime();
+            return Number.isFinite(ms) && ms <= NOW && !existing.has(String(e.reportId));
+          });
+          const plan = planById.get(row._id);
+          if (expectedStale.length === 0) {
+            assert.equal(plan, undefined, "no plan without stale entries");
+            continue;
+          }
+          assert.ok(plan, "plan emitted when stale entries exist");
+          assert.equal(plan.userId, row.userId);
+          assert.equal(plan.month, row.month);
+          assert.equal(plan.staleEntries.length, expectedStale.length);
+          assert.equal(
+            plan.activePendingCount,
+            pending.length - expectedStale.length,
+            "active + stale partitions pending",
+          );
+          for (const stale of plan.staleEntries) {
+            assert.ok(!existing.has(String(stale.reportId)), "existing reports never stale");
+            assert.ok(new Date(stale.expiresAt).getTime() <= NOW, "stale entries are expired");
           }
         }
       },
