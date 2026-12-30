@@ -11,6 +11,7 @@ import {
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter, type Href } from "expo-router";
+import { markDashboardStale } from "../dashboard-cache";
 import {
   Building2,
   CalendarDays,
@@ -256,6 +257,7 @@ export default function UploadScreen() {
         return;
       }
       const summary = data?.report?.summary || data?.summary || "";
+      markDashboardStale();
       setSavedReportId(data?.report?.id || data?.id || null);
       // Dedupe: server summaries already open with a "Your results" heading
       // followed by "<n> results were read…", so prepending "Upload successful!"
