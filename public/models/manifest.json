@@ -100,5 +100,12 @@
     "attribution": "Z-Anatomy (Kousaku Okubo, Gauthier Kervyn), based on BodyParts3D © The Database Center for Life Science",
     "sha256": "1a630a97e790173ba26cf33aaa14204190248c6bb6416e488f20e2d6275e74b5",
     "status": "pending"
+  },
+  "right-kidney": {
+    "url": "/models/right-kidney.glb",
+    "license": "CC-BY 4.0",
+    "attribution": "Human Reference Atlas 3D Reference Object Library (CC-BY 4.0)",
+    "sha256": "d80ee5a109a5cd5c90ca0770d1087e28786e2c545747cbae15a5ea22b4b0af86",
+    "status": "pending"
   }
 }

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { suggestOrgans } from "../src/lib/anatomy/organ-keywords.ts";
-import { partsFor, reportPart } from "../src/lib/anatomy/parts.ts";
+import { partsFor, reportPart, RIGHT_KIDNEY_PARTS } from "../src/lib/anatomy/parts.ts";
 import { ORGAN_IDS } from "../src/lib/anatomy/types.ts";
 
 for (const [phrase, organ, label] of [
@@ -63,7 +63,7 @@ test("every part exists in the shipped GLB, and is owned by exactly one control"
     const parts = partsFor(organ);
     if (!parts.length) continue;
     count += parts.length;
-    const review = ["thyroid", "stomach", "nose-sinus"].includes(organ);
+    const review = ["thyroid", "stomach", "nose-sinus", "right-kidney"].includes(organ);
     const path = (review ? "output/atlas-review/" : "public/models/") + organ + ".glb";
     if (review && !existsSync(path)) continue;
     const glb = readFileSync(path);
@@ -80,7 +80,7 @@ test("every part exists in the shipped GLB, and is owned by exactly one control"
       }
     }
   }
-  assert.equal(count, 42);
+  assert.equal(count, 45);
   assert.ok(verified >= 30);
 });
 
@@ -167,7 +167,6 @@ test("general cues, unsupported sides and conflicting parts never place a highli
     "liver",
     "headache",
     "kidney stone",
-    "right kidney cortex",
     "lungs",
     "heart",
     "left and right ventricle",
@@ -249,6 +248,118 @@ test("overview only for unsegmented, sided, mixed or lab-only atlas topics", () 
   );
   for (const s of suggestOrgans([], "Gastric mucosa. Frontal sinus.", false))
     assert.equal(s.subRegion, null);
+});
+
+test("right kidney resolves to its own organ; both, unknown, conflicting and negated stay conservative", () => {
+  for (const [text, subRegion, label] of [
+    ["Right kidney cortex", "right-kidney-cortex", "Right kidney cortex"],
+    ["right renal capsule", "right-kidney-capsule", "Right kidney capsule"],
+    ["hilum of the right kidney", "right-kidney-hilum", "Right kidney hilum"],
+    ["cortex of the right kidney", "right-kidney-cortex", "Right kidney cortex"],
+  ]) {
+    const results = suggestOrgans([], text);
+    assert.deepEqual(
+      results.map((s) => s.organId),
+      ["right-kidney"],
+      text,
+    );
+    const [s] = results;
+    assert.equal(s.laterality, "right", text);
+    assert.equal(s.subRegion, subRegion, text);
+    assert.equal(reportPart(s)?.label, label, text);
+  }
+  // Wording not bound to a named part stays on the unsided kidney organ.
+  const onRight = suggestOrgans([], "kidney cortex on the right");
+  assert.equal(onRight[0]?.organId, "kidney");
+  assert.equal(onRight[0].laterality, "right");
+  assert.equal(onRight[0].subRegion, null);
+  for (const text of [
+    "Both kidneys",
+    "bilateral renal cortex",
+    "left and right kidney cortex",
+    "Left renal cortex. Right renal cortex.",
+    "kidney cortex",
+    "renal capsule",
+  ]) {
+    const results = suggestOrgans([], text);
+    for (const s of results) assert.equal(s.subRegion, null, text);
+    const [s] = results;
+    assert.equal(s?.organId, "kidney", text);
+    assert.equal(s.laterality, "unknown", text);
+    assert.equal(s.subRegion, null, text);
+  }
+  for (const text of [
+    "No right kidney cortex lesion.",
+    "No right renal capsule abnormality.",
+    "Right kidney hilum normal.",
+  ])
+    assert.deepEqual(suggestOrgans([], text), [], text);
+  const negatedLab = suggestOrgans(
+    [{ test: "Creatinine", flag: "high" }],
+    "No right kidney cortex lesion.",
+  );
+  assert.equal(negatedLab[0].laterality, "unknown");
+  assert.equal(negatedLab[0].subRegion, null);
+  assert.deepEqual(negatedLab[0].evidence, ["Lab: Creatinine (high)"]);
+});
+
+test("right kidney parts are the right-kidney catalog, verified against its local file", () => {
+  assert.deepEqual(
+    RIGHT_KIDNEY_PARTS.map((item) => [item.label, item.side]),
+    [
+      ["Right kidney cortex", "right"],
+      ["Right kidney capsule", "right"],
+      ["Right kidney hilum", "right"],
+    ],
+  );
+  const shipped = partsFor("kidney");
+  assert.equal(shipped.length, 3);
+  assert.ok(shipped.every((item) => item.side === "left"));
+  assert.equal(partsFor("right-kidney"), RIGHT_KIDNEY_PARTS);
+  const path = "output/atlas-review/right-kidney.glb";
+  if (existsSync(path)) {
+    const glb = readFileSync(path);
+    assert.equal(glb.subarray(0, 4).toString("ascii"), "glTF");
+    const json = JSON.parse(glb.toString("utf8", 20, 20 + glb.readUInt32LE(12)));
+    for (const item of RIGHT_KIDNEY_PARTS) {
+      for (const name of item.nodes) {
+        const nodes = json.nodes.filter((node) => node.name === name && node.mesh !== undefined);
+        assert.equal(nodes.length, 1, name);
+        assert.ok(json.meshes[nodes[0].mesh].primitives.length, name);
+      }
+    }
+  }
+  const suggestion = {
+    organId: "right-kidney",
+    subRegion: "right-kidney-cortex",
+    laterality: "right",
+    evidence: ['Text: "Right kidney cortex"'],
+  };
+  assert.equal(reportPart(suggestion)?.label, "Right kidney cortex");
+  assert.equal(reportPart({ ...suggestion, laterality: "left" }), undefined);
+  assert.equal(reportPart({ ...suggestion, laterality: "unknown" }), undefined);
+  assert.equal(reportPart({ ...suggestion, evidence: ["Lab: Creatinine (high)"] }), undefined);
+  // Organ identity must match too: a right part never resolves under the
+  // left kidney organ, and a left part never under right-kidney.
+  assert.equal(reportPart({ ...suggestion, organId: "kidney" }), undefined);
+  assert.equal(
+    reportPart({
+      organId: "kidney",
+      subRegion: "left-kidney-cortex",
+      laterality: "left",
+      evidence: ['Text: "Left kidney cortex"'],
+    })?.label,
+    "Left kidney cortex",
+  );
+  assert.equal(
+    reportPart({
+      organId: "right-kidney",
+      subRegion: "left-kidney-cortex",
+      laterality: "left",
+      evidence: ['Text: "Left kidney cortex"'],
+    }),
+    undefined,
+  );
 });
 
 test("distinguish scan technique from negation and para-thyroid from thyroid", () => {

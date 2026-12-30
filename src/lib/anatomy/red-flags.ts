@@ -28,6 +28,12 @@ export const ORGAN_RED_FLAGS: Record<OrganId, string[]> = {
     "Severe back or side pain with fever",
     "New confusion with reduced urine",
   ],
+  "right-kidney": [
+    "Very little or no urine",
+    "Swelling of the face, hands, or legs with reduced urine",
+    "Severe back or side pain with fever",
+    "New confusion with reduced urine",
+  ],
   liver: [
     "Yellowing of the skin or eyes with abdominal pain",
     "Vomiting blood",

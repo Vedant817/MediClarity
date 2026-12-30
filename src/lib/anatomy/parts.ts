@@ -27,6 +27,37 @@ function atlas(label: string, names: string[], phrase?: RegExp): AnatomyPart {
   return { label, nodes: names.map((name) => "ZA_" + name), phrase };
 }
 
+/**
+ * Verified node names in the local-only HRA right-kidney file
+ * (output/atlas-review/right-kidney.glb, kidney-female-right v1.3): the exact
+ * right-side twins of the left kidney catalog below. Registered as the
+ * "right-kidney" organ's own catalog (not unioned into "kidney"):
+ * AnatomyStage.prepare() rejects a scene missing any catalogued node, and
+ * the shipped left scene has none of these nodes. The papilla/pyramid a-j
+ * fragments and the renal column node are not bound — fragments are not
+ * independently verified structures.
+ */
+export const RIGHT_KIDNEY_PARTS: AnatomyPart[] = [
+  part(
+    "Right kidney cortex",
+    ["outer_cortex_of_kidney_R"],
+    /\b(?:right (?:renal|kidney) cortex|cortex of (?:the )?right kidney)\b/i,
+    "right",
+  ),
+  part(
+    "Right kidney capsule",
+    ["kidney_capsule_R"],
+    /\b(?:right (?:renal|kidney) capsule|capsule of (?:the )?right kidney)\b/i,
+    "right",
+  ),
+  part(
+    "Right kidney hilum",
+    ["hilum_of_kidney_R"],
+    /\b(?:right (?:renal|kidney) hilum|hilum of (?:the )?right kidney)\b/i,
+    "right",
+  ),
+];
+
 const catalog: Partial<Record<OrganId, AnatomyPart[]>> = {
   thyroid: [
     atlas("Thyroid gland", ["Thyroid_gland"]),
@@ -146,6 +177,7 @@ const catalog: Partial<Record<OrganId, AnatomyPart[]>> = {
       "left",
     ),
   ],
+  "right-kidney": RIGHT_KIDNEY_PARTS,
   bladder: [
     part(
       "Dome",
@@ -182,7 +214,11 @@ export function partKey(item: AnatomyPart) {
   return item.label.toLowerCase().replaceAll(" ", "-");
 }
 
-/** Never use the first available part as a fallback for an old pin. */
+/**
+ * Never use the first available part as a fallback for an old pin. The organ
+ * must match too: right-kidney parts resolve only under "right-kidney" and
+ * left-kidney parts only under "kidney", on top of the side/evidence checks.
+ */
 export function reportPart(
   suggestion: Pick<VisualizationSuggestion, "organId" | "subRegion" | "evidence" | "laterality">,
 ) {

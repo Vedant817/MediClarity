@@ -81,6 +81,33 @@ export const MODEL_REGISTRY: Record<OrganId, OrganModelEntry> = {
     ["kidney health", "kidney function"],
     { position: [0, 0.4, 2.9], fov: 42 },
   ),
+  // Right kidney is a separate pickable organ (not a side switch on "kidney"
+  // and not unioned into the left catalog): AnatomyStage.prepare() validates
+  // partsFor(organId) against the one loaded scene, so each side needs its
+  // own entry/file/catalog. Local-only pending model like stomach: the GLB
+  // stays in gitignored output/atlas-review/right-kidney.glb (HRA
+  // kidney-female-right v1.3, CC-BY 4.0, SHA-256 pinned in
+  // tests/anatomy-assets.test.mjs and the manifest) — never public/.
+  // Hotspot pins are the accessor-bounds centres of the cortex/capsule/hilum
+  // nodes in that file (no node transforms); the camera reuses the left
+  // kidney framing because AnatomyStage auto-fits distance from the loaded
+  // scene box and the right file's accessor union is the same scale
+  // (0.073 x 0.098 x 0.070 vs left 0.073 x 0.125 x 0.078).
+  "right-kidney": entry(
+    "right-kidney",
+    `${LOCAL}/right-kidney.glb`,
+    "right-kidney.glb",
+    HRA_LICENSE,
+    HRA_ATTRIBUTION,
+    {
+      cortex: { label: "Cortex", position: [-0.072, 0.248, -0.1] },
+      capsule: { label: "Capsule", position: [-0.072, 0.248, -0.1] },
+      hilum: { label: "Hilum", position: [-0.064, 0.249, -0.09] },
+    },
+    ["kidney health", "kidney function"],
+    { position: [0, 0.4, 2.9], fov: 42 },
+    "pending",
+  ),
   liver: entry(
     "liver",
     hra("liver-female/v1.2/assets/3d-vh-f-liver.glb"),
@@ -195,6 +222,9 @@ export const MODEL_REGISTRY: Record<OrganId, OrganModelEntry> = {
     ["spleen health"],
   ),
 };
+
+/** Local-review alias for the pickable right-kidney entry above. */
+export const RIGHT_KIDNEY_MODEL: OrganModelEntry = MODEL_REGISTRY["right-kidney"];
 
 export function getOrganModel(organId: OrganId): OrganModelEntry {
   return MODEL_REGISTRY[organId];
