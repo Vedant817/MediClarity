@@ -5,6 +5,7 @@ import { Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Script from "next/script";
 import { ThemeProvider } from "@/components/theme-provider";
+import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { serverEnv } from "@/lib/env";
 
 // Geist Sans is self-hosted (public/fonts/, @font-face in globals.css)
@@ -41,11 +42,7 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body className={`${geistMono.variable} antialiased font-sans`}>
         <ThemeProvider>
-          {serverEnv.NODE_ENV === "production" ? (
-            <Script id="sw-register" strategy="afterInteractive">
-              {`if("serviceWorker" in navigator){var swRegister=function(){navigator.serviceWorker.register("/sw.js").catch(function(){})};if(document.readyState==="complete"){swRegister()}else{window.addEventListener("load",swRegister)}}`}
-            </Script>
-          ) : null}
+          {serverEnv.NODE_ENV === "production" ? <ServiceWorkerRegister /> : null}
           <Script id="text-size-init" strategy="beforeInteractive">
             {`try{var v=localStorage.getItem("mediclarity-text-size");if(v==="large"){document.documentElement.dataset.textSize="large"}}catch(e){}`}
           </Script>
