@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   fetchPatientContextWithLimits,
+  lastSeededAssistantText,
   normalizeConversationSeed,
   normalizePatientContext,
   signServiceRequest,
@@ -122,6 +123,31 @@ describe("patient context", () => {
     expect(seed?.[0]?.content.startsWith("turn 4")).toBe(true);
     const total = seed?.reduce((sum, turn) => sum + turn.content.length, 0) ?? 0;
     expect(total).toBeLessThanOrEqual(6_000);
+  });
+
+  it("primes repeat state from the newest seeded assistant turn only", () => {
+    expect(lastSeededAssistantText(undefined)).toBeUndefined();
+    expect(lastSeededAssistantText([])).toBeUndefined();
+    expect(
+      lastSeededAssistantText([
+        { role: "user", content: "only a question" },
+        { role: "user", content: "another" },
+      ]),
+    ).toBeUndefined();
+    expect(
+      lastSeededAssistantText([
+        { role: "user", content: "q1" },
+        { role: "assistant", content: "older answer" },
+        { role: "user", content: "q2 (trailing user turn)" },
+      ]),
+    ).toBe("older answer");
+    expect(
+      lastSeededAssistantText([
+        { role: "assistant", content: "older answer" },
+        { role: "user", content: "q2" },
+        { role: "assistant", content: "newest answer" },
+      ]),
+    ).toBe("newest answer");
   });
 
   it("carries a sanitized seed from the context response into the prompt context", async () => {

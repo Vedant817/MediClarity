@@ -153,6 +153,23 @@ export function normalizeConversationSeed(value: unknown): VoiceConversationTurn
   return kept.length > 0 ? kept : undefined;
 }
 
+/**
+ * Newest assistant text in a normalized seed, for priming the deterministic
+ * repeat fast path on a resumed session. The seed reaches the system prompt,
+ * but "repeat that" is answered from session state before the model runs —
+ * without this, a re-minted session has no last answer to repeat even
+ * though the transcript shows one.
+ */
+export function lastSeededAssistantText(
+  seed: VoiceConversationTurn[] | undefined,
+): string | undefined {
+  if (!seed) return undefined;
+  for (let i = seed.length - 1; i >= 0; i -= 1) {
+    if (seed[i]!.role === "assistant") return seed[i]!.content;
+  }
+  return undefined;
+}
+
 export function normalizePatientContext(value: unknown): PatientContext {
   const root = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
   const activeMedications = list(root.activeMedications, 25).flatMap((entry) => {

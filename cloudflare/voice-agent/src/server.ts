@@ -11,6 +11,7 @@ import {
 } from "./caps";
 import {
   fetchPatientContextWithLimits,
+  lastSeededAssistantText,
   NonRetryableContextError,
   type PatientContext,
 } from "./patient-context";
@@ -191,6 +192,16 @@ export class PatientVoiceAgent extends VoiceAgent {
         context_json = excluded.context_json,
         updated_at = excluded.updated_at`;
     this.patientContext = patientContext;
+
+    // Prime the deterministic repeat fast path from the resume seed: a
+    // re-minted session has no lastAssistantText yet, so "repeat that"
+    // would fall back to the generic repeat prompt even though the last
+    // answer is right there in the seeded conversation. Only when this
+    // session has produced no assistant text of its own.
+    if (!state.lastAssistantText) {
+      const seededAnswer = lastSeededAssistantText(patientContext.conversationSeed);
+      if (seededAnswer) this.setLastAssistantText(seededAnswer);
+    }
 
     const existingCaps = this.sql<{
       session_id: string;
