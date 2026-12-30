@@ -12,10 +12,26 @@ function throwIfAborted(signal?: AbortSignal) {
 
 // Caller cancellation (user pressed Cancel) must win over the per-request
 // timeout, so combine both signals instead of replacing the caller's.
+// AbortSignal.any is unavailable in some browsers that do support
+// AbortSignal.timeout; there, combining manually keeps BOTH the caller's
+// abort and the deadline instead of silently dropping the timeout.
 function withTimeout(signal: AbortSignal | undefined, ms: number) {
   const timeout = AbortSignal.timeout(ms);
   if (!signal) return timeout;
-  return typeof AbortSignal.any === "function" ? AbortSignal.any([signal, timeout]) : signal;
+  if (typeof AbortSignal.any === "function") return AbortSignal.any([signal, timeout]);
+  const controller = new AbortController();
+  if (signal.aborted) {
+    controller.abort(signal.reason);
+    return controller.signal;
+  }
+  if (timeout.aborted) {
+    controller.abort(timeout.reason);
+    return controller.signal;
+  }
+  const onAbort = () => controller.abort(signal.aborted ? signal.reason : timeout.reason);
+  signal.addEventListener("abort", onAbort, { once: true });
+  timeout.addEventListener("abort", onAbort, { once: true });
+  return controller.signal;
 }
 
 async function putChunk(url: string, body: Blob, signal?: AbortSignal) {

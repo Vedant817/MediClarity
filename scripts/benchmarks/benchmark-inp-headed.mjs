@@ -241,7 +241,11 @@ async function measureMode(browser, mode, emailAddress) {
             processingStart: Math.round((e.processingStart ?? 0) * 100) / 100,
           });
         }
-      }).observe({ type: "event", buffered: true });
+        // durationThreshold 16 (not the 104ms default): faster interactions
+        // must be recorded too, otherwise inpMs is null on responsive runs
+        // and p50/p95 describe only the slow tail. 16ms is the reporting
+        // floor — durations at/below it are floor-quantized, not precise.
+      }).observe({ type: "event", buffered: true, durationThreshold: 16 });
     } catch {}
   });
   await signIn(page, emailAddress);
