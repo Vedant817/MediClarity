@@ -124,9 +124,36 @@
   --sidebar-ring: #0b766e;
 }
 
-/* Dark-palette variables removed 2026-12-25: the app is forced-light
-   (no toggle exists; nothing sets .dark). Restore from git history
-   when a dark-mode feature is actually built. */
+/* Dark palette (defined, not yet wired: the app is forced-light and
+   nothing sets .dark — see theme-provider). District-inspired deep
+   ink base with a teal-violet radial glow token for hero surfaces;
+   adopted when a real dark-mode toggle ships, so surfaces can be
+   audited against it beforehand. */
+.dark {
+  --background: #071210;
+  --foreground: #e6f2ee;
+  --card: #0e1e1a;
+  --card-foreground: #e6f2ee;
+  --popover: #0e1e1a;
+  --popover-foreground: #e6f2ee;
+  --primary: #14b8a6;
+  --primary-foreground: #04211d;
+  --secondary: #1c2f2a;
+  --secondary-foreground: #e6f2ee;
+  --muted: #16241f;
+  --muted-foreground: #93a5a0;
+  --accent: #1c2f2a;
+  --accent-foreground: #e6f2ee;
+  --border: #24403a;
+  --input: #24403a;
+  --ring: #2dd4bf;
+  --wash-glow: radial-gradient(
+    60% 50% at 50% 0%,
+    rgba(45, 212, 191, 0.16),
+    rgba(76, 29, 149, 0.1) 55%,
+    transparent 75%
+  );
+}
 
 @layer base {
   * {
@@ -134,6 +161,24 @@
   }
   body {
     @apply bg-background text-foreground;
+    /* Kiwi-inspired light diffusion: a barely-there diagonal mint wash
+       melting into the warm paper background. Surfaces/cards stay flat
+       solid above it; the wash only tints the page field itself. */
+    background-image: linear-gradient(135deg, #eef5e9 0%, var(--background) 48%, #e9f2ee 100%);
+  }
+  .dark body {
+    background-image: var(--wash-glow);
+    background-repeat: no-repeat;
+  }
+  /* Page-field diffusion wash (Kiwi-style): applied to the solid page
+     wrappers (landing root, dashboard shell) that would otherwise cover
+     the body gradient. Cards/surfaces above it stay flat solid. */
+  .wash-field {
+    background-image: linear-gradient(135deg, #eef5e9 0%, var(--background) 48%, #e9f2ee 100%);
+  }
+  .dark .wash-field {
+    background-image: var(--wash-glow);
+    background-repeat: no-repeat;
   }
 }
 
