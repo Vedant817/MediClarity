@@ -352,12 +352,14 @@ export default function LiveCameraScreen() {
       // record question, not a visual one. Say so explicitly so the reply is
       // never framed as describing something seen in an image ("tests shown
       // are…" from the last report). The displayed turn keeps the raw question.
-      // Sliced to the vision route's 1,000-char question cap.
+      // The instruction is a SUFFIX sliced to the route's 1,000-char cap:
+      // the patient's own words are never truncated (a symptom at the tail
+      // of a 1,000-char question must still reach the emergency intercept).
       const framedQuestion = imageBase64
         ? question
         : (
-            "[No image was captured for this question — answer from the saved record and the question itself only; do not refer to anything shown or seen in an image.] " +
-            question
+            question +
+            " [No image captured — answer from the saved record only; do not refer to anything shown in an image.]"
           ).slice(0, 1_000);
       try {
         const data = await api.post<{ reply?: string; emergency?: boolean }>(
