@@ -170,6 +170,9 @@ LabResultSchema.index({ userId: 1, canonicalName: 1, date: -1 });
 // The trends and dashboard queries sort one user's rows by date; without this
 // the sort cannot use the index above (canonicalName sits in between).
 LabResultSchema.index({ userId: 1, date: -1 });
+// Dashboard abnormal counts + latest-abnormal list filter by flag then sort
+// by date; the flag-leading index keeps both off the full tenant row set.
+LabResultSchema.index({ userId: 1, flag: 1, date: -1 });
 LabResultSchema.index({ reportId: 1, canonicalName: 1 });
 
 const LabResult =

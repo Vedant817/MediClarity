@@ -55,7 +55,8 @@
         {
           "cameraPermission": "MediClarity uses the camera when you enable Live Camera + Voice to show printed lab reports, labels, or device readouts.",
           "microphonePermission": "MediClarity uses the microphone for Live Camera + Voice questions.",
-          "recordAudioAndroid": true
+          "recordAudioAndroid": true,
+          "barcodeScannerEnabled": false
         }
       ],
       [
@@ -64,7 +65,8 @@
           "microphonePermission": "MediClarity uses the microphone when you press Speak in Live Camera + Voice.",
           "recordAudioAndroid": true
         }
-      ]
+      ],
+      "./plugins/withAbiSplits"
     ]
   }
 }

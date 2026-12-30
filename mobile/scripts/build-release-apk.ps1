@@ -96,14 +96,28 @@ try {
     Pop-Location
   }
 
-  $BuiltApk = Join-Path $ShortDir "android\app\build\outputs\apk\release\app-release.apk"
+  # Per-ABI splits (plugins/withAbiSplits): prefer the arm64 device APK as
+  # the shareable release; also publish the x86_64 emulator APK alongside.
+  # Falls back to the universal APK if splits are ever disabled.
+  $OutDir = Join-Path $ShortDir "android\app\build\outputs\apk\release"
+  $BuiltApk = Join-Path $OutDir "app-arm64-v8a-release.apk"
   if (-not (Test-Path $BuiltApk)) {
-    throw "Expected APK not found at $BuiltApk"
+    $BuiltApk = Join-Path $OutDir "app-release.apk"
+  }
+  if (-not (Test-Path $BuiltApk)) {
+    throw "Expected APK not found under $OutDir"
   }
   New-Item -ItemType Directory -Force -Path (Split-Path $OutApk) | Out-Null
   Copy-Item -Path $BuiltApk -Destination $OutApk -Force
   $sizeMb = [Math]::Round((Get-Item $OutApk).Length / 1MB, 1)
   Write-Host "SUCCESS: $OutApk ($sizeMb MB)"
+  $EmulatorApk = Join-Path $OutDir "app-x86_64-release.apk"
+  if (($Architectures -match "x86_64") -and (Test-Path $EmulatorApk)) {
+    $EmulatorOut = Join-Path (Split-Path $OutApk) "mediclarity-emulator.apk"
+    Copy-Item -Path $EmulatorApk -Destination $EmulatorOut -Force
+    $emuMb = [Math]::Round((Get-Item $EmulatorOut).Length / 1MB, 1)
+    Write-Host "SUCCESS: $EmulatorOut ($emuMb MB)"
+  }
 } finally {
   Pop-Location
   if (-not $KeepBuildDir -and (Test-Path $ShortDir)) {
