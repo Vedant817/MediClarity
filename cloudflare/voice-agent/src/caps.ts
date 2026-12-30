@@ -209,7 +209,7 @@ export async function postVoiceUsageReport(
           "x-voice-signature": signed.signature,
         },
         body,
-        redirect: "error",
+        redirect: "manual",
         signal: AbortSignal.timeout(5_000),
       });
       if (response.ok) return true;

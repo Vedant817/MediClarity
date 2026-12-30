@@ -373,7 +373,10 @@ export async function fetchPatientContextWithLimits(
           "x-voice-signature": signed.signature,
         },
         body,
-        redirect: "error",
+        // "manual", not "error": the Workers runtime rejects redirect:"error"
+        // with a TypeError before dispatch. Manual surfaces 3xx as non-ok
+        // below, preserving the fail-closed intent.
+        redirect: "manual",
         signal: combinedSignal,
       });
       if (!response.ok) {
