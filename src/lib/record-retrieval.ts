@@ -104,7 +104,7 @@ export function findNamedAnalyteInQuestion(question: string): string | null {
 
 type NamedAnalyte = { canonicalName: string; terms: Set<string> };
 
-function namedAnalyteTermsForQuestion(question?: string | null): NamedAnalyte | null {
+export function namedAnalyteTermsForQuestion(question?: string | null): NamedAnalyte | null {
   const canonicalName = question ? findNamedAnalyteInQuestion(question) : null;
   if (!canonicalName) return null;
   const terms = new Set<string>();

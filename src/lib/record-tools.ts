@@ -11,7 +11,7 @@
 // data. No ids, no values beyond the user's own rows, no interpretation.
 
 import { rankDocuments, type SearchDocument } from "./local-retrieval.ts";
-import { findNamedAnalyteInQuestion } from "./record-retrieval.ts";
+import { namedAnalyteTermsForQuestion } from "./record-retrieval.ts";
 
 export type RecordToolId =
   | "latest_value"
@@ -70,24 +70,44 @@ function formatRange(min?: number | null, max?: number | null): string {
 /**
  * The analyte a question names, if any (longest match wins).
  *
- * Curated display aliases resolve first, via the same helper retrieval uses
- * (findNamedAnalyteInQuestion over src/data/analytes.v1.json): a bare "LDL"
- * or "LDL-C" resolves to the canonical "LDL Cholesterol", and "hemoglobin
- * A1c" beats "hemoglobin". The resolved canonical is matched back onto the
- * caller's known set, so a name this record does not carry is still no
- * match — and no substring fallback re-points it (VLDL must not become LDL).
- * Names outside the curated table keep the previous longest-substring
- * behaviour over the known set. No analyte code is ever invented here.
+ * Two matchers compete by span in the question: the longest exact
+ * record-name match (word-boundary aligned, so a stored non-curated
+ * analyte containing a curated alias — "Thyroglobulin" ⊃ "Globulin" —
+ * keeps its own identity, and "LDL" inside "VLDL" never matches), and
+ * curated display-alias resolution via retrieval's helper (bare "LDL"
+ * or "LDL-C" → canonical "LDL Cholesterol"; "hemoglobin A1c" beats
+ * "hemoglobin" because its alias span is longer). The resolved
+ * canonical is matched back onto the caller's known set, so a name
+ * this record does not carry is still no match. No analyte code is
+ * ever invented here.
  */
 export function mentionedAnalyte(question: string, known: string[]): string | undefined {
-  const curated = findNamedAnalyteInQuestion(question);
-  if (curated) {
-    return known.find((name) => name.toLowerCase() === curated.toLowerCase());
-  }
   const text = question.toLowerCase();
-  return [...known]
-    .sort((a, b) => b.length - a.length)
-    .find((name) => name.length >= 2 && text.includes(name.toLowerCase()));
+  // Exact record-name match (word-boundary aligned, longest first): a
+  // stored non-curated analyte that merely CONTAINS a curated alias
+  // ("Thyroglobulin" ⊃ "Globulin") must keep its own identity, and a
+  // name inside another word ("LDL" inside "VLDL") must not match.
+  const boundary = (name: string) =>
+    name.length >= 2 &&
+    new RegExp(
+      `(?<![a-z0-9])${name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z0-9])`,
+    ).test(text);
+  const exact = [...known].sort((a, b) => b.length - a.length).find(boundary);
+  const named = namedAnalyteTermsForQuestion(question);
+  const curatedKnown = named
+    ? known.find((name) => name.toLowerCase() === named.canonicalName.toLowerCase())
+    : undefined;
+  if (exact && curatedKnown && exact.toLowerCase() !== curatedKnown.toLowerCase()) {
+    // More specific mention in the question wins: compare the exact name's
+    // span against the longest curated alias actually present ("hemoglobin
+    // a1c" beats exact "Hemoglobin"; "globulin" loses to "Thyroglobulin").
+    const curatedSpan = Math.max(
+      0,
+      ...[...named!.terms].filter((t) => text.includes(t.toLowerCase())).map((t) => t.length),
+    );
+    return curatedSpan > exact.length ? curatedKnown : exact;
+  }
+  return exact ?? curatedKnown;
 }
 
 const BARE_ASK_FILLER = new Set([

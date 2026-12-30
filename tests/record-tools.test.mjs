@@ -134,6 +134,27 @@ test("curated aliases not on the record, and unknown names, are no match", () =>
   assert.deepEqual(selectTools("What is my foobar?", KNOWN), []);
 });
 
+test("exact longer record names beat shorter curated substrings", () => {
+  // A stored non-curated analyte containing a curated alias keeps its own
+  // identity ("Thyroglobulin" must not collapse to curated "Globulin").
+  assert.equal(
+    mentionedAnalyte("What is my latest thyroglobulin?", ["Thyroglobulin", "Globulin"]),
+    "Thyroglobulin",
+  );
+  assert.equal(
+    mentionedAnalyte("What is my latest thyroglobulin?", ["Thyroglobulin"]),
+    "Thyroglobulin",
+  );
+  assert.deepEqual(selectTools("What is my latest thyroglobulin?", ["Thyroglobulin", "Globulin"]), [
+    { id: "latest_value", analyte: "Thyroglobulin" },
+  ]);
+  // Curated resolution still applies when no longer exact name matches.
+  assert.equal(
+    mentionedAnalyte("What is my LDL?", ["LDL Cholesterol", "Globulin"]),
+    "LDL Cholesterol",
+  );
+});
+
 test("diagnosis and emergency refusals still select no tool for alias asks", () => {
   for (const question of [
     "do I have a disease from my LDL",
