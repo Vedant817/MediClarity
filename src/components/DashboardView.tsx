@@ -8,7 +8,10 @@ import {
   MessageCircle,
   Activity,
   Pill,
+  Search,
+  Sparkles,
   Upload,
+  Video,
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -102,13 +105,41 @@ export default function DashboardView({
           ))}
         {data.metrics.totalReports === 0 && <FirstRunCard />}
 
+        <Link
+          href="/dashboard/chat"
+          className="flex items-center gap-3 rounded-full border bg-card px-5 py-3.5 text-sm text-brand-muted shadow-sm transition-colors hover:border-brand-teal/50"
+        >
+          <Search className="h-4.5 w-4.5 shrink-0" />
+          <span className="flex-1">Ask Medi anything about your reports…</span>
+          <Sparkles className="h-4 w-4 shrink-0 text-brand-teal" />
+        </Link>
+
         <div className="grid gap-4 md:grid-cols-3">
-          <Card>
+          <Card className="rounded-[28px] border-transparent bg-[#0b3d3a] text-white shadow-none">
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-brand-muted">Total Reports</CardTitle>
+              <CardTitle className="text-sm font-medium text-white/70">Total Reports</CardTitle>
             </CardHeader>
-            <CardContent className="text-2xl font-semibold">
-              {data.metrics.totalReports}
+            <CardContent>
+              <p className="text-4xl font-bold">{data.metrics.totalReports}</p>
+              <div className="mt-4 grid grid-cols-2 gap-4 border-t border-white/15 pt-4">
+                <div>
+                  <p className="text-[11px] font-semibold tracking-widest text-white/60">
+                    THIS MONTH
+                  </p>
+                  <p className="mt-1 font-semibold">
+                    {data.metrics.monthlyReports} upload
+                    {data.metrics.monthlyReports === 1 ? "" : "s"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-semibold tracking-widest text-white/60">
+                    OUT OF RANGE
+                  </p>
+                  <p className="mt-1 font-semibold">
+                    {data.metrics.abnormalLabs} result{data.metrics.abnormalLabs === 1 ? "" : "s"}
+                  </p>
+                </div>
+              </div>
             </CardContent>
           </Card>
 
@@ -133,6 +164,48 @@ export default function DashboardView({
               {data.metrics.completedAppointments}
             </CardContent>
           </Card>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {[
+            {
+              label: "Upload",
+              href: "/dashboard/upload",
+              icon: Upload,
+              tint: "bg-[#d7ece7] text-[#115e59]",
+            },
+            {
+              label: "Reports",
+              href: "/dashboard/reports",
+              icon: FileText,
+              tint: "bg-[#fdf3e3] text-[#b45309]",
+            },
+            {
+              label: "Live",
+              href: "/dashboard/voice",
+              icon: Video,
+              tint: "bg-[#fdecec] text-[#b91c1c]",
+            },
+            {
+              label: "Ask chat",
+              href: "/dashboard/chat",
+              icon: MessageCircle,
+              tint: "bg-[#e8f0fe] text-[#2563eb]",
+            },
+          ].map((tile) => (
+            <Link
+              key={tile.label}
+              href={tile.href}
+              className="flex flex-col items-start gap-3 rounded-[24px] border bg-card p-4 shadow-sm transition-colors hover:border-brand-teal/50"
+            >
+              <span
+                className={`flex h-11 w-11 items-center justify-center rounded-2xl ${tile.tint}`}
+              >
+                <tile.icon className="h-5.5 w-5.5" />
+              </span>
+              <span className="text-sm font-semibold">{tile.label}</span>
+            </Link>
+          ))}
         </div>
 
         <div className="grid gap-6 lg:grid-cols-2">
