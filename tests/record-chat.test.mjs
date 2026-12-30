@@ -31,6 +31,37 @@ test("keeps general education off the patient labs", () => {
   assert.equal(route.attachLabs, false);
 });
 
+test("direct named-test asks route to the record, not education/mixed (Wave-6 B2)", () => {
+  // "What is my LDL cholesterol?" used to hit the EDUCATION trigger
+  // ("what is") and route to `mixed`, whose prompt only allows values
+  // from SELECTED REPORT DETAIL — the model refused a corrected LDL
+  // that a list phrasing in the same session returned fine. A direct
+  // personal value ask for a known lab is a record lookup.
+  for (const question of [
+    "What is my LDL cholesterol?",
+    "What's my LDL cholesterol value?",
+    "What is my LDL?",
+    "What is my current LDL cholesterol value?",
+    "What is my current Hemoglobin value?",
+    "What was my HDL cholesterol?",
+    "What is my Vitamin D?",
+  ]) {
+    const route = classifyRecordChat(question);
+    assert.equal(route.kind, "record", question);
+    assert.equal(route.attachReports, true, question);
+    assert.equal(route.attachLabs, true, question);
+    assert.equal(route.recordIntent.includeLabHistory, true, question);
+  }
+});
+
+test("direct asks carrying advice still split into mixed", () => {
+  assert.equal(
+    classifyRecordChat("What is my LDL cholesterol and how can I lower it?").kind,
+    "mixed",
+  );
+  assert.equal(classifyRecordChat("What is my LDL, should I worry?").kind, "mixed");
+});
+
 test("splits personal results plus how-to into mixed", () => {
   const route = classifyRecordChat("Is my cholesterol high and how can I lower it?");
   assert.equal(route.kind, "mixed");

@@ -59,6 +59,15 @@ const RECORD_NOUNS =
   /\b(report|reports|lab|labs|result|results|cbc|test|tests|reading|readings|value|values|hemoglobin|cholesterol|ldl|hdl|glucose|creatinine|tsh|hba1c|platelet|wbc)\b/i;
 const EDUCATION =
   /\b((?:what is|what's|whats)(?! in\b)|how does|how do(?:es)? |how to|why is|explain|meaning of|foods?|diet|exercise|lifestyle|sleep|hydration|generally|in general|people with)\b/i;
+// A direct personal value ask ("What is my LDL cholesterol?", "What's my
+// current Hemoglobin value?") is a record lookup, not education: the bare
+// `what is` EDUCATION trigger used to route these to `mixed`, whose prompt
+// only allows SELECTED REPORT DETAIL and so refused values a list phrasing
+// returned from the same record (Wave-6 B2). Anchored to a single clause
+// ending in the test name (plus an optional value word), so combined
+// value+advice asks still split into `mixed` via SUGGESTION below.
+const DIRECT_NAMED_VALUE_ASK =
+  /^\s*what(?:['’]s|s|\s+is|\s+was)\s+my\s+(?:current\s+|latest\s+|most\s+recent\s+|last\s+)?[\w-]+(?:\s+[\w-]+){0,4}\s*(?:values?|levels?|readings?|results?|counts?)?(?:\?\s*)?$/i;
 const SUGGESTION =
   /\b(should i|can i|what should|any (?:tips|advice|suggestions)|recommend|suggestion|tips for|how can i (?:lower|improve|reduce|raise|manage))\b/i;
 const NAV_APPT = /\b(appointment|appointments|schedule|visit|doctor|clinic)\b/i;
@@ -125,7 +134,8 @@ export function classifyRecordChat(question: string): RecordChatRoute {
   const personal = PERSONAL.test(text);
   const aboutRecord =
     RECORD_NOUNS.test(text) || mentionsKnownLab(text) || recordIntent.scope.type !== "unspecified";
-  const education = EDUCATION.test(text) || SUGGESTION.test(text);
+  const directNamedValueAsk = personal && aboutRecord && DIRECT_NAMED_VALUE_ASK.test(text);
+  const education = (EDUCATION.test(text) && !directNamedValueAsk) || SUGGESTION.test(text);
   const navigation = (NAV_APPT.test(text) || NAV_MEDS.test(text)) && !aboutRecord;
 
   if (EMERGENCY.test(text) || redFlagMatches({ symptoms: [text], abnormalLabs: [] }).length > 0) {
