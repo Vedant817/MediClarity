@@ -14,7 +14,7 @@
 import { analyteTable } from "./analyte-table.ts";
 import { mapPrintedName } from "./analyte-mapper.ts";
 import { aiDisclaimer } from "./disclaimers.ts";
-import { formatConvertedValue } from "./lab-display.ts";
+import { formatPrintedLabValue } from "./lab-display.ts";
 
 export type SummaryLab = {
   test: string;
@@ -24,8 +24,16 @@ export type SummaryLab = {
   refMin?: number | null;
   refMax?: number | null;
   flag?: string | null;
-  original?: { value?: number | null; refMin?: number | null; refMax?: number | null } | null;
+  original?: {
+    value?: number | null;
+    unit?: string | null;
+    refMin?: number | null;
+    refMax?: number | null;
+  } | null;
   canonicalValue?: number | null;
+  ucumUnit?: string | null;
+  confidence?: string | null;
+  correctionCount?: number | null;
 };
 
 export type FaithfulnessIssue = {
@@ -205,9 +213,13 @@ export function templateSummary(labs: SummaryLab[]): string {
     );
     for (const lab of labs.slice(0, 60)) {
       const name = lab.canonicalName || lab.test;
-      const unit = lab.unit ? ` ${lab.unit}` : "";
+      // Printed precision preserved (Codex P2 on PR #46): the fallback
+      // restates the document's own numbers via the shared display policy
+      // instead of rounding every stored value.
+      const printed = formatPrintedLabValue(lab);
+      const unit = printed.unit ? ` ${printed.unit}` : "";
       const flag = lab.flag && lab.flag !== "unknown" ? ` (${lab.flag})` : "";
-      lines.push(`- ${name}: ${formatConvertedValue(lab.value)}${unit}${flag}`);
+      lines.push(`- ${name}: ${printed.value}${unit}${flag}`);
     }
     if (labs.length > 60) lines.push(`- ... and ${labs.length - 60} more`);
   }
@@ -238,7 +250,7 @@ export function safeCountSummary(labs: SummaryLab[]): string {
   for (const lab of labs) {
     const mapping = mapPrintedName(lab.test);
     if (mapping.analyte)
-      mapped.push(`- ${mapping.analyte.canonicalName}: ${formatConvertedValue(lab.value)}`);
+      mapped.push(`- ${mapping.analyte.canonicalName}: ${formatPrintedLabValue(lab).value}`);
   }
   if (mapped.length > 0) {
     lines.push("", ...mapped);
