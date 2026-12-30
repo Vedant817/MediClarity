@@ -174,7 +174,7 @@ const boundaries = [
 
 export default function Home() {
   return (
-    <div className="min-h-screen bg-brand-cream text-brand-pine selection:bg-brand-teal/25">
+    <div className="wash-field min-h-screen bg-brand-cream text-brand-pine selection:bg-brand-teal/25">
       <a
         href="#main-content"
         className="sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:not-sr-only focus:rounded-md focus:bg-card focus:px-4 focus:py-2 focus:font-semibold focus:text-brand-pine focus:shadow-lg"

@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { useUser } from "@clerk/expo";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useFocusEffect, useRouter, type Href } from "expo-router";
 import {
   CalendarDays,
@@ -238,6 +239,30 @@ export function DashboardScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      {/* Kiwi-style light diffusion: a flat mint wash melting diagonally
+          into the page background behind the header/hero. Cards and
+          controls stay solid above it. */}
+      <View
+        pointerEvents="none"
+        style={{ position: "absolute", top: -80, left: 0, right: 0, height: 560 }}
+      >
+        <Svg width="100%" height="100%">
+          <Defs>
+            <LinearGradient id="homeWash" x1="0" y1="0" x2="0" y2="1">
+              {/* Vertical wash: the safe-area clip cuts this rect 80/560
+                  (14%) from its top, so the bg stop sits exactly there —
+                  the clipped edge is seamless at every x. Mint peaks
+                  below the header, then melts back into the page bg. */}
+              <Stop offset="0" stopColor={colors.bg} stopOpacity={1} />
+              <Stop offset="0.14" stopColor={colors.bg} stopOpacity={1} />
+              <Stop offset="0.32" stopColor="#cde9dd" stopOpacity={0.85} />
+              <Stop offset="0.62" stopColor="#dcefe6" stopOpacity={0.3} />
+              <Stop offset="0.85" stopColor={colors.bg} stopOpacity={0} />
+            </LinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100%" height="100%" fill="url(#homeWash)" />
+        </Svg>
+      </View>
       <ScrollView
         contentContainerStyle={{ padding: 18, paddingBottom: 36 }}
         refreshControl={

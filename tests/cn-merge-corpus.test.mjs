@@ -205,7 +205,7 @@ test("cnMerge matches twMerge on every (ui base, className override) pair", () =
 // Tokens the classifier intentionally treats as singletons (never
 // conflict). Everything else in the corpus must classify; adding a
 // new utility family without modelling it fails here.
-const SINGLETONS = new Set(["group"]);
+const SINGLETONS = new Set(["group", "wash-field"]); // wash-field: custom CSS class in globals.css, not a Tailwind utility
 
 test("every corpus token is classified or allowlisted", () => {
   const unclassified = new Set();
