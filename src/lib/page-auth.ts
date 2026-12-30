@@ -18,10 +18,12 @@
 // still there. Neither layer is trusted alone.
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { auth } from "@clerk/nextjs/server";
+import { auth, currentUser } from "@clerk/nextjs/server";
 import {
+  hashClerkUserId,
   parseProfileSnapshot,
   PROFILE_COOKIE_NAME,
+  profileSnapshotMatchesUser,
   type ProfileSnapshot,
 } from "./profile-snapshot.ts";
 
@@ -69,7 +71,7 @@ export type ServerIdentity = {
   profileSnapshotPresent: boolean;
 };
 
-const EMPTY_PROFILE: ProfileSnapshot = {
+const EMPTY_PROFILE: Omit<ProfileSnapshot, "userIdHash"> = {
   firstName: null,
   fullName: null,
   imageUrl: null,
@@ -78,19 +80,67 @@ const EMPTY_PROFILE: ProfileSnapshot = {
   createdAt: null,
 };
 
+/** Display fields only — the binding hash never leaves the server. */
+function displayFields(profile: ProfileSnapshot): Omit<ProfileSnapshot, "userIdHash"> {
+  return {
+    firstName: profile.firstName,
+    fullName: profile.fullName,
+    imageUrl: profile.imageUrl,
+    primaryEmail: profile.primaryEmail,
+    primaryPhone: profile.primaryPhone,
+    createdAt: profile.createdAt,
+  };
+}
+
+/**
+ * Fresh display profile from the server-side Clerk user, bound to
+ * `userId`. Used only on an identity mismatch (see below); any
+ * failure degrades to empty fields rather than trusting a cookie.
+ */
+async function fetchBoundProfile(userId: string): Promise<ProfileSnapshot> {
+  const bound: ProfileSnapshot = { ...EMPTY_PROFILE, userIdHash: hashClerkUserId(userId) };
+  try {
+    const user = await currentUser();
+    // auth() already proved this is `userId`'s session; refuse to
+    // display fields if Clerk ever disagrees about whose they are.
+    if (!user || ("id" in user && user.id !== userId)) return bound;
+    return {
+      ...bound,
+      firstName: user.firstName ?? null,
+      fullName: user.fullName ?? null,
+      imageUrl: user.imageUrl ?? null,
+      primaryEmail: user.primaryEmailAddress?.emailAddress ?? null,
+      primaryPhone: user.primaryPhoneNumber?.phoneNumber ?? null,
+      createdAt: user.createdAt ? new Date(user.createdAt).toISOString() : null,
+    };
+  } catch {
+    return bound;
+  }
+}
+
 /**
  * Display identity for signed-in surfaces (ADR-0028): userId from the
  * server session (auth()), profile fields from the httpOnly snapshot
- * cookie (written by POST /api/account/profile-snapshot). No Clerk
- * Backend API call on the render path. Call only after requireUser —
- * the cookie is display data and is never an authorisation input.
+ * cookie (written by POST /api/account/profile-snapshot). The cookie
+ * is bound to its account (`userIdHash`): on a hash match it is used
+ * with no Clerk Backend API call. On a mismatch — a previous
+ * account's cookie in the same browser profile, or a legacy unbound
+ * cookie — the cookie is ignored entirely, the profile is fetched
+ * fresh via currentUser() for this render, and
+ * `profileSnapshotPresent` stays false so the layout's refresher
+ * POSTs /api/account/profile-snapshot and resets the cookie.
+ * Call only after requireUser — the cookie is display data and is
+ * never an authorisation input.
  */
 export async function getServerIdentity(userId: string): Promise<ServerIdentity> {
   const store = await cookies();
   const profile = parseProfileSnapshot(store.get(PROFILE_COOKIE_NAME)?.value);
-  return {
-    userId,
-    ...(profile ?? EMPTY_PROFILE),
-    profileSnapshotPresent: profile !== null,
-  };
+  if (profileSnapshotMatchesUser(profile, userId)) {
+    return { userId, ...displayFields(profile!), profileSnapshotPresent: true };
+  }
+  if (!profile) {
+    return { userId, ...EMPTY_PROFILE, profileSnapshotPresent: false };
+  }
+  const fresh = await fetchBoundProfile(userId);
+  return { userId, ...displayFields(fresh), profileSnapshotPresent: false };
 }

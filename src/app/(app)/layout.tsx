@@ -20,7 +20,10 @@
 // Keep ClerkProvider (telemetry off) scoped to (auth) and (app) so public
 // marketing pages still ship zero ClerkJS while signed-in sessions stay alive.
 // SessionIdentityProvider + profile snapshot cookie stay in place so initial
-// SSR render still needs no Clerk Backend API call.
+// SSR render still needs no Clerk Backend API call. The cookie is bound to
+// its account (userIdHash, src/lib/profile-snapshot.ts): a mismatched
+// snapshot makes getServerIdentity report it absent, so the refresher below
+// re-mints it for the signed-in user instead of showing stale fields.
 import type { ReactNode } from "react";
 import { ClerkProvider } from "@clerk/nextjs";
 import { requireUser, getServerIdentity } from "@/lib/page-auth";

@@ -13,6 +13,7 @@ import {
   classifyRecordChat,
   compactChatHistory,
   EMERGENCY_REPLY,
+  formatCorrectedValuesSection,
   OUT_OF_SCOPE_REPLY,
   RECORD_CHAT_DISCLAIMER,
   systemPromptFor,
@@ -229,6 +230,7 @@ export async function POST(req: Request) {
               refMin: 1,
               refMax: 1,
               flag: 1,
+              confidence: 1,
               date: 1,
             })
             .sort({ date: -1 })
@@ -236,6 +238,43 @@ export async function POST(req: Request) {
             .lean()
         : Promise.resolve([]),
     ]);
+    // Correction counts (same aggregation as GET /api/reports/[id]): the
+    // stored `confidence` tier alone misses rows corrected before it
+    // existed, so chat identifies corrected labs by tier OR count.
+    const correctionCountByLab = new Map<string, number>();
+    if (labHistory.length > 0) {
+      const correctionCounts = await tenantRepos(userId).labCorrections.aggregate<{
+        _id: unknown;
+        count: number;
+      }>([
+        {
+          $match: {
+            labResultId: { $in: labHistory.map((lab) => lab._id) },
+            userId,
+            state: { $ne: "pending" },
+          },
+        },
+        { $group: { _id: "$labResultId", count: { $sum: 1 } } },
+      ]);
+      for (const row of correctionCounts) correctionCountByLab.set(String(row._id), row.count);
+    }
+    const catalogById = new Map(catalog.map((report) => [String(report.id), report]));
+    const correctedSection = formatCorrectedValuesSection(
+      labHistory.map((lab) => {
+        const report = lab.reportId ? catalogById.get(String(lab.reportId)) : undefined;
+        return {
+          canonicalName: lab.canonicalName,
+          test: lab.test,
+          value: lab.value,
+          unit: lab.unit,
+          flag: lab.flag,
+          confidence: lab.confidence,
+          correctionCount: correctionCountByLab.get(String(lab._id)) ?? 0,
+          reportLabel: report?.label,
+          date: report?.date ?? lab.date,
+        };
+      }),
+    );
     const summaryById = new Map(
       selectedDocs.map((report) => [String(report._id), report.summary ?? ""]),
     );
@@ -361,6 +400,10 @@ export async function POST(req: Request) {
             toolOutput
               ? `\n\nRECORD TOOL OUTPUT (exact values from the user's own record; restate, never interpret):\n${toolOutput}`
               : ""
+          }${
+            // Last before the question: corrected values supersede the
+            // pre-correction values still quoted in the ingest summary.
+            correctedSection ? `\n\n${correctedSection}` : ""
           }\n\nUSER QUESTION:\n${userMessage.trim()}`;
     const result = await model.invoke([
       new SystemMessage(systemPromptFor(route.kind)),

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { serverEnv } from "@/lib/env";
-import { profileCookieHeader, type ProfileSnapshot } from "@/lib/profile-snapshot";
+import { hashClerkUserId, profileCookieHeader, type ProfileSnapshot } from "@/lib/profile-snapshot";
 
 // POST: materialize (or refresh) the display-profile snapshot cookie
 // from the server-side Clerk user. Called by ProfileSnapshotRefresher
@@ -13,7 +13,10 @@ export async function POST() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  // Bound to the authenticated user (auth() is the source of truth):
+  // readers reject this cookie for any other account in the browser.
   let snapshot: ProfileSnapshot = {
+    userIdHash: hashClerkUserId(userId),
     firstName: null,
     fullName: null,
     imageUrl: null,
@@ -25,6 +28,7 @@ export async function POST() {
     const user = await currentUser();
     if (user) {
       snapshot = {
+        userIdHash: hashClerkUserId(userId),
         firstName: user.firstName ?? null,
         fullName: user.fullName ?? null,
         imageUrl: user.imageUrl ?? null,

@@ -7,10 +7,13 @@ import {
   serializeProfileSnapshot,
   parseProfileSnapshot,
   profileCookieHeader,
+  hashClerkUserId,
+  profileSnapshotMatchesUser,
   PROFILE_COOKIE_NAME,
 } from "../src/lib/profile-snapshot.ts";
 
 const SAMPLE = {
+  userIdHash: hashClerkUserId("user_e2e"),
   firstName: "E2E",
   fullName: "E2E User",
   imageUrl: "https://img.clerk.com/avatar.png",
@@ -26,6 +29,7 @@ test("round-trip preserves all fields", () => {
 
 test("null fields survive the round-trip", () => {
   const empty = {
+    userIdHash: null,
     firstName: null,
     fullName: null,
     imageUrl: null,
@@ -62,6 +66,38 @@ test("overlong fields are truncated, not kept whole", () => {
     serializeProfileSnapshot({ ...SAMPLE, firstName: "x".repeat(5000) }),
   );
   assert.equal(parsed?.firstName.length, 512);
+});
+
+test("snapshot is bound to its account only (stale cross-account cookie rejected)", () => {
+  // Minted for user_e2e: matches that user, never a second account
+  // signing in later in the same browser profile.
+  assert.equal(
+    profileSnapshotMatchesUser(parseProfileSnapshot(serializeProfileSnapshot(SAMPLE)), "user_e2e"),
+    true,
+  );
+  assert.equal(
+    profileSnapshotMatchesUser(
+      parseProfileSnapshot(serializeProfileSnapshot(SAMPLE)),
+      "user_other",
+    ),
+    false,
+  );
+  // Hash is stable per user and differs across users; raw id never stored.
+  assert.equal(hashClerkUserId("user_e2e"), hashClerkUserId("user_e2e"));
+  assert.notEqual(hashClerkUserId("user_e2e"), hashClerkUserId("user_other"));
+  assert.notEqual(hashClerkUserId("user_e2e"), "user_e2e");
+});
+
+test("legacy unbound cookie (no hash) never matches any user", () => {
+  const legacy = Buffer.from(
+    JSON.stringify({ firstName: "QA Wave1", fullName: "QA Wave1 User" }),
+    "utf8",
+  ).toString("base64url");
+  const parsed = parseProfileSnapshot(legacy);
+  assert.equal(parsed?.userIdHash, null);
+  assert.equal(profileSnapshotMatchesUser(parsed, "user_e2e"), false);
+  assert.equal(profileSnapshotMatchesUser(parsed, "user_other"), false);
+  assert.equal(profileSnapshotMatchesUser(null, "user_e2e"), false);
 });
 
 test("cookie header carries flags and round-trips", () => {
