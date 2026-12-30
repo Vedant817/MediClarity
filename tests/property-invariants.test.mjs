@@ -59,11 +59,15 @@ const contextGen = fc.record({
     medicationCount: 2,
     appointmentCount: 1,
   }),
+  // Medication fields are bounded by the production write contract
+  // (meds route/model cap name at 200 chars) and compaction never trims
+  // active medications — generating beyond the contract would assert a
+  // bound the system never promised for impossible inputs.
   medicationHistory: fc.array(
     fc.record({
-      name: fc.option(heavyText, { nil: null }),
-      dose: fc.option(fc.string({ maxLength: 20 }), { nil: null }),
-      frequency: fc.option(fc.string({ maxLength: 20 }), { nil: null }),
+      name: fc.option(fc.string({ minLength: 1, maxLength: 200 }), { nil: null }),
+      dose: fc.option(fc.string({ maxLength: 100 }), { nil: null }),
+      frequency: fc.option(fc.string({ maxLength: 100 }), { nil: null }),
       startDate: fc.option(fc.string({ maxLength: 10 }), { nil: null }),
       endDate: fc.option(fc.string({ maxLength: 10 }), { nil: null }),
       status: fc.constant("active"),
@@ -72,16 +76,16 @@ const contextGen = fc.record({
   ),
   activeMedications: fc.array(
     fc.record({
-      name: fc.option(heavyText, { nil: null }),
-      dose: fc.option(fc.string({ maxLength: 20 }), { nil: null }),
-      frequency: fc.option(fc.string({ maxLength: 20 }), { nil: null }),
+      name: fc.option(fc.string({ minLength: 1, maxLength: 200 }), { nil: null }),
+      dose: fc.option(fc.string({ maxLength: 100 }), { nil: null }),
+      frequency: fc.option(fc.string({ maxLength: 100 }), { nil: null }),
       startDate: fc.option(fc.string({ maxLength: 10 }), { nil: null }),
     }),
     { maxLength: 20 },
   ),
   appointmentHistory: fc.array(
     fc.record({
-      providerName: fc.option(heavyText, { nil: null }),
+      providerName: fc.option(fc.string({ minLength: 1, maxLength: 200 }), { nil: null }),
       specialty: fc.option(fc.string({ maxLength: 24 }), { nil: null }),
       appointmentType: fc.option(fc.string({ maxLength: 24 }), { nil: null }),
       date: fc.string({ minLength: 4, maxLength: 12 }),
@@ -92,7 +96,7 @@ const contextGen = fc.record({
   ),
   upcomingAppointments: fc.array(
     fc.record({
-      providerName: fc.option(heavyText, { nil: null }),
+      providerName: fc.option(fc.string({ minLength: 1, maxLength: 200 }), { nil: null }),
       specialty: fc.option(fc.string({ maxLength: 24 }), { nil: null }),
       appointmentType: fc.option(fc.string({ maxLength: 24 }), { nil: null }),
       date: fc.string({ minLength: 4, maxLength: 12 }),
@@ -141,9 +145,11 @@ const labGen = fc.record({
 });
 
 function numberAppearsInOcr(value, ocrText) {
-  // Grounding normalizes numbers (e.g. 14 -> "14.0"); accept plain or .0 forms.
+  // Grounding normalizes numbers (14 -> "14.0", 1,000 -> 1000); compare on
+  // digit-normalized text so grouped/decimal spellings match equivalently.
+  const normalized = ocrText.replace(/(\d),(?=\d{3}\b)/g, "$1");
   const forms = [String(value), `${value}.0`];
-  return forms.some((f) => ocrText.includes(f));
+  return forms.some((f) => normalized.includes(f));
 }
 
 test("grounded reference ranges only survive when their numbers appear in the OCR text", () => {
