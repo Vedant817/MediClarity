@@ -25,6 +25,22 @@ import LabValue from "@/components/LabValue";
 import PaywallCard from "@/components/PaywallCard";
 import type { GatedFeature } from "@/lib/paywall";
 import AiDisclaimer from "@/components/AiDisclaimer";
+import { aiDisclaimer } from "@/lib/disclaimers";
+
+/**
+ * The stored summary ends with the summary-variant disclaimer (appended at
+ * generation time), and this dialog ALSO renders AiDisclaimer under the
+ * tabs — showing both stacked the same notice two-to-three times (wave-1
+ * strong QA W07). Strip the in-text copy at display; the dialog-level
+ * notice remains the single visible one. Stored text is untouched.
+ */
+function stripTrailingSummaryDisclaimer(text: string): string {
+  const notice = aiDisclaimer("summary");
+  const trimmed = text.trimEnd();
+  return trimmed.endsWith(notice)
+    ? trimmed.slice(0, trimmed.length - notice.length).trimEnd()
+    : text;
+}
 // Served from /public/pdf.worker.mjs (synced by scripts/ops/sync-pdf-worker.mjs
 // on predev/prebuild) so the source-highlight canvas works identically under
 // Turbopack dev (e2e) and Webpack production builds without bundler-only rules.
@@ -230,6 +246,7 @@ export default function ReportsPage() {
   const [shareEmail, setShareEmail] = useState("");
   const [shareUrl, setShareUrl] = useState("");
   const [actionError, setActionError] = useState("");
+  const [actionNotice, setActionNotice] = useState("");
   const [dialogTab, setDialogTab] = useState("summary");
   const [paywall, setPaywall] = useState<GatedFeature | null>(null);
   const [plan, setPlan] = useState<string | null>(null);
@@ -400,6 +417,7 @@ export default function ReportsPage() {
   const downloadDoctorPacket = async () => {
     if (!selectedReport || actionBusy) return;
     setActionError("");
+    setActionNotice("");
     if (plan === "free" && reports.length >= 2) {
       // Same hidden-feedback flaw as Share (F-SU-54): the paywall card
       // renders behind this dialog, so mirror the message in-dialog.
@@ -491,6 +509,8 @@ export default function ReportsPage() {
         ),
       });
       pdf.save(`mediclarity-doctor-packet-${selectedReport._id}.pdf`);
+      // Success must be visible, not just a silent busy-reset (W10).
+      setActionNotice("Doctor packet downloaded.");
     } catch {
       setActionError("Doctor packet PDF could not be generated. Please try again.");
     } finally {
@@ -534,7 +554,7 @@ export default function ReportsPage() {
           <div className="flex items-center justify-between mb-8">
             <h1 className="text-3xl font-bold tracking-tight">Previous Reports</h1>
             <Badge variant="outline" className="px-3 py-1">
-              {reports.length} Reports
+              {loading ? "…" : `${reports.length} ${reports.length === 1 ? "Report" : "Reports"}`}
             </Badge>
           </div>
 
@@ -702,7 +722,9 @@ export default function ReportsPage() {
                   )}
                   <div className="text-sm leading-7 text-brand-pine">
                     <MarkdownLazy>
-                      {selectedReport.summary ?? selectedReport.summaryExcerpt ?? ""}
+                      {stripTrailingSummaryDisclaimer(
+                        selectedReport.summary ?? selectedReport.summaryExcerpt ?? "",
+                      )}
                     </MarkdownLazy>
                   </div>
                   {selectedReport.education && selectedReport.education.length > 0 && (
@@ -1018,6 +1040,11 @@ export default function ReportsPage() {
                 {actionError && (
                   <p className="border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
                     {actionError}
+                  </p>
+                )}
+                {actionNotice && (
+                  <p className="border border-brand-line bg-brand-mint p-3 text-sm text-brand-pine">
+                    {actionNotice}
                   </p>
                 )}
               </div>

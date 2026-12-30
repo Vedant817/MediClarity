@@ -1,4 +1,5 @@
 import { mentionsKnownLab } from "./labs.ts";
+import { formatPrintedLabValue } from "./lab-display.ts";
 import { analyteTable, normalizeAnalyteName } from "./analyte-table.ts";
 
 export type ReportIndexEntry = {
@@ -352,6 +353,9 @@ export type SelectedReportDetail = CatalogReport & {
     value?: number | string | null;
     unit?: string | null;
     flag?: string | null;
+    original?: { value?: number | string | null; unit?: string | null } | null;
+    confidence?: string | null;
+    correctionCount?: number | null;
   }>;
 };
 
@@ -376,6 +380,9 @@ export function formatScopedRecordContext(input: {
     unit?: string | null;
     flag?: string | null;
     date?: string | Date | null;
+    original?: { value?: number | string | null; unit?: string | null } | null;
+    confidence?: string | null;
+    correctionCount?: number | null;
   }>;
 }): string {
   const sections: string[] = [];
@@ -405,11 +412,12 @@ export function formatScopedRecordContext(input: {
       const labs = namedFirst(report.labs ?? [], named)
         .filter((lab) => lab.canonicalName || lab.test)
         .slice(0, 40)
-        .map((lab) =>
-          `- ${lab.canonicalName || lab.test}: ${lab.value ?? "?"} ${lab.unit ?? ""} [${lab.flag ?? "unknown"}]`
+        .map((lab) => {
+          const printed = formatPrintedLabValue(lab);
+          return `- ${lab.canonicalName || lab.test}: ${printed.value} ${printed.unit} [${lab.flag ?? "unknown"}]`
             .replace(/\s+/g, " ")
-            .trim(),
-        );
+            .trim();
+        });
       const summary = clip((report.summary ?? "").trim() || "No summary stored.", 3_500);
       return `[${report.label} · ${report.date}${report.sourceLab ? ` · ${report.sourceLab}` : ""}]\n${summary}${
         labs.length ? `\nLabs:\n${labs.join("\n")}` : ""
@@ -427,11 +435,12 @@ export function formatScopedRecordContext(input: {
         named,
       )
         .slice(0, 80)
-        .map((lab) =>
-          `- ${toIsoDate(lab.date) || "undated"} · ${lab.canonicalName || lab.test}: ${lab.value ?? "?"} ${lab.unit ?? ""} [${lab.flag ?? "unknown"}]`
+        .map((lab) => {
+          const printed = formatPrintedLabValue(lab);
+          return `- ${toIsoDate(lab.date) || "undated"} · ${lab.canonicalName || lab.test}: ${printed.value} ${printed.unit} [${lab.flag ?? "unknown"}]`
             .replace(/\s+/g, " ")
-            .trim(),
-        )
+            .trim();
+        })
         .join("\n")}`,
     );
   }

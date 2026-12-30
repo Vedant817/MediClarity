@@ -2,6 +2,7 @@ import connectDB from "@/lib/db";
 import { clerkClient } from "@clerk/nextjs/server";
 import Appointment from "@/models/appointment";
 import LabResult from "@/models/labResult";
+import LabCorrection from "@/models/labCorrection";
 import Medication from "@/models/medication";
 import Report from "@/models/report";
 import Provider from "@/models/provider";
@@ -15,6 +16,7 @@ import {
 } from "../server/repositories/encryption-hooks.ts";
 
 import { compactVoiceContext, type VoiceContextPayload } from "./patient-context-compact.ts";
+import { labDisplay, printedReferenceBounds, roundConvertedDisplay } from "./lab-display.ts";
 
 export { compactVoiceContext, type VoiceContextPayload };
 
@@ -130,7 +132,11 @@ export async function getPatientVoiceContext(
         refMax: 1,
         flag: 1,
         date: 1,
-        _id: 0,
+        original: 1,
+        confidence: 1,
+        normalization: 1,
+        ucumUnit: 1,
+        canonicalValue: 1,
       })
       .sort({ date: -1 })
       .limit(LAB_LIMIT)
@@ -261,6 +267,29 @@ export async function getPatientVoiceContext(
     ),
   ]);
 
+  // Committed correction counts per selected lab (same tenant-scoped
+  // aggregation the reports endpoint and chatbot route use): legacy rows
+  // corrected before the confidence tier existed are only identifiable
+  // this way, and the display form must not fall back to their outdated
+  // originals (Codex P2 on PR #46).
+  const correctionCountByLab = new Map<string, number>();
+  if (labs.length > 0) {
+    const correctionCounts = await LabCorrection.aggregate<{
+      _id: unknown;
+      count: number;
+    }>([
+      {
+        $match: {
+          labResultId: { $in: labs.map((lab) => lab._id) },
+          userId: { $eq: safeUserId },
+          state: { $ne: "pending" },
+        },
+      },
+      { $group: { _id: "$labResultId", count: { $sum: 1 } } },
+    ]);
+    for (const row of correctionCounts) correctionCountByLab.set(String(row._id), row.count);
+  }
+
   return compactVoiceContext({
     generatedAt: new Date().toISOString(),
     displayName,
@@ -270,17 +299,55 @@ export async function getPatientVoiceContext(
       dateFormat: preferences?.dateFormat ?? "YYYY-MM-DD",
     },
     recentReports: resolvedReports,
-    recentLabs: labs.map((lab) => ({
-      test: boundedText(lab.canonicalName, 160),
-      value: lab.value,
-      unit: boundedText(lab.unit, 40),
-      referenceRange: {
-        min: lab.refMin ?? null,
-        max: lab.refMax ?? null,
-      },
-      flag: lab.flag,
-      date: lab.date.toISOString(),
-    })),
+    // Printed form first (wave-1 strong QA W06): the stored value is the
+    // normalized SI form, and feeding its raw float (5.4305663) to chat
+    // made answers quote converted, unrounded numbers that contradict the
+    // paper report. labDisplay mirrors the Labs-tab default exactly;
+    // the reference range follows the same printed/corrected choice.
+    recentLabs: labs.map((lab) => {
+      const correctionCount = correctionCountByLab.get(String(lab._id)) ?? 0;
+      const printed = labDisplay(
+        {
+          value: lab.value,
+          unit: lab.unit,
+          original: lab.original ?? null,
+          ucumUnit: lab.ucumUnit ?? null,
+          canonicalValue: lab.canonicalValue ?? null,
+          confidence: lab.confidence,
+          correctionCount,
+        },
+        "printed",
+      );
+      const printedNumeric =
+        typeof printed.value === "number" ? printed.value : Number(printed.value);
+      const corrected = lab.confidence === "corrected" || correctionCount > 0;
+      // Printed/corrected values keep their exact precision (the Labs tab
+      // shows them verbatim); only legacy normalized floats are rounded.
+      const fromOriginal = !corrected && lab.original?.value != null;
+      // Bounds stay in the displayed unit (unit-tested helper): original
+      // numeric bounds verbatim, refText-only ranges kept when no
+      // conversion occurred or inverted via the stored factor, else omitted.
+      const bounds = printedReferenceBounds({
+        refMin: lab.refMin,
+        refMax: lab.refMax,
+        original: lab.original ?? null,
+        confidence: lab.confidence,
+        correctionCount,
+        normalization: lab.normalization ?? null,
+      });
+      return {
+        test: boundedText(lab.canonicalName, 160),
+        value: Number.isFinite(printedNumeric)
+          ? corrected || fromOriginal
+            ? printedNumeric
+            : roundConvertedDisplay(printedNumeric)
+          : lab.value,
+        unit: boundedText(printed.unit || lab.unit, 40),
+        referenceRange: bounds,
+        flag: lab.flag,
+        date: lab.date.toISOString(),
+      };
+    }),
     recordCounts: { reportCount, labCount, medicationCount, appointmentCount },
     medicationHistory: resolvedMedHistory,
     activeMedications: resolvedActiveMeds,

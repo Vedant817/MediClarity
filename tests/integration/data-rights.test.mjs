@@ -81,6 +81,32 @@ describe("data export", () => {
       status: "active",
       stripeCustomerId: "cus_internal123",
     });
+    // Wave-1 strong QA W24: non-credential hashes must also stay out —
+    // report content hash (document fingerprint) and HMAC'd IPs are
+    // persistent identifiers, not user data. The audit chain's own
+    // hash/prevHash are integrity proofs over the owner's log and DO ship.
+    await Report.updateOne({ _id: aliceReport._id }, { $set: { fileHash: "filehash-seed" } });
+    await ConsentRecord.create({
+      userId: ALICE,
+      kind: "ai_processing",
+      version: "2026-12-13.v1",
+      granted: false,
+      source: "api",
+      ipHash: "consent-ip-seed",
+    });
+    await AuditLog.collection.insertOne({
+      scope: ALICE,
+      action: "login",
+      actorId: ALICE,
+      resourceType: "session",
+      resourceId: ALICE,
+      ipHash: "audit-ip-seed",
+      hash: "chainhash-seed",
+      prevHash: "prevhash-seed",
+      seq: 999001,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
 
     setSession(ALICE);
     const { GET } = await import("../../src/app/api/account/export/route.ts");
@@ -96,6 +122,19 @@ describe("data export", () => {
     const serialized = JSON.stringify(bundle);
     assert.ok(!serialized.includes("secrethashvalue"), "share token hash must not export");
     assert.ok(!serialized.includes("cus_internal123"), "provider customer id must not export");
+    assert.ok(!serialized.includes("filehash-seed"), "report content hash must not export");
+    assert.equal(bundle.reports[0].fileHash, undefined);
+    assert.ok(!serialized.includes("consent-ip-seed"), "consent ipHash must not export");
+    assert.ok(!serialized.includes("audit-ip-seed"), "audit ipHash must not export");
+    const exportedConsent = bundle.consents.find((c) => c.kind === "ai_processing");
+    assert.equal(exportedConsent?.ipHash, undefined);
+    const exportedAudit = bundle.auditLog.find((e) => e.action === "login");
+    assert.equal(exportedAudit?.ipHash, undefined);
+    assert.equal(
+      exportedAudit?.hash,
+      "chainhash-seed",
+      "audit chain integrity hash ships by design",
+    );
     assert.ok(!serialized.includes(String(bobReport._id)), "other user's report must not leak");
 
     const audit = await AuditLog.find({ scope: ALICE, action: "data_exported" }).lean();
