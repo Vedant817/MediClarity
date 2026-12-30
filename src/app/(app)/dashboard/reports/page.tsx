@@ -866,7 +866,16 @@ export default function ReportsPage() {
                                           refMin: lab.original.refMin ?? lab.refMin,
                                           refMax: lab.original.refMax ?? lab.refMax,
                                         }
-                                      : lab,
+                                      : (lab.correctionCount ?? 0) > 0 ||
+                                          lab.confidence === "corrected"
+                                        ? {
+                                            ...lab,
+                                            // Bounds follow the displayed (entered-unit)
+                                            // corrected value, not canonical units.
+                                            refMin: printedReferenceBounds(lab).min,
+                                            refMax: printedReferenceBounds(lab).max,
+                                          }
+                                        : lab,
                                   )}
                                 </td>
                                 <td

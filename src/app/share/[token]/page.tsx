@@ -18,6 +18,7 @@ import CriticalValuesBanner from "@/components/CriticalValuesBanner";
 import { selectCriticalLabs } from "@/lib/critical-banner";
 import LabValue from "@/components/LabValue";
 import { formatReferenceRange } from "@/lib/range-display";
+import { printedReferenceBounds } from "@/lib/lab-display";
 import AiDisclaimer from "@/components/AiDisclaimer";
 
 function UnavailableShareState({ message }: { message: string }) {
@@ -167,6 +168,11 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
                       referenceRangeSource?: string;
                       confidence?: string;
                       correctionCount?: number;
+                      normalization?: {
+                        unitConverted?: boolean | null;
+                        conversionFactor?: number | null;
+                        conversion?: string | null;
+                      } | null;
                       flag: "normal" | "high" | "low" | "unknown";
                     },
                     index: number,
@@ -184,17 +190,24 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
                           canonicalValue={lab.canonicalValue}
                           confidence={lab.confidence}
                           correctionCount={lab.correctionCount}
+                          normalization={lab.normalization}
                         />
                       </td>
                       <td className="px-5 py-3 font-mono text-brand-muted">
                         {formatReferenceRange(
-                          lab.original
+                          (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected"
                             ? {
                                 ...lab,
-                                refMin: lab.original.refMin ?? lab.refMin,
-                                refMax: lab.original.refMax ?? lab.refMax,
+                                refMin: printedReferenceBounds(lab).min,
+                                refMax: printedReferenceBounds(lab).max,
                               }
-                            : lab,
+                            : lab.original
+                              ? {
+                                  ...lab,
+                                  refMin: lab.original.refMin ?? lab.refMin,
+                                  refMax: lab.original.refMax ?? lab.refMax,
+                                }
+                              : lab,
                         )}
                       </td>
                       <td

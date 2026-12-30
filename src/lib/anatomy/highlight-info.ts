@@ -1,5 +1,6 @@
 import { labEvidence } from "./organ-keywords.ts";
 import { formatReferenceRange, type RangeLike } from "../range-display.ts";
+import { printedReferenceBounds } from "../lab-display.ts";
 import type { OrganId } from "./types.ts";
 
 /**
@@ -161,9 +162,20 @@ export type DrivingLab = RangeLike & {
   canonicalValue?: number | null;
   confidence?: string | null;
   correctionCount?: number | null;
+  normalization?: {
+    unitConverted?: boolean | null;
+    conversionFactor?: number | null;
+    conversion?: string | null;
+  } | null;
 };
 
 export function printedRange(lab: DrivingLab) {
+  // Corrected rows display in the entered unit: bounds follow the same
+  // inverse conversion as the value (see lab-display policy).
+  if ((lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected") {
+    const bounds = printedReferenceBounds(lab);
+    return formatReferenceRange({ ...lab, refMin: bounds.min, refMax: bounds.max });
+  }
   return formatReferenceRange({
     ...lab,
     refMin: lab.original?.refMin ?? lab.refMin,

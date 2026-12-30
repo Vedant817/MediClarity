@@ -135,25 +135,32 @@ function formatCorrectedValue(raw: unknown): string {
   return String(Number(n.toFixed(2)));
 }
 
+/**
+ * Inverse-conversion provenance for corrected rows: the entered unit is
+ * read from conversion.factor's recorded conversion string, NOT from
+ * original.unit (a unit-changing correction's factor belongs to the
+ * entered unit). Shared by value display and RangeBar bounds so both
+ * stay in the same unit (mirrors web lab-display).
+ */
+function correctedInverse(lab: Lab): { factor: number; fromUnit: string } | null {
+  const factor = lab.normalization?.conversionFactor;
+  const fromUnit = lab.normalization?.conversion?.split(" to ")[0]?.trim();
+  if (!factor || factor <= 0 || !fromUnit) return null;
+  return { factor, fromUnit };
+}
+
 function displayedLabValue(lab: Lab): { value: string; unit: string } {
   const corrected = lab.confidence === "corrected" || (lab.correctionCount ?? 0) > 0;
   if (corrected) {
     // Corrections are typed in printed units but stored normalized (SI):
     // inverse-convert via the stored factor so the row shows what was
     // entered ("96 mg/dL", not "5.33 mmol/L") — mirrors web lab-display.
-    const factor = lab.normalization?.conversionFactor;
-    // Entered unit comes from conversion provenance, NOT original.unit:
-    // a unit-changing correction's factor belongs to the entered unit.
-    const fromUnit = lab.normalization?.conversion?.split(" to ")[0]?.trim();
-    if (
-      factor &&
-      factor > 0 &&
-      fromUnit &&
-      typeof lab.value === "number" &&
-      Number.isFinite(lab.value)
-    ) {
-      const inverse = Number((lab.value / factor).toPrecision(8));
-      return { value: formatCorrectedValue(inverse), unit: fromUnit };
+    const inverse = correctedInverse(lab);
+    if (inverse && typeof lab.value === "number" && Number.isFinite(lab.value)) {
+      return {
+        value: formatCorrectedValue(Number((lab.value / inverse.factor).toPrecision(8))),
+        unit: inverse.fromUnit,
+      };
     }
     return { value: formatCorrectedValue(lab.value), unit: lab.unit ?? "" };
   }
@@ -977,8 +984,14 @@ function RangeBar({ lab }: { lab: Lab }) {
   const shown = displayedLabValue(lab);
   const value = Number(shown.value);
   const corrected = lab.confidence === "corrected" || (lab.correctionCount ?? 0) > 0;
-  const min = corrected ? lab.refMin : (lab.original?.refMin ?? lab.refMin);
-  const max = corrected ? lab.refMax : (lab.original?.refMax ?? lab.refMax);
+  // Bounds follow the DISPLAYED unit: when the corrected value was
+  // inverse-converted to the entered unit, bounds invert with it
+  // (de-noised only) so the pin compares like with like.
+  const inverse = corrected ? correctedInverse(lab) : null;
+  const invertBound = (n: number | null | undefined) =>
+    n == null ? n : inverse ? Number((n / inverse.factor).toPrecision(8)) : n;
+  const min = corrected ? invertBound(lab.refMin) : (lab.original?.refMin ?? lab.refMin);
+  const max = corrected ? invertBound(lab.refMax) : (lab.original?.refMax ?? lab.refMax);
   if (!Number.isFinite(value) || min == null || max == null || !(max > min)) return null;
   const span = max - min;
   const lo = min - span * 0.22;
