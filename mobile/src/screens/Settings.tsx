@@ -1,15 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Appearance,
-  Linking,
-  ScrollView,
-  Switch,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, Alert, Appearance, ScrollView, Switch, Text, View } from "react-native";
 import * as SecureStore from "expo-secure-store";
+// Legacy surface: still carries cacheDirectory/writeAsStringAsync in SDK 58
+// (the main entry moved to the stream-based File/Paths API).
+import * as FileSystem from "expo-file-system/legacy";
+import * as Sharing from "expo-sharing";
 import { useClerk, useUser } from "@clerk/expo";
 import { useRouter, type Href } from "expo-router";
 import { api, apiBaseUrl, ApiError } from "../api";
@@ -21,7 +16,6 @@ import { useTextSize } from "../text-size";
 import {
   DISCLAIMER_RECORDS,
   MOBILE_THEME_STORAGE_KEY,
-  WEB_APP_URL,
   colors,
   fonts,
   getMobileThemePreference,
@@ -30,6 +24,7 @@ import {
   setMobileThemePreference,
   styles,
   type MobileThemePreference,
+  useMobileColorScheme,
 } from "../theme";
 
 // Read version from package.json so Settings never drifts from the build.
@@ -86,6 +81,7 @@ const CONSENT_KINDS = [
 ] as const;
 
 export default function SettingsScreen() {
+  useMobileColorScheme();
   const { signOut } = useClerk();
   const { user } = useUser();
   const router = useRouter();
@@ -94,6 +90,7 @@ export default function SettingsScreen() {
   const [prefsFailed, setPrefsFailed] = useState(false);
   const [consents, setConsents] = useState<ConsentEntry[] | null>(null);
   const [consentsFailed, setConsentsFailed] = useState(false);
+  const [consentError, setConsentError] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [savingPrefs, setSavingPrefs] = useState(false);
@@ -108,6 +105,7 @@ export default function SettingsScreen() {
   const [deleting, setDeleting] = useState(false);
   const [exportInfo, setExportInfo] = useState("");
   const [exportBusy, setExportBusy] = useState(false);
+  const [exportDownloading, setExportDownloading] = useState(false);
   const [feedbackCategory, setFeedbackCategory] = useState<"bug" | "feedback" | "other">("bug");
   const [feedbackMessage, setFeedbackMessage] = useState("");
   const [feedbackBusy, setFeedbackBusy] = useState(false);
@@ -148,7 +146,13 @@ export default function SettingsScreen() {
   }, [load]);
 
   async function savePrefs(next: Preferences) {
-    if (!prefs || prefsFailed) return;
+    // A failed RELOAD must not silently swallow later taps (wave-1 mobile
+    // QA B7: after one timeout the chips became no-ops). With prefs in
+    // hand we can always attempt the save; without them, say so visibly.
+    if (!prefs) {
+      setError("Settings are still loading — try again in a moment.");
+      return;
+    }
     setError("");
     setNotice("");
     setSavingPrefs(true);
@@ -166,6 +170,7 @@ export default function SettingsScreen() {
       const saved = await api.put<{ preferences: Preferences }>("/api/settings", payload);
       const result = { ...PREF_DEFAULTS, ...(saved.preferences ?? payload) };
       setPrefs(result);
+      setPrefsFailed(false);
       if (result.textSize === "large" || result.textSize === "standard") {
         setTextSize(result.textSize);
       }
@@ -180,6 +185,7 @@ export default function SettingsScreen() {
   async function commitConsent(kind: string, granted: boolean) {
     setError("");
     setNotice("");
+    setConsentError("");
     setSavingConsentKind(kind);
     // Optimistically update, revert by reloading on failure.
     setConsents((prev) => [...(prev ?? []).filter((c) => c.kind !== kind), { kind, granted }]);
@@ -187,9 +193,15 @@ export default function SettingsScreen() {
       await api.post("/api/account/consent", { kind, granted });
       setNotice(granted ? "Consent saved." : "Consent withdrawn.");
       await load();
-    } catch (e) {
-      setError(errText(e));
+    } catch {
+      // Reload first (switch returns to the server truth), then say
+      // plainly that the save did NOT happen (wave-1 mobile QA B8: a dropped
+      // backend silently lost withdrawals behind a generic banner while
+      // chat kept answering on the old consent).
       await load();
+      setConsentError(
+        "Couldn't save your privacy choice — nothing was changed on the server. Check your connection and try again.",
+      );
     } finally {
       setSavingConsentKind(null);
     }
@@ -213,6 +225,36 @@ export default function SettingsScreen() {
       return;
     }
     void commitConsent(kind, granted);
+  }
+
+  async function downloadExportData() {
+    if (exportDownloading) return;
+    setError("");
+    setExportInfo("");
+    setExportDownloading(true);
+    try {
+      // In-app download (wave-1 mobile QA B9): the previous flow opened the
+      // production web app in Chrome, which dead-ended at a login wall and
+      // never saved a file on the device.
+      const bundle = await api.get<unknown>("/api/account/export");
+      const directory = FileSystem.cacheDirectory ?? FileSystem.documentDirectory;
+      if (!directory) throw new Error("Storage unavailable on this device.");
+      const path = `${directory}mediclarity-export.json`;
+      await FileSystem.writeAsStringAsync(path, JSON.stringify(bundle), {
+        encoding: FileSystem.EncodingType.UTF8,
+      });
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(path, {
+          mimeType: "application/json",
+          dialogTitle: "Your MediClarity data export",
+        });
+      }
+      setExportInfo("Your export file is ready — use the share sheet to save it on this device.");
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setExportDownloading(false);
+    }
   }
 
   async function checkExportSummary() {
@@ -249,12 +291,12 @@ export default function SettingsScreen() {
       ) {
         setExportInfo(
           `Your export is ready: ${reports} report(s), ${labs} lab result(s), ${meds} medicine(s), ${appts} appointment(s). ` +
-            "Credential hashes are never included. Use the button below to download the full JSON file in your browser.",
+            "Credential hashes are never included. Use Download below to save the full JSON file on this device.",
         );
       } else {
         setExportInfo(
           `Your export is ready: ${reports ?? 0} report(s), ${Object.keys(data).length} section(s). ` +
-            "Credential hashes are never included. Use the button below to download the full JSON file in your browser.",
+            "Credential hashes are never included. Use Download below to save the full JSON file on this device.",
         );
       }
     } catch (e) {
@@ -451,6 +493,11 @@ export default function SettingsScreen() {
             </Text>
           </>
         )}
+        {!!consentError && (
+          <View style={{ marginTop: 12 }}>
+            <Banner tone="danger">{consentError}</Banner>
+          </View>
+        )}
       </View>
 
       <View style={styles.card}>
@@ -470,10 +517,9 @@ export default function SettingsScreen() {
           style={{ marginTop: 12 }}
         />
         <Button
-          label="Download JSON on web"
-          onPress={() =>
-            void Linking.openURL(`${WEB_APP_URL}/dashboard/settings`).catch(() => undefined)
-          }
+          label={exportDownloading ? "Preparing export…" : "Download my data (JSON)"}
+          loading={exportDownloading}
+          onPress={() => void downloadExportData()}
           style={{ marginBottom: 0 }}
         />
       </View>

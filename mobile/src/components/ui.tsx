@@ -578,11 +578,16 @@ export function FlagChip({ label, ink, bg }: { label: string; ink: string; bg: s
 
 /* ---------------- Banners, empty & error states ---------------- */
 
-const bannerTones = {
-  danger: { bg: colors.dangerTint, line: colors.dangerLine, ink: colors.danger },
-  warn: { bg: colors.warnBg, line: colors.warnLine, ink: colors.warnInk },
-  ok: { bg: colors.brandTint, line: colors.brandTint2, ink: colors.brandDark },
-} as const;
+// Computed per render from the LIVE palette: a module-level snapshot
+// captured the light-scheme strings at import and stayed light in dark
+// mode (wave-1 mobile QA B6 — settings banners rendered light panels).
+function bannerTones() {
+  return {
+    danger: { bg: colors.dangerTint, line: colors.dangerLine, ink: colors.danger },
+    warn: { bg: colors.warnBg, line: colors.warnLine, ink: colors.warnInk },
+    ok: { bg: colors.brandTint, line: colors.brandTint2, ink: colors.brandDark },
+  } as const;
+}
 
 export function Banner({
   tone = "info",
@@ -613,7 +618,7 @@ export function Banner({
       </View>
     );
   }
-  const t = bannerTones[tone];
+  const t = bannerTones()[tone];
   return (
     <View
       style={{

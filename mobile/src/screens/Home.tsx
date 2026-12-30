@@ -50,6 +50,7 @@ import {
   plainTextSummary,
   radius,
   shadowCard,
+  useMobileColorScheme,
 } from "../theme";
 
 type Lab = {
@@ -177,6 +178,7 @@ function LabRow({ lab, last }: { lab: Lab; last: boolean }) {
 }
 
 export function DashboardScreen() {
+  useMobileColorScheme();
   const router = useRouter();
   const { user } = useUser();
   const [data, setData] = useState<UserData | null>(null);
@@ -746,6 +748,7 @@ function ReportCard({
 }
 
 export function ReportsScreen() {
+  useMobileColorScheme();
   const router = useRouter();
   const [reports, setReports] = useState<ReportSummaryRow[] | null>(null);
   const [error, setError] = useState("");
@@ -994,6 +997,7 @@ function RangeBar({ lab }: { lab: Lab }) {
 }
 
 export function ReportDetailScreen({ reportId }: { reportId: string }) {
+  useMobileColorScheme();
   const router = useRouter();
   const { scale } = useTextSize();
   const [report, setReport] = useState<Record<string, unknown> | null>(null);
@@ -1002,6 +1006,8 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
   const [errorUpgradeUrl, setErrorUpgradeUrl] = useState<string | undefined>();
   const [editLabId, setEditLabId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
+  const [editUnit, setEditUnit] = useState("");
+  const [correctionError, setCorrectionError] = useState("");
   const [notice, setNotice] = useState("");
   const [shareUrl, setShareUrl] = useState("");
   const [shareError, setShareError] = useState("");
@@ -1046,15 +1052,22 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
     if (savingCorrection) return;
     const value = Number(editValue);
     if (!editValue.trim() || !Number.isFinite(value)) {
-      setError("Enter a numeric value.");
+      setCorrectionError("Enter a numeric value.");
       return;
     }
     setSavingCorrection(true);
+    setCorrectionError("");
     setError("");
+    // The unit MUST travel with the value (wave-1 mobile QA B5): the
+    // server reads a unit-less entry as already-normalized (SI) units, so
+    // correcting "95 mg/dL" to 96 without a unit stored 96 mmol/L with a
+    // false HIGH flag. Prefilled from the printed form; editable if the
+    // correction is in a different unit.
+    const unit = editUnit.trim();
     const patchCorrection = () =>
       api.patch(
         `/api/reports/${encodeURIComponent(reportId)}/labs/${encodeURIComponent(lab._id)}`,
-        { value },
+        unit ? { value, unit } : { value },
       );
     try {
       try {
@@ -1071,7 +1084,13 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
       hapticSuccess();
       await load();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not save correction.");
+      // Inline in the editor (wave-1 mobile QA B4): a screen-level banner
+      // above the fold read as a silent failure with the editor left open.
+      setCorrectionError(
+        err instanceof ApiError
+          ? err.message
+          : "Could not save correction. Check your connection and try again.",
+      );
     } finally {
       setSavingCorrection(false);
     }
@@ -1545,6 +1564,26 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
                       keyboardType="numeric"
                       autoFocus
                     />
+                    <Field
+                      value={editUnit}
+                      onChangeText={setEditUnit}
+                      placeholder="Unit (as printed, e.g. mg/dL)"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                    />
+                    {!!correctionError && (
+                      <Text
+                        accessibilityRole="alert"
+                        style={{
+                          fontFamily: fonts.medium,
+                          fontSize: 13,
+                          color: colors.danger,
+                          marginBottom: 10,
+                        }}
+                      >
+                        {correctionError}
+                      </Text>
+                    )}
                     <Button
                       label={savingCorrection ? "Saving…" : "Save correction"}
                       loading={savingCorrection}
@@ -1555,6 +1594,7 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
                       variant="ghost"
                       onPress={() => {
                         setEditLabId(null);
+                        setCorrectionError("");
                         setError("");
                       }}
                       style={{ marginBottom: 0 }}
@@ -1568,6 +1608,8 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
                     onPress={() => {
                       setEditLabId(lab._id);
                       setEditValue(shown.value);
+                      setEditUnit(shown.unit);
+                      setCorrectionError("");
                     }}
                   >
                     <Text

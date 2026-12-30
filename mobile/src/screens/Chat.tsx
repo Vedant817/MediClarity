@@ -23,7 +23,15 @@ import { api, ApiError } from "../api";
 import { loadChatSessionId, saveChatSessionId } from "../chat-session";
 import { Button, Enter, hapticLight } from "../components/ui";
 import { useTextSize } from "../text-size";
-import { DISCLAIMER_AI, EMERGENCY_SHORT, colors, fonts, plainTextSummary, radius } from "../theme";
+import {
+  DISCLAIMER_AI,
+  EMERGENCY_SHORT,
+  colors,
+  fonts,
+  plainTextSummary,
+  radius,
+  useMobileColorScheme,
+} from "../theme";
 
 type Source = { type?: string; label?: string; date?: string | null };
 type Msg = {
@@ -145,6 +153,7 @@ function TypingBubble() {
 }
 
 export default function ChatScreen() {
+  useMobileColorScheme();
   const router = useRouter();
   const { scale } = useTextSize();
   const { user, isLoaded } = useUser();
@@ -573,7 +582,7 @@ export default function ChatScreen() {
                     style={{
                       borderWidth: 1.5,
                       borderColor: colors.brandTint2,
-                      backgroundColor: "#fff",
+                      backgroundColor: colors.card,
                       borderRadius: radius.pill,
                       paddingHorizontal: 14,
                       paddingVertical: 9,
@@ -611,7 +620,7 @@ export default function ChatScreen() {
           <View
             style={{
               flex: 1,
-              backgroundColor: "#fff",
+              backgroundColor: colors.card,
               borderWidth: 1.5,
               borderColor: colors.line,
               borderRadius: radius.xxl,
