@@ -29,6 +29,8 @@ import {
   normalizeAppointmentTime,
 } from "../src/lib/appointment-slot.ts";
 import { planQuotaReconciliation } from "../scripts/ops/reconcile-quotas.ts";
+import { formatCorrectedValuesSection, isCorrectedLab } from "../src/lib/record-chat.ts";
+import { plainTextSummary } from "../mobile/src/theme.ts";
 import { ORGAN_IDS, MAX_VISUALIZATIONS_PER_REPORT } from "../src/lib/anatomy/types.ts";
 
 const encoder = new TextEncoder();
@@ -637,6 +639,86 @@ test("quota plan partitions pending into stale (expired+missing) and active coun
         }
       },
     ),
+    { numRuns: 250 },
+  );
+});
+
+// ---------------------------------------------------------------------------
+// Corrected-values section (F-SU-80 family): only corrected, named labs are
+// listed (tier OR count), capped at 80 lines; empty when none qualify.
+
+test("corrected section lists exactly the corrected named labs, capped at 80", () => {
+  const labGen = fc.record({
+    canonicalName: fc.option(fc.constantFrom("Hemoglobin", "LDL", "TSH"), { nil: undefined }),
+    test: fc.option(fc.constantFrom("Hb", "Cholesterol"), { nil: undefined }),
+    value: fc.option(fc.float({ min: -100, max: 1000, noNaN: true }), { nil: null }),
+    unit: fc.option(fc.constantFrom("g/dL", "mg/dL"), { nil: null }),
+    flag: fc.option(fc.constantFrom("normal", "high", "low"), { nil: null }),
+    confidence: fc.option(fc.constantFrom("corrected", "extracted", "verified"), {
+      nil: undefined,
+    }),
+    correctionCount: fc.option(fc.integer({ min: 0, max: 4 }), { nil: undefined }),
+    reportLabel: fc.option(fc.constantFrom("CBC · Jan", "Lipid panel"), { nil: undefined }),
+    date: fc.option(fc.constant("2026-01-15"), { nil: undefined }),
+  });
+  fc.assert(
+    fc.property(fc.array(labGen, { maxLength: 120 }), (labs) => {
+      const section = formatCorrectedValuesSection(labs);
+      const qualifying = labs.filter((l) => (l.canonicalName || l.test) && isCorrectedLab(l));
+      if (qualifying.length === 0) {
+        assert.equal(section, "");
+        return;
+      }
+      const lines = section.split("\n").slice(1);
+      assert.equal(lines.length, Math.min(80, qualifying.length));
+      for (const line of lines) {
+        assert.ok(line.includes("(corrected by you)"), `line marker: ${line}`);
+      }
+    }),
+    { numRuns: 200 },
+  );
+  // Tier alone or count alone each suffice; neither flag does not.
+  assert.equal(isCorrectedLab({ confidence: "corrected", correctionCount: 0 }), true);
+  assert.equal(isCorrectedLab({ confidence: "extracted", correctionCount: 2 }), true);
+  assert.equal(isCorrectedLab({ confidence: "extracted", correctionCount: 0 }), false);
+  assert.equal(isCorrectedLab({}), false);
+});
+
+// ---------------------------------------------------------------------------
+// Mobile plain-text summaries (F-SU-62): markdown structure must not leak
+// raw markers to patients; stripping is idempotent and preserves words.
+
+test("plainTextSummary strips markdown structure and is idempotent", () => {
+  const mdGen = fc
+    .array(
+      fc.constantFrom(
+        "# Heading SENTINEL",
+        "## Sub heading",
+        "**bold words**",
+        "*italic*",
+        "`code`",
+        "- list item",
+        "> quoted",
+        "[link text](https://example.com)",
+        "plain SENTINEL sentence.",
+        "| a | b |",
+        "|---|---|",
+        "1. numbered",
+      ),
+      { minLength: 1, maxLength: 8 },
+    )
+    .map((lines) => lines.join("\n"));
+  fc.assert(
+    fc.property(mdGen, (md) => {
+      const out = plainTextSummary(md);
+      assert.ok(!/^\s*#{1,6}\s+/m.test(out), `no heading markers: ${JSON.stringify(out)}`);
+      assert.ok(!out.includes("**"), `no bold markers: ${JSON.stringify(out)}`);
+      assert.ok(!out.includes("`"), `no backticks: ${JSON.stringify(out)}`);
+      assert.equal(plainTextSummary(out), out, "idempotent");
+      if (md.includes("SENTINEL")) {
+        assert.ok(out.includes("SENTINEL"), "content words survive stripping");
+      }
+    }),
     { numRuns: 250 },
   );
 });
