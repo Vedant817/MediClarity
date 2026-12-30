@@ -13,6 +13,7 @@ import {
   classifyRecordChat,
   compactChatHistory,
   EMERGENCY_REPLY,
+  formatConversationHistorySection,
   formatCorrectedValuesSection,
   OUT_OF_SCOPE_REPLY,
   RECORD_CHAT_DISCLAIMER,
@@ -222,7 +223,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ reply, conversationId: conversation._id, sources, tools });
     };
 
-    if (route.kind === "out_of_scope") return persist(OUT_OF_SCOPE_REPLY);
+    // Awaited (not returned) so a persistence rejection reaches the outer
+    // catch's claim release instead of escaping the try block.
+    if (route.kind === "out_of_scope") return await persist(OUT_OF_SCOPE_REPLY);
 
     const today = clinicClock(new Date(), configuredClinicTimeZone()).date;
     const intent = route.recordIntent;
@@ -459,15 +462,22 @@ export async function POST(req: Request) {
     const payload =
       route.kind === "general_education"
         ? `GENERAL QUESTION (do not use patient labs):\n${userMessage.trim()}`
-        : `TURN TYPE: ${route.kind}\n\nMEDICAL-RECORD CONTEXT:\n${recordContext}${
-            toolOutput
-              ? `\n\nRECORD TOOL OUTPUT (exact values from the user's own record; restate, never interpret):\n${toolOutput}`
-              : ""
-          }${
-            // Last before the question: corrected values supersede the
-            // pre-correction values still quoted in the ingest summary.
-            correctedSection ? `\n\n${correctedSection}` : ""
-          }\n\nUSER QUESTION:\n${userMessage.trim()}`;
+        : route.kind === "conversation"
+          ? // Conversation-recall turn: repeat the compacted history in the
+            // final user message, labeled as conversation content (not
+            // record context), so the model answers from what was said
+            // earlier instead of the grounding refusal. The system prompt
+            // for this kind frames it and forbids inventing record facts.
+            `TURN TYPE: conversation\n\nCONVERSATION HISTORY (earlier messages in this conversation only; report them as conversation content, never as lab or report facts):\n${formatConversationHistorySection(conversation.messages) || "(no earlier messages)"}\n\nUSER QUESTION:\n${userMessage.trim()}`
+          : `TURN TYPE: ${route.kind}\n\nMEDICAL-RECORD CONTEXT:\n${recordContext}${
+              toolOutput
+                ? `\n\nRECORD TOOL OUTPUT (exact values from the user's own record; restate, never interpret):\n${toolOutput}`
+                : ""
+            }${
+              // Last before the question: corrected values supersede the
+              // pre-correction values still quoted in the ingest summary.
+              correctedSection ? `\n\n${correctedSection}` : ""
+            }\n\nUSER QUESTION:\n${userMessage.trim()}`;
     const result = await model.invoke([
       new SystemMessage(systemPromptFor(route.kind)),
       ...history,
@@ -485,7 +495,7 @@ export async function POST(req: Request) {
       medicationCount: route.attachMeds ? medications.length : 0,
       appointmentCount: route.attachAppointments ? upcomingAppointments.length : 0,
     });
-    return persist(
+    return await persist(
       reply,
       sources,
       toolCalls.map((call) => call.id),

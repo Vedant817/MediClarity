@@ -8,7 +8,7 @@ import { AiProviderKilledError, getLLM, isAiTaskKilled, llmContentToText } from 
 import { AiBudgetExceededError, AiConsentWithdrawnError, consumeAiBudget } from "@/lib/ai-budget";
 import { rateLimit } from "@/lib/rate-limit";
 import { DIAGNOSIS_REFUSAL } from "@/lib/chat-safety";
-import { classifyRecordChat, EMERGENCY_REPLY } from "@/lib/record-chat";
+import { classifyRecordChat, EMERGENCY_REPLY, systemPromptFor } from "@/lib/record-chat";
 import { tenantRepos, type IMessage } from "@/server/repositories";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
@@ -176,9 +176,17 @@ export async function POST(req: NextRequest) {
       .replaceAll("</report_ocr>", "[/report_ocr]");
     await consumeAiBudget(userId, 1);
     const model = getLLM("chat");
+    // Conversation-recall turns answer from the history messages below,
+    // framed as conversation content — the static report prompt's exact
+    // refusal for anything absent from the report would otherwise block a
+    // follow-up the history plainly answers. Report summary/OCR are not
+    // needed (and not sent) for those turns.
+    const isConversationTurn = route.kind === "conversation";
     const result = await model.invoke([
       new SystemMessage(
-        `${systemPrompt}\n\n<report_summary>\n${safeSummary}\n</report_summary>\n\n<report_ocr>\n${safeOcr}\n</report_ocr>`,
+        isConversationTurn
+          ? systemPromptFor("conversation")
+          : `${systemPrompt}\n\n<report_summary>\n${safeSummary}\n</report_summary>\n\n<report_ocr>\n${safeOcr}\n</report_ocr>`,
       ),
       ...toLangChainHistory(conversation.messages),
       new HumanMessage(latestMessage.trim()),

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { isDiagnosisSeeking } from "../src/lib/chat-safety.ts";
+import { isConversationReferencing } from "../src/lib/record-chat.ts";
 import { aiDisclaimer } from "../src/lib/disclaimers.ts";
 import { hasValidVisionImageMagic as hasValidImageMagicDirect } from "../src/lib/image-magic.ts";
 import {
@@ -13,6 +14,7 @@ import {
   formatVisionReplyForSpeech,
   hasValidAudioMagic,
   hasValidVisionImageMagic,
+  isConversationReferencingVisionUtterance,
   isDosingQuestion,
   isEmergencyVisionUtterance,
   sanitizeVisionAnswer,
@@ -314,6 +316,93 @@ test("pre-LLM diagnosis guard catches condition-seeking asks without refusing la
   assert.equal(isDiagnosisSeeking("what does this lab row show"), false);
   assert.equal(isDiagnosisSeeking("What does HbA1c mean on this paper?"), false);
   assert.equal(isDiagnosisSeeking("Do I have low hemoglobin?"), false);
+});
+
+test("conversation-referencing utterances are detected identically on the record-chat and vision surfaces", () => {
+  // Live drop-test failure: a Live Camera follow-up after restore ("What
+  // code did I mention earlier?") got the generic scope refusal even though
+  // history was sent to /api/voice/vision — the vision prompt never
+  // authorized answering from conversation history.
+  for (const ask of [
+    "What code did I mention earlier?",
+    "What did I ask earlier?",
+    "What did I just ask?",
+    "What was that code I mentioned again?",
+    "Remind me what I said earlier",
+    "What did you say earlier about HbA1c?",
+    "Repeat that",
+    "Say that again",
+    "What was your last answer?",
+    "Do you remember what I said?",
+    "What have we discussed?",
+    "maine pehle kya kaha tha?",
+    "LANTERN-7319 was in my last question - what code did I mention?",
+  ]) {
+    assert.equal(isConversationReferencingVisionUtterance(ask), true, ask);
+    assert.equal(isConversationReferencing(ask), true, ask);
+  }
+  for (const ask of [
+    "What does HbA1c mean on this paper?",
+    "What is my latest HbA1c?",
+    "What do you say about my report?",
+    "Read this label out loud",
+    "What is in my most recent report?",
+  ]) {
+    assert.equal(isConversationReferencingVisionUtterance(ask), false, ask);
+    assert.equal(isConversationReferencing(ask), false, ask);
+  }
+});
+
+test("vision prompt authorizes framed conversation recall only on conversation turns", () => {
+  const onTurn = buildVisionSystemPrompt({
+    patientContextJson: "{}",
+    locale: "en-IN",
+    hasImage: false,
+    conversationTurn: true,
+  });
+  assert.match(onTurn, /This turn asks about the earlier conversation/);
+  assert.match(onTurn, /Earlier you mentioned \.\.\./);
+  assert.match(onTurn, /not.*camera findings or patient-context facts/i);
+  assert.match(onTurn, /do not present quoted content as a lab or camera fact/i);
+  assert.match(onTurn, /was not mentioned earlier in this conversation/);
+  assert.match(onTurn, /rather than restating it as a statement that the user has a condition/);
+  const offTurn = buildVisionSystemPrompt({
+    patientContextJson: "{}",
+    locale: "en-IN",
+    hasImage: false,
+  });
+  assert.doesNotMatch(offTurn, /This turn asks about the earlier conversation/);
+  assert.match(offTurn, /conversation history/i);
+});
+
+test("a framed conversation-recall reply passes the unchanged output guards", () => {
+  const out = sanitizeVisionAnswer(
+    "What code did I mention earlier?",
+    "Earlier in this conversation, you mentioned LANTERN-7319.",
+  );
+  assert.equal(out.refusedDiagnosis, false);
+  assert.equal(out.emergencyIntercept, false);
+  assert.match(out.text, /LANTERN-7319/);
+  assert.match(out.text, /not medical advice/i);
+  const topic = sanitizeVisionAnswer(
+    "What did I ask earlier?",
+    "Earlier you asked what HbA1c means.",
+  );
+  assert.equal(topic.refusedDiagnosis, false);
+  assert.match(topic.text, /HbA1c/);
+});
+
+test("diagnosis and emergency guards still fire on conversation-phrased turns (vision)", () => {
+  const diagnosed = sanitizeVisionAnswer("What did I ask earlier?", "You have diabetes.");
+  assert.equal(diagnosed.refusedDiagnosis, true);
+  assert.match(diagnosed.text, /can't diagnose/i);
+  const emergency = sanitizeVisionAnswer(
+    "What did I say about chest pain?",
+    "Earlier you mentioned chest pain.",
+  );
+  assert.equal(emergency.emergencyIntercept, true);
+  assert.match(emergency.text, /112/);
+  assert.equal(isDiagnosisSeeking("Do I have diabetes?"), true);
 });
 
 test("audio magic-byte validation accepts M4A/WebM/WAV/OGG/MP3/CAF and rejects bogus sync or HTML/PDF", () => {
