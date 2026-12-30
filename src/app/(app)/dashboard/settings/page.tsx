@@ -663,15 +663,20 @@ export default function SettingsPage() {
           </CardHeader>
           <CardContent className="space-y-2 text-sm text-brand-muted">
             <p>
-              You are on the <strong className="capitalize text-brand-pine">{plan ?? "…"}</strong>{" "}
-              plan
-              {quota && quota.limit !== null ? (
+              {plan ? (
                 <>
-                  {" "}
-                  · {quota.used} of {quota.limit} report uploads used this month
+                  You are on the <strong className="capitalize text-brand-pine">{plan}</strong> plan
+                  {quota && quota.limit !== null ? (
+                    <>
+                      {" "}
+                      · {quota.used} of {quota.limit} report uploads used this month
+                    </>
+                  ) : null}
+                  .
                 </>
-              ) : null}
-              .
+              ) : (
+                "Loading your plan…"
+              )}
             </p>
             {plan && plan !== "free" ? (
               <p>

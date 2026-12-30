@@ -43,6 +43,7 @@ export default function EnhancedAppointmentFlow({ providers }: { providers: Prov
     reset,
   } = useAppointmentStore();
   const [availableTimes, setAvailableTimes] = useState<Array<{ value: string; label: string }>>([]);
+  const [bookedNotice, setBookedNotice] = useState(false);
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
   // Availability "seek" resolves a fully-booked requested day to the next
   // open day. The date box updates, but without copy the user books a
@@ -114,6 +115,9 @@ export default function EnhancedAppointmentFlow({ providers }: { providers: Prov
   useEffect(() => {
     if (state?.success) {
       toast.success("Appointment scheduled successfully!");
+      // Persistent inline confirmation (wave-1 strong QA W19): the toast
+      // alone was easy to miss as the wizard reset to step 1.
+      setBookedNotice(true);
       reset();
       setReason("");
     } else if (state?.error) {
@@ -141,7 +145,10 @@ export default function EnhancedAppointmentFlow({ providers }: { providers: Prov
               className={`border rounded-lg p-4 text-left cursor-pointer ${
                 selectedType === type.id ? "border-brand-teal bg-brand-mint" : ""
               }`}
-              onClick={() => setSelectedType(type.id)}
+              onClick={() => {
+                setSelectedType(type.id);
+                setBookedNotice(false);
+              }}
             >
               <h3 className="font-semibold">{type.name}</h3>
               <p className="text-sm text-brand-muted">{type.description}</p>
@@ -163,6 +170,7 @@ export default function EnhancedAppointmentFlow({ providers }: { providers: Prov
               onChange={(e) => {
                 setSelectedDate(e.target.value);
                 setDateShiftNotice(null);
+                setBookedNotice(false);
               }}
               min={appointmentDateInTimeZone()}
             />
@@ -179,6 +187,7 @@ export default function EnhancedAppointmentFlow({ providers }: { providers: Prov
               onValueChange={(value) => {
                 setSelectedProvider(value);
                 setDateShiftNotice(null);
+                setBookedNotice(false);
               }}
               ariaLabel="Physician"
               className="w-full"
@@ -202,7 +211,9 @@ export default function EnhancedAppointmentFlow({ providers }: { providers: Prov
                   ? "Loading availability…"
                   : availableTimes.length
                     ? "Select a time"
-                    : "No configured slots"
+                    : selectedProvider && selectedDate
+                      ? "No slots on this date — try another day"
+                      : "No configured slots"
               }
               options={availableTimes.map((slot) => ({
                 value: slot.value,
@@ -332,6 +343,15 @@ export default function EnhancedAppointmentFlow({ providers }: { providers: Prov
         </ol>
       </div>
       <div className="mt-8 p-6 border rounded-lg">
+        {bookedNotice ? (
+          <p
+            role="status"
+            className="mb-4 rounded-md border border-brand-line bg-brand-mint px-4 py-3 text-sm text-brand-pine"
+          >
+            Appointment booked — you can see it under the Timeline tab. Use this form to book
+            another one if needed.
+          </p>
+        ) : null}
         {steps[activeStep].content}
 
         <div className="mt-6 flex justify-between">

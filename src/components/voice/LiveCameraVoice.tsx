@@ -270,7 +270,15 @@ export default function LiveCameraVoice() {
       stopCamera();
       const reqId = ++cameraReqRef.current;
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
+        // Bounded start (wave-1 strong QA W26): a permission prompt that
+        // never resolves left "Enable camera" looking like a silent no-op.
+        // On timeout the request is invalidated — and cleanup is attached
+        // to the media promise itself (Codex P1 on PR #48): if permission
+        // is granted AFTER the timeout wins the race, the await never
+        // resumes at the stale guard below, so the late stream's tracks
+        // are stopped here instead of leaking an untracked camera.
+        let startTimedOut = false;
+        const mediaPromise = navigator.mediaDevices.getUserMedia({
           audio: false,
           video: {
             facingMode: { ideal: nextFacing },
@@ -278,6 +286,21 @@ export default function LiveCameraVoice() {
             height: { ideal: 480 },
           },
         });
+        mediaPromise.then(
+          (lateStream) => {
+            if (startTimedOut) lateStream.getTracks().forEach((track) => track.stop());
+          },
+          () => undefined,
+        );
+        const stream = await Promise.race([
+          mediaPromise,
+          new Promise<never>((_, reject) => {
+            window.setTimeout(() => {
+              startTimedOut = true;
+              reject(new Error("camera-start-timeout"));
+            }, 8_000);
+          }),
+        ]);
         // Prevent hardware camera LED leaks if user stopped or unmounted during permission prompt.
         if (!mountedRef.current || reqId !== cameraReqRef.current) {
           stream.getTracks().forEach((track) => track.stop());
@@ -292,6 +315,13 @@ export default function LiveCameraVoice() {
       } catch (err) {
         if (!mountedRef.current || reqId !== cameraReqRef.current) return;
         const msg = err instanceof Error ? err.message : "";
+        if (msg === "camera-start-timeout") {
+          cameraReqRef.current += 1;
+          setCameraError(
+            "Camera is taking too long to start — check for a permission prompt, or ask by typing below.",
+          );
+          return;
+        }
         setCameraError(
           /permission|denied|notallowed/i.test(msg)
             ? "Camera permission is blocked. Allow camera access in browser settings and try again."
@@ -536,7 +566,7 @@ export default function LiveCameraVoice() {
         if (err instanceof Error && err.name === "AbortError") {
           if (!timedOut) return;
           setError({
-            message: "The request took too long. Please try again or type a shorter question.",
+            message: "The request took too long. Please try again.",
           });
           thinkingRef.current = false;
           setThinking(false);

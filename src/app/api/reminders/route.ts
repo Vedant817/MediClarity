@@ -47,8 +47,31 @@ export async function GET() {
       };
     }),
   );
+  // Previews for bundles with no reminder doc yet (wave-1 strong QA W21):
+  // the newest matching lab date lets the UI say "turn on to start from
+  // your <date> report" instead of claiming no matching report exists.
+  const remindedBundles = new Set(reminders.map((reminder) => reminder.bundleId));
+  const previews = (
+    await Promise.all(
+      RETEST_BUNDLES.filter((bundle) => !remindedBundles.has(bundle.id)).map(async (bundle) => {
+        const newest = await tenantRepos(userId)
+          .labs.findOne({
+            userId,
+            canonicalName: { $in: bundle.analytes ?? [] },
+          })
+          .sort({ date: -1 })
+          .select({ date: 1 })
+          .lean();
+        return newest?.date
+          ? { bundleId: bundle.id, lastReportDay: istDay(new Date(newest.date)) }
+          : null;
+      }),
+    )
+  ).filter((preview): preview is { bundleId: string; lastReportDay: string } => preview !== null);
+
   return Response.json({
     reminders: withDates,
+    previews,
     bundles: RETEST_BUNDLES.map((bundle) => ({ id: bundle.id, label: bundle.label })),
     intervals: [...RETEST_INTERVALS],
     emailEnabled: Boolean(
