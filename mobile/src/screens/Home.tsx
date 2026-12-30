@@ -1142,8 +1142,10 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
       >
         <PressScale
           onPress={() => {
-            if (router.canGoBack()) router.back();
-            else router.replace("/reports" as Href);
+            // The label promises the list: navigate pops to the existing
+            // reports screen when present (tabs keep per-tab state), while
+            // a plain back() can land on the previous TAB (Home).
+            router.navigate("/reports" as Href);
           }}
           accessibilityLabel="Back to reports"
           style={{ alignSelf: "flex-start", marginBottom: 14 }}

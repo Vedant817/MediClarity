@@ -438,7 +438,7 @@ export default function ChatScreen() {
                 <View
                   style={{
                     backgroundColor: colors.brand,
-                    borderRadius: 18,
+                    borderRadius: 24,
                     borderBottomRightRadius: 6,
                     paddingHorizontal: 14,
                     paddingVertical: 11,
@@ -491,7 +491,7 @@ export default function ChatScreen() {
                     backgroundColor: item.failedQuestion ? colors.dangerTint : colors.card,
                     borderWidth: 1,
                     borderColor: item.failedQuestion ? colors.dangerLine : colors.line,
-                    borderRadius: 18,
+                    borderRadius: 24,
                     borderBottomLeftRadius: 6,
                     paddingHorizontal: 14,
                     paddingVertical: 11,
@@ -614,7 +614,7 @@ export default function ChatScreen() {
               backgroundColor: "#fff",
               borderWidth: 1.5,
               borderColor: colors.line,
-              borderRadius: 24,
+              borderRadius: radius.xxl,
               paddingHorizontal: 16,
             }}
           >
