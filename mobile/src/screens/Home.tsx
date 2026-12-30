@@ -91,6 +91,8 @@ type UserData = {
   upcomingAppointments?: Array<Record<string, unknown>>;
   metrics?: {
     totalReports?: number;
+    monthlyReports?: number;
+    abnormalLabs?: number;
     activeAppointments?: number;
     completedAppointments?: number;
   };
@@ -390,7 +392,8 @@ export function DashboardScreen() {
                         marginTop: 3,
                       }}
                     >
-                      {quotaUsed} upload{quotaUsed === 1 ? "" : "s"}
+                      {data.metrics?.monthlyReports ?? quotaUsed} upload
+                      {(data.metrics?.monthlyReports ?? quotaUsed) === 1 ? "" : "s"}
                     </Text>
                   </View>
                   <View style={{ flex: 1 }}>
@@ -412,7 +415,8 @@ export function DashboardScreen() {
                         marginTop: 3,
                       }}
                     >
-                      {abnormal.length} result{abnormal.length === 1 ? "" : "s"}
+                      {data.metrics?.abnormalLabs ?? abnormal.length} result
+                      {(data.metrics?.abnormalLabs ?? abnormal.length) === 1 ? "" : "s"}
                     </Text>
                   </View>
                 </View>
@@ -634,8 +638,8 @@ function ReportCard({
           backgroundColor: colors.card,
           borderWidth: 1,
           borderColor: colors.line,
-          borderRadius: radius.xl,
-          padding: 16,
+          borderRadius: radius.xxl,
+          padding: 18,
           ...shadowCard,
         }}
       >
@@ -644,7 +648,7 @@ function ReportCard({
             style={{
               width: 52,
               height: 56,
-              borderRadius: 16,
+              borderRadius: 18,
               backgroundColor: colors.brandTint,
               alignItems: "center",
               justifyContent: "center",
@@ -699,7 +703,18 @@ function ReportCard({
             </Text>
           )}
         </View>
-        <ChevronRight size={18} color={colors.faint} />
+        <View
+          style={{
+            width: 32,
+            height: 32,
+            borderRadius: radius.pill,
+            backgroundColor: colors.brandTint,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <ChevronRight size={18} color={colors.brandDark} />
+        </View>
       </View>
     </PressScale>
   );
