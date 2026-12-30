@@ -219,11 +219,19 @@ export function DashboardScreen() {
   const quotaLimit = data?.reportQuota?.limit ?? null;
   const quotaPct = quotaLimit && quotaLimit > 0 ? quotaUsed / quotaLimit : 0;
 
+  // District/Kiwi-style quick tiles: each action gets its own soft tint so
+  // the row reads as four tappable destinations, not one shared card.
   const quickActions = [
-    { label: "Upload", icon: Upload, href: "/upload" },
-    { label: "Reports", icon: FileText, href: "/reports" },
-    { label: "Live", icon: Camera, href: "/more/live" },
-    { label: "Ask chat", icon: MessageCircle, href: "/chat" },
+    {
+      label: "Upload",
+      icon: Upload,
+      href: "/upload",
+      tint: colors.brandTint2,
+      ink: colors.brandDark,
+    },
+    { label: "Reports", icon: FileText, href: "/reports", tint: "#fdf3e3", ink: "#b45309" },
+    { label: "Live", icon: Camera, href: "/more/live", tint: "#fdecec", ink: "#b91c1c" },
+    { label: "Ask chat", icon: MessageCircle, href: "/chat", tint: "#e8f0fe", ink: "#2563eb" },
   ] as const;
 
   return (
@@ -269,6 +277,31 @@ export function DashboardScreen() {
               </View>
             }
           />
+          <PressScale
+            onPress={() => router.push("/chat" as Href)}
+            accessibilityLabel="Ask Medi anything — open chat"
+            style={{
+              backgroundColor: colors.card,
+              borderWidth: 1,
+              borderColor: colors.line,
+              borderRadius: radius.pill,
+              paddingHorizontal: 18,
+              paddingVertical: 14,
+              marginBottom: 16,
+              ...shadowCard,
+            }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <Search size={18} color={colors.muted} strokeWidth={2.2} />
+              <Text
+                style={{ flex: 1, fontFamily: fonts.body, fontSize: 14.5, color: colors.muted }}
+                numberOfLines={1}
+              >
+                Ask Medi anything about your reports…
+              </Text>
+              <Sparkles size={16} color={colors.brand} />
+            </View>
+          </PressScale>
         </Enter>
 
         {!!error && (
@@ -297,7 +330,7 @@ export function DashboardScreen() {
               <View
                 style={{
                   backgroundColor: colors.brandDeep,
-                  borderRadius: radius.xl,
+                  borderRadius: radius.xxl,
                   padding: 22,
                   marginBottom: 18,
                 }}
@@ -329,6 +362,60 @@ export function DashboardScreen() {
                     ? "Latest out-of-range results from your recent reports"
                     : "No high or low structured results yet."}
                 </Text>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    borderTopWidth: 1,
+                    borderTopColor: "rgba(255,255,255,0.16)",
+                    paddingTop: 14,
+                    marginBottom: 16,
+                  }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={{
+                        fontFamily: fonts.bold,
+                        fontSize: 11,
+                        letterSpacing: 1.2,
+                        color: "rgba(255,255,255,0.65)",
+                      }}
+                    >
+                      THIS MONTH
+                    </Text>
+                    <Text
+                      style={{
+                        fontFamily: fonts.displayBold,
+                        fontSize: 17,
+                        color: "#fff",
+                        marginTop: 3,
+                      }}
+                    >
+                      {quotaUsed} upload{quotaUsed === 1 ? "" : "s"}
+                    </Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={{
+                        fontFamily: fonts.bold,
+                        fontSize: 11,
+                        letterSpacing: 1.2,
+                        color: "rgba(255,255,255,0.65)",
+                      }}
+                    >
+                      OUT OF RANGE
+                    </Text>
+                    <Text
+                      style={{
+                        fontFamily: fonts.displayBold,
+                        fontSize: 17,
+                        color: "#fff",
+                        marginTop: 3,
+                      }}
+                    >
+                      {abnormal.length} result{abnormal.length === 1 ? "" : "s"}
+                    </Text>
+                  </View>
+                </View>
                 {quotaLimit !== null ? (
                   <>
                     <ProgressBar value={quotaPct} />
@@ -366,19 +453,7 @@ export function DashboardScreen() {
             </Enter>
 
             <Enter index={2}>
-              <View
-                style={{
-                  backgroundColor: colors.card,
-                  borderWidth: 1,
-                  borderColor: colors.line,
-                  borderRadius: radius.xl,
-                  paddingVertical: 18,
-                  paddingHorizontal: 10,
-                  flexDirection: "row",
-                  marginBottom: 6,
-                  ...shadowCard,
-                }}
-              >
+              <View style={{ flexDirection: "row", gap: 10, marginBottom: 6 }}>
                 {quickActions.map((a) => (
                   <PressScale
                     key={a.label}
@@ -386,8 +461,20 @@ export function DashboardScreen() {
                     style={{ flex: 1 }}
                     accessibilityLabel={a.label}
                   >
-                    <View style={{ alignItems: "center", gap: 8 }}>
-                      <IconBadge icon={a.icon} size={50} />
+                    <View
+                      style={{
+                        alignItems: "center",
+                        gap: 8,
+                        backgroundColor: colors.card,
+                        borderWidth: 1,
+                        borderColor: colors.line,
+                        borderRadius: radius.xl,
+                        paddingVertical: 16,
+                        paddingHorizontal: 6,
+                        ...shadowCard,
+                      }}
+                    >
+                      <IconBadge icon={a.icon} tint={a.tint} ink={a.ink} size={48} />
                       <Text
                         style={{ fontFamily: fonts.semiBody, fontSize: 12.5, color: colors.ink }}
                       >
@@ -403,7 +490,8 @@ export function DashboardScreen() {
               <Text
                 style={{
                   fontFamily: fonts.displayBold,
-                  fontSize: 18,
+                  fontSize: 20,
+                  letterSpacing: -0.3,
                   color: colors.ink,
                   marginTop: 22,
                   marginBottom: 12,
