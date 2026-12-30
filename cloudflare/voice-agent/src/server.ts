@@ -396,7 +396,13 @@ export class PatientVoiceAgent extends VoiceAgent {
     }, CAP_CHECK_INTERVAL_MS);
 
     const greeting = greetingFor(this.voiceLocale(), this.loadPatientContext()?.displayName);
-    this.setLastAssistantText(greeting);
+    // Never overwrite a real last answer with the greeting: on a resumed
+    // session prepareSession primed lastAssistantText from the seeded
+    // conversation (and on SDK reconnect it holds the pre-drop answer),
+    // and "repeat that" as the first turn must recover that answer.
+    if (!this.getSessionState().lastAssistantText) {
+      this.setLastAssistantText(greeting);
+    }
     await this.speak(connection, greeting);
   }
 

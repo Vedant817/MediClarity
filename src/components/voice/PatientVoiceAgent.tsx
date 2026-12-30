@@ -149,6 +149,10 @@ const MAX_SPOKEN_MESSAGE_IDS = 200;
 // and restored turns seed that list — reload/WS teardown no longer loses
 // the visible conversation.
 const VOICE_TURNS_STORAGE_PREFIX = "mediclarity-voice-turns:";
+// Last minted session id per user, so a mint after a reload/drop can name
+// the prior lease via replaceSessionId instead of hitting 409 until expiry
+// (the in-memory ref is gone after reload; pagehide release is best-effort).
+const VOICE_SESSION_STORAGE_PREFIX = "mediclarity-voice-session:";
 const MAX_STORED_TURNS = 50;
 const MAX_STORED_TURN_TEXT = 500;
 
@@ -250,6 +254,34 @@ function getSession(value: unknown): VoiceSession {
   };
 }
 
+function readPriorVoiceSessionId(userId: string | null): string | null {
+  if (!userId) return null;
+  try {
+    const value = window.localStorage.getItem(`${VOICE_SESSION_STORAGE_PREFIX}${userId}`);
+    return value && /^[A-Za-z0-9_-]{16,128}$/.test(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberVoiceSessionId(userId: string | null, sessionId: string): void {
+  if (!userId) return;
+  try {
+    window.localStorage.setItem(`${VOICE_SESSION_STORAGE_PREFIX}${userId}`, sessionId);
+  } catch {
+    /* storage unavailable; replace-on-mint simply falls back to lease expiry */
+  }
+}
+
+function forgetVoiceSessionId(userId: string | null): void {
+  if (!userId) return;
+  try {
+    window.localStorage.removeItem(`${VOICE_SESSION_STORAGE_PREFIX}${userId}`);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
 function releaseSessionLeaseKeepalive(sessionId: string): void {
   try {
     void fetch("/api/voice/session", {
@@ -286,6 +318,10 @@ export default function PatientVoiceAgent() {
   // user id means persistence is skipped entirely.
   const { user } = useSessionIdentity();
   const userId = user?.id ?? null;
+  // Ref mirror so the stable loadSession callback can key persisted
+  // session storage by the current user without re-creating itself.
+  const userIdRef = useRef<string | null>(null);
+  userIdRef.current = userId;
   const [hydratedUserId, setHydratedUserId] = useState<string | null>(null);
   // Owner of the turns currently in pastTurns / the live segment. During an
   // account switch this still names the previous user until the restore
@@ -349,6 +385,9 @@ export default function PatientVoiceAgent() {
                 ? [{ role: message.role, content: message.text.slice(0, 500) }]
                 : [],
             );
+      const priorSessionId = connectedRef.current
+        ? null
+        : (activeSessionIdRef.current ?? readPriorVoiceSessionId(userIdRef.current));
       const response = await fetch("/api/voice/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -358,10 +397,10 @@ export default function PatientVoiceAgent() {
           // still hold the server session lease. Naming it lets the server
           // release that lease in this same request instead of rejecting
           // this retry with a 409 "already active" while the UI is idle.
+          // After a reload the in-memory id is gone, so fall back to the
+          // persisted per-user session id from the pre-reload mint.
           // Never sent while connected: a live call keeps its lease.
-          ...(!connectedRef.current && activeSessionIdRef.current
-            ? { replaceSessionId: activeSessionIdRef.current }
-            : {}),
+          ...(priorSessionId ? { replaceSessionId: priorSessionId } : {}),
           ...(recentTurns.length > 0 ? { recentTurns } : {}),
         }),
         cache: "no-store",
@@ -379,6 +418,7 @@ export default function PatientVoiceAgent() {
 
       const nextSession = getSession(payload);
       renewedSessionRef.current = null;
+      rememberVoiceSessionId(userIdRef.current, nextSession.name);
       setSession(nextSession);
       setRemainingSeconds(nextSession.maxSeconds ?? null);
       setStartRequested(startAfterConnect);
@@ -453,6 +493,7 @@ export default function PatientVoiceAgent() {
     micFailureRef.current = false;
     endCall();
     if (id) releaseSessionLeaseKeepalive(id);
+    forgetVoiceSessionId(userIdRef.current);
     setSession(null);
     setRemainingSeconds(null);
     setStartRequested(false);
@@ -907,6 +948,7 @@ export default function PatientVoiceAgent() {
     stopSpeaking(false);
     endCall();
     if (id) releaseSessionLeaseKeepalive(id);
+    forgetVoiceSessionId(userIdRef.current);
     setSession(null);
     setRemainingSeconds(null);
     setStartRequested(false);
@@ -927,6 +969,13 @@ export default function PatientVoiceAgent() {
     setSettledAssistantKey(null);
     lastSpokenRef.current = null;
     if (connectedRef.current || activeSessionIdRef.current) finishCall();
+    else {
+      // Reload-dropped lease this client no longer holds in memory:
+      // release the persisted id server-side so the next mint is clean.
+      const priorId = readPriorVoiceSessionId(userId);
+      if (priorId) releaseSessionLeaseKeepalive(priorId);
+    }
+    forgetVoiceSessionId(userId);
     if (!userId) return;
     try {
       window.localStorage.removeItem(`${VOICE_TURNS_STORAGE_PREFIX}${userId}`);

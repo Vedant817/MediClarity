@@ -150,6 +150,7 @@ export default function SettingsPage() {
     try {
       window.localStorage.removeItem(`mediclarity-voice-turns:${user.id}`);
       window.localStorage.removeItem(`mediclarity-live-turns:${user.id}`);
+      window.localStorage.removeItem(`mediclarity-voice-session:${user.id}`);
     } catch {
       /* storage unavailable; sign-out still proceeds */
     }
