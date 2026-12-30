@@ -1,0 +1,62 @@
+{
+  "ranAt": "2026-12-13T00:21:46.592Z",
+  "corpusReports": 60,
+  "shipped": {
+    "queries": 51,
+    "recallAt1": 0.3922,
+    "recallAt3": 0.7647,
+    "recallAt5": 0.8627,
+    "ndcgAt5": 0.7409
+  },
+  "baseline": {
+    "queries": 51,
+    "recallAt1": 0.2353,
+    "recallAt3": 0.4706,
+    "recallAt5": 0.5882,
+    "ndcgAt5": 0.4958
+  },
+  "byType": {
+    "latest": {
+      "queries": 10,
+      "recallAt1": 0.4,
+      "recallAt3": 1,
+      "recallAt5": 1,
+      "ndcgAt5": 0.792
+    },
+    "unspecified": {
+      "queries": 10,
+      "recallAt1": 0.4,
+      "recallAt3": 1,
+      "recallAt5": 1,
+      "ndcgAt5": 0.792
+    },
+    "oldest": {
+      "queries": 10,
+      "recallAt1": 0.5,
+      "recallAt3": 0.5,
+      "recallAt5": 0.5,
+      "ndcgAt5": 0.7467
+    },
+    "last_two": {
+      "queries": 10,
+      "recallAt1": 0.4,
+      "recallAt3": 1,
+      "recallAt5": 1,
+      "ndcgAt5": 0.7505
+    },
+    "month": {
+      "queries": 10,
+      "recallAt1": 0.3,
+      "recallAt3": 0.4,
+      "recallAt5": 0.9,
+      "ndcgAt5": 0.6313
+    },
+    "ends": {
+      "queries": 1,
+      "recallAt1": 0,
+      "recallAt3": 0,
+      "recallAt5": 0,
+      "ndcgAt5": 0.6608
+    }
+  }
+}

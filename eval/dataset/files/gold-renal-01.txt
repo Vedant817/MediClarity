@@ -1,0 +1,7 @@
+SAMPLE PATHOLOGY LAB - SYNTHETIC GOLD RECORD 3
+Patient: FIXTURE PATIENT   Report Date: 2026-09-22
+Creatinine 1.32 mg/dL 0.6-1.2
+Urea 42 mg/dL 15-40
+Sodium 142 mmol/L 136-145
+Potassium 4.7 mmol/L 3.5-5.1
+End of synthetic report.

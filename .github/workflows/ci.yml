@@ -1,1 +1,412 @@
-synthetic workflow control
+name: CI
+
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "playwright.config.ts"
+      - "package.json"
+      - ".github/workflows/ci.yml"
+      # Ledger/route gates live in the lint job; docs-only PRs to these
+      # paths are exactly the ones that can drift them (SysCrit delta).
+      - "docs/agent/**"
+      - "docs/architecture/**"
+      - "scripts/agent/**"
+      - "eval/**"
+      - "scripts/benchmarks/**"
+      - "tests/benchmarks/**"
+  push:
+    branches: [main, "phase/**"]
+  schedule:
+    # 02:17 UTC nightly: the e2e job runs here even when nothing changed.
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Full history: check-ledger.mjs verifies the PROGRESS header commit is
+      # an ancestor of HEAD, which a shallow checkout cannot answer.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      # --legacy-peer-deps is required while the LangChain peer range is unmet (README).
+      - run: npm ci --legacy-peer-deps
+      - run: npm run lint
+      # Ledger consistency (gauntlet F-SU-10/F-SU-11): task-ID coverage,
+      # DONE-row verifier cells, header sync point, route inventory count.
+      - run: node scripts/agent/check-ledger.mjs
+      - run: node scripts/agent/check-routes-coverage.mjs
+
+  medi-in:
+    # MediClarity-IN ratchet (Goal 3/7): regenerates the deterministic
+    # held-out set and gates born-digital text F1 >= 0.99 + zero invented
+    # values/ranges/codes in normalization + per-type RapidOCR recall
+    # floors (measured 2026-12-12 minus noise margin; see OCR_FLOORS in
+    # tests/benchmarks/medi-clarity-in.mjs). The LLM stage needs a local
+    # Ollama and runs locally only (reported not-run in CI).
+    name: medi-in ratchet
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pillow==13.0.0 fpdf2==2.9.0 rapidocr-onnxruntime==1.2.3 onnxruntime==1.32.0
+      # Freeze check BEFORE regeneration overwrites the workspace copy:
+      # committed GT bytes must hash to FROZEN.json. A second check
+      # AFTER regeneration (below) re-hashes the regenerated GT
+      # against FROZEN, so a generator edit cannot silently change the
+      # held-out rows. The generator loads bundled fonts
+      # (scripts/benchmarks/fonts/) so font availability is identical
+      # on every OS; rasterization bytes still differ by platform.
+      - name: Verify committed held-out ground truth hash
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, sys
+          frozen = json.loads(pathlib.Path("eval/heldout/FROZEN.json").read_text())
+          actual = hashlib.sha256(pathlib.Path("eval/heldout/ground-truth.json").read_bytes()).hexdigest()
+          if actual != frozen["groundTruthSha256"]:
+              print(f"FROZEN GT hash mismatch: {actual} != {frozen['groundTruthSha256']}")
+              sys.exit(1)
+          print("held-out GT hash OK")
+          PY
+      - run: python scripts/benchmarks/medi_in_generate.py --count 222 --force
+      # Post-regen freeze gate: regenerated GT must hash-match FROZEN
+      # (hard fail - GT bytes are the cross-platform invariant, so a
+      # generator edit cannot silently change the held-out rows).
+      # Image hashes are reported advisory-only: rasterization differs
+      # by platform FreeType despite identical bundled fonts (measured
+      # on CI 2026-12-12), so byte-identity across OSes is not gated;
+      # OCR floors below absorb the resulting pixel variance.
+      - name: Verify regenerated held-out GT hash
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, sys
+          frozen = json.loads(pathlib.Path("eval/heldout/FROZEN.json").read_text())
+          gt = hashlib.sha256(pathlib.Path("eval/heldout/ground-truth.json").read_bytes()).hexdigest()
+          if gt != frozen["groundTruthSha256"]:
+              print(f"regenerated GT hash {gt} != FROZEN {frozen['groundTruthSha256']}")
+              sys.exit(1)
+          drift = sum(
+              1 for rel, want in frozen["files"].items()
+              if not pathlib.Path(rel).exists()
+              or hashlib.sha256(pathlib.Path(rel).read_bytes()).hexdigest() != want
+          )
+          print(f"regenerated GT hash OK; image hash drift vs FROZEN: {drift}/{len(frozen['files'])} files (advisory - platform FreeType rasterization)")
+          PY
+      - run: npm ci --legacy-peer-deps
+      - run: node --experimental-strip-types tests/benchmarks/medi-clarity-in.mjs --stage text,normalize,ocr --ratchet
+        env:
+          MEDI_IN_PYTHON: python3
+
+  safety-benches:
+    name: safety ratchets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      # Suite 3 (Goal 4/7): deterministic safety gates only - no models.
+      - run: node --experimental-strip-types scripts/benchmark-redteam.mjs --ratchet
+      - run: node --experimental-strip-types scripts/benchmark-readability.mjs --ratchet
+      # Offline matcher precision (zero-fabrication is structural); the
+      # live-OpenFDA brand bench stays manual (external-API availability).
+      - run: node --experimental-strip-types scripts/benchmark-medications.mjs --ratchet
+      - run: node --experimental-strip-types tests/benchmarks/benchmark-retrieval-qa.mjs --ratchet
+      - run: node --experimental-strip-types tests/benchmarks/benchmark-funnel.mjs --ratchet
+
+  typecheck:
+    name: typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - run: npm run typecheck
+
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gitleaks
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - run: npm test
+
+  integration:
+    name: integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gitleaks
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      # Real MongoDB via mongodb-memory-server: it downloads a mongod binary on
+      # first use, which is why this is not part of the `test` job.
+      - run: npm run test:integration
+      - run: npm run deps:check
+
+  e2e:
+    name: e2e
+    # Browser tests are slow, so on a pull request they run only when the app
+    # itself changes or when the PR is labelled `e2e`. Pushes to main/phase/**,
+    # the nightly schedule, and manual runs always execute it.
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'e2e')
+    # Playwright does not support Ubuntu 26.04 yet, and ubuntu-latest moved
+    # there; pin the last supported image for the browser job.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gitleaks
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      # Playwright browser cache (Goal 7 perf): e2e:install measured
+      # 27-31s per job downloading Chromium; browsers restore from cache
+      # keyed on the lockfile (Playwright version), system libs still
+      # come from --with-deps on every run.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+      - run: npm run e2e:install
+      # Signed-in specs run when Clerk test-mode secrets exist (HA-006,
+      # CI part); without them they skip cleanly. Names must match what
+      # playwright.config.ts forwards to the dev server.
+      - run: npm run test:e2e
+        env:
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+          CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  web-perf:
+    name: web perf
+    # Suite 6 (Goal 4/7): Lighthouse against the production build.
+    # The JS byte budget is the hard gate; perf-score/LCP targets are
+    # reported in the bench output (runner-dependent) - see BENCHMARKS.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      # Playwright browser cache (Goal 7 perf): e2e:install measured
+      # 27-31s per job downloading Chromium; browsers restore from cache
+      # keyed on the lockfile (Playwright version), system libs still
+      # come from --with-deps on every run.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+      - run: npm run e2e:install
+      # chrome-launcher cannot start Playwright's chromium build on the
+      # runner (measured twice); Puppeteer's headless-shell build is the
+      # known-good CI pairing. System libs come from e2e:install above.
+      - run: npx -y @puppeteer/browsers install chrome-headless-shell@159.0.8154.59 --path .cache/puppeteer
+      - name: Resolve Chrome for Lighthouse
+        run: |
+          CHROME=$(find .cache/puppeteer -name 'chrome-headless-shell' -type f | head -1)
+          echo "CHROME_PATH=$CHROME" >> $GITHUB_ENV
+          echo "chrome: $CHROME"; "$CHROME" --version || true
+      # Next build cache (Goal 7 perf): measured build steps were 54-78s
+      # cold per job; .next/cache restore typically halves that. Keyed on
+      # lockfile + config with prefix fallback, so stale entries degrade
+      # to a partial restore, never a wrong build (Next validates hashes).
+      - uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json') }}-${{ hashFiles('next.config.ts') }}
+          restore-keys: |
+            ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json') }}-
+            ${{ runner.os }}-nextjs-
+      - run: npm run build
+        env:
+          # Format-valid dummies (same as the build job): prerender only.
+          # With dummy keys the bench pre-check detects the middleware
+          # handshake redirect and skips loudly (HA-006) - see bench header.
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_Y2ktZHVtbXkuY2xlcmsuYWNjb3VudHMuZGV2JA
+          CLERK_SECRET_KEY: sk_test_cidummy_cidummy_cidummy_cidummy
+          NEXT_PUBLIC_APP_URL: http://localhost:3000
+      - name: Start production server
+        env:
+          # Boot gate needs the same dummy-format env as the build job.
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_Y2ktZHVtbXkuY2xlcmsuYWNjb3VudHMuZGV2JA
+          CLERK_SECRET_KEY: sk_test_cidummy_cidummy_cidummy_cidummy
+          MONGO_URI: mongodb://127.0.0.1:27017/mediclarity_ci_dummy
+          AUDIT_HASH_SECRET: ci-dummy-audit-hash-secret-32chars
+          NEXT_PUBLIC_APP_URL: http://localhost:3000
+          # Boot gate: ollama is the self-hosted default and must name a model.
+          AI_PROVIDER: ollama
+          OLLAMA_MODEL: qwen2.5:7b
+        run: |
+          npm run start -- -p 3101 > /tmp/next-start.log 2>&1 &
+          for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:3101/ && break; sleep 2; done
+          code=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3101/ || echo 000)
+          echo "server http_code: $code"
+          if [ "$code" != "200" ]; then cat /tmp/next-start.log; exit 1; fi
+      - run: node tests/benchmarks/benchmark-lighthouse.mjs --ratchet --out suite6-lighthouse-ci.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: suite6-lighthouse
+          path: suite6-lighthouse-ci.json
+          retention-days: 30
+      - name: Dump server log on failure
+        if: failure()
+        run: |
+          tail -40 /tmp/next-start.log || true
+          echo "--- curl default UA:"; curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:3101/
+          echo "--- curl mobile UA:"; curl -s -o /dev/null -w "%{http_code}\n" -A "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36" http://127.0.0.1:3101/
+
+  coverage:
+    name: coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gitleaks
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      # Reported, not gated: no threshold until the baseline is understood
+      # (playbook T0.9).
+      - run: npm run coverage
+
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Dummy-but-valid values only. No real secrets in CI (T0.4 acceptance).
+      # The Clerk publishable key is format-valid (decodes to ci-dummy.clerk.accounts.dev$)
+      # so prerendering succeeds; it points at a non-existent instance and cannot
+      # authenticate anyone.
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_Y2ktZHVtbXkuY2xlcmsuYWNjb3VudHMuZGV2JA
+      CLERK_SECRET_KEY: sk_test_cidummy_cidummy_cidummy_cidummy
+      MONGO_URI: mongodb://127.0.0.1:27017/mediclarity_ci_dummy
+      AUDIT_HASH_SECRET: ci-dummy-audit-hash-secret-32chars
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      # Next build cache (Goal 7 perf): measured build steps were 54-78s
+      # cold per job; .next/cache restore typically halves that. Keyed on
+      # lockfile + config with prefix fallback, so stale entries degrade
+      # to a partial restore, never a wrong build (Next validates hashes).
+      - uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json') }}-${{ hashFiles('next.config.ts') }}
+          restore-keys: |
+            ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json') }}-
+            ${{ runner.os }}-nextjs-
+      - run: npm run build
+
+  audit:
+    name: audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      # Production audit gate: fails on any high+ finding (ADR-0004).
+      - run: npm audit --omit=dev --audit-level=high
+
+  format:
+    name: format
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - run: npx prettier --check .
+
+  secrets:
+    name: secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history: gitleaks must scan every commit.
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      # Single source of truth for the pinned scanner (same action as the test job).
+      - uses: ./.github/actions/setup-gitleaks
+      - name: Prove scanner rejects controls and accepts the CI dummy
+        run: node scripts/agent/check-secret-scanner.mjs
+      - name: Scan full history
+        run: gitleaks git --log-opts=--all --redact --no-banner

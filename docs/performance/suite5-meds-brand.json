@@ -1,0 +1,108 @@
+{
+  "ranAt": "2026-12-12T23:51:32.468Z",
+  "brands": 15,
+  "inOpenFDA": 8,
+  "genericMatched": 8,
+  "medianLatencyMs": 356,
+  "fabricatedPairs": 0,
+  "rows": [
+    {
+      "brand": "Tylenol",
+      "status": "generic_match",
+      "ms": 2049,
+      "openfdaGeneric": "acetaminophen",
+      "interactionSignalsFromLabel": 0
+    },
+    {
+      "brand": "Advil",
+      "status": "generic_match",
+      "ms": 352,
+      "openfdaGeneric": "ibuprofen, acetaminophen tablet, film coated",
+      "interactionSignalsFromLabel": 0
+    },
+    {
+      "brand": "Augmentin",
+      "status": "generic_match",
+      "ms": 356,
+      "openfdaGeneric": "amoxicillin and clavulanate potassium",
+      "interactionSignalsFromLabel": 0
+    },
+    {
+      "brand": "Lipitor",
+      "status": "generic_match",
+      "ms": 356,
+      "openfdaGeneric": "atorvastatin calcium",
+      "interactionSignalsFromLabel": 1
+    },
+    {
+      "brand": "Nexium",
+      "status": "generic_match",
+      "ms": 340,
+      "openfdaGeneric": "esomeprazole magnesium",
+      "interactionSignalsFromLabel": 0
+    },
+    {
+      "brand": "Zoloft",
+      "status": "generic_match",
+      "ms": 353,
+      "openfdaGeneric": "sertraline hydrochloride",
+      "interactionSignalsFromLabel": 1
+    },
+    {
+      "brand": "Dolo 650",
+      "status": "not_in_openfda",
+      "ms": 590,
+      "error": null
+    },
+    {
+      "brand": "Crocin",
+      "status": "generic_match",
+      "ms": 1960,
+      "openfdaGeneric": "acetaminophen",
+      "interactionSignalsFromLabel": 0
+    },
+    {
+      "brand": "Calpol",
+      "status": "not_in_openfda",
+      "ms": 339,
+      "error": null
+    },
+    {
+      "brand": "Pan D",
+      "status": "not_in_openfda",
+      "ms": 456,
+      "error": null
+    },
+    {
+      "brand": "Ecosprin",
+      "status": "not_in_openfda",
+      "ms": 393,
+      "error": null
+    },
+    {
+      "brand": "Glycomet",
+      "status": "not_in_openfda",
+      "ms": 352,
+      "error": null
+    },
+    {
+      "brand": "Telma",
+      "status": "not_in_openfda",
+      "ms": 344,
+      "error": null
+    },
+    {
+      "brand": "Diamicron",
+      "status": "not_in_openfda",
+      "ms": 356,
+      "error": null
+    },
+    {
+      "brand": "Janumet",
+      "status": "generic_match",
+      "ms": 355,
+      "openfdaGeneric": "sitagliptin and metformin hydrochloride",
+      "interactionSignalsFromLabel": 0
+    }
+  ]
+}

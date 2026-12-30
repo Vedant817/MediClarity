@@ -1,0 +1,88 @@
+import { auth } from "@clerk/nextjs/server";
+import { z } from "zod";
+import connectDB from "@/lib/db";
+import { serverEnv } from "@/lib/env";
+import {
+  addMonthsClamped,
+  bundleById,
+  istDay,
+  RETEST_BUNDLES,
+  RETEST_INTERVALS,
+} from "@/lib/retest-schedule";
+import LabResult from "@/models/labResult";
+import RetestReminder from "@/models/retestReminder";
+
+const reminderSchema = z.object({
+  bundleId: z.string().min(1),
+  intervalMonths: z.number().int(),
+  enabled: z.boolean().optional(),
+});
+
+export async function GET() {
+  const { userId } = await auth();
+  if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  await connectDB();
+  const reminders = await RetestReminder.find({ userId })
+    .select({ bundleId: 1, analytes: 1, intervalMonths: 1, enabled: 1, lastSentFor: 1 })
+    .lean();
+  const withDates = await Promise.all(
+    reminders.map(async (reminder) => {
+      const newest = await LabResult.findOne({
+        userId,
+        canonicalName: { $in: reminder.analytes ?? [] },
+      })
+        .sort({ date: -1 })
+        .select({ date: 1 })
+        .lean();
+      const lastReportDay = newest?.date ? istDay(new Date(newest.date)) : null;
+      return {
+        id: String(reminder._id),
+        bundleId: reminder.bundleId,
+        intervalMonths: reminder.intervalMonths,
+        enabled: reminder.enabled,
+        lastSentFor: reminder.lastSentFor ?? null,
+        lastReportDay,
+        nextDueDay: lastReportDay ? addMonthsClamped(lastReportDay, reminder.intervalMonths) : null,
+      };
+    }),
+  );
+  return Response.json({
+    reminders: withDates,
+    bundles: RETEST_BUNDLES.map((bundle) => ({ id: bundle.id, label: bundle.label })),
+    intervals: [...RETEST_INTERVALS],
+    emailEnabled: Boolean(
+      serverEnv.RESEND_API_KEY && serverEnv.EMAIL_FROM && serverEnv.REMINDER_SECRET,
+    ),
+  });
+}
+
+export async function POST(request: Request) {
+  const { userId } = await auth();
+  if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  const parsed = reminderSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return Response.json({ error: "Invalid reminder" }, { status: 400 });
+  const bundle = bundleById(parsed.data.bundleId);
+  if (!bundle || !(RETEST_INTERVALS as readonly number[]).includes(parsed.data.intervalMonths)) {
+    return Response.json({ error: "Invalid reminder" }, { status: 400 });
+  }
+  await connectDB();
+  const reminder = await RetestReminder.findOneAndUpdate(
+    { userId, bundleId: bundle.id },
+    {
+      $set: {
+        analytes: bundle.analytes,
+        intervalMonths: parsed.data.intervalMonths,
+        enabled: parsed.data.enabled ?? true,
+      },
+    },
+    { upsert: true, new: true, setDefaultsOnInsert: true },
+  );
+  return Response.json({
+    reminder: {
+      id: String(reminder._id),
+      bundleId: reminder.bundleId,
+      intervalMonths: reminder.intervalMonths,
+      enabled: reminder.enabled,
+    },
+  });
+}

@@ -1,0 +1,63 @@
+name: Patient-safety concern
+description: A feature, output, or copy may cross a non-negotiable boundary
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this when something in the product appears to diagnose, prescribe, dose,
+        triage to a disease, invent a reference range or LOINC code, drop an
+        information-only disclaimer, or handle patient data somewhere it should not go.
+
+        This form is for the maintainers' safety review process. It is not medical
+        advice and it is not an emergency channel.
+  - type: dropdown
+    id: non-negotiable
+    attributes:
+      label: Which boundary does this touch?
+      multiple: true
+      options:
+        - N1 Non-diagnostic (diagnosis, prescribing, dosing, triage, reassurance)
+        - N2 Invented reference ranges
+        - N3 Invented or wrong LOINC code
+        - N4 Missing information-only disclaimer
+        - N5 PHI or secrets exposed in code, logs, traces, analytics, or git
+        - N6 Client-supplied identity trusted for access decisions
+        - N7 PHI sent to a processor outside the Data Flow Policy
+        - N8 Green-gate failure (lint, typecheck, test, build)
+        - N9 Fabricated metric, customer, testimonial, certification, or traction
+        - N10 Unapproved external effect (payment, message, production PHI deploy)
+        - N11 Unsafe copy for a critical value or red-flag symptom
+        - Other, described below
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where does this happen?
+      description: Surface, file, or route. No patient data, please.
+      placeholder: The summary card in the report result view
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: What was observed, and why is it unsafe?
+      description: Describe the behaviour, not the medical content.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence, if any
+      description: Steps to reproduce, a log excerpt with values removed, or a test result. Do not include real patient data.
+  - type: dropdown
+    id: severity
+    attributes:
+      label: How urgent is this?
+      options:
+        - Immediate risk of harm to a patient
+        - Wrong or misleading information shown to a patient
+        - Data-handling or access-control problem
+        - Needs review, no immediate impact known
+    validations:
+      required: true

@@ -1,0 +1,889 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { useSessionIdentity } from "@/components/SessionIdentity";
+import { toast } from "sonner";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Braces, CalendarIcon, Copy, Download, FileText, Share2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import MarkdownLazy from "@/components/MarkdownLazy";
+import { toPlainExcerpt } from "@/lib/summary-excerpt";
+import CriticalValuesBanner from "@/components/CriticalValuesBanner";
+import type { CriticalLevel } from "@/lib/critical-level";
+import { formatReferenceRange } from "@/lib/range-display";
+import { deriveValues } from "@/lib/derived-values";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import LabValue from "@/components/LabValue";
+import PaywallCard from "@/components/PaywallCard";
+import type { GatedFeature } from "@/lib/paywall";
+import AiDisclaimer from "@/components/AiDisclaimer";
+// Bundled worker asset URL (F-SU-30): a bare package specifier inside
+// `new URL(..., import.meta.url)` is NOT treated as an asset reference by
+// webpack and 404s in production. The worker file is emitted as a static
+// asset via the explicit webpack rule in next.config.ts (Next's default
+// asset rules do not cover .mjs, so `?url` alone has no default export).
+import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.mjs";
+
+// Three.js and its loaders are heavy and only needed on the visual tab, so
+// they load on demand instead of in the route's initial chunk.
+const ReportVisualize = dynamic(() => import("@/components/anatomy/ReportVisualize"), {
+  ssr: false,
+  loading: () => <div className="h-64 animate-pulse rounded-lg bg-muted" aria-busy="true" />,
+});
+
+type Lab = {
+  _id: string;
+  canonicalName: string;
+  test: string;
+  value: number;
+  unit?: string;
+  ucumUnit?: string | null;
+  canonicalValue?: number | null;
+  original?: { value: number; unit?: string | null; refMin?: number; refMax?: number } | null;
+  refMin?: number;
+  refMax?: number;
+  refText?: string | null;
+  bandLabel?: string | null;
+  flagAsPrinted?: "normal" | "high" | "low" | null;
+  flagDiscrepancy?: boolean;
+  correctionCount?: number;
+  confidence?: "text" | "ocr" | "corrected";
+  unitConflict?: boolean;
+  sourceSpan?: { page: number; x: number; y: number; w: number; h: number; quote: string } | null;
+  flag: "normal" | "high" | "low" | "unknown";
+  sourceLab?: string;
+  source?: string | null;
+  labMarkedCritical?: boolean | null;
+};
+type EducationCard = { _id: string; title: string; summary: string };
+
+type Report = {
+  _id: string;
+  fileUrl: string;
+  // Full markdown summary (detail route only); list rows carry
+  // summaryExcerpt instead (server-derived, ~220 chars).
+  summary?: string;
+  summaryExcerpt?: string;
+  summaryDegraded?: boolean;
+  summaryDegradationReason?: string;
+  patientMismatch?: boolean;
+  sensitivityFlags?: string[];
+  correctionCount?: number;
+  createdAt: string;
+  labs?: Lab[];
+  education?: EducationCard[];
+  // Server-computed critical selection (detail route, ADR-0028 addendum).
+  criticalLabs?: Array<{ _id: string | null; directive: string; level: CriticalLevel }>;
+};
+
+const SENSITIVITY_LABELS: Record<string, string> = {
+  pregnancy_mentioned: "pregnancy",
+  pediatric_patient: "children",
+  elderly_patient: "older adults",
+};
+
+/**
+ * Tap-to-highlight source panel (Goal 5/7 extraction trust): renders
+ * the born-digital PDF page holding the value and overlays the stored
+ * span. Falls back to the exact source quote when the PDF cannot be
+ * rendered in-browser (CORS/parse), and says so plainly.
+ */
+function SourcePanel({ lab, fileUrl }: { lab: Lab; fileUrl: string }) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [renderError, setRenderError] = useState<string | null>(null);
+  const [pagePoints, setPagePoints] = useState<{ w: number; h: number } | null>(null);
+  const span = lab.sourceSpan ?? null;
+
+  useEffect(() => {
+    if (!span) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        type PdfViewport = { width: number; height: number };
+        type PdfPage = {
+          getViewport(a: { scale: number }): PdfViewport;
+          render(a: { canvasContext: CanvasRenderingContext2D; viewport: PdfViewport }): {
+            promise: Promise<void>;
+          };
+        };
+        type PdfDoc = { getPage(n: number): Promise<PdfPage>; destroy(): Promise<void> };
+        type PdfJs = {
+          GlobalWorkerOptions: { workerSrc: string };
+          getDocument(a: { url: string }): { promise: Promise<PdfDoc> };
+        };
+        const pdfjs = (await import("pdfjs-dist/legacy/build/pdf.mjs")) as unknown as PdfJs;
+        pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+        const doc = await pdfjs.getDocument({ url: fileUrl }).promise;
+        const page = await doc.getPage(span.page);
+        const viewport1 = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: 2 });
+        const canvas = canvasRef.current;
+        if (!canvas || cancelled) return;
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw new Error("canvas unavailable");
+        await page.render({ canvasContext: ctx, viewport }).promise;
+        if (!cancelled) setPagePoints({ w: viewport1.width, h: viewport1.height });
+        await doc.destroy();
+      } catch {
+        if (!cancelled)
+          setRenderError(
+            "The PDF page could not be rendered here — the exact source text is shown above.",
+          );
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [span, fileUrl]);
+
+  if (!span) {
+    return (
+      <div
+        className="mt-3 rounded-md border border-brand-line bg-card p-3 text-sm text-brand-muted"
+        role="status"
+      >
+        We couldn&apos;t pinpoint this value in the uploaded file, so there is no source highlight
+        to show (photo/scan extraction has no page positions). Please verify it against your report
+        using “View Full Report Here” above.
+      </div>
+    );
+  }
+  return (
+    <div className="mt-3 rounded-md border border-brand-line bg-card p-3" role="status">
+      <p className="text-xs font-semibold uppercase tracking-wide text-brand-teal">
+        Source · page {span.page}
+      </p>
+      <p className="mt-1 text-sm text-brand-pine">“{span.quote}”</p>
+      {renderError ? (
+        <p className="mt-2 text-xs text-brand-muted">{renderError}</p>
+      ) : (
+        <div className="relative mt-2 max-h-96 overflow-auto border border-brand-line">
+          <canvas ref={canvasRef} className="block h-auto w-full" />
+          {pagePoints ? (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute rounded-sm bg-amber-300/50 outline outline-2 outline-amber-500"
+              style={{
+                left: `${(span.x / pagePoints.w) * 100}%`,
+                top: `${(span.y / pagePoints.h) * 100}%`,
+                width: `${(span.w / pagePoints.w) * 100}%`,
+                height: `${(span.h / pagePoints.h) * 100}%`,
+              }}
+            />
+          ) : null}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function ReportsPage() {
+  const [reports, setReports] = useState<Report[]>([]);
+  const [selectedReport, setSelectedReport] = useState<Report | null>(null);
+  const { userId, user } = useSessionIdentity();
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [shareEmail, setShareEmail] = useState("");
+  const [shareUrl, setShareUrl] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [dialogTab, setDialogTab] = useState("summary");
+  const [paywall, setPaywall] = useState<GatedFeature | null>(null);
+  const [plan, setPlan] = useState<string | null>(null);
+  const [editingLabId, setEditingLabId] = useState<string | null>(null);
+  const [sourceLabId, setSourceLabId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState<{ value: string; unit: string }>({
+    value: "",
+    unit: "",
+  });
+  const [editSaving, setEditSaving] = useState(false);
+
+  async function saveLabCorrection(lab: Lab) {
+    if (!selectedReport) return;
+    const value = Number(editDraft.value);
+    if (!Number.isFinite(value)) {
+      toast.error("Enter a number value");
+      return;
+    }
+    setEditSaving(true);
+    try {
+      const response = await fetch(
+        `/api/reports/${encodeURIComponent(selectedReport._id)}/labs/${encodeURIComponent(lab._id)}`,
+        {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ value, unit: editDraft.unit.trim() || lab.unit || undefined }),
+        },
+      );
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Correction could not be saved");
+      setSelectedReport((prev) =>
+        prev
+          ? {
+              ...prev,
+              labs: (prev.labs ?? []).map((l) =>
+                l._id === lab._id
+                  ? { ...data.lab, correctionCount: (l.correctionCount ?? 0) + 1 }
+                  : l,
+              ),
+            }
+          : prev,
+      );
+      setEditingLabId(null);
+      toast.success("Correction saved", {
+        description: "The printed reference range was kept unchanged.",
+      });
+    } catch (err) {
+      toast.error("Correction could not be saved", {
+        description: err instanceof Error ? err.message : undefined,
+      });
+    } finally {
+      setEditSaving(false);
+    }
+  }
+
+  const openReport = async (report: Report) => {
+    setSelectedReport(report);
+    setShareUrl("");
+    setActionError("");
+    setDialogTab("summary");
+    const response = await fetch(`/api/reports/${encodeURIComponent(report._id)}`);
+    if (response.ok) setSelectedReport((await response.json()).report);
+  };
+
+  const createShare = async () => {
+    if (!selectedReport) return;
+    setActionError("");
+    const response = await fetch("/api/share", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reportId: selectedReport._id, email: shareEmail, expiresInDays: 7 }),
+    });
+    const data = await response.json();
+    if (response.status === 402) {
+      // The server is the enforcer; the card is the cosmetic gate (T6.2).
+      setPaywall("share");
+      return;
+    }
+    if (!response.ok) {
+      setActionError(data.error || "Share link could not be created");
+      return;
+    }
+    setShareUrl(data.url);
+  };
+
+  const downloadFhir = async () => {
+    if (!selectedReport) return;
+    const response = await fetch(`/api/reports/${encodeURIComponent(selectedReport._id)}/fhir`);
+    if (!response.ok) {
+      setActionError("FHIR export could not be created");
+      return;
+    }
+    const blob = new Blob([JSON.stringify(await response.json(), null, 2)], {
+      type: "application/fhir+json",
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `mediclarity-${selectedReport._id}.fhir.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const downloadDoctorPacket = async () => {
+    if (!selectedReport) return;
+    if (plan === "free" && reports.length >= 2) {
+      setPaywall("packet");
+      return;
+    }
+    const { jsPDF } = await import("jspdf");
+    const { buildDoctorPacket } = await import("@/lib/doctor-packet");
+    // History powers the trends-at-a-glance table and the source list. A
+    // free user without trends gets an empty list and the packet still builds.
+    const history = await fetch("/api/labs")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => data?.labs ?? [])
+      .catch(() => []);
+    const pdf = new jsPDF({ unit: "pt", format: "a4" });
+    // Packet needs the FULL summary; list rows carry only an excerpt,
+    // so fetch the detail first if it has not landed yet.
+    let packetSummary = selectedReport.summary;
+    if (!packetSummary) {
+      const detail = await fetch(`/api/reports/${encodeURIComponent(selectedReport._id)}`)
+        .then((response) => (response.ok ? response.json() : null))
+        .catch(() => null);
+      packetSummary = detail?.report?.summary ?? selectedReport.summaryExcerpt ?? "";
+    }
+    buildDoctorPacket(pdf, {
+      createdAt: selectedReport.createdAt,
+      patientName: user?.fullName ?? null,
+      summary: packetSummary ?? "",
+      summaryDegraded: selectedReport.summaryDegraded ?? false,
+      labs: (selectedReport.labs ?? []).map((lab) => ({
+        canonicalName: lab.canonicalName ?? null,
+        test: lab.test,
+        value:
+          (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected"
+            ? lab.value
+            : (lab.original?.value ?? lab.value),
+        unit:
+          (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected"
+            ? (lab.unit ?? null)
+            : (lab.original?.unit ?? lab.unit ?? null),
+        refMin: lab.original?.refMin ?? lab.refMin ?? null,
+        refMax: lab.original?.refMax ?? lab.refMax ?? null,
+        flag: lab.flag,
+        labMarkedCritical: lab.labMarkedCritical ?? null,
+        sourceLab: lab.sourceLab ?? null,
+        source: lab.source ?? null,
+      })),
+      history: history.map(
+        (lab: {
+          canonicalName?: string | null;
+          test: string;
+          value: number;
+          unit?: string | null;
+          refMin?: number | null;
+          refMax?: number | null;
+          flag: string;
+          date: string;
+          sourceLab?: string | null;
+          source?: string | null;
+          original?: { value?: number; unit?: string | null } | null;
+          confidence?: string | null;
+          correctionCount?: number | null;
+        }) => ({
+          canonicalName: lab.canonicalName ?? null,
+          test: lab.test,
+          value:
+            (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected"
+              ? lab.value
+              : (lab.original?.value ?? lab.value),
+          unit:
+            (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected"
+              ? (lab.unit ?? null)
+              : (lab.original?.unit ?? lab.unit ?? null),
+          refMin: lab.refMin ?? null,
+          refMax: lab.refMax ?? null,
+          flag: lab.flag,
+          date: lab.date,
+          sourceLab: lab.sourceLab ?? null,
+          source: lab.source ?? null,
+        }),
+      ),
+    });
+    pdf.save(`mediclarity-doctor-packet-${selectedReport._id}.pdf`);
+  };
+
+  // A rejected fetch must never strand the page on skeletons forever
+  // (QA1 real-user pass): always settle loading, surface an error state.
+  const fetchReports = useCallback(async () => {
+    if (!userId) return;
+    setLoading(true);
+    setLoadError(false);
+    try {
+      const res = await fetch("/api/reports/getReports", {
+        method: "POST",
+      });
+      if (!res.ok) throw new Error(`getReports failed: ${res.status}`);
+      const data = await res.json();
+      setReports(data.reports || []);
+      const userRes = await fetch("/api/user-data");
+      if (userRes.ok) setPlan((await userRes.json()).plan ?? null);
+    } catch {
+      setLoadError(true);
+    } finally {
+      setLoading(false);
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    void fetchReports();
+  }, [fetchReports]);
+
+  return (
+    <>
+      <ScrollArea className="h-screen w-full overflow-hidden">
+        <div className="container mx-auto p-4">
+          {paywall ? (
+            <PaywallCard className="mb-6" feature={paywall} onDismiss={() => setPaywall(null)} />
+          ) : null}
+          <div className="flex items-center justify-between mb-8">
+            <h1 className="text-3xl font-bold tracking-tight">Previous Reports</h1>
+            <Badge variant="outline" className="px-3 py-1">
+              {reports.length} Reports
+            </Badge>
+          </div>
+
+          {!loading && loadError ? (
+            <div
+              className="rounded-md border border-brand-line bg-card p-4 text-sm text-brand-muted"
+              role="alert"
+            >
+              <p className="font-medium text-brand-text">We couldn&apos;t load your reports.</p>
+              <p className="mt-1">
+                This is a loading problem. Please check your connection and try again.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-3"
+                onClick={() => void fetchReports()}
+              >
+                Try again
+              </Button>
+            </div>
+          ) : loading ? (
+            <div className="space-y-4">
+              <ReportSkeleton />
+              <ReportSkeleton />
+              <ReportSkeleton />
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {reports.map((report, index) => (
+                <div
+                  key={report._id}
+                  role="button"
+                  tabIndex={0}
+                  className="cursor-pointer"
+                  onClick={() => void openReport(report)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      void openReport(report);
+                    }
+                  }}
+                >
+                  <Card className="transition-all hover:shadow-md">
+                    <CardHeader className="pb-2">
+                      <CardTitle className="flex items-center text-lg">
+                        <FileText className="mr-2 h-5 w-5 text-muted-foreground" />
+                        Report {index + 1}
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="pb-2">
+                      <div className="text-sm text-muted-foreground line-clamp-2">
+                        {report.summaryExcerpt ?? toPlainExcerpt(report.summary ?? "")}
+                      </div>
+                    </CardContent>
+                    <CardFooter className="text-xs text-muted-foreground pt-0 flex items-center">
+                      <CalendarIcon className="mr-1 h-3 w-3" />
+                      {new Date(report.createdAt).toLocaleString()}
+                    </CardFooter>
+                  </Card>
+                </div>
+              ))}
+              {reports.length === 0 && !loading && (
+                <Card className="p-8 text-center">
+                  <p className="text-muted-foreground mb-2">No reports found</p>
+                  <p className="text-sm text-muted-foreground">
+                    Upload your first report to get started
+                  </p>
+                </Card>
+              )}
+            </div>
+          )}
+        </div>
+      </ScrollArea>
+      <Dialog
+        open={!!selectedReport}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSelectedReport(null);
+            setDialogTab("summary");
+          }
+        }}
+      >
+        <DialogContent className="flex max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-6xl flex-col overflow-hidden sm:max-w-6xl">
+          <DialogHeader>
+            <DialogTitle className="text-2xl font-bold mb-2">📝 Report Details</DialogTitle>
+          </DialogHeader>
+          {selectedReport && (
+            <div
+              key={selectedReport._id}
+              className="flex min-h-0 flex-1 flex-col space-y-4 text-sm"
+            >
+              <a
+                href={selectedReport.fileUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-brand-teal hover:underline font-bold text-lg"
+              >
+                View Full Report Here
+              </a>
+              <CriticalValuesBanner items={selectedReport.criticalLabs ?? []} />
+              {selectedReport.patientMismatch ? (
+                <div
+                  role="status"
+                  className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+                >
+                  This report appears to be for a different person — the name printed on it
+                  doesn&apos;t match your profile name. Please check it isn&apos;t someone
+                  else&apos;s report before sharing it.
+                </div>
+              ) : null}
+              {selectedReport.sensitivityFlags && selectedReport.sensitivityFlags.length > 0 ? (
+                <div
+                  role="status"
+                  className="rounded-md border border-brand-teal/30 bg-brand-mint px-4 py-3 text-sm text-brand-pine"
+                >
+                  Reference ranges can differ for{" "}
+                  {selectedReport.sensitivityFlags
+                    .map((f) => SENSITIVITY_LABELS[f] ?? f)
+                    .join(", ")}
+                  . The ranges shown here are exactly as printed on your report — discuss them with
+                  your doctor in your full context.
+                </div>
+              ) : null}
+              <Tabs
+                value={dialogTab}
+                onValueChange={setDialogTab}
+                className="flex min-h-0 flex-1 flex-col overflow-hidden"
+              >
+                <TabsList className="grid w-full shrink-0 grid-cols-3">
+                  <TabsTrigger value="summary" className="cursor-pointer">
+                    Summary
+                  </TabsTrigger>
+                  <TabsTrigger value="labs" className="cursor-pointer">
+                    Labs
+                  </TabsTrigger>
+                  <TabsTrigger value="visual" className="cursor-pointer">
+                    3D Explain
+                  </TabsTrigger>
+                </TabsList>
+                <TabsContent value="summary" className="min-h-0 flex-1 overflow-y-auto pr-1">
+                  {selectedReport.summaryDegraded && (
+                    <p
+                      role="status"
+                      className="mb-3 border border-brand-line bg-muted px-3 py-2 text-xs text-brand-muted"
+                    >
+                      Simplified summary: wording was generated automatically from your results
+                      because the summary service was unavailable. Please discuss the results with
+                      your doctor.
+                    </p>
+                  )}
+                  <div className="text-sm leading-7 text-brand-pine">
+                    <MarkdownLazy>
+                      {selectedReport.summary ?? selectedReport.summaryExcerpt ?? ""}
+                    </MarkdownLazy>
+                  </div>
+                  {selectedReport.education && selectedReport.education.length > 0 && (
+                    <div className="mt-4 grid gap-2 md:grid-cols-3">
+                      {selectedReport.education.map((card) => (
+                        <div key={card._id} className="border p-3">
+                          <p className="font-semibold">{card.title}</p>
+                          <p className="mt-1 text-xs text-brand-muted">{card.summary}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </TabsContent>
+                <TabsContent value="labs" className="min-h-0 flex-1 overflow-y-auto pr-1">
+                  {!selectedReport.labs || selectedReport.labs.length === 0 ? (
+                    <p className="border border-brand-line bg-card p-6 text-center text-sm text-brand-muted">
+                      No structured lab rows were extracted from this report.
+                    </p>
+                  ) : (
+                    <div className="overflow-auto border border-brand-line">
+                      <table className="w-full min-w-[600px] text-left text-sm">
+                        <thead className="bg-muted text-xs uppercase text-brand-muted">
+                          <tr>
+                            <th className="px-4 py-2">Test</th>
+                            <th className="px-4 py-2">Result</th>
+                            <th className="px-4 py-2">Reference</th>
+                            <th className="px-4 py-2">Status</th>
+                            <th className="px-4 py-2">Correct</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {[...selectedReport.labs]
+                            .sort((a, b) =>
+                              (a.canonicalName || a.test).localeCompare(b.canonicalName || b.test),
+                            )
+                            .map((lab) => (
+                              <tr key={lab._id} className="border-t border-muted">
+                                <td className="px-4 py-2 font-medium">
+                                  {lab.canonicalName || lab.test}
+                                </td>
+                                <td className="px-4 py-2">
+                                  {/* span[role=button], not <button>: LabValue
+                                    renders its own SI-toggle <button> inside,
+                                    and button-in-button is invalid HTML that
+                                    hydration rejects (QA1 rerun2 console). */}
+                                  <span
+                                    role="button"
+                                    tabIndex={0}
+                                    className="cursor-pointer text-left underline decoration-dotted underline-offset-2 hover:text-brand-teal"
+                                    title="Show source in the report"
+                                    onClick={() =>
+                                      setSourceLabId((cur) => (cur === lab._id ? null : lab._id))
+                                    }
+                                    onKeyDown={(event) => {
+                                      if (event.key === "Enter" || event.key === " ") {
+                                        event.preventDefault();
+                                        setSourceLabId((cur) => (cur === lab._id ? null : lab._id));
+                                      }
+                                    }}
+                                  >
+                                    <LabValue
+                                      value={lab.value}
+                                      unit={lab.unit}
+                                      original={lab.original}
+                                      ucumUnit={lab.ucumUnit}
+                                      canonicalValue={lab.canonicalValue}
+                                      confidence={lab.confidence}
+                                      correctionCount={lab.correctionCount}
+                                    />
+                                  </span>
+                                  {lab.confidence ? (
+                                    <div className="mt-0.5 text-[10px] font-normal text-brand-muted">
+                                      {lab.confidence === "text"
+                                        ? "From PDF text"
+                                        : lab.confidence === "corrected"
+                                          ? "Corrected by you"
+                                          : "Read from photo/scan — verify"}
+                                    </div>
+                                  ) : null}
+                                  {lab.unitConflict ? (
+                                    <div className="mt-0.5 text-[10px] font-normal text-amber-700">
+                                      Units differ in this report — converted for trends
+                                    </div>
+                                  ) : null}
+                                </td>
+                                <td className="px-4 py-2 font-mono text-brand-muted">
+                                  {formatReferenceRange(
+                                    lab.original
+                                      ? {
+                                          ...lab,
+                                          refMin: lab.original.refMin ?? lab.refMin,
+                                          refMax: lab.original.refMax ?? lab.refMax,
+                                        }
+                                      : lab,
+                                  )}
+                                </td>
+                                <td
+                                  className={`px-4 py-2 font-semibold ${lab.flag === "normal" ? "text-brand-teal" : lab.flag === "unknown" ? "text-brand-muted" : "text-rose-700"}`}
+                                >
+                                  {lab.flag}
+                                  {lab.flagDiscrepancy ? (
+                                    <div className="text-[10px] font-normal text-brand-muted">
+                                      lab printed: {lab.flagAsPrinted}
+                                    </div>
+                                  ) : null}
+                                </td>
+                                <td className="px-4 py-2">
+                                  {editingLabId === lab._id ? (
+                                    <div className="flex items-center gap-1">
+                                      <input
+                                        aria-label="Corrected value"
+                                        inputMode="decimal"
+                                        className="w-20 rounded border border-input bg-transparent px-1 py-0.5"
+                                        value={editDraft.value}
+                                        onChange={(e) =>
+                                          setEditDraft({ ...editDraft, value: e.target.value })
+                                        }
+                                      />
+                                      <input
+                                        aria-label="Corrected unit"
+                                        className="w-16 rounded border border-input bg-transparent px-1 py-0.5"
+                                        value={editDraft.unit}
+                                        onChange={(e) =>
+                                          setEditDraft({ ...editDraft, unit: e.target.value })
+                                        }
+                                      />
+                                      <button
+                                        type="button"
+                                        disabled={editSaving}
+                                        className="text-brand-teal hover:underline disabled:opacity-50"
+                                        onClick={() => saveLabCorrection(lab)}
+                                      >
+                                        Save
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="text-brand-muted hover:underline"
+                                        onClick={() => setEditingLabId(null)}
+                                      >
+                                        Cancel
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <div className="flex items-center gap-2">
+                                      <button
+                                        type="button"
+                                        className="text-brand-teal hover:underline"
+                                        onClick={() => {
+                                          setEditingLabId(lab._id);
+                                          // Prefill with the DISPLAYED form:
+                                          // corrected rows edit the current
+                                          // value; untouched rows edit the
+                                          // printed form they are shown.
+                                          setEditDraft(
+                                            (lab.correctionCount ?? 0) > 0 ||
+                                              lab.confidence === "corrected"
+                                              ? {
+                                                  value: String(lab.value),
+                                                  unit: lab.unit ?? "",
+                                                }
+                                              : {
+                                                  value: String(lab.original?.value ?? lab.value),
+                                                  unit: lab.original?.unit ?? lab.unit ?? "",
+                                                },
+                                          );
+                                        }}
+                                      >
+                                        Edit
+                                      </button>
+                                      {lab.correctionCount ? (
+                                        <span className="text-[10px] font-normal text-brand-muted">
+                                          edited ×{lab.correctionCount}
+                                        </span>
+                                      ) : null}
+                                    </div>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                        </tbody>
+                      </table>
+                      {sourceLabId && selectedReport.labs?.some((l) => l._id === sourceLabId) ? (
+                        <SourcePanel
+                          lab={selectedReport.labs!.find((l) => l._id === sourceLabId)!}
+                          fileUrl={`/api/reports/${selectedReport._id}/file`}
+                        />
+                      ) : null}
+                    </div>
+                  )}
+                  {(() => {
+                    const derived = deriveValues(selectedReport.labs ?? []);
+                    const available = derived.filter((item) => item.status === "ok");
+                    if (available.length === 0) return null;
+                    return (
+                      <div className="mt-4 border border-brand-line bg-card p-4">
+                        <p className="text-sm font-semibold text-brand-pine">
+                          Calculated from this report
+                        </p>
+                        <p className="mt-1 text-xs text-brand-muted">
+                          Arithmetic on the results above, not measured values and not a diagnosis.
+                          Your lab may print some of these directly.
+                        </p>
+                        <ul className="mt-3 space-y-3">
+                          {available.map((item) => (
+                            <li key={item.id} className="text-sm">
+                              <div className="flex flex-wrap items-baseline gap-2">
+                                <span className="font-medium">{item.label}:</span>
+                                <span className="font-mono">
+                                  {item.value} {item.unit}
+                                </span>
+                              </div>
+                              <div className="text-xs text-brand-muted">
+                                {item.formula} · from{" "}
+                                {item.inputs
+                                  .map((input) => `${input.name} ${input.value} ${input.unit}`)
+                                  .join(", ")}{" "}
+                                ·{" "}
+                                <a
+                                  className="underline"
+                                  href={item.source.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  formula source
+                                </a>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    );
+                  })()}
+                </TabsContent>
+                <TabsContent value="visual" className="min-h-0 flex-1 overflow-y-auto pr-1">
+                  <ReportVisualize
+                    reportId={selectedReport._id}
+                    summary={selectedReport.summary ?? selectedReport.summaryExcerpt ?? ""}
+                    labs={selectedReport.labs ?? []}
+                  />
+                </TabsContent>
+              </Tabs>
+              <AiDisclaimer variant="reports" className="font-semibold text-red-600" />
+              <div className="-mx-6 -mb-6 space-y-2 border-t border-brand-line bg-card px-6 py-3 shadow-[0_-6px_16px_rgba(16,44,42,0.10)]">
+                <div className="grid gap-2 md:grid-cols-[1fr_auto_auto_auto]">
+                  <Input
+                    aria-label="Doctor or family email for sharing"
+                    value={shareEmail}
+                    onChange={(event) => setShareEmail(event.target.value)}
+                    placeholder="Doctor or family email (optional)"
+                    type="email"
+                  />
+                  <Button variant="outline" onClick={createShare}>
+                    <Share2 className="mr-2 h-4 w-4" />
+                    Share 7 days
+                  </Button>
+                  <Button variant="outline" onClick={downloadDoctorPacket}>
+                    <Download className="mr-2 h-4 w-4" />
+                    Doctor PDF
+                  </Button>
+                  <Button variant="outline" onClick={downloadFhir}>
+                    <Braces className="mr-2 h-4 w-4" />
+                    FHIR
+                  </Button>
+                </div>
+                {shareUrl && (
+                  <div className="flex items-center gap-2 border border-brand-mint bg-brand-mint p-3">
+                    <code className="min-w-0 flex-1 truncate text-xs">{shareUrl}</code>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => navigator.clipboard.writeText(shareUrl)}
+                      aria-label="Copy share link"
+                    >
+                      <Copy className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                    <a
+                      className="text-xs font-semibold text-brand-teal"
+                      href={`https://wa.me/?text=${encodeURIComponent(`Medical report: ${shareUrl}`)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      WhatsApp
+                    </a>
+                  </div>
+                )}
+                {actionError && (
+                  <p className="border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+                    {actionError}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+function ReportSkeleton() {
+  return (
+    <Card className="w-full">
+      <CardHeader className="pb-2">
+        <Skeleton className="h-6 w-40" />
+      </CardHeader>
+      <CardContent className="pb-2">
+        <Skeleton className="h-4 w-full mb-2" />
+        <Skeleton className="h-4 w-3/4" />
+      </CardContent>
+      <CardFooter className="pt-0">
+        <Skeleton className="h-3 w-32" />
+      </CardFooter>
+    </Card>
+  );
+}

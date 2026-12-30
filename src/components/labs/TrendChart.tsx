@@ -1,0 +1,160 @@
+"use client";
+
+import { dayInTimeZone } from "@/lib/trend-series";
+
+type TrendPoint = {
+  id: string;
+  value: number;
+  date: string;
+  flag: "normal" | "high" | "low" | "unknown";
+  refMin: number | null;
+  refMax: number | null;
+  original?: {
+    value: number;
+    unit?: string | null;
+    refMin?: number | null;
+    refMax?: number | null;
+  } | null;
+};
+
+const width = 760;
+const height = 280;
+const padding = 42;
+
+function day(iso: string): string {
+  const istDay = dayInTimeZone(iso);
+  if (!istDay) return iso;
+  return new Date(`${istDay}T00:00:00.000Z`).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+function monthLabel(iso: string): string {
+  const istDay = dayInTimeZone(iso);
+  if (!istDay) return "";
+  return new Date(`${istDay}T00:00:00.000Z`).toLocaleDateString(undefined, {
+    month: "short",
+    year: "2-digit",
+    timeZone: "UTC",
+  });
+}
+
+export default function TrendChart({
+  points,
+  unit,
+}: {
+  points: TrendPoint[];
+  unit: string | null;
+}) {
+  const ordered = [...points].sort(
+    (a, b) => new Date(a.date).valueOf() - new Date(b.date).valueOf(),
+  );
+  if (ordered.length < 2) {
+    return (
+      <div className="grid h-64 place-items-center rounded-lg border border-dashed text-sm text-brand-muted">
+        Upload another report with this test to see a trend.
+      </div>
+    );
+  }
+
+  const allValues = ordered.flatMap((point) =>
+    [point.value, point.refMin, point.refMax].filter((value): value is number => value != null),
+  );
+  const min = Math.min(...allValues);
+  const max = Math.max(...allValues);
+  const span = max - min || Math.max(Math.abs(max), 1);
+  const yMin = min - span * 0.12;
+  const yMax = max + span * 0.12;
+  const x = (index: number) => padding + index * ((width - padding * 2) / (ordered.length - 1));
+  const y = (value: number) =>
+    height - padding - ((value - yMin) / (yMax - yMin)) * (height - padding * 2);
+  const path = ordered
+    .map((point, index) => `${index === 0 ? "M" : "L"} ${x(index)} ${y(point.value)}`)
+    .join(" ");
+
+  return (
+    <div className="overflow-x-auto">
+      <svg viewBox={`0 0 ${width} ${height}`} className="min-w-[620px]" role="img">
+        <title>{`Lab trend in ${unit ?? "reported units"}`}</title>
+        <desc>
+          One point per report. Vertical bars show the range of each report&apos;s own result in
+          this chart&apos;s unit; they are not a single reference band.
+        </desc>
+        <line
+          x1={padding}
+          y1={height - padding}
+          x2={width - padding}
+          y2={height - padding}
+          stroke="#d1d5db"
+        />
+        <line x1={padding} y1={padding} x2={padding} y2={height - padding} stroke="#d1d5db" />
+        {ordered.map((point, index) => {
+          const hasMin = point.refMin != null;
+          const hasMax = point.refMax != null;
+          const low = point.refMin ?? point.value;
+          const high = point.refMax ?? point.value;
+          const rangeLabel =
+            hasMin && hasMax
+              ? `Range at this report: ${point.refMin}–${point.refMax}`
+              : hasMin
+                ? `Range at this report: at least ${point.refMin}`
+                : `Range at this report: at most ${point.refMax}`;
+          return hasMin || hasMax ? (
+            <line
+              key={`range-${point.id}`}
+              x1={x(index)}
+              x2={x(index)}
+              y1={y(high)}
+              y2={y(low)}
+              stroke="#94a3b8"
+              strokeWidth="10"
+              strokeLinecap="round"
+              opacity="0.28"
+            >
+              <title>{`${rangeLabel} ${unit ?? ""}`}</title>
+            </line>
+          ) : null;
+        })}
+        <path d={path} fill="none" stroke="#0d9488" strokeWidth="3" />
+        {ordered.map((point, index) => {
+          const printed =
+            point.original && point.original.value !== point.value
+              ? ` · printed ${point.original.value} ${point.original.unit ?? ""}`
+              : "";
+          return (
+            <g key={point.id}>
+              <circle
+                cx={x(index)}
+                cy={y(point.value)}
+                r="6"
+                fill={
+                  point.flag === "normal"
+                    ? "#0d9488"
+                    : point.flag === "unknown"
+                      ? "#64748b"
+                      : "#dc2626"
+                }
+              >
+                <title>{`${day(point.date)}: ${point.value} ${unit ?? ""}${printed}`}</title>
+              </circle>
+              <text
+                x={x(index)}
+                y={height - 18}
+                textAnchor="middle"
+                className="fill-brand-muted text-[10px]"
+              >
+                {monthLabel(point.date)}
+              </text>
+            </g>
+          );
+        })}
+        <text x={8} y={18} className="fill-brand-muted text-xs">
+          {unit ?? "value"}
+        </text>
+      </svg>
+    </div>
+  );
+}

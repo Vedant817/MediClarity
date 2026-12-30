@@ -1,0 +1,736 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MediClarity — project state, 14 Oct 2026</title>
+    <style>
+      :root {
+        --ink: #102c2a;
+        --ink-2: #3c5a57;
+        --line: #d9e3e0;
+        --bg: #f7f5ef;
+        --card: #fffdf7;
+        --teal: #0b766e;
+        --amber: #b4622a;
+        --red: #a32b1f;
+        --green: #1d6b3f;
+        --grey: #8a9a97;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family:
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        line-height: 1.5;
+      }
+      .wrap {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 40px 28px 72px;
+      }
+      header {
+        border-bottom: 3px solid var(--ink);
+        padding-bottom: 20px;
+        margin-bottom: 34px;
+      }
+      h1 {
+        font-size: 30px;
+        margin: 0 0 6px;
+        letter-spacing: -0.02em;
+      }
+      .sub {
+        color: var(--ink-2);
+        font-size: 14px;
+        margin: 0;
+      }
+      h2 {
+        font-size: 13px;
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        color: var(--teal);
+        margin: 44px 0 16px;
+        font-weight: 700;
+      }
+      h3 {
+        font-size: 16px;
+        margin: 0 0 10px;
+      }
+      .grid {
+        display: grid;
+        gap: 16px;
+      }
+      .g4 {
+        grid-template-columns: repeat(4, 1fr);
+      }
+      .g3 {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .g2 {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      @media (max-width: 860px) {
+        .g4,
+        .g3,
+        .g2 {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+      @media (max-width: 560px) {
+        .g4,
+        .g3,
+        .g2 {
+          grid-template-columns: 1fr;
+        }
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 16px 18px;
+      }
+      .kpi .n {
+        font-size: 30px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        line-height: 1.1;
+      }
+      .kpi .l {
+        font-size: 12px;
+        color: var(--ink-2);
+        margin-top: 3px;
+      }
+      .kpi .d {
+        font-size: 12px;
+        color: var(--grey);
+        margin-top: 6px;
+      }
+      .ok {
+        color: var(--green);
+      }
+      .warn {
+        color: var(--amber);
+      }
+      .bad {
+        color: var(--red);
+      }
+      .mut {
+        color: var(--grey);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13.5px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      th {
+        text-align: left;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: var(--ink-2);
+        padding: 11px 13px;
+        border-bottom: 1px solid var(--line);
+        background: #f2f6f4;
+      }
+      td {
+        padding: 11px 13px;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+      }
+      tr:last-child td {
+        border-bottom: none;
+      }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12.5px;
+        background: #eef3f1;
+        padding: 1.5px 5px;
+        border-radius: 4px;
+      }
+      .bar {
+        height: 9px;
+        background: #e3ebe9;
+        border-radius: 5px;
+        overflow: hidden;
+        margin-top: 8px;
+      }
+      .bar i {
+        display: block;
+        height: 100%;
+        background: var(--teal);
+        border-radius: 5px;
+      }
+      .pill {
+        display: inline-block;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        padding: 2.5px 8px;
+        border-radius: 99px;
+        text-transform: uppercase;
+      }
+      .p-done {
+        background: #e2f0e7;
+        color: var(--green);
+      }
+      .p-part {
+        background: #fbeee0;
+        color: var(--amber);
+      }
+      .p-rev {
+        background: #e7eef7;
+        color: #2a5599;
+      }
+      .p-open {
+        background: #f6e5e2;
+        color: var(--red);
+      }
+      .p-todo {
+        background: #eceeed;
+        color: var(--grey);
+      }
+      ul {
+        margin: 8px 0 0;
+        padding-left: 20px;
+      }
+      li {
+        margin: 5px 0;
+        font-size: 14px;
+      }
+      .flow {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 9px;
+        align-items: stretch;
+        margin-top: 6px;
+      }
+      .node {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        padding: 11px 13px;
+        font-size: 13px;
+        min-width: 126px;
+        flex: 1 1 126px;
+      }
+      .node b {
+        display: block;
+        font-size: 12px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--teal);
+      }
+      .node .m {
+        font-size: 11.5px;
+        color: var(--ink-2);
+        margin-top: 3px;
+      }
+      .trans {
+        border-color: var(--amber);
+        background: #fdf6ee;
+      }
+      .trans b {
+        color: var(--amber);
+      }
+      .arrow {
+        align-self: center;
+        color: var(--grey);
+        font-size: 17px;
+      }
+      .bar-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 9px 0;
+      }
+      .bar-row .lbl {
+        width: 170px;
+        font-size: 13px;
+        flex: 0 0 auto;
+      }
+      .bar-row .track {
+        flex: 1;
+        background: #e3ebe9;
+        border-radius: 5px;
+        height: 16px;
+        overflow: hidden;
+      }
+      .bar-row .fill {
+        height: 100%;
+        border-radius: 5px;
+      }
+      .bar-row .val {
+        width: 88px;
+        text-align: right;
+        font-size: 12.5px;
+        color: var(--ink-2);
+        flex: 0 0 auto;
+      }
+      .note {
+        border-left: 3px solid var(--teal);
+        background: #eef4f3;
+        padding: 11px 15px;
+        border-radius: 0 8px 8px 0;
+        font-size: 13.5px;
+        margin: 12px 0;
+      }
+      .note.bad {
+        border-color: var(--red);
+        background: #fbf0ee;
+      }
+      .note.warn {
+        border-color: var(--amber);
+        background: #fdf6ee;
+      }
+      footer {
+        margin-top: 52px;
+        padding-top: 18px;
+        border-top: 1px solid var(--line);
+        font-size: 12px;
+        color: var(--grey);
+      }
+      .lbl-sm {
+        font-size: 12px;
+        color: var(--ink-2);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <h1>MediClarity — project state</h1>
+        <p class="sub">
+          Phase P0 bootstrap &amp; baseline audit · branch <code>main</code> @
+          <code>5efeef4</code> · 14 Oct 2026 · all figures measured, not estimated
+        </p>
+      </header>
+
+      <h2>Where the build stands</h2>
+      <div class="grid g4">
+        <div class="card kpi">
+          <div class="n">9<span class="lbl-sm"> /155</span></div>
+          <div class="l">Playbook tasks closed</div>
+          <div class="d">T0.1–T0.3, T0.5–T0.9 done · T0.4 in review · T0.10–T0.11 not started</div>
+        </div>
+        <div class="card kpi">
+          <div class="n ok">194</div>
+          <div class="l">Unit tests passing</div>
+          <div class="d">+6 integration, +30 voice worker, +4 bypass-safety</div>
+        </div>
+        <div class="card kpi">
+          <div class="n">85.4<span class="lbl-sm">%</span></div>
+          <div class="l">Line coverage</div>
+          <div class="d">Over the 41 modules tests import, of ~183 source files</div>
+        </div>
+        <div class="card kpi">
+          <div class="n bad">6</div>
+          <div class="l">Human actions open</div>
+          <div class="d">Credentials, push protection, branch protection</div>
+        </div>
+      </div>
+
+      <div class="note">
+        <b>Reading the numbers honestly:</b> 9 of 155 tasks is <b>5.8%</b> of the playbook, but it
+        is ~100% of P0's bootstrap scope. P0 exists to make the other 146 tasks safe to execute, so
+        the remaining phases are not "94% unstarted" in effort terms — they are unstarted in
+        <i>commit</i> terms.
+      </div>
+
+      <h2>Phase progress</h2>
+      <div class="card">
+        <div class="bar-row">
+          <div class="lbl">P0 Bootstrap &amp; audit</div>
+          <div class="track">
+            <div class="fill" style="width: 82%; background: var(--teal)"></div>
+          </div>
+          <div class="val">9 / 11 tasks</div>
+        </div>
+        <div class="bar-row">
+          <div class="lbl">P1 Eval harness</div>
+          <div class="track"><div class="fill" style="width: 0%"></div></div>
+          <div class="val">0 / 10</div>
+        </div>
+        <div class="bar-row">
+          <div class="lbl">P2 Data &amp; storage</div>
+          <div class="track"><div class="fill" style="width: 0%"></div></div>
+          <div class="val">0 / 19</div>
+        </div>
+        <div class="bar-row">
+          <div class="lbl">P3 Self-hosted inference</div>
+          <div class="track"><div class="fill" style="width: 0%"></div></div>
+          <div class="val">0 / 13</div>
+        </div>
+        <div class="bar-row">
+          <div class="lbl">P4 Clinical safety</div>
+          <div class="track"><div class="fill" style="width: 0%"></div></div>
+          <div class="val">0 / 10</div>
+        </div>
+        <div class="bar-row">
+          <div class="lbl">P5–P13 (9 phases)</div>
+          <div class="track"><div class="fill" style="width: 0%"></div></div>
+          <div class="val">0 / 94</div>
+        </div>
+      </div>
+
+      <h2>What is being implemented right now</h2>
+      <div class="grid g3">
+        <div class="card">
+          <h3>T0.4 — CI proof</h3>
+          <div class="lbl-sm">Status <span class="pill p-rev">In review</span></div>
+          <ul>
+            <li>All 10 CI jobs pass <i>locally mirrored</i>; hosted run never executed</li>
+            <li>Blocked on push protection (GH013) — <b>HA-005</b></li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>T0.10 — Baseline audit</h3>
+          <div class="lbl-sm">Status <span class="pill p-todo">Next</span></div>
+          <ul>
+            <li>Three verifiers over the whole repo, not a diff</li>
+            <li>Must confirm/refute all 27 legacy items L-01..L-27</li>
+            <li>Produces <code>ROUTES.md</code> + <code>SURFACES.md</code></li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>T0.11 — Architecture docs</h3>
+          <div class="lbl-sm">Status <span class="pill p-todo">Queued</span></div>
+          <ul>
+            <li><code>docs/architecture/CURRENT.md</code> with real data flows</li>
+            <li><code>docs/security/DATA_FLOW_POLICY.md</code> v0</li>
+            <li>Marks Groq / Workers AI / Mistral / Cloudinary transitional</li>
+          </ul>
+        </div>
+      </div>
+
+      <h2>Architecture as it exists today</h2>
+      <div class="card">
+        <div class="flow">
+          <div class="node">
+            <b>Browser</b>
+            <div class="m">22 pages · middleware-protected</div>
+          </div>
+          <div class="arrow">→</div>
+          <div class="node">
+            <b>Clerk middleware</b>
+            <div class="m">single choke point</div>
+          </div>
+          <div class="arrow">→</div>
+          <div class="node">
+            <b>35 API routes</b>
+            <div class="m">31 call <code>auth()</code> in-route</div>
+          </div>
+          <div class="arrow">→</div>
+          <div class="node">
+            <b>15 Mongoose models</b>
+            <div class="m">26 route files import models directly</div>
+          </div>
+          <div class="arrow">→</div>
+          <div class="node trans">
+            <b>Cloudinary</b>
+            <div class="m">PHI at rest · transitional</div>
+          </div>
+        </div>
+        <div class="flow" style="margin-top: 10px">
+          <div class="node trans">
+            <b>Mistral OCR</b>
+            <div class="m">PHI to vendor · transitional</div>
+          </div>
+          <div class="arrow">→</div>
+          <div class="node trans">
+            <b>Groq / Ollama</b>
+            <div class="m">PHI to vendor · transitional</div>
+          </div>
+          <div class="arrow">→</div>
+          <div class="node">
+            <b>Voice Worker</b>
+            <div class="m">9 modules · HMAC capability auth</div>
+          </div>
+          <div class="arrow">→</div>
+          <div class="node trans">
+            <b>Workers AI</b>
+            <div class="m">voice STT/LLM · transitional</div>
+          </div>
+          <div class="arrow">→</div>
+          <div class="node">
+            <b>Stripe</b>
+            <div class="m">billing only, no PHI</div>
+          </div>
+        </div>
+        <div class="lbl-sm" style="margin-top: 12px">
+          Amber = receives patient data and is scheduled for replacement (P3 / T2.8).
+        </div>
+      </div>
+
+      <h2>Architecture problems we have <i>right now</i></h2>
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 26%">Problem</th>
+            <th style="width: 9%">Severity</th>
+            <th>Measured evidence</th>
+            <th style="width: 16%">Scheduled fix</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><b>Authorization is one choke point, not per request</b></td>
+            <td><span class="pill p-open">High</span></td>
+            <td>
+              <b>21 of 22 pages contain no server-side <code>auth()</code></b
+              >, including every dashboard page. They depend entirely on Clerk's middleware. The
+              T0.9 verifier measured this directly: disabling the middleware flipped
+              <code>/dashboard</code> from 404 to 200.
+            </td>
+            <td>T0.10 audit, then per-request authz</td>
+          </tr>
+          <tr>
+            <td><b>Routes query models directly</b></td>
+            <td><span class="pill p-open">High</span></td>
+            <td>
+              <b>26 route files import a Mongoose model</b> directly. There is no repository layer,
+              so the tenant filter and any field encryption are re-implemented per route — the
+              classic place a multi-tenant leak appears. A lint rule was written and deliberately
+              deferred.
+            </td>
+            <td>T3.8 / T2.x</td>
+          </tr>
+          <tr>
+            <td><b>Legacy duplicate pipelines</b> (L-23)</td>
+            <td><span class="pill p-part">Medium</span></td>
+            <td>
+              All five still exist side by side: <code>/api/upload</code>, <code>/api/ocr</code>,
+              <code>/api/summaries</code>, <code>/api/reports/save</code> <i>and</i>
+              <code>/api/reports/ingest</code>. Enforcement (quota, validation, audit) is
+              inconsistent between them.
+            </td>
+            <td>T3.8</td>
+          </tr>
+          <tr>
+            <td><b>PHI sits in four transitional processors</b></td>
+            <td><span class="pill p-part">Medium</span></td>
+            <td>
+              Cloudinary (storage), Mistral (OCR), Groq (LLM), Workers AI (voice). Only
+              <code>groq</code> and <code>ollama</code> are in the enforced allowlist; the policy
+              document that would govern the rest is still planned (T0.11).
+            </td>
+            <td>P3 / T2.8</td>
+          </tr>
+          <tr>
+            <td><b>No hash-chained audit log, no encryption at rest</b></td>
+            <td><span class="pill p-part">Medium</span></td>
+            <td>
+              Audit records exist but are not append-only or hash-chained;
+              <code>AUDIT_HASH_SECRET</code> now pseudonymises IPs but nothing protects record
+              integrity. Documents are unencrypted in Mongo/Cloudinary.
+            </td>
+            <td>P2</td>
+          </tr>
+          <tr>
+            <td><b>Tenant = a Clerk user id</b></td>
+            <td><span class="pill p-part">Medium</span></td>
+            <td>
+              No organization concept, so no per-tenant key hierarchy and no B2B isolation. Every
+              "tenant filter" is a <code>userId</code> equality check.
+            </td>
+            <td>P7</td>
+          </tr>
+          <tr>
+            <td><b>One unowned route</b></td>
+            <td><span class="pill p-rev">Low</span></td>
+            <td>
+              <code>/api/share/[token]</code> has no in-route authorisation and relies on token
+              secrecy plus the middleware allowlist. Intentional, but unverified by a dedicated
+              test.
+            </td>
+            <td>T0.10 audit</td>
+          </tr>
+          <tr>
+            <td><b>Dead components and a no-op flag</b></td>
+            <td><span class="pill p-todo">Low</span></td>
+            <td>
+              <code>AvailabilityCalendar</code>, <code>ui/alert</code>, <code>ui/progress</code>,
+              <code>ui/textarea</code> are unreferenced. <code>ALLOW_DEVELOPMENT_FIXTURES</code> is
+              declared in the schema but read by nothing in <code>src/</code> — it implied test
+              coverage that did not exist.
+            </td>
+            <td>T0.8 follow-up</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>Test coverage of the codebase</h2>
+      <div class="grid g3">
+        <div class="card kpi">
+          <div class="n">31 <span class="lbl-sm">/35</span></div>
+          <div class="l">Routes authorising in-route</div>
+          <div class="d">+3 non-Clerk (API key, HMAC, Stripe signature) +1 share-token</div>
+        </div>
+        <div class="card kpi">
+          <div class="n warn">1 <span class="lbl-sm">/22</span></div>
+          <div class="l">Pages with server-side auth()</div>
+          <div class="d">Middleware is the only gate for the other 21</div>
+        </div>
+        <div class="card kpi">
+          <div class="n">0</div>
+          <div class="l">Browser e2e tests executing</div>
+          <div class="d">7 specs written, all skip without Clerk credentials (HA-006)</div>
+        </div>
+      </div>
+
+      <h2>What's left</h2>
+      <div class="grid g2">
+        <div class="card">
+          <h3>Finish P0 (2 tasks)</h3>
+          <ul>
+            <li>
+              <b>T0.10</b> — three-verifier baseline audit, confirm/refute L-01..L-27, write
+              ROUTES.md + SURFACES.md
+            </li>
+            <li><b>T0.11</b> — CURRENT.md + DATA_FLOW_POLICY.md, then tag <code>v0.2.0</code></li>
+            <li>P0 exit needs CI green on hosted <code>main</code> — impossible until HA-005</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Then P1–P13 (146 tasks)</h3>
+          <ul>
+            <li><b>P1</b> eval harness + golden set — the missing measurement layer</li>
+            <li><b>P2</b> data layer: encryption at rest, repositories, audit chain</li>
+            <li><b>P3</b> self-hosted inference — removes Groq/Mistral from PHI paths</li>
+            <li><b>P4</b> clinical safety rules, critical values, red-team suite</li>
+            <li><b>P7</b> organizations — real tenant isolation</li>
+          </ul>
+        </div>
+      </div>
+
+      <h2>Blocked on you</h2>
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 8%">ID</th>
+            <th style="width: 14%">Kind</th>
+            <th>What is needed and what it unblocks</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><b>HA-005</b></td>
+            <td>Authorization</td>
+            <td>
+              Approve sanitizing unpushed history. GitHub push protection (GH013) rejected the first
+              push over a key fragment in one of my own ledger rows.
+              <b
+                >Blocks: pushing <code>main</code>, which blocks hosted CI and therefore P0 exit.</b
+              >
+            </td>
+          </tr>
+          <tr>
+            <td><b>HA-003</b></td>
+            <td>Credentials</td>
+            <td>Rotate a Resend key and an <code>sk-</code>-shaped key found in early history.</td>
+          </tr>
+          <tr>
+            <td><b>HA-004</b></td>
+            <td>Credentials</td>
+            <td>
+              Rotate real credentials that were committed to <code>.env.example</code> across four
+              commits.
+            </td>
+          </tr>
+          <tr>
+            <td><b>HA-006</b></td>
+            <td>Credentials</td>
+            <td>
+              Clerk <b>test-mode</b> keys as repo secrets. <b>Blocks: all 7 browser e2e specs.</b> I
+              tried an auth bypass instead and deleted it — it was one env var from disabling auth
+              in production.
+            </td>
+          </tr>
+          <tr>
+            <td><b>HA-001</b></td>
+            <td>Repo admin</td>
+            <td>Branch protection on <code>main</code> with the 9 required checks.</td>
+          </tr>
+          <tr>
+            <td><b>HA-002</b></td>
+            <td>—</td>
+            <td>DONE (push credentials verified).</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>Typeface in the shipped UI</h2>
+      <div class="grid g3">
+        <div class="card">
+          <h3 style="font-family: system-ui">Geist <span class="lbl-sm">— body</span></h3>
+          <div class="lbl-sm">CSS var <code>--font-sans</code> · <code>next/font/google</code></div>
+          <div style="margin-top: 8px">Aa Bb Cc — the reference for body text</div>
+        </div>
+        <div class="card">
+          <h3 style="font-family: ui-monospace, monospace">
+            Geist Mono <span class="lbl-sm">— data</span>
+          </h3>
+          <div class="lbl-sm">CSS var <code>--font-mono</code></div>
+          <div style="margin-top: 8px; font-family: ui-monospace, monospace">
+            13.2 g/dL · 4.70 ×10⁹/L
+          </div>
+        </div>
+        <div class="card">
+          <h3 style="font-family: Inter, system-ui">Inter <span class="lbl-sm">— layer</span></h3>
+          <div class="lbl-sm">Mounted on <code>body</code> alongside Geist</div>
+          <div style="margin-top: 8px">Loaded in parallel; the cascade is undecided</div>
+        </div>
+      </div>
+      <div class="note warn">
+        Three families load for what reads as two jobs. <code>layout.tsx</code> applies
+        <code>geistSans.variable</code>, <code>geistMono.variable</code> <i>and</i>
+        <code>inter.className</code>, so Geist and Inter both target body text and the winner is
+        decided by CSS order rather than intent. Worth a decision before the marketing surface
+        hardens.
+      </div>
+
+      <h2>Repository shape</h2>
+      <div class="grid g4">
+        <div class="card kpi">
+          <div class="n">35</div>
+          <div class="l">API routes</div>
+          <div class="d">src/app/api/**</div>
+        </div>
+        <div class="card kpi">
+          <div class="n">22</div>
+          <div class="l">Pages</div>
+          <div class="d">incl. 14 dashboard</div>
+        </div>
+        <div class="card kpi">
+          <div class="n">15</div>
+          <div class="l">Mongoose models</div>
+          <div class="d">Report, LabResult, VaultShare…</div>
+        </div>
+        <div class="card kpi">
+          <div class="n">38</div>
+          <div class="l">lib modules</div>
+          <div class="d">+33 components</div>
+        </div>
+      </div>
+
+      <footer>
+        Figures measured on <code>main</code> @ <code>5efeef4</code> · ledger check passes (155
+        tasks, each listed exactly once) · every gate green: lint, typecheck, 194 unit, 6
+        integration, voice 30/30, build, deps:check, audit, prettier, full-history gitleaks. Nothing
+        here is projected; the only forward-looking numbers are the phase plan itself.
+      </footer>
+    </div>
+  </body>
+</html>

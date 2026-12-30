@@ -1,0 +1,146 @@
+name: OCR screening (cloud)
+
+# Manual-dispatch screening for OCR engines that cannot run on the
+# maintainer PC (ADR-0021: no local model execution on the dev box).
+# Runs on GitHub-hosted runners and uploads JSON results as artifacts.
+# Not part of push CI: dispatch manually via the Actions tab.
+
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Subset files to screen (6 = quick, 99 = full comparison subset)"
+        default: "6"
+        type: string
+      screen:
+        description: "Which screen to run (all = every job)"
+        default: "all"
+        type: choice
+        options: [all, paddle, docling, sroie, surya, stitch]
+
+jobs:
+  paddle-screen:
+    name: paddleocr screening
+    if: inputs.screen == 'all' || inputs.screen == 'paddle'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # paddleocr 3.8 + paddlepaddle 3.3.1 crashes in the PIR/oneDNN
+      # executor on GH runners (ConvertPirAttribute2RuntimeAttribute);
+      # the 2.10/2.6.2 combo predates PIR and is the stable pairing.
+      - run: pip install pillow==13.0.0 fpdf2==2.9.0 setuptools paddleocr==2.10.0 paddlepaddle==2.6.2
+      - run: python scripts/benchmarks/medi_in_generate.py --count 222 --force
+      - run: python scripts/benchmarks/ocr_screen.py paddle ${{ inputs.limit }} > screening-paddle.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screening-paddle
+          path: screening-paddle.json
+          retention-days: 30
+
+  docling-screen:
+    name: docling screening
+    if: inputs.screen == 'all' || inputs.screen == 'docling'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pillow==13.0.0 fpdf2==2.9.0 docling==2.158.0
+      - run: python scripts/benchmarks/medi_in_generate.py --count 222 --force
+      - run: python scripts/benchmarks/ocr_screen.py docling ${{ inputs.limit }} > screening-docling.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screening-docling
+          path: screening-docling.json
+          retention-days: 30
+
+  sroie-screen:
+    name: sroie screening
+    if: inputs.screen == 'all' || inputs.screen == 'sroie'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pillow==13.0.0 rapidocr-onnxruntime==1.2.3 onnxruntime==1.32.0 huggingface_hub
+      - name: Download SROIE subset (15 pairs) from runner IP
+        run: |
+          python3 - <<'PY'
+          from huggingface_hub import HfApi, hf_hub_download
+          from pathlib import Path
+          api = HfApi()
+          files = api.list_repo_files("sroie", repo_type="dataset")
+          imgs = sorted(f for f in files if f.lower().endswith((".jpg", ".jpeg", ".png")))
+          txts = sorted(f for f in files if f.lower().endswith(".txt"))
+          out = Path.home() / ".cache" / "mediclarity-ml-bench" / "sroie"
+          picked = 0
+          for img in imgs:
+              match = next((t for t in txts if Path(t).stem == Path(img).stem), None)
+              if not match:
+                  continue
+              hf_hub_download("sroie", img, repo_type="dataset", local_dir=str(out))
+              hf_hub_download("sroie", match, repo_type="dataset", local_dir=str(out))
+              picked += 1
+              if picked >= 15:
+                  break
+          print(f"downloaded {picked} sroie pairs")
+          PY
+      - run: python scripts/benchmarks/sroie_bench.py > screening-sroie.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screening-sroie
+          path: screening-sroie.json
+          retention-days: 30
+
+  surya-screen:
+    name: surya screening
+    if: inputs.screen == 'all' || inputs.screen == 'surya'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pillow==13.0.0 fpdf2==2.9.0 surya-ocr==0.24.1
+      - run: python scripts/benchmarks/medi_in_generate.py --count 222 --force
+      - run: python scripts/benchmarks/ocr_compare.py surya 2 > screening-surya.json 2>&1 || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screening-surya
+          path: screening-surya.json
+          retention-days: 30
+
+  stitch-screen:
+    name: stitch width OCR eval (F-SU-51)
+    if: inputs.screen == 'all' || inputs.screen == 'stitch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Same pins as the medi-in CI ratchet (medi-clarity-in.mjs OCR stage).
+      - run: pip install pillow==13.0.0 fpdf2==2.9.0 rapidocr-onnxruntime==1.2.3 onnxruntime==1.32.0
+      - run: python scripts/benchmarks/medi_in_generate.py --count 222 --force
+      - run: python scripts/benchmarks/stitch_ocr_eval.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stitch-eval
+          path: stitch-eval.json
+          retention-days: 30

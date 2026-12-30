@@ -1,0 +1,397 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import {
+  AlertCircle,
+  ArrowDownRight,
+  ArrowUpRight,
+  LineChart as LineChartIcon,
+  Minus,
+} from "lucide-react";
+import Link from "next/link";
+import TrendChart from "@/components/labs/TrendChart";
+import LabValue from "@/components/LabValue";
+import PaywallCard from "@/components/PaywallCard";
+import AiDisclaimer from "@/components/AiDisclaimer";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { NativeSelect } from "@/components/ui/native-select";
+import {
+  buildSeries,
+  bundleRows,
+  CHRONIC_BUNDLES,
+  dayInTimeZone,
+  deltaFor,
+  type TrendSeries,
+} from "@/lib/trend-series";
+
+type Lab = {
+  id: string;
+  reportId: string;
+  test: string;
+  canonicalName: string;
+  value: number;
+  unit: string | null;
+  ucumUnit?: string | null;
+  canonicalValue?: number | null;
+  confidence?: string | null;
+  original?: { value: number; unit?: string | null; refMin?: number; refMax?: number } | null;
+  refMin: number | null;
+  refMax: number | null;
+  flag: "normal" | "high" | "low" | "unknown";
+  date: string;
+  uploadedAt?: string | null;
+  source: string;
+  sourceLab: string | null;
+  sourceCountry: string | null;
+  localCode?: string | null;
+  loinc?: string | null;
+  referenceRangeSource: "lab_provided" | "not_provided";
+  normalization: { unitConverted: boolean; conversion?: string };
+  seriesKey: string;
+};
+
+// One formatter for the whole table: a formatter per row is measurable on a
+// 500-row report list.
+const DAY_FORMAT = new Intl.DateTimeFormat(undefined, {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+function formatDay(day: string): string {
+  if (!day) return "unknown date";
+  return DAY_FORMAT.format(new Date(`${day}T00:00:00.000Z`));
+}
+
+function latestValue(series: TrendSeries): string {
+  const latest = series.points[series.points.length - 1];
+  const value = String(Number(latest.value.toFixed(2)));
+  if (!series.unit) return value;
+  return series.unit === "%" ? `${value}%` : `${value} ${series.unit}`;
+}
+
+function rangeCell(lab: Lab): string {
+  if (lab.referenceRangeSource !== "lab_provided") return "Not printed";
+  // One axis for both bounds and the unit: the original pair when present,
+  // otherwise the stored pair in the stored unit.
+  const hasOriginal = lab.original?.refMin != null || lab.original?.refMax != null;
+  const min = hasOriginal ? lab.original?.refMin : lab.refMin;
+  const max = hasOriginal ? lab.original?.refMax : lab.refMax;
+  const unit = (hasOriginal ? lab.original?.unit : lab.unit) ?? "";
+  const low = min ?? "–";
+  const high = max ?? "–";
+  return `${low}–${high} ${unit}`.trim();
+}
+
+/** Descriptive range status; never the lab's flag word on its own. */
+function rangeStatus(lab: Lab): { label: string; outside: boolean; notProvided: boolean } {
+  if (lab.referenceRangeSource !== "lab_provided" || (lab.refMin == null && lab.refMax == null)) {
+    return { label: "not provided", outside: false, notProvided: true };
+  }
+  const outside =
+    (lab.refMin != null && lab.value < lab.refMin) ||
+    (lab.refMax != null && lab.value > lab.refMax);
+  return { label: outside ? "outside range" : "within range", outside, notProvided: false };
+}
+
+export default function TrendsPage() {
+  const [labs, setLabs] = useState<Lab[]>([]);
+  const [selected, setSelected] = useState("");
+  const [bundle, setBundle] = useState(CHRONIC_BUNDLES[0].id);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [upgradeRequired, setUpgradeRequired] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/labs")
+      .then(async (response) => {
+        if (!response.ok) {
+          if (response.status === 402 || response.status === 403) setUpgradeRequired(true);
+          throw new Error(
+            response.status === 401
+              ? "Sign in to view lab trends."
+              : response.status === 402 || response.status === 403
+                ? "Lab trends are included with Pro and Lab plans."
+                : "Lab results could not be loaded.",
+          );
+        }
+        return response.json() as Promise<{ labs: Lab[] }>;
+      })
+      .then(({ labs: result }) => {
+        setLabs(result);
+        const series = buildSeries(result);
+        const busiest = [...series].sort((a, b) => b.points.length - a.points.length)[0];
+        setSelected(busiest?.key ?? "");
+      })
+      .catch((reason: Error) => setError(reason.message))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const allSeries = useMemo(() => buildSeries(labs), [labs]);
+  const series = useMemo(
+    () => allSeries.find((item) => item.key === selected) ?? allSeries[0],
+    [allSeries, selected],
+  );
+  const delta = useMemo(() => (series ? deltaFor(series) : null), [series]);
+  const rows = useMemo(() => bundleRows(bundle, labs), [bundle, labs]);
+  const activeBundle = CHRONIC_BUNDLES.find((item) => item.id === bundle);
+
+  return (
+    <main className="min-w-0 flex-1 overflow-y-auto p-4 md:p-8">
+      <div className="mx-auto max-w-6xl space-y-6">
+        <div>
+          <h1 className="flex items-center gap-2 text-2xl font-bold">
+            <LineChartIcon className="h-6 w-6 text-brand-teal" /> Lab trends
+          </h1>
+          <p className="mt-1 text-sm text-brand-muted">
+            Compare repeated measurements after transparent name and unit normalization. Each series
+            is one test in one unit.
+          </p>
+        </div>
+
+        {error && (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            <AlertCircle className="h-4 w-4" />
+            <span>{error}</span>
+            {upgradeRequired && (
+              <Link className="ml-auto font-semibold underline" href="/pricing">
+                View plans
+              </Link>
+            )}
+          </div>
+        )}
+        {upgradeRequired && <PaywallCard feature="trends" />}
+        {loading && <div className="h-64 animate-pulse rounded-2xl bg-muted" />}
+        {!loading && !error && labs.length === 0 && (
+          <div className="rounded-2xl border border-dashed p-10 text-center text-brand-muted">
+            No structured lab results yet. Upload a lab report to begin.
+          </div>
+        )}
+
+        {!loading && labs.length > 0 && series && (
+          <>
+            <Card>
+              <CardHeader className="gap-4 md:flex-row md:items-end md:justify-between">
+                <div>
+                  <CardTitle>{series.label}</CardTitle>
+                  <CardDescription>
+                    {series.points.length} result{series.points.length === 1 ? "" : "s"} in{" "}
+                    {series.unit ?? "the lab's reported unit"}
+                    {series.unitConflict ? (
+                      <span className="mt-1 block font-medium text-amber-700">
+                        {series.units.length > 1
+                          ? `Your reports print this test in different units (${series.units.join(", ")}). Values are shown in ${series.unit ?? "one unit"} in this chart; each report keeps its printed unit.`
+                          : `Your reports also record this test in a different unit or form. This chart shows the ${series.unit ?? "reported-unit"} series; other results are grouped separately. Each report keeps its printed unit.`}
+                      </span>
+                    ) : null}
+                  </CardDescription>
+                </div>
+                <NativeSelect
+                  value={series.key}
+                  onValueChange={setSelected}
+                  ariaLabel="Lab test"
+                  className="w-full md:w-80"
+                  placeholder="Choose a test"
+                  options={allSeries.map((item) => ({
+                    value: item.key,
+                    label: item.label + " (" + (item.unit ?? "unitless") + ")",
+                  }))}
+                />
+              </CardHeader>
+              <CardContent>
+                <TrendChart
+                  points={series.points.map((point) => ({
+                    ...point,
+                    // A `not_provided` row's stray bounds are never shown.
+                    refMin:
+                      point.referenceRangeSource === "not_provided" ? null : (point.refMin ?? null),
+                    refMax:
+                      point.referenceRangeSource === "not_provided" ? null : (point.refMax ?? null),
+                  }))}
+                  unit={series.unit}
+                />
+                {delta && (
+                  <div className="mt-4 rounded-lg border bg-brand-paper p-4">
+                    <p className="flex items-center gap-2 text-sm font-medium text-brand-pine">
+                      {delta.direction === "higher" ? (
+                        <ArrowUpRight className="h-4 w-4" aria-hidden />
+                      ) : delta.direction === "lower" ? (
+                        <ArrowDownRight className="h-4 w-4" aria-hidden />
+                      ) : (
+                        <Minus className="h-4 w-4" aria-hidden />
+                      )}
+                      {delta.headline}
+                    </p>
+                    <p className="mt-1 text-xs text-brand-muted">{delta.rangeCopy}</p>
+                  </div>
+                )}
+                <p className="mt-3 text-xs text-brand-muted">
+                  Vertical bars show each report&apos;s own range in the series unit; ranges can
+                  differ by lab, method, age and sex. MediClarity does not substitute a regional
+                  clinical range.
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Chronic panels</CardTitle>
+                <CardDescription>
+                  The tests commonly followed for a condition. Pick a panel, then a row to chart it.
+                  Panels are shortcuts to your own results, not a care plan.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Chronic panels">
+                  {CHRONIC_BUNDLES.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-pressed={bundle === item.id}
+                      onClick={() => setBundle(item.id)}
+                      className={`rounded-full border px-3 py-1 text-xs font-medium ${
+                        bundle === item.id
+                          ? "border-brand-teal bg-brand-teal text-white"
+                          : "border-brand-line bg-card text-brand-ink-soft hover:bg-brand-paper"
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+                <ul className="divide-y" aria-label={`${activeBundle?.label ?? ""} panel`}>
+                  {rows.map((row) => {
+                    const latest = row.series?.points[row.series.points.length - 1];
+                    const rowDelta = row.series ? deltaFor(row.series) : null;
+                    return (
+                      <li key={row.label}>
+                        <button
+                          type="button"
+                          disabled={!row.series}
+                          onClick={() => row.series && setSelected(row.series.key)}
+                          className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 py-3 text-left text-sm enabled:hover:text-brand-teal-deep disabled:text-brand-muted"
+                        >
+                          <span className="w-40 font-medium">{row.label}</span>
+                          {latest ? (
+                            <>
+                              <span className="font-mono">{latestValue(row.series!)}</span>
+                              <span className="text-xs text-brand-muted">
+                                {formatDay(dayInTimeZone(latest.date))}
+                              </span>
+                              {rowDelta && rowDelta.direction !== "unchanged" && (
+                                <span className="text-xs text-brand-muted">
+                                  {rowDelta.direction} than last time
+                                </span>
+                              )}
+                            </>
+                          ) : (
+                            <span className="text-xs">Not in your records yet</span>
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Unified results</CardTitle>
+                <CardDescription>
+                  Original values remain stored for provenance. Converted values show their
+                  conversion below. Dates are the report date in Asia/Kolkata; the upload date is
+                  shown when it differs.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="overflow-x-auto">
+                <table className="w-full min-w-[760px] text-left text-sm">
+                  <thead className="border-b text-xs uppercase text-brand-muted">
+                    <tr>
+                      <th className="py-3">Report date</th>
+                      <th>Test</th>
+                      <th>Result</th>
+                      <th>Reported range</th>
+                      <th>Range status</th>
+                      <th>Source</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {labs.map((lab) => {
+                      const reportDay = dayInTimeZone(lab.date);
+                      const uploadDay = lab.uploadedAt ? dayInTimeZone(lab.uploadedAt) : "";
+                      const status = rangeStatus(lab);
+                      return (
+                        <tr key={lab.id} className="border-b">
+                          <td className="py-3">
+                            {formatDay(reportDay)}
+                            {uploadDay && uploadDay !== reportDay && (
+                              <div className="text-xs text-brand-muted">
+                                uploaded {formatDay(uploadDay)}
+                              </div>
+                            )}
+                          </td>
+                          <td>
+                            <div className="font-medium">{lab.canonicalName}</div>
+                            {lab.test !== lab.canonicalName && (
+                              <div className="text-xs text-brand-muted">printed: {lab.test}</div>
+                            )}
+                          </td>
+                          <td>
+                            <LabValue
+                              value={lab.value}
+                              unit={lab.unit}
+                              original={lab.original}
+                              ucumUnit={lab.ucumUnit}
+                              canonicalValue={lab.canonicalValue}
+                              confidence={lab.confidence}
+                            />
+                            {lab.confidence ? (
+                              <div className="mt-0.5 text-[10px] font-normal text-brand-muted">
+                                {lab.confidence === "text"
+                                  ? "From PDF text"
+                                  : lab.confidence === "corrected"
+                                    ? "Corrected by you"
+                                    : "Read from photo/scan — verify"}
+                              </div>
+                            ) : null}
+                            {lab.normalization.unitConverted && (
+                              <div className="text-xs text-brand-muted">
+                                {lab.normalization.conversion}
+                              </div>
+                            )}
+                          </td>
+                          <td>{rangeCell(lab)}</td>
+                          <td>
+                            <Badge
+                              variant={
+                                status.notProvided
+                                  ? "outline"
+                                  : status.outside
+                                    ? "destructive"
+                                    : "secondary"
+                              }
+                            >
+                              {status.label}
+                            </Badge>
+                          </td>
+                          <td>
+                            {lab.sourceLab ?? lab.source}
+                            {lab.sourceCountry ? ` · ${lab.sourceCountry}` : ""}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </CardContent>
+            </Card>
+            <AiDisclaimer variant="trends" className="text-xs text-brand-muted" />
+          </>
+        )}
+      </div>
+    </main>
+  );
+}

@@ -1,0 +1,228 @@
+{
+  "eval": {
+    "exit": 0,
+    "secs": 3,
+    "tail": ["    }", "  ]", "}"]
+  },
+  "bench": {
+    "exit": 0,
+    "secs": 19,
+    "tail": [
+      "Reparsing as ES module because module syntax was detected. This incurs a performance overhead.",
+      "To eliminate this warning, add \"type\": \"module\" to C:\\Users\\vedan\\Downloads\\mediclarity\\package.json.",
+      "(Use `node --trace-warnings ...` to show where the warning was created)"
+    ]
+  },
+  "bench:api": {
+    "exit": 0,
+    "secs": 20,
+    "tail": [
+      "Reparsing as ES module because module syntax was detected. This incurs a performance overhead.",
+      "To eliminate this warning, add \"type\": \"module\" to C:\\Users\\vedan\\Downloads\\mediclarity\\package.json.",
+      "(Use `node --trace-warnings ...` to show where the warning was created)"
+    ]
+  },
+  "bench:ocr": {
+    "exit": 0,
+    "secs": 22,
+    "tail": [
+      "Reparsing as ES module because module syntax was detected. This incurs a performance overhead.",
+      "To eliminate this warning, add \"type\": \"module\" to C:\\Users\\vedan\\Downloads\\mediclarity\\package.json.",
+      "(Use `node --trace-warnings ...` to show where the warning was created)"
+    ]
+  },
+  "bench:ocr-verify": {
+    "exit": 0,
+    "secs": 15,
+    "tail": [
+      "Reparsing as ES module because module syntax was detected. This incurs a performance overhead.",
+      "To eliminate this warning, add \"type\": \"module\" to C:\\Users\\vedan\\Downloads\\mediclarity\\package.json.",
+      "(Use `node --trace-warnings ...` to show where the warning was created)"
+    ]
+  },
+  "bench:extraction": {
+    "exit": 0,
+    "secs": 310,
+    "tail": [
+      "Reparsing as ES module because module syntax was detected. This incurs a performance overhead.",
+      "To eliminate this warning, add \"type\": \"module\" to C:\\Users\\vedan\\Downloads\\mediclarity\\package.json.",
+      "(Use `node --trace-warnings ...` to show where the warning was created)"
+    ]
+  },
+  "bench:llm-extraction": {
+    "exit": 0,
+    "secs": 82,
+    "tail": [
+      "Reparsing as ES module because module syntax was detected. This incurs a performance overhead.",
+      "To eliminate this warning, add \"type\": \"module\" to C:\\Users\\vedan\\Downloads\\mediclarity\\package.json.",
+      "(Use `node --trace-warnings ...` to show where the warning was created)"
+    ]
+  },
+  "bench:models": {
+    "exit": 0,
+    "secs": 410,
+    "tail": [
+      "Reparsing as ES module because module syntax was detected. This incurs a performance overhead.",
+      "To eliminate this warning, add \"type\": \"module\" to C:\\Users\\vedan\\Downloads\\mediclarity\\package.json.",
+      "(Use `node --trace-warnings ...` to show where the warning was created)"
+    ]
+  },
+  "bench:lag-inventory": {
+    "exit": 0,
+    "secs": 55,
+    "tail": [
+      "Reparsing as ES module because module syntax was detected. This incurs a performance overhead.",
+      "To eliminate this warning, add \"type\": \"module\" to C:\\Users\\vedan\\Downloads\\mediclarity\\package.json.",
+      "(Use `node --trace-warnings ...` to show where the warning was created)"
+    ]
+  },
+  "bench:summary": {
+    "exit": 0,
+    "secs": 13,
+    "tail": [
+      "Reparsing as ES module because module syntax was detected. This incurs a performance overhead.",
+      "To eliminate this warning, add \"type\": \"module\" to C:\\Users\\vedan\\Downloads\\mediclarity\\package.json.",
+      "(Use `node --trace-warnings ...` to show where the warning was created)"
+    ]
+  },
+  "bench:chat-safety": {
+    "exit": 0,
+    "secs": 55,
+    "tail": [
+      "Reparsing as ES module because module syntax was detected. This incurs a performance overhead.",
+      "To eliminate this warning, add \"type\": \"module\" to C:\\Users\\vedan\\Downloads\\mediclarity\\package.json.",
+      "(Use `node --trace-warnings ...` to show where the warning was created)"
+    ]
+  },
+  "bench:retrieval:tuning": {
+    "exit": 0,
+    "secs": 9,
+    "tail": [
+      "Reparsing as ES module because module syntax was detected. This incurs a performance overhead.",
+      "To eliminate this warning, add \"type\": \"module\" to C:\\Users\\vedan\\Downloads\\mediclarity\\package.json.",
+      "(Use `node --trace-warnings ...` to show where the warning was created)"
+    ]
+  },
+  "bench:trends": {
+    "exit": 0,
+    "secs": 2,
+    "tail": [
+      "Reparsing as ES module because module syntax was detected. This incurs a performance overhead.",
+      "To eliminate this warning, add \"type\": \"module\" to C:\\Users\\vedan\\Downloads\\mediclarity\\package.json.",
+      "(Use `node --trace-warnings ...` to show where the warning was created)"
+    ]
+  },
+  "bench:share": {
+    "exit": 0,
+    "secs": 8,
+    "tail": [
+      "Reparsing as ES module because module syntax was detected. This incurs a performance overhead.",
+      "To eliminate this warning, add \"type\": \"module\" to C:\\Users\\vedan\\Downloads\\mediclarity\\package.json.",
+      "(Use `node --trace-warnings ...` to show where the warning was created)"
+    ]
+  },
+  "bench:medications": {
+    "exit": 0,
+    "secs": 2,
+    "tail": [
+      "Reparsing as ES module because module syntax was detected. This incurs a performance overhead.",
+      "To eliminate this warning, add \"type\": \"module\" to C:\\Users\\vedan\\Downloads\\mediclarity\\package.json.",
+      "(Use `node --trace-warnings ...` to show where the warning was created)"
+    ]
+  },
+  "bench:scheduling": {
+    "exit": 0,
+    "secs": 32,
+    "tail": [
+      "Reparsing as ES module because module syntax was detected. This incurs a performance overhead.",
+      "To eliminate this warning, add \"type\": \"module\" to C:\\Users\\vedan\\Downloads\\mediclarity\\package.json.",
+      "(Use `node --trace-warnings ...` to show where the warning was created)"
+    ]
+  },
+  "bench:voice-auth": {
+    "exit": 0,
+    "secs": 11,
+    "tail": [
+      "Reparsing as ES module because module syntax was detected. This incurs a performance overhead.",
+      "To eliminate this warning, add \"type\": \"module\" to C:\\Users\\vedan\\Downloads\\mediclarity\\package.json.",
+      "(Use `node --trace-warnings ...` to show where the warning was created)"
+    ]
+  },
+  "bench:speech-timing": {
+    "exit": 0,
+    "secs": 1,
+    "tail": [
+      "Reparsing as ES module because module syntax was detected. This incurs a performance overhead.",
+      "To eliminate this warning, add \"type\": \"module\" to C:\\Users\\vedan\\Downloads\\mediclarity\\package.json.",
+      "(Use `node --trace-warnings ...` to show where the warning was created)"
+    ]
+  },
+  "bench:voice-languages": {
+    "exit": 0,
+    "secs": 1,
+    "tail": [
+      "Reparsing as ES module because module syntax was detected. This incurs a performance overhead.",
+      "To eliminate this warning, add \"type\": \"module\" to C:\\Users\\vedan\\Downloads\\mediclarity\\package.json.",
+      "(Use `node --trace-warnings ...` to show where the warning was created)"
+    ]
+  },
+  "bench:record-catalog": {
+    "exit": 0,
+    "secs": 2,
+    "tail": [
+      "Reparsing as ES module because module syntax was detected. This incurs a performance overhead.",
+      "To eliminate this warning, add \"type\": \"module\" to C:\\Users\\vedan\\Downloads\\mediclarity\\package.json.",
+      "(Use `node --trace-warnings ...` to show where the warning was created)"
+    ]
+  },
+  "bench:rate-limit": {
+    "exit": 0,
+    "secs": 1,
+    "tail": [
+      "\u2502 5       \u2502 'bursty'        \u2502 'sliding window'         \u2502 32        \u2502 20       \u2502 10             \u2502 ''          \u2502",
+      "\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518",
+      "adversarial rolling-minute max: fixed 20, sliding 10 (limit 10)"
+    ]
+  },
+  "bench:safe-url": {
+    "exit": 0,
+    "secs": 1,
+    "tail": [
+      "Reparsing as ES module because module syntax was detected. This incurs a performance overhead.",
+      "To eliminate this warning, add \"type\": \"module\" to C:\\Users\\vedan\\Downloads\\mediclarity\\package.json.",
+      "(Use `node --trace-warnings ...` to show where the warning was created)"
+    ]
+  },
+  "bench:storage": {
+    "exit": 0,
+    "secs": 9,
+    "tail": [
+      "Reparsing as ES module because module syntax was detected. This incurs a performance overhead.",
+      "To eliminate this warning, add \"type\": \"module\" to C:\\Users\\vedan\\Downloads\\mediclarity\\package.json.",
+      "(Use `node --trace-warnings ...` to show where the warning was created)"
+    ]
+  },
+  "measure:render": {
+    "exit": 0,
+    "secs": 30,
+    "tail": [
+      "desktop top scripts: 4bd1b696-100b9d70ed4e49c1.js 53kB, 1255-d8a1861c775d9bcc.js 46kB, 8720-84a9ef373a7f70f3.js 9kB, 4909-3ebc16bfcb5d73eb.js 8kB, 2619-04bc32f026a0d946.js 4kB, page-597e0957373f23bd.j",
+      "low-end top scripts: 4bd1b696-100b9d70ed4e49c1.js 53kB, 1255-d8a1861c775d9bcc.js 46kB, 8720-84a9ef373a7f70f3.js 9kB, 4909-3ebc16bfcb5d73eb.js 8kB, 2619-04bc32f026a0d946.js 4kB, page-597e0957373f23bd.j",
+      "wrote docs/performance/landing-render.json"
+    ]
+  },
+  "voice:test": {
+    "exit": 0,
+    "secs": 5,
+    "tail": [
+      "      Tests  43 passed (43)",
+      "   Start at  10:53:42",
+      "   Duration  2.24s (transform 826ms, setup 0ms, import 1.42s, tests 1.56s, environment 1ms)"
+    ]
+  },
+  "test:integration": {
+    "exit": 0,
+    "secs": 15,
+    "tail": ["# skipped 0", "# todo 0", "# duration_ms 14171.1801"]
+  }
+}

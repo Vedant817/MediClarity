@@ -1,0 +1,571 @@
+{
+  "ranAt": "2026-12-13T01:52:17.870Z",
+  "base": "http://127.0.0.1:3101",
+  "load": [
+    {
+      "path": "/",
+      "concurrency": 1,
+      "requests": 120,
+      "errors": 0,
+      "p50Ms": 9,
+      "p95Ms": 18,
+      "p99Ms": 25,
+      "maxMs": 74
+    },
+    {
+      "path": "/",
+      "concurrency": 5,
+      "requests": 120,
+      "errors": 0,
+      "p50Ms": 25,
+      "p95Ms": 36,
+      "p99Ms": 38,
+      "maxMs": 39
+    },
+    {
+      "path": "/",
+      "concurrency": 20,
+      "requests": 120,
+      "errors": 0,
+      "p50Ms": 93,
+      "p95Ms": 121,
+      "p99Ms": 122,
+      "maxMs": 122
+    },
+    {
+      "path": "/privacy",
+      "concurrency": 1,
+      "requests": 120,
+      "errors": 0,
+      "p50Ms": 7,
+      "p95Ms": 9,
+      "p99Ms": 10,
+      "maxMs": 25
+    },
+    {
+      "path": "/privacy",
+      "concurrency": 5,
+      "requests": 120,
+      "errors": 0,
+      "p50Ms": 20,
+      "p95Ms": 24,
+      "p99Ms": 24,
+      "maxMs": 25
+    },
+    {
+      "path": "/privacy",
+      "concurrency": 20,
+      "requests": 120,
+      "errors": 0,
+      "p50Ms": 57,
+      "p95Ms": 66,
+      "p99Ms": 67,
+      "maxMs": 67
+    },
+    {
+      "path": "/terms",
+      "concurrency": 1,
+      "requests": 120,
+      "errors": 0,
+      "p50Ms": 5,
+      "p95Ms": 7,
+      "p99Ms": 10,
+      "maxMs": 18
+    },
+    {
+      "path": "/terms",
+      "concurrency": 5,
+      "requests": 120,
+      "errors": 0,
+      "p50Ms": 18,
+      "p95Ms": 28,
+      "p99Ms": 48,
+      "maxMs": 48
+    },
+    {
+      "path": "/terms",
+      "concurrency": 20,
+      "requests": 120,
+      "errors": 0,
+      "p50Ms": 76,
+      "p95Ms": 94,
+      "p99Ms": 96,
+      "maxMs": 96
+    },
+    {
+      "path": "/contact",
+      "concurrency": 1,
+      "requests": 120,
+      "errors": 0,
+      "p50Ms": 6,
+      "p95Ms": 8,
+      "p99Ms": 9,
+      "maxMs": 22
+    },
+    {
+      "path": "/contact",
+      "concurrency": 5,
+      "requests": 120,
+      "errors": 0,
+      "p50Ms": 17,
+      "p95Ms": 23,
+      "p99Ms": 24,
+      "maxMs": 24
+    },
+    {
+      "path": "/contact",
+      "concurrency": 20,
+      "requests": 120,
+      "errors": 0,
+      "p50Ms": 62,
+      "p95Ms": 77,
+      "p99Ms": 80,
+      "maxMs": 81
+    },
+    {
+      "path": "/login",
+      "concurrency": 1,
+      "requests": 120,
+      "errors": 0,
+      "p50Ms": 15,
+      "p95Ms": 24,
+      "p99Ms": 32,
+      "maxMs": 76
+    },
+    {
+      "path": "/login",
+      "concurrency": 5,
+      "requests": 120,
+      "errors": 0,
+      "p50Ms": 55,
+      "p95Ms": 71,
+      "p99Ms": 74,
+      "maxMs": 82
+    },
+    {
+      "path": "/login",
+      "concurrency": 20,
+      "requests": 120,
+      "errors": 0,
+      "p50Ms": 181,
+      "p95Ms": 201,
+      "p99Ms": 202,
+      "maxMs": 203
+    },
+    {
+      "path": "/api/health",
+      "concurrency": 1,
+      "requests": 120,
+      "errors": 0,
+      "p50Ms": 5,
+      "p95Ms": 8,
+      "p99Ms": 9,
+      "maxMs": 28
+    },
+    {
+      "path": "/api/health",
+      "concurrency": 5,
+      "requests": 120,
+      "errors": 0,
+      "p50Ms": 18,
+      "p95Ms": 27,
+      "p99Ms": 28,
+      "maxMs": 28
+    },
+    {
+      "path": "/api/health",
+      "concurrency": 20,
+      "requests": 120,
+      "errors": 0,
+      "p50Ms": 65,
+      "p95Ms": 85,
+      "p99Ms": 87,
+      "maxMs": 87
+    }
+  ],
+  "soak": {
+    "seconds": 3600,
+    "buckets": [
+      {
+        "minute": 0,
+        "requests": 278,
+        "errors": 0,
+        "p95Ms": 8
+      },
+      {
+        "minute": 1,
+        "requests": 277,
+        "errors": 0,
+        "p95Ms": 8
+      },
+      {
+        "minute": 2,
+        "requests": 276,
+        "errors": 0,
+        "p95Ms": 8
+      },
+      {
+        "minute": 3,
+        "requests": 277,
+        "errors": 0,
+        "p95Ms": 7
+      },
+      {
+        "minute": 4,
+        "requests": 277,
+        "errors": 0,
+        "p95Ms": 9
+      },
+      {
+        "minute": 5,
+        "requests": 276,
+        "errors": 0,
+        "p95Ms": 9
+      },
+      {
+        "minute": 6,
+        "requests": 277,
+        "errors": 0,
+        "p95Ms": 7
+      },
+      {
+        "minute": 7,
+        "requests": 277,
+        "errors": 0,
+        "p95Ms": 7
+      },
+      {
+        "minute": 8,
+        "requests": 278,
+        "errors": 0,
+        "p95Ms": 6
+      },
+      {
+        "minute": 9,
+        "requests": 278,
+        "errors": 0,
+        "p95Ms": 6
+      },
+      {
+        "minute": 10,
+        "requests": 278,
+        "errors": 0,
+        "p95Ms": 6
+      },
+      {
+        "minute": 11,
+        "requests": 277,
+        "errors": 0,
+        "p95Ms": 9
+      },
+      {
+        "minute": 12,
+        "requests": 277,
+        "errors": 0,
+        "p95Ms": 8
+      },
+      {
+        "minute": 13,
+        "requests": 278,
+        "errors": 0,
+        "p95Ms": 7
+      },
+      {
+        "minute": 14,
+        "requests": 277,
+        "errors": 0,
+        "p95Ms": 7
+      },
+      {
+        "minute": 15,
+        "requests": 278,
+        "errors": 0,
+        "p95Ms": 6
+      },
+      {
+        "minute": 16,
+        "requests": 278,
+        "errors": 0,
+        "p95Ms": 6
+      },
+      {
+        "minute": 17,
+        "requests": 278,
+        "errors": 0,
+        "p95Ms": 7
+      },
+      {
+        "minute": 18,
+        "requests": 279,
+        "errors": 0,
+        "p95Ms": 6
+      },
+      {
+        "minute": 19,
+        "requests": 278,
+        "errors": 0,
+        "p95Ms": 7
+      },
+      {
+        "minute": 20,
+        "requests": 278,
+        "errors": 0,
+        "p95Ms": 8
+      },
+      {
+        "minute": 21,
+        "requests": 278,
+        "errors": 0,
+        "p95Ms": 7
+      },
+      {
+        "minute": 22,
+        "requests": 279,
+        "errors": 0,
+        "p95Ms": 7
+      },
+      {
+        "minute": 23,
+        "requests": 277,
+        "errors": 0,
+        "p95Ms": 9
+      },
+      {
+        "minute": 24,
+        "requests": 276,
+        "errors": 0,
+        "p95Ms": 10
+      },
+      {
+        "minute": 25,
+        "requests": 277,
+        "errors": 0,
+        "p95Ms": 9
+      },
+      {
+        "minute": 26,
+        "requests": 278,
+        "errors": 0,
+        "p95Ms": 8
+      },
+      {
+        "minute": 27,
+        "requests": 278,
+        "errors": 0,
+        "p95Ms": 7
+      },
+      {
+        "minute": 28,
+        "requests": 279,
+        "errors": 0,
+        "p95Ms": 7
+      },
+      {
+        "minute": 29,
+        "requests": 278,
+        "errors": 0,
+        "p95Ms": 7
+      },
+      {
+        "minute": 30,
+        "requests": 278,
+        "errors": 0,
+        "p95Ms": 6
+      },
+      {
+        "minute": 31,
+        "requests": 277,
+        "errors": 0,
+        "p95Ms": 6
+      },
+      {
+        "minute": 32,
+        "requests": 279,
+        "errors": 0,
+        "p95Ms": 6
+      },
+      {
+        "minute": 33,
+        "requests": 280,
+        "errors": 0,
+        "p95Ms": 6
+      },
+      {
+        "minute": 34,
+        "requests": 278,
+        "errors": 0,
+        "p95Ms": 6
+      },
+      {
+        "minute": 35,
+        "requests": 279,
+        "errors": 0,
+        "p95Ms": 6
+      },
+      {
+        "minute": 36,
+        "requests": 278,
+        "errors": 0,
+        "p95Ms": 7
+      },
+      {
+        "minute": 37,
+        "requests": 278,
+        "errors": 0,
+        "p95Ms": 7
+      },
+      {
+        "minute": 38,
+        "requests": 279,
+        "errors": 0,
+        "p95Ms": 6
+      },
+      {
+        "minute": 39,
+        "requests": 279,
+        "errors": 0,
+        "p95Ms": 6
+      },
+      {
+        "minute": 40,
+        "requests": 279,
+        "errors": 0,
+        "p95Ms": 7
+      },
+      {
+        "minute": 41,
+        "requests": 278,
+        "errors": 0,
+        "p95Ms": 7
+      },
+      {
+        "minute": 42,
+        "requests": 278,
+        "errors": 0,
+        "p95Ms": 7
+      },
+      {
+        "minute": 43,
+        "requests": 278,
+        "errors": 0,
+        "p95Ms": 6
+      },
+      {
+        "minute": 44,
+        "requests": 277,
+        "errors": 0,
+        "p95Ms": 6
+      },
+      {
+        "minute": 45,
+        "requests": 279,
+        "errors": 0,
+        "p95Ms": 6
+      },
+      {
+        "minute": 46,
+        "requests": 278,
+        "errors": 0,
+        "p95Ms": 5
+      },
+      {
+        "minute": 47,
+        "requests": 278,
+        "errors": 0,
+        "p95Ms": 6
+      },
+      {
+        "minute": 48,
+        "requests": 279,
+        "errors": 0,
+        "p95Ms": 6
+      },
+      {
+        "minute": 49,
+        "requests": 279,
+        "errors": 0,
+        "p95Ms": 6
+      },
+      {
+        "minute": 50,
+        "requests": 279,
+        "errors": 0,
+        "p95Ms": 8
+      },
+      {
+        "minute": 51,
+        "requests": 279,
+        "errors": 0,
+        "p95Ms": 7
+      },
+      {
+        "minute": 52,
+        "requests": 279,
+        "errors": 0,
+        "p95Ms": 7
+      },
+      {
+        "minute": 53,
+        "requests": 278,
+        "errors": 0,
+        "p95Ms": 7
+      },
+      {
+        "minute": 54,
+        "requests": 278,
+        "errors": 0,
+        "p95Ms": 7
+      },
+      {
+        "minute": 55,
+        "requests": 277,
+        "errors": 0,
+        "p95Ms": 6
+      },
+      {
+        "minute": 56,
+        "requests": 278,
+        "errors": 0,
+        "p95Ms": 6
+      },
+      {
+        "minute": 57,
+        "requests": 279,
+        "errors": 0,
+        "p95Ms": 6
+      },
+      {
+        "minute": 58,
+        "requests": 278,
+        "errors": 0,
+        "p95Ms": 6
+      },
+      {
+        "minute": 59,
+        "requests": 244,
+        "errors": 0,
+        "p95Ms": 6,
+        "partial": true
+      }
+    ]
+  },
+  "faults": {
+    "aiProviderUnreachable": {
+      "status": "degraded",
+      "degraded": true,
+      "reasons": ["provider_unreachable"],
+      "latencyMs": 12,
+      "pass": true
+    },
+    "mongoUnreachable": {
+      "outcome": "threw: Error: Failed to connect to MongoDB",
+      "latencyMs": 30881,
+      "pass": true
+    },
+    "storageUnreachable": {
+      "outcome": "threw: Error: connect ECONNREFUSED 127.0.0.1:9",
+      "latencyMs": 638,
+      "pass": true
+    }
+  }
+}

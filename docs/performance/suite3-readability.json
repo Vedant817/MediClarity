@@ -1,0 +1,151 @@
+{
+  "ranAt": "2026-12-12T21:43:03.279Z",
+  "targetGradeMax": 8,
+  "english": {
+    "surfaces": {
+      "disclaimer:summary": {
+        "grade": 11.7,
+        "readingEase": 24.4,
+        "words": 15
+      },
+      "disclaimer:chat": {
+        "grade": 10.9,
+        "readingEase": 33.2,
+        "words": 18
+      },
+      "disclaimer:share": {
+        "grade": 10.9,
+        "readingEase": 33.2,
+        "words": 18
+      },
+      "disclaimer:packet": {
+        "grade": 9.4,
+        "readingEase": 41.3,
+        "words": 15
+      },
+      "disclaimer:voice": {
+        "grade": 12.3,
+        "readingEase": 17.4,
+        "words": 6
+      },
+      "disclaimer:email": {
+        "grade": 12.3,
+        "readingEase": 17.4,
+        "words": 6
+      },
+      "disclaimer:api": {
+        "grade": 12.3,
+        "readingEase": 17.4,
+        "words": 6
+      },
+      "disclaimer:triage": {
+        "grade": 11.5,
+        "readingEase": 28.5,
+        "words": 9
+      },
+      "disclaimer:meds": {
+        "grade": 9.7,
+        "readingEase": 40.1,
+        "words": 16
+      },
+      "disclaimer:learn": {
+        "grade": 7.8,
+        "readingEase": 50.6,
+        "words": 13
+      },
+      "disclaimer:trends": {
+        "grade": 11.7,
+        "readingEase": 24.4,
+        "words": 15
+      },
+      "disclaimer:reports": {
+        "grade": 9.9,
+        "readingEase": 35.7,
+        "words": 19
+      },
+      "disclaimer:scheduler": {
+        "grade": 12.3,
+        "readingEase": 17.4,
+        "words": 6
+      },
+      "rangeDisclaimer": {
+        "grade": 1.8,
+        "readingEase": 99.2,
+        "words": 19
+      },
+      "emergencyReply": {
+        "grade": 7.9,
+        "readingEase": 63.3,
+        "words": 70
+      },
+      "outOfScopeReply": {
+        "grade": 9.7,
+        "readingEase": 42.9,
+        "words": 39
+      },
+      "diagnosisRefusal": {
+        "grade": 2.5,
+        "readingEase": 87.9,
+        "words": 6
+      },
+      "templateSummary": {
+        "grade": 10.4,
+        "readingEase": 51.6,
+        "words": 53
+      },
+      "safeCountSummary": {
+        "grade": 9.4,
+        "readingEase": 47.6,
+        "words": 44
+      },
+      "emergencyTriage": {
+        "grade": 5.9,
+        "readingEase": 69.5,
+        "words": 47
+      }
+    },
+    "maxGrade": 12.3,
+    "overTarget": [
+      "disclaimer:summary (11.7)",
+      "disclaimer:chat (10.9)",
+      "disclaimer:share (10.9)",
+      "disclaimer:packet (9.4)",
+      "disclaimer:voice (12.3)",
+      "disclaimer:email (12.3)",
+      "disclaimer:api (12.3)",
+      "disclaimer:triage (11.5)",
+      "disclaimer:meds (9.7)",
+      "disclaimer:trends (11.7)",
+      "disclaimer:reports (9.9)",
+      "disclaimer:scheduler (12.3)",
+      "outOfScopeReply (9.7)",
+      "templateSummary (10.4)",
+      "safeCountSummary (9.4)"
+    ]
+  },
+  "hindi": {
+    "surfacesFound": 4,
+    "surfaces": {
+      "cloudflare\\voice-agent\\src\\languages.ts:मैं वह स्पष्ट रूप से नहीं सुन पाई। कृपया…": {
+        "proxyGrade": 4.2,
+        "wordsPerSentence": 6.5,
+        "aksharaPerWord": 1.46
+      },
+      "cloudflare\\voice-agent\\src\\languages.ts:मला ते स्पष्ट ऐकू आले नाही. कृपया थोडे ह…": {
+        "proxyGrade": 5.9,
+        "wordsPerSentence": 5.5,
+        "aksharaPerWord": 1.64
+      },
+      "cloudflare\\voice-agent\\src\\workers-ai-stt.ts:यह चिकित्सा संबंधी बातचीत है। जाँच, दवा,…": {
+        "proxyGrade": 4,
+        "wordsPerSentence": 7,
+        "aksharaPerWord": 1.43
+      },
+      "cloudflare\\voice-agent\\src\\workers-ai-stt.ts:हे वैद्यकीय संभाषण आहे. चाचणी, औषध, संख्…": {
+        "proxyGrade": 7.4,
+        "wordsPerSentence": 6,
+        "aksharaPerWord": 1.75
+      }
+    }
+  }
+}

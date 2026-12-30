@@ -1,0 +1,7 @@
+SAMPLE PATHOLOGY LAB - SYNTHETIC GOLD RECORD 2
+Patient: FIXTURE PATIENT   Report Date: 2026-09-22
+Fasting Glucose 138 mg/dL 70-110
+HbA1c 8.6 % 4.0-5.6
+TSH 3.50 uIU/mL 0.4-4.0
+Free T4 1.05 ng/dL 0.8-1.8
+End of synthetic report.

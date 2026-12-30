@@ -1,0 +1,257 @@
+"use client";
+
+import { FormEvent, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { Crown, Pill, ShieldAlert } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import AiDisclaimer from "@/components/AiDisclaimer";
+
+type MedicationReport = {
+  _id: string;
+  sourceLab: string | null;
+  reportDate: string | null;
+  createdAt: string;
+};
+type Medication = {
+  _id: string;
+  name: string;
+  dose?: string;
+  frequency?: string;
+  status: "active" | "stopped";
+  source: "ocr" | "manual";
+  report?: MedicationReport | null;
+};
+type Signal = { medicines: string[]; message: string; source: string };
+
+function reportLabel(report: MedicationReport) {
+  const date = report.reportDate ?? report.createdAt;
+  const formatted = new Date(date).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+  return report.sourceLab ? `${report.sourceLab} · ${formatted}` : formatted;
+}
+
+export default function MedicationsPage() {
+  const [medications, setMedications] = useState<Medication[]>([]);
+  const [signals, setSignals] = useState<Signal[]>([]);
+  const [paywalled, setPaywalled] = useState(false);
+  const [readOnly, setReadOnly] = useState(false);
+  const [planKnown, setPlanKnown] = useState(false);
+  const [loadingMeds, setLoadingMeds] = useState(true);
+  const [loadingSignals, setLoadingSignals] = useState(true);
+  const [form, setForm] = useState({ name: "", dose: "", frequency: "" });
+
+  // Medicines render first; the slower FDA interaction review streams in
+  // afterwards so the list never waits on it — and the empty message only
+  // appears after loading finishes, never as a flash.
+  const refresh = useCallback(async () => {
+    const medsResponse = await fetch("/api/meds");
+    if (medsResponse.status === 402) {
+      setPaywalled(true);
+      setLoadingMeds(false);
+      setLoadingSignals(false);
+      return;
+    }
+    setPaywalled(false);
+    if (medsResponse.ok) setMedications((await medsResponse.json()).medications);
+    setLoadingMeds(false);
+    const signalsResponse = await fetch("/api/meds/interactions");
+    if (signalsResponse.ok) setSignals((await signalsResponse.json()).signals);
+    setLoadingSignals(false);
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  useEffect(() => {
+    // Downgrade read-only from the start (Clinical delta minor): free
+    // users see their record without editable controls or a failed
+    // mutation first.
+    fetch("/api/user-data")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (data?.plan === "free") setReadOnly(true);
+      })
+      .catch(() => null)
+      .finally(() => setPlanKnown(true));
+  }, []);
+  const editingBlocked = paywalled || readOnly;
+
+  async function addMedication(event: FormEvent) {
+    event.preventDefault();
+    const response = await fetch("/api/meds", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(form),
+    });
+    if (response.status === 402) {
+      setPaywalled(true);
+      return;
+    }
+    if (response.ok) {
+      setForm({ name: "", dose: "", frequency: "" });
+      await refresh();
+    }
+  }
+
+  async function toggleMedication(medication: Medication) {
+    const response = await fetch("/api/meds", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: medication._id,
+        status: medication.status === "active" ? "stopped" : "active",
+      }),
+    });
+    if (response.status === 402) {
+      setPaywalled(true);
+      return;
+    }
+    await refresh();
+  }
+
+  return (
+    <main className="mx-auto max-w-5xl space-y-6 p-4 md:p-8">
+      <header className="border-l-4 border-brand-teal pl-5">
+        <p className="font-mono text-xs uppercase tracking-[0.2em] text-brand-teal">
+          Medication record
+        </p>
+        <h1 className="mt-2 text-3xl font-semibold">Medicines found in reports</h1>
+        <p className="mt-2 text-brand-muted">
+          Confirm OCR-derived entries against the prescription or packaging.
+        </p>
+      </header>
+      {editingBlocked && (
+        <section className="flex flex-col gap-3 border border-brand-teal/30 bg-brand-mint p-5 sm:flex-row sm:items-center">
+          <Crown className="h-6 w-6 shrink-0 text-brand-teal" />
+          <div className="flex-1">
+            <h2 className="font-semibold text-brand-pine">
+              Editing your medication record needs Pro
+            </h2>
+            <p className="mt-1 text-sm text-brand-pine">
+              Your existing medication record stays readable below. Upgrade to add or change entries
+              and check them against your reports.
+            </p>
+          </div>
+          <Button asChild className="bg-brand-teal hover:bg-brand-teal-deep">
+            <Link href="/pricing">Compare plans</Link>
+          </Button>
+        </section>
+      )}
+      {!editingBlocked && planKnown && (
+        <form
+          onSubmit={addMedication}
+          className="grid gap-3 border border-brand-line bg-card p-5 shadow-sm md:grid-cols-[1fr_160px_1fr_auto]"
+        >
+          <Input
+            aria-label="Medicine name"
+            placeholder="Medicine name"
+            required
+            value={form.name}
+            onChange={(event) => setForm({ ...form, name: event.target.value })}
+          />
+          <Input
+            aria-label="Dose"
+            placeholder="Dose"
+            value={form.dose}
+            onChange={(event) => setForm({ ...form, dose: event.target.value })}
+          />
+          <Input
+            aria-label="Frequency"
+            placeholder="Frequency"
+            value={form.frequency}
+            onChange={(event) => setForm({ ...form, frequency: event.target.value })}
+          />
+          <Button className="bg-brand-teal hover:bg-brand-teal-deep">Add medicine</Button>
+        </form>
+      )}
+      {loadingSignals && !paywalled && (
+        <p className="text-xs text-brand-muted" aria-live="polite">
+          Checking medicine combinations against FDA labels…
+        </p>
+      )}
+      {signals.length > 0 && (
+        <section className="border border-amber-300 bg-amber-50 p-5">
+          <h2 className="flex items-center gap-2 font-semibold">
+            <ShieldAlert className="h-5 w-5" /> Review with a pharmacist
+          </h2>
+          {signals.map((signal) => (
+            <p key={signal.medicines.join("|")} className="mt-2 text-sm text-amber-950">
+              {signal.message}
+            </p>
+          ))}
+        </section>
+      )}
+      {
+        <section
+          className="divide-y border border-brand-line bg-card shadow-sm"
+          aria-busy={loadingMeds}
+        >
+          {loadingMeds ? (
+            <div className="space-y-4 p-5" aria-label="Loading medicines">
+              {[0, 1, 2].map((index) => (
+                <div key={index} className="flex items-center gap-4">
+                  <Skeleton className="h-5 w-5 rounded-full" />
+                  <div className="flex-1 space-y-2">
+                    <Skeleton className="h-4 w-40" />
+                    <Skeleton className="h-3 w-64" />
+                  </div>
+                  <Skeleton className="h-9 w-28" />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <>
+              {medications.map((medication) => (
+                <article key={medication._id} className="flex items-center gap-4 p-5">
+                  <Pill className="h-5 w-5 text-brand-teal" />
+                  <div className="flex-1">
+                    <h2 className="font-semibold">{medication.name}</h2>
+                    <p className="text-sm text-brand-muted">
+                      {[medication.dose, medication.frequency].filter(Boolean).join(" · ") ||
+                        "Dose not recorded"}{" "}
+                      · {medication.source}
+                    </p>
+                    {medication.report ? (
+                      <p className="mt-1 text-xs text-brand-muted">
+                        From report ·{" "}
+                        <Link
+                          href="/dashboard/reports"
+                          className="font-medium text-brand-teal hover:underline"
+                        >
+                          {reportLabel(medication.report)}
+                        </Link>
+                      </p>
+                    ) : medication.source === "ocr" ? (
+                      <p className="mt-1 text-xs text-brand-muted">
+                        From report · original report no longer available
+                      </p>
+                    ) : null}
+                  </div>
+                  {!editingBlocked && planKnown ? (
+                    <Button variant="outline" onClick={() => toggleMedication(medication)}>
+                      {medication.status === "active" ? "Mark stopped" : "Mark active"}
+                    </Button>
+                  ) : null}
+                </article>
+              ))}
+              {medications.length === 0 && (
+                <p className="p-8 text-center text-brand-muted">
+                  {editingBlocked
+                    ? "No medicines recorded. Upload a report that lists medicines to build your record."
+                    : "No medicines recorded. Add one or upload a report that lists medicines."}
+                </p>
+              )}
+            </>
+          )}
+        </section>
+      }
+      <AiDisclaimer variant="meds" className="text-xs text-brand-muted" />
+    </main>
+  );
+}

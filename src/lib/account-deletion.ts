@@ -1,0 +1,264 @@
+// DPDP erasure (Goal 6/7): true account deletion.
+// Order matters: the Clerk identity is deleted FIRST (fail => abort with
+// nothing purged, fully retryable), then stored objects are destroyed
+// (best-effort, failures counted), then every user-scoped DB collection
+// is purged, then the user's audit chain is removed and replaced by a
+// pseudonymous tombstone in a separate erasure scope - tamper-evident
+// proof that erasure happened without retaining the user linkage.
+// See ADR-0024 for the audit-retention trade-off.
+//
+// Partial failures are surfaced, never masked: each collection wipe
+// reports its failure, the response lists them, and the
+// `erasure_completed` tombstone is only appended when every wipe
+// succeeded. Retry after a partial failure is safe: Clerk deletion is
+// idempotent (404 = already gone) and this lib can be re-run by an
+// operator (scripts/account/erase-user.mjs) without a live session.
+import { createHmac } from "node:crypto";
+import connectDB from "./db.ts";
+import { serverEnv } from "./env.ts";
+import Report from "@/models/report";
+import LabResult from "@/models/labResult";
+import LabCorrection from "@/models/labCorrection";
+import Medication from "@/models/medication";
+import EducationCard from "@/models/educationCard";
+import Appointment from "@/models/appointment";
+import RetestReminder from "@/models/retestReminder";
+import LabBrand from "@/models/labBrand";
+import Subscription from "@/models/subscription";
+import VaultShare from "@/models/vaultShare";
+import Conversation from "@/models/conversation";
+import ConsentRecord from "@/models/consentRecord";
+import UserPreference from "@/models/userPreference";
+import UploadSession, { UploadChunk } from "@/models/uploadSession";
+import AuditLog from "@/models/auditLog";
+import BillingProfile from "@/models/billingProfile";
+import Invoice from "@/models/invoice";
+import CreditLedger from "@/models/creditLedger";
+import ReportQuota from "@/models/reportQuota";
+import AiUsageCounter from "@/models/aiUsageCounter";
+import LlmUsageRecord from "@/models/llmUsage";
+import ApiKey from "@/models/apiKey";
+import ApiRateBucket from "@/models/apiRateBucket";
+import ApiJob from "@/models/apiJob";
+import FeedbackReport from "@/models/feedbackReport";
+import { storage } from "./storage.ts";
+import { getStripe } from "./stripe.ts";
+import { cancelRazorpaySubscription } from "./billing/razorpay.ts";
+import { parseStorageRef } from "./retention.ts";
+import { appendAuditEvent } from "./audit-log.ts";
+import { logger } from "./logger.ts";
+
+export type DeletionReport = {
+  clerkDeleted: boolean;
+  storageFailures: number;
+  deleted: Record<string, number>;
+  failures: string[];
+};
+
+async function defaultDeleteClerkUser(userId: string): Promise<void> {
+  // Dynamic import: bare-Node operator scripts (erase-user.mjs) inject
+  // their own REST deleter and must not need the Clerk SDK's bundler-style
+  // subpath resolution to load this module (SysDesign recheck M-3).
+  const { clerkClient } = await import("@clerk/nextjs/server");
+  const client = await clerkClient();
+  await client.users.deleteUser(userId);
+}
+
+export async function isUserErased(userId: string): Promise<boolean> {
+  await connectDB();
+  const tombstone = await AuditLog.findOne({ scope: erasureScopeFor(userId) })
+    .select({ _id: 1 })
+    .lean();
+  return Boolean(tombstone);
+}
+
+export function erasureScopeFor(userId: string): string {
+  const secret = serverEnv.AUDIT_HASH_SECRET ?? "";
+  const digest = createHmac("sha256", secret).update(userId).digest("hex");
+  return `erasure:${digest}`;
+}
+
+export async function deleteUserAccount(
+  userId: string,
+  deps: { deleteClerkUser?: (userId: string) => Promise<void> } = {},
+): Promise<DeletionReport> {
+  await connectDB();
+  const deleteClerkUser = deps.deleteClerkUser ?? defaultDeleteClerkUser;
+
+  // 1) Identity first: if this fails we have purged nothing and the
+  //    caller can retry. A Clerk 404 (already deleted) is idempotent OK.
+  let clerkDeleted = false;
+  try {
+    await deleteClerkUser(userId);
+    clerkDeleted = true;
+  } catch (err) {
+    const status = (err as { status?: number })?.status;
+    if (status !== 404) throw err;
+  }
+
+  const failures: string[] = [];
+
+  // 1b) Cancel paid provider subscriptions first (SysDesign M-2): erasure
+  // must not leave billing running, and post-erasure webhooks are guarded
+  // by isUserErased. Failures are recorded and surfaced, never silent;
+  // they do not block erasure (an operator can cancel provider-side).
+  const sub = await Subscription.findOne({ userId })
+    .select({ provider: 1, stripeSubscriptionId: 1, razorpaySubscriptionId: 1 })
+    .lean();
+  const providerSubIds = {
+    stripe: sub?.stripeSubscriptionId ?? null,
+    razorpay: sub?.razorpaySubscriptionId ?? null,
+  };
+  if (sub) {
+    try {
+      if (sub.provider === "stripe" && sub.stripeSubscriptionId) {
+        await getStripe().subscriptions.cancel(sub.stripeSubscriptionId);
+      } else if (sub.provider === "razorpay" && sub.razorpaySubscriptionId) {
+        await cancelRazorpaySubscription(sub.razorpaySubscriptionId);
+      }
+    } catch (err) {
+      failures.push("providerCancel");
+      logger.error(
+        { errName: err instanceof Error ? err.name : "unknown", provider: sub.provider },
+        "account deletion: provider subscription cancel failed",
+      );
+    }
+  }
+
+  // 2) Record the request in the user's own chain, then purge everything.
+  await appendAuditEvent({
+    scope: userId,
+    action: "erasure_requested",
+    actorId: userId,
+    resourceType: "account",
+    resourceId: userId,
+  }).catch(() => {});
+
+  const reports = await Report.find({ userId })
+    .select({ fileUrl: 1, storageId: 1, storageResourceType: 1 })
+    .lean();
+  let storageFailures = 0;
+  const storageFailedReportIds: string[] = [];
+  for (const report of reports) {
+    const ref = report.storageId
+      ? { publicId: report.storageId, resourceType: report.storageResourceType }
+      : parseStorageRef(report.fileUrl);
+    if (!ref) continue;
+    try {
+      const outcome = await storage.destroy(
+        ref.publicId,
+        ref.resourceType ? { resource_type: ref.resourceType } : undefined,
+      );
+      // Cloudinary destroy reports {result:"not found"} instead of throwing
+      // for a wrong resource_type - that is an orphan, not success (M-5).
+      if (outcome.result && outcome.result !== "ok") {
+        storageFailures += 1;
+        storageFailedReportIds.push(String(report._id));
+        failures.push(`storage:${String(report._id)}`);
+        logger.warn(
+          { reportId: String(report._id), outcome: outcome.result },
+          "account deletion: storage destroy did not confirm",
+        );
+      }
+    } catch (err) {
+      storageFailures += 1;
+      storageFailedReportIds.push(String(report._id));
+      failures.push(`storage:${String(report._id)}`);
+      logger.warn(
+        { errName: err instanceof Error ? err.name : "unknown", reportId: String(report._id) },
+        "account deletion: storage destroy failed",
+      );
+    }
+  }
+
+  const wipe = async (label: string, run: () => Promise<{ deletedCount?: number }>) => {
+    try {
+      const res = await run();
+      return [label, res.deletedCount ?? 0] as const;
+    } catch (err) {
+      failures.push(label);
+      logger.error(
+        { errName: err instanceof Error ? err.name : "unknown", collection: label },
+        "account deletion: collection wipe failed",
+      );
+      return [label, 0] as const;
+    }
+  };
+  // API keys first (their rate buckets key off the key ids), so a deleted
+  // user's credential can never survive erasure (Tech delta MAJOR).
+  const apiKeys = await ApiKey.find({ userId }).select({ _id: 1 }).lean();
+  const apiKeyIds = apiKeys.map((k) => k._id);
+  const entries = await Promise.all([
+    wipe("apiRateBuckets", () => ApiRateBucket.deleteMany({ apiKeyId: { $in: apiKeyIds } }).exec()),
+    wipe("apiKeys", () => ApiKey.deleteMany({ userId }).exec()),
+    wipe("labs", () => LabResult.deleteMany({ userId }).exec()),
+    wipe("corrections", () => LabCorrection.deleteMany({ userId }).exec()),
+    wipe("medications", () => Medication.deleteMany({ userId }).exec()),
+    wipe("educationCards", () => EducationCard.deleteMany({ userId }).exec()),
+    wipe("appointments", () => Appointment.deleteMany({ patientId: userId }).exec()),
+    wipe("retestReminders", () => RetestReminder.deleteMany({ userId }).exec()),
+    wipe("shares", () => VaultShare.deleteMany({ ownerId: userId }).exec()),
+    wipe("conversations", () => Conversation.deleteMany({ userId }).exec()),
+    wipe("consents", () => ConsentRecord.deleteMany({ userId }).exec()),
+    wipe("uploadChunks", () => UploadChunk.deleteMany({ userId }).exec()),
+    wipe("uploadSessions", () => UploadSession.deleteMany({ userId }).exec()),
+    // Reports whose objects could not be destroyed stay in the DB so an
+    // operator retry (erase-user.mjs) can find and destroy them later.
+    wipe("reports", () =>
+      Report.deleteMany({ userId, _id: { $nin: storageFailedReportIds } }).exec(),
+    ),
+    wipe("billingProfiles", () => BillingProfile.deleteMany({ userId }).exec()),
+    wipe("invoices", () => Invoice.deleteMany({ userId }).exec()),
+    wipe("creditLedger", () => CreditLedger.deleteMany({ userId }).exec()),
+    wipe("reportQuotas", () => ReportQuota.deleteMany({ userId }).exec()),
+    wipe("aiUsageCounters", () => AiUsageCounter.deleteMany({ userId }).exec()),
+    wipe("llmUsage", () => LlmUsageRecord.deleteMany({ userId }).exec()),
+    wipe("labBrands", () => LabBrand.deleteMany({ userId }).exec()),
+    wipe("subscriptions", () => Subscription.deleteMany({ userId }).exec()),
+    wipe("preferences", () => UserPreference.deleteMany({ userId }).exec()),
+    wipe("apiJobs", () => ApiJob.deleteMany({ userId }).exec()),
+    wipe("feedbackReports", () => FeedbackReport.deleteMany({ userId }).exec()),
+  ]);
+  const deleted: Record<string, number> = Object.fromEntries(entries);
+
+  // Capture the erased chain's head BEFORE deletion so the tombstone can
+  // prove which chain was removed (SysDesign m-5), then remove the user
+  // scope plus any legacy unscoped rows still carrying the actor id.
+  const erasedHead = await AuditLog.findOne({ scope: userId, seq: { $exists: true } })
+    .sort({ seq: -1 })
+    .select({ seq: 1, hash: 1 })
+    .lean();
+  //    `erasure_completed` is only claimed when every wipe succeeded;
+  //    otherwise the tombstone records the failure honestly and an
+  //    operator can re-run this lib (Clerk 404 is idempotent).
+  await AuditLog.deleteMany({
+    $or: [{ scope: userId }, { actorId: userId, scope: { $ne: erasureScopeFor(userId) } }],
+  });
+  const scope = erasureScopeFor(userId);
+  if (failures.length === 0) {
+    await appendAuditEvent({
+      scope,
+      action: "erasure_completed",
+      resourceType: "account",
+      resourceId: "erased",
+      metadata: {
+        reports: deleted.reports ?? 0,
+        storageFailures,
+        erasedHeadSeq: erasedHead?.seq ?? null,
+        erasedHeadHash: erasedHead?.hash ?? null,
+      },
+    }).catch(() => {});
+  }
+  await appendAuditEvent({
+    scope,
+    action: "account_deleted",
+    resourceType: "account",
+    resourceId: "erased",
+    // Provider subscription ids are recorded so an operator can cancel
+    // manually at the provider if the automated cancel failed (the
+    // Subscription row itself is purged below, so retry cannot re-derive it).
+    metadata: { clerkDeleted, failures, storageFailures, providerSubIds },
+  }).catch(() => {});
+
+  return { clerkDeleted, storageFailures, deleted, failures };
+}

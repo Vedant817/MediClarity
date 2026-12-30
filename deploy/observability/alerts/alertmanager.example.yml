@@ -1,0 +1,18 @@
+# Example Alertmanager configuration for the MediClarity alerts.
+#
+# The webhook destination is a HUMAN ACTION: it needs a real endpoint
+# (email/Telegram/Slack bridge). Replace the URL and keep it out of git.
+# Alertmanager supports environment expansion when started with
+# `--config.expand-env=true`; otherwise edit the URL directly.
+route:
+  receiver: default
+  group_by: [alertname, slo]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+receivers:
+  - name: default
+    webhook_configs:
+      - url: "http://127.0.0.1:9099/alerts" # replace with the real bridge
+        send_resolved: true

@@ -1,0 +1,96 @@
+import mongoose, { Document, Schema } from "mongoose";
+import { extractionPipelineSchema, type ExtractionPipeline } from "./extractionPipeline.ts";
+
+export interface IReportVisualization {
+  organId: string;
+  subRegion?: string | null;
+  relatedTo?: string | null;
+  confidence: number;
+  evidence: string[];
+  laterality: string;
+  computedAt: Date;
+}
+
+export interface IReport extends Document {
+  _id: mongoose.Types.ObjectId;
+  pipeline?: ExtractionPipeline;
+  userId: string;
+  fileUrl: string;
+  /** Storage object id (Cloudinary public_id / S3 key) for purge + signed reads. Absent on legacy rows (parsed from fileUrl). */
+  storageId?: string;
+  storageResourceType?: string;
+  summary: string;
+  // Absent on pre-flag documents means "not flagged" (older template
+  // fallbacks are indistinguishable) - not "confirmed model summary".
+  summaryDegraded?: boolean;
+  summaryDegradationReason?: string;
+  ocr: string;
+  labResults: mongoose.Types.ObjectId[];
+  sourceLab?: string;
+  sourceCountry?: string;
+  reportDate?: Date;
+  /** sha256 of validated upload bytes; duplicate detection key (Goal 5/7). */
+  fileHash?: string;
+  /** Printed patient name shares no token with the account profile name. */
+  patientMismatch?: boolean;
+  /** pregnancy_mentioned | pediatric_patient | elderly_patient (display flags only). */
+  sensitivityFlags?: string[];
+  visualizations: IReportVisualization[];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const ReportSchema = new Schema<IReport>(
+  {
+    pipeline: { type: extractionPipelineSchema, immutable: true },
+    userId: { type: String, required: true, index: true },
+    fileUrl: { type: String, required: true },
+    storageId: String,
+    storageResourceType: String,
+    summary: { type: String, required: true },
+    summaryDegraded: { type: Boolean, default: false },
+    summaryDegradationReason: { type: String, trim: true, maxlength: 80 },
+    ocr: { type: String, required: true },
+    labResults: [{ type: Schema.Types.ObjectId, ref: "LabResult" }],
+    sourceLab: { type: String, trim: true, maxlength: 160 },
+    sourceCountry: { type: String, trim: true, maxlength: 80 },
+    reportDate: { type: Date, index: true },
+    fileHash: { type: String, index: true },
+    patientMismatch: { type: Boolean, default: false },
+    sensitivityFlags: { type: [String], default: [] },
+    visualizations: {
+      type: [
+        {
+          organId: { type: String, required: true },
+          subRegion: { type: String, default: null },
+          relatedTo: { type: String, default: null },
+          confidence: { type: Number, required: true, min: 0, max: 1 },
+          evidence: { type: [String], default: [] },
+          laterality: { type: String, default: "unknown" },
+          computedAt: { type: Date, default: Date.now },
+        },
+      ],
+      default: [],
+    },
+    createdAt: { type: Date, default: Date.now },
+    updatedAt: { type: Date, default: Date.now },
+  },
+  { timestamps: true },
+);
+
+ReportSchema.index(
+  { userId: 1, fileHash: 1 },
+  {
+    unique: true,
+    name: "fileHashPartialIndex",
+    // Partial: only string hashes are constrained. Legacy rows have no
+    // fileHash (null/absent) and must not collide (measured in CI:
+    // sparse unique indexed nulls and broke multi-report seeding).
+    partialFilterExpression: { fileHash: { $type: "string" } },
+  },
+);
+
+const Report =
+  (mongoose.models.Report as mongoose.Model<IReport> | undefined) ||
+  mongoose.model<IReport>("Report", ReportSchema);
+export default Report;

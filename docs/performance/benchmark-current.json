@@ -1,0 +1,69 @@
+{
+  "node": "v24.13.1",
+  "at": "2026-12-10T12:09:12.011Z",
+  "results": [
+    {
+      "name": "redact: nested log payload",
+      "iterations": 2000,
+      "elapsedMs": 399.7,
+      "usPerOp": 199.83,
+      "opsPerSec": 5004
+    },
+    {
+      "name": "trends: buildSeries 2000 rows",
+      "iterations": 100,
+      "elapsedMs": 1116.3,
+      "usPerOp": 11162.87,
+      "opsPerSec": 90
+    },
+    {
+      "name": "trends: deltaFor",
+      "iterations": 100,
+      "elapsedMs": 1055.4,
+      "usPerOp": 10554.06,
+      "opsPerSec": 95
+    },
+    {
+      "name": "analyte: findAnalyteByName",
+      "iterations": 2000,
+      "elapsedMs": 0.5,
+      "usPerOp": 0.23,
+      "opsPerSec": 4383081
+    },
+    {
+      "name": "range: parsePrintedRange",
+      "iterations": 2000,
+      "elapsedMs": 9.7,
+      "usPerOp": 4.87,
+      "opsPerSec": 205269
+    },
+    {
+      "name": "audit: canonicalJson + hash",
+      "iterations": 2000,
+      "elapsedMs": 15,
+      "usPerOp": 7.51,
+      "opsPerSec": 133089
+    },
+    {
+      "name": "audit: canonicalJson nested",
+      "iterations": 2000,
+      "elapsedMs": 68.5,
+      "usPerOp": 34.25,
+      "opsPerSec": 29194
+    },
+    {
+      "name": "analytics: validateEvent",
+      "iterations": 2000,
+      "elapsedMs": 3.7,
+      "usPerOp": 1.84,
+      "opsPerSec": 543863
+    },
+    {
+      "name": "packet: buildDoctorPacket 60 labs",
+      "iterations": 50,
+      "elapsedMs": 131,
+      "usPerOp": 2619.38,
+      "opsPerSec": 382
+    }
+  ]
+}

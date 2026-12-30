@@ -1,0 +1,49 @@
+name: Feature request
+description: Propose a capability for MediClarity, which explains documents and tracks values
+body:
+  - type: markdown
+    attributes:
+      value: |
+        MediClarity explains lab documents and tracks values over time. It does not
+        diagnose, prescribe, dose, or triage. Proposals that would break that line
+        cannot be accepted: the product says "here is what your document says" and
+        points to a clinician, never "here is what you have".
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Describe the user's situation, not the solution.
+      placeholder: A user uploads a report but cannot tell which values changed since last month without reading every page.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like to happen?
+    validations:
+      required: true
+  - type: dropdown
+    id: boundaries
+    attributes:
+      label: Does this proposal keep the non-negotiables?
+      description: Required. Pick the closest answer.
+      options:
+        - "Yes: informational only, describes documents and tracks values, points to a clinician"
+        - "Not sure: it might need clinical interpretation"
+        - "No: it would diagnose, prescribe, dose, or triage"
+      validations:
+        required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: What data would it use?
+      description: Name the inputs and whether any of them is patient data. Do not include real data.
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: Confirmations
+      options:
+        - label: I did not include any patient or health information above.
+          required: true
+        - label: I understand features that diagnose, prescribe, dose, or triage are out of scope.
+          required: true

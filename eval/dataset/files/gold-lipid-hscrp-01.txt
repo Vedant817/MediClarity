@@ -1,0 +1,16 @@
+SAMPLE PATHOLOGY LAB - SYNTHETIC GOLD RECORD 6
+Patient: FIXTURE PATIENT         Report Date: 2026-09-26
+
+LIPID PROFILE (FASTING)
+Total Cholesterol 238 mg/dL 125-200
+Triglycerides 210 mg/dL 50-150
+HDL Chol 34 mg/dL 40-60
+LDL Chol 171 mg/dL 50-130
+VLDL Chol 42 mg/dL 10-30
+
+INFLAMMATION
+hs-CRP 7.4 mg/L 0.0-3.0
+ESR 28 mm/hr 0-20
+
+Note: VLDL and hs-CRP and ESR have no MediClarity standard code.
+End of synthetic report.

@@ -1,0 +1,15 @@
+{
+  "dataset": "OmniDocBench (opendatalab)",
+  "images": 15,
+  "engines": {
+    "rapidocr": {
+      "total_ms": 148825,
+      "cer": 0.2106
+    },
+    "doctr": {
+      "total_ms": 157117,
+      "cer": 0.1576
+    }
+  },
+  "notes": "15 English OmniDocBench pages, >500 chars text-block GT, equation subsets excluded; whitespace-normalized text-block CER; timings under parallel load (upper bounds). Script: scripts/benchmarks/public_ocr_bench.py"
+}

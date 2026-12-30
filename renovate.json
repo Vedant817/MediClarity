@@ -1,0 +1,31 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "timezone": "Asia/Kolkata",
+  "schedule": ["before 6am on monday"],
+  "rangeStrategy": "pin",
+  "labels": ["dependencies"],
+  "separateMajorMinor": true,
+  "prConcurrentLimit": 3,
+  "postUpdateOptions": ["npmDedupe"],
+  "packageRules": [
+    {
+      "description": "Group routine minor/patch updates into one weekly PR",
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchPackageNames": ["*"],
+      "groupName": "weekly minor and patch updates"
+    },
+    {
+      "description": "Keep security-relevant pins as individual PRs so they can be fast-tracked",
+      "matchPackageNames": ["next", "sharp", "postcss"],
+      "separateMinorPatch": true,
+      "groupName": null
+    }
+  ],
+  "vulnerabilityAlerts": {
+    "labels": ["security"],
+    "prPriority": 10
+  },
+  "ignoreDeps": [],
+  "enabledManagers": ["npm", "github-actions"]
+}
