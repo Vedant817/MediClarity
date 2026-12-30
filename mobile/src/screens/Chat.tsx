@@ -280,19 +280,22 @@ export default function ChatScreen() {
     const text = raw.trim();
     if (!text || busyRef.current) return;
     busyRef.current = true;
-    if (!opts?.skipUserBubble) {
-      setInput("");
-      setMessages((prev) => [...prev, { id: nextMsgId("u"), role: "user", text }]);
-    }
     setBusy(true);
     hapticLight();
     try {
+      // Await session restoration BEFORE appending the optimistic bubble:
+      // seeding only applies to a welcome-only list, so appending first
+      // would discard the restored history on this mount.
       const ready = await ensureSession();
       if (!ready) {
         throw new ApiError(
           0,
           "Could not start chat right now. Check your internet connection and try again.",
         );
+      }
+      if (!opts?.skipUserBubble) {
+        setInput("");
+        setMessages((prev) => [...prev, { id: nextMsgId("u"), role: "user", text }]);
       }
       let data: { reply?: string; sources?: Source[] };
       try {

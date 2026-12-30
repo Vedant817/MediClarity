@@ -45,11 +45,23 @@ export async function POST(req: Request) {
     if (!body || typeof body !== "object") {
       return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
     }
-    const { sessionId, userMessage, endSession } = body as {
+    const {
+      sessionId,
+      userMessage,
+      endSession,
+      clientMessageId: rawClientMessageId,
+    } = body as {
       sessionId?: unknown;
       userMessage?: unknown;
       endSession?: unknown;
+      clientMessageId?: unknown;
     };
+    // Stable client turn id for reconnect dedupe (web pending-send recovery).
+    // Shape-validated strictly; anything else is ignored (legacy clients).
+    const clientMessageId =
+      typeof rawClientMessageId === "string" && /^[A-Za-z0-9-]{16,64}$/.test(rawClientMessageId)
+        ? rawClientMessageId
+        : undefined;
     if (typeof sessionId !== "string" || !sessionId.trim() || sessionId.length > 128) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
@@ -85,7 +97,12 @@ export async function POST(req: Request) {
                   $push: {
                     messages: {
                       $each: [
-                        { role: "user", content: userMessage.trim().slice(0, 2000), timestamp },
+                        {
+                          role: "user",
+                          content: userMessage.trim().slice(0, 2000),
+                          timestamp,
+                          ...(clientMessageId ? { clientId: clientMessageId } : {}),
+                        },
                         { role: "assistant", content: safeReply, timestamp },
                       ],
                       $slice: -200,
@@ -148,7 +165,12 @@ export async function POST(req: Request) {
           $push: {
             messages: {
               $each: [
-                { role: "user", content: userMessage.trim(), timestamp },
+                {
+                  role: "user",
+                  content: userMessage.trim(),
+                  timestamp,
+                  ...(clientMessageId ? { clientId: clientMessageId } : {}),
+                },
                 { role: "assistant", content: reply, timestamp },
               ],
               $slice: -200,

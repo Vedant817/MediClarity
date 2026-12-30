@@ -17,8 +17,10 @@ type Message = {
   content: string;
   /** What the server grounded this answer in (no ids, no values). */
   sources?: Array<{ type: string; label: string; date?: string | null }>;
-  /** Client-only id for a locally appended turn (never sent to the server). */
+  /** Client-only id for a locally appended turn. */
   id?: string;
+  /** Server-persisted turn id (echoed from clientMessageId) for dedupe. */
+  clientId?: string;
   /** Client-only delivery state for a local user turn whose send is unresolved. */
   sendStatus?: "awaiting-reconnect" | "needs-manual-retry";
 };
@@ -57,25 +59,32 @@ function locatePendingServerTurn(
   serverMessages: Message[],
   pending: PendingSend,
 ): { hasAssistantReply: boolean; userIndex: number } {
-  const target = pending.text.trim();
-  const matches: number[] = [];
-  serverMessages.forEach((message, idx) => {
-    if (message.role === "user" && message.content.trim() === target) matches.push(idx);
-  });
   const hasAssistantAt = (idx: number) => serverMessages[idx + 1]?.role === "assistant";
 
-  // Only an occurrence at or after the pending turn's own index can be OUR
-  // persisted turn (append-only server history; another tab's intervening
-  // pair can shift it later, never earlier). An identical question asked
-  // and answered BEFORE this send must never adopt as this turn's reply.
-  const candidate = matches.find((idx) => idx >= pending.index);
-  if (candidate === undefined) {
-    return { hasAssistantReply: false, userIndex: -1 };
+  // Primary: stable client turn id persisted by the server. Bounded
+  // history ($slice: -200) shifts absolute indices, so index matching
+  // alone can miss a persisted pair (or false-adopt an earlier identical
+  // question's reply). The client id is exact.
+  const byClientId = serverMessages.findIndex(
+    (message) => message.role === "user" && message.clientId === pending.clientId,
+  );
+  if (byClientId >= 0) {
+    return { hasAssistantReply: hasAssistantAt(byClientId), userIndex: byClientId };
   }
-  if (hasAssistantAt(candidate)) {
-    return { hasAssistantReply: true, userIndex: candidate };
+
+  // Legacy fallback (turns sent before client ids existed): only the LAST
+  // user turn can be ours — pairs persist atomically at the tail, and an
+  // identical earlier question must never adopt as this turn's reply.
+  const target = pending.text.trim();
+  for (let i = serverMessages.length - 1; i >= 0; i -= 1) {
+    const message = serverMessages[i]!;
+    if (message.role !== "user") continue;
+    if (message.content.trim() !== target) {
+      return { hasAssistantReply: false, userIndex: -1 };
+    }
+    return { hasAssistantReply: hasAssistantAt(i), userIndex: i };
   }
-  return { hasAssistantReply: false, userIndex: candidate };
+  return { hasAssistantReply: false, userIndex: -1 };
 }
 
 const ChatBubble = memo(function ChatBubble({
@@ -328,6 +337,7 @@ const AIChatPage = () => {
           body: JSON.stringify({
             sessionId: sessionIdRef.current,
             userMessage: pending.text,
+            clientMessageId: pending.clientId,
           }),
         });
 
@@ -464,6 +474,18 @@ const AIChatPage = () => {
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [resyncPendingSend]);
+
+  // Recovery while the browser stays online/visible: a transient failure
+  // (connection reset, server restart) fires no 'online' event, so schedule
+  // a bounded resync shortly after entering awaiting-reconnect instead of
+  // waiting indefinitely for a connectivity/visibility change.
+  useEffect(() => {
+    if (pendingSend?.phase !== "awaiting-reconnect") return;
+    const timer = window.setTimeout(() => {
+      void resyncPendingSend();
+    }, 3_000);
+    return () => window.clearTimeout(timer);
+  }, [pendingSend, resyncPendingSend]);
 
   const handleRetryPending = useCallback(() => {
     const pending = pendingSendRef.current;
