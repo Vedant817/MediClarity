@@ -268,11 +268,18 @@ export default function SettingsScreen() {
       await FileSystem.writeAsStringAsync(path, JSON.stringify(bundle), {
         encoding: FileSystem.EncodingType.UTF8,
       });
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(path, {
-          mimeType: "application/json",
-          dialogTitle: "Your MediClarity data export",
-        });
+      try {
+        if (await Sharing.isAvailableAsync()) {
+          await Sharing.shareAsync(path, {
+            mimeType: "application/json",
+            dialogTitle: "Your MediClarity data export",
+          });
+        }
+      } finally {
+        // The bundle is the full account record (reports, labs, consents):
+        // never leave it sitting in cache after the share sheet closes
+        // (Codex P2 on PR #47). Deleting is idempotent-safe.
+        await FileSystem.deleteAsync(path, { idempotent: true }).catch(() => undefined);
       }
       setExportInfo("Your export file is ready — use the share sheet to save it on this device.");
     } catch (e) {
