@@ -14,6 +14,7 @@ import { toPlainExcerpt } from "@/lib/summary-excerpt";
 import CriticalValuesBanner from "@/components/CriticalValuesBanner";
 import type { CriticalLevel } from "@/lib/critical-level";
 import { formatReferenceRange } from "@/lib/range-display";
+import { roundConvertedDisplay } from "@/lib/lab-display";
 import { deriveValues } from "@/lib/derived-values";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -98,19 +99,6 @@ function isConvertedRow(lab: Lab): boolean {
   const originalUnit = lab.original?.unit?.trim().toLowerCase();
   const storedUnit = lab.unit?.trim().toLowerCase();
   return Boolean(originalUnit && storedUnit && originalUnit !== storedUnit);
-}
-
-function roundConvertedDisplay(value: number): number {
-  if (!Number.isFinite(value) || value === 0) return value;
-  // Below 1, two decimals destroys significant digits (0.014 TSH → 0.01);
-  // keep 2 significant figures there. At/above 1, max 2 decimals matches
-  // sibling printed precision. Never render a non-zero result as zero.
-  if (Math.abs(value) < 1) {
-    const sig = Number(value.toPrecision(2));
-    return sig === 0 ? value : sig;
-  }
-  const rounded = Number(value.toFixed(2));
-  return rounded === 0 ? value : rounded;
 }
 
 function displayValue(lab: Lab): number {

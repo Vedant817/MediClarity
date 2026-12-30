@@ -274,6 +274,8 @@ describe("voice safety layer", () => {
       "You have an endocrinology appointment on Friday.",
       "You have a family medicine visit next week.",
       "You have a cardiology appointment on Monday.",
+      "You have a lab report ready.",
+      "You have a blood test report ready.",
       "This is a lab report.",
       "This is health information, not medical advice.",
     ];

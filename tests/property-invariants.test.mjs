@@ -15,6 +15,13 @@ import {
 } from "../src/lib/patient-context-compact.ts";
 import { groundExtractedLabsToOcr } from "../src/server/llm/grounding.ts";
 import { suggestOrgans } from "../src/lib/anatomy/organ-keywords.ts";
+import { httpsOriginFrom, voiceConnectSrcFrom, s3ConnectSrcFrom } from "../src/lib/csp-origins.ts";
+import {
+  roundConvertedDisplay,
+  formatConvertedValue,
+  labDisplayOptions,
+  labDisplay,
+} from "../src/lib/lab-display.ts";
 import { ORGAN_IDS, MAX_VISUALIZATIONS_PER_REPORT } from "../src/lib/anatomy/types.ts";
 
 const encoder = new TextEncoder();
@@ -299,6 +306,184 @@ test("anatomy matcher: output contract holds for arbitrary text and labs", () =>
             "sorted by confidence descending",
           );
         }
+      }
+    }),
+    { numRuns: 250 },
+  );
+});
+
+// ---------------------------------------------------------------------------
+// CSP origin derivation (F-SU-53): only well-formed HTTPS URLs contribute;
+// credentials/paths/queries never leak into the policy.
+
+test("CSP origin derivation only ever emits clean https/wss origins", () => {
+  fc.assert(
+    fc.property(
+      fc.oneof(
+        fc.constant(undefined),
+        fc.string({ maxLength: 80 }),
+        fc
+          .record({
+            scheme: fc.constantFrom("https", "http", "ws", "wss", "javascript", ""),
+            host: fc.stringMatching(/^[a-z0-9.-]{1,30}$/),
+            port: fc.option(fc.integer({ min: 1, max: 65535 }), { nil: undefined }),
+            creds: fc.boolean(),
+            path: fc.stringMatching(/^[/a-z0-9.-]{0,24}$/),
+          })
+          .map((p) => {
+            const auth = p.creds ? "user:pass@" : "";
+            const port = p.port ? `:${p.port}` : "";
+            return `${p.scheme}://${auth}${p.host}${port}${p.path}`;
+          }),
+      ),
+      (raw) => {
+        const host = "[a-z0-9]([a-z0-9.-]*[a-z0-9])?\\.?";
+        const checks = [
+          [httpsOriginFrom(raw), new RegExp(`^https://(${host})(:\\d+)?$`)],
+          [s3ConnectSrcFrom(raw), new RegExp(`^ https://(${host})(:\\d+)?$`)],
+          [
+            voiceConnectSrcFrom(raw),
+            new RegExp(`^ https://(${host})(:\\d+)? wss://(${host})(:\\d+)?$`),
+          ],
+        ];
+        for (const [out, re] of checks) {
+          assert.ok(!out.includes("@"), `no credentials in CSP fragment: ${out}`);
+          assert.ok(!out.includes("javascript:"), `no javascript: in CSP fragment: ${out}`);
+          assert.ok(!/\s{2,}/.test(out.trim()) || out === "", "single-space separated");
+          if (out !== "") {
+            assert.ok(
+              re.test(out),
+              `well-formed origin fragment: ${JSON.stringify(out)} from ${JSON.stringify(raw)}`,
+            );
+          }
+        }
+        // Non-HTTPS schemes and garbage never contribute.
+        if (typeof raw === "string" && !raw.trim().startsWith("https://")) {
+          assert.equal(httpsOriginFrom(raw), "");
+          assert.equal(voiceConnectSrcFrom(raw), "");
+          assert.equal(s3ConnectSrcFrom(raw), "");
+        }
+      },
+    ),
+    { numRuns: 300 },
+  );
+  // Valid trailing-dot FQDN hosts are preserved (only degenerate dot-only
+  // hosts are rejected), matching pre-extraction endpoint behavior.
+  assert.equal(httpsOriginFrom("https://example.com."), "https://example.com.");
+  assert.equal(
+    voiceConnectSrcFrom("https://example.com."),
+    " https://example.com. wss://example.com.",
+  );
+  assert.equal(httpsOriginFrom("https://."), "");
+});
+
+// ---------------------------------------------------------------------------
+// Display rounding (F-SU-81): never render non-zero as zero; ≤2dp at ≥1;
+// ≤2 significant figures below 1.
+
+test("converted display rounding preserves significant digits and never zeroes", () => {
+  fc.assert(
+    fc.property(
+      fc.oneof(
+        fc.float({ min: -1e6, max: 1e6, noNaN: true }),
+        fc.double({ min: -1, max: 1, noNaN: true }),
+        fc.double({ min: -1e-12, max: 1e-12, noNaN: true }),
+      ),
+      (value) => {
+        const rounded = roundConvertedDisplay(value);
+        assert.ok(Number.isFinite(rounded) || !Number.isFinite(value));
+        if (value !== 0 && Number.isFinite(value)) {
+          assert.notEqual(rounded, 0, `non-zero ${value} must never round to 0`);
+          assert.equal(Math.sign(rounded), Math.sign(value), "sign preserved");
+        }
+        if (Math.abs(value) >= 1) {
+          const cents = rounded * 100;
+          assert.ok(
+            Math.abs(cents - Math.round(cents)) < 1e-6,
+            `${value} -> ${rounded} has >2 decimal places`,
+          );
+        } else if (value !== 0) {
+          const sig = Number(rounded.toPrecision(2));
+          assert.ok(Math.abs(sig - rounded) <= Math.abs(rounded) * 1e-9 + 1e-300, "2 sig figs");
+        }
+        // String adapter agrees and never prints "0" for non-zero input.
+        const text = formatConvertedValue(value);
+        if (value !== 0) assert.notEqual(text, "0");
+      },
+    ),
+    { numRuns: 300 },
+  );
+  assert.equal(roundConvertedDisplay(0), 0);
+  assert.equal(roundConvertedDisplay(Number.NaN), Number.NaN);
+  // null coerces to 0 via Number(null) — the mobile mirror returns "0".
+  assert.equal(formatConvertedValue(null), "0");
+  assert.equal(formatConvertedValue(undefined), "");
+  assert.equal(formatConvertedValue("abc"), "abc");
+});
+
+// ---------------------------------------------------------------------------
+// Lab display precedence (F-SU-33/37 family): a corrected row must DISPLAY
+// the corrected current value, never the pre-correction printed original;
+// the SI toggle only appears when it would show something different.
+
+const labDisplayGen = fc.record({
+  value: fc.oneof(
+    fc.float({ min: -1000, max: 1000, noNaN: true }),
+    fc.string({ minLength: 1, maxLength: 12 }),
+  ),
+  unit: fc.option(fc.string({ maxLength: 12 }), { nil: null }),
+  original: fc.option(
+    fc.record({
+      value: fc.oneof(
+        fc.float({ min: -1000, max: 1000, noNaN: true }),
+        fc.string({ minLength: 1, maxLength: 12 }),
+      ),
+      unit: fc.option(fc.string({ maxLength: 12 }), { nil: null }),
+    }),
+    { nil: null },
+  ),
+  ucumUnit: fc.option(fc.string({ maxLength: 12 }), { nil: null }),
+  canonicalValue: fc.option(fc.float({ min: -1000, max: 1000, noNaN: true }), { nil: null }),
+  confidence: fc.option(fc.constantFrom("corrected", "extracted", "verified"), { nil: null }),
+  correctionCount: fc.option(fc.integer({ min: 0, max: 5 }), { nil: undefined }),
+});
+
+test("lab display: corrected rows always show the corrected value, never the original", () => {
+  fc.assert(
+    fc.property(labDisplayGen, (lab) => {
+      const corrected = (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected";
+      const options = labDisplayOptions(lab);
+      if (corrected) {
+        assert.equal(options.printed.value, lab.value);
+        assert.equal(options.printed.unit, lab.unit ?? "");
+      } else if (lab.original != null) {
+        assert.equal(options.printed.value, lab.original.value);
+        assert.equal(options.printed.unit, lab.original.unit ?? lab.unit ?? "");
+      } else {
+        assert.equal(options.printed.value, lab.value);
+      }
+    }),
+    { numRuns: 250 },
+  );
+});
+
+test("lab display: SI toggle only when an original exists and forms differ; si mode falls back to printed", () => {
+  fc.assert(
+    fc.property(labDisplayGen, (lab) => {
+      const options = labDisplayOptions(lab);
+      if (lab.original == null) {
+        assert.equal(options.canToggle, false, "no original => nothing to toggle");
+      }
+      if (options.canToggle) {
+        const printed = labDisplay(lab, "printed");
+        const si = labDisplay(lab, "si");
+        assert.ok(
+          printed.value !== si.value || printed.unit !== si.unit,
+          "toggle must show something different",
+        );
+      }
+      if (!options.canToggle) {
+        assert.deepEqual(labDisplay(lab, "si"), labDisplay(lab, "printed"));
       }
     }),
     { numRuns: 250 },

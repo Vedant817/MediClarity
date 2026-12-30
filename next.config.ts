@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import type { NextConfig } from "next";
 import { serverEnv } from "./src/lib/env.ts";
+import { s3ConnectSrcFrom, voiceConnectSrcFrom } from "./src/lib/csp-origins.ts";
 
 // P6 T2.9: security headers.
 //
@@ -22,32 +23,16 @@ const CLERK = ["https://*.clerk.accounts.dev", "https://clerk.com", "https://*.c
 
 // Voice agent WebSocket origin (live-QA find 2026-12-29): the agent
 // connects to wss://<worker> but connect-src never allowed it, so voice
-// sessions failed CSP before the mic prompt. Derive https+wss origins
-// from the configured worker URL; malformed/unset config adds nothing
-// (voice-auth fails closed at runtime with its own clear error).
+// sessions failed CSP before the mic prompt. Derivation lives in
+// src/lib/csp-origins.ts (pure + property-tested); malformed/unset
+// config adds nothing (voice-auth fails closed with its own error).
 function voiceConnectSrc(): string {
-  const raw = serverEnv.CLOUDFLARE_VOICE_WORKER_URL?.trim();
-  if (!raw) return "";
-  try {
-    const url = new URL(raw);
-    if (url.protocol !== "https:") return "";
-    return ` ${url.origin} wss://${url.host}`;
-  } catch {
-    return "";
-  }
+  return voiceConnectSrcFrom(serverEnv.CLOUDFLARE_VOICE_WORKER_URL);
 }
 
 // Allow browser redirects for >4 MB report files served from configured S3-compatible HTTPS storage.
 function s3ConnectSrc(): string {
-  const raw = serverEnv.S3_ENDPOINT?.trim();
-  if (!raw) return "";
-  try {
-    const url = new URL(raw);
-    if (url.protocol !== "https:") return "";
-    return ` ${url.origin}`;
-  } catch {
-    return "";
-  }
+  return s3ConnectSrcFrom(serverEnv.S3_ENDPOINT);
 }
 const contentSecurityPolicy = [
   "default-src 'self'",

@@ -71,6 +71,31 @@ export function labDisplayOptions(lab: LabDisplayInput): LabDisplayOptions {
   return { printed, si, canToggle: hasOriginal && !sameForm(printed, si) };
 }
 
+/**
+ * Display rounding for converted/corrected values (F-SU-81): below 1, two
+ * decimals destroys significant digits (0.014 TSH → 0.01), so keep 2
+ * significant figures there; at/above 1, max 2 decimals. A non-zero result
+ * is never rendered as zero. Presentation only — stored values unchanged.
+ * (Mobile keeps a mirror of this algorithm in its Home screen.)
+ */
+export function roundConvertedDisplay(value: number): number {
+  if (!Number.isFinite(value) || value === 0) return value;
+  if (Math.abs(value) < 1) {
+    const sig = Number(value.toPrecision(2));
+    return sig === 0 ? value : sig;
+  }
+  const rounded = Number(value.toFixed(2));
+  return rounded === 0 ? value : rounded;
+}
+
+/** String form of {@link roundConvertedDisplay} for unknown-typed inputs. */
+export function formatConvertedValue(raw: unknown): string {
+  const n = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(n)) return String(raw ?? "");
+  if (n === 0) return "0";
+  return String(roundConvertedDisplay(n));
+}
+
 /** The form to render for a given toggle state. */
 export function labDisplay(
   lab: LabDisplayInput,
