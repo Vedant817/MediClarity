@@ -33,7 +33,7 @@ The dependency list had accumulated: two UI frameworks (MUI with Emotion, and sh
 
 ## Drawbacks / risks
 
-- The unused primitive components and `AvailabilityCalendar.tsx` are now dead code, not dead dependencies. Removing them is out of scope for T0.7 and is recorded as a finding for a later task; knip's `ignore` list is what keeps them from failing the gate in the meantime.
+- The unused primitive components are dead code, not dead dependencies; knip's `ignore` list keeps them from failing the gate in the meantime. `AvailabilityCalendar.tsx` (the one component with no other role) was deleted in the 2026-12-30 cleanup; the ui primitives remain as cn-merge corpus fixtures.
 - The gate ignores `exports` entirely. That is a deliberate coverage gap: a real unused export will not fail CI, and the cleanup task that removes the dead components should re-enable that check if it wants the signal.
 - knip 6 requires Node >= 20; the repository's minimum is 22.13.1, so this is satisfied.
 - `depcheck` remains as a second opinion but its output is advisory; the gate is knip.
@@ -44,6 +44,6 @@ Low. Restoring a removed package is one `npm install` line; nothing in `src/` re
 
 ## Follow-ups (tasks/findings created)
 
-- Dead components flagged by knip (`AvailabilityCalendar.tsx`, `ui/alert.tsx`, `ui/progress.tsx`, `ui/textarea.tsx`, `cloudflare/voice-agent/nova-probe.ts`) and unused exports are logged as findings for a cleanup task.
+- Dead components flagged by knip (`ui/alert.tsx`, `ui/progress.tsx`, `ui/textarea.tsx`, `cloudflare/voice-agent/nova-probe.ts`) and unused exports are logged as findings for a cleanup task. `AvailabilityCalendar.tsx` was deleted 2026-12-30 (see V-DEP-03 update).
 - T0.4 CI gains a `deps` job running `npm run deps:check`.
 - ADR-0004 remains the source of truth for audit and update policy.
