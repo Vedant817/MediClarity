@@ -494,16 +494,33 @@ export default function PatientVoiceAgent() {
   // minus an in-flight last assistant entry. The SDK streams assistant
   // text by replacing that entry chunk by chunk, so persisting it would
   // restore a partial reply as if complete (and rewrite storage per
-  // chunk). While connected it stays excluded; on disconnect it is
-  // finalized and saved once. User entries and non-final assistant
-  // entries are complete as soon as a newer entry follows them.
+  // chunk). Completion is tracked separately from the connection: once
+  // the last assistant entry's text is stable for a short settle window
+  // it counts as finished and persists even while still connected, so a
+  // reload/navigation after the answer loses neither display nor seed.
+  // On disconnect everything is finalized and saved. User entries and
+  // non-final assistant entries are complete as soon as a newer entry
+  // follows them.
+  const [settledAssistantKey, setSettledAssistantKey] = useState<string | null>(null);
+  useEffect(() => {
+    const last = liveTurns[liveTurns.length - 1];
+    if (!connected || last?.role !== "assistant") return;
+    const key = `${last.timestamp}:${last.text}`;
+    const timer = window.setTimeout(() => setSettledAssistantKey(key), 1_500);
+    return () => window.clearTimeout(timer);
+  }, [connected, liveTurns]);
   const persistedTurns = useMemo(() => {
     if (!turnsVisible) return [];
     const lastLive = liveTurns[liveTurns.length - 1];
+    const lastSettled =
+      lastLive?.role === "assistant" &&
+      settledAssistantKey === `${lastLive.timestamp}:${lastLive.text}`;
     const completedLive =
-      connected && lastLive?.role === "assistant" ? liveTurns.slice(0, -1) : liveTurns;
+      connected && lastLive?.role === "assistant" && !lastSettled
+        ? liveTurns.slice(0, -1)
+        : liveTurns;
     return [...pastTurns, ...completedLive];
-  }, [connected, liveTurns, pastTurns, turnsVisible]);
+  }, [connected, liveTurns, pastTurns, settledAssistantKey, turnsVisible]);
 
   // Restore this user's stored turns once; the hydrated flag gates saving
   // until the restore render lands, so the initial [] can never wipe storage.
@@ -893,9 +910,18 @@ export default function PatientVoiceAgent() {
 
   // Explicit new-conversation action: the SDK has no transcript-clear API,
   // so hide the current live segment by offset and drop frozen turns.
+  // If a session is active it must also END: the worker retains its
+  // conversation context for the life of the call (including the repeat
+  // fast path), so merely hiding turns would let the next question — or
+  // "repeat that" — recover the cleared exchange. Ending the call wipes
+  // the worker-side context; the next start mints fresh with no resume
+  // seed because the visible history is now empty.
   const clearConversation = () => {
     setPastTurns([]);
     setSegmentHiddenCount(transcript.length);
+    setSettledAssistantKey(null);
+    lastSpokenRef.current = null;
+    if (connectedRef.current || activeSessionIdRef.current) finishCall();
     if (!userId) return;
     try {
       window.localStorage.removeItem(`${VOICE_TURNS_STORAGE_PREFIX}${userId}`);
