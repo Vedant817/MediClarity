@@ -101,9 +101,16 @@ function isConvertedRow(lab: Lab): boolean {
 }
 
 function roundConvertedDisplay(value: number): number {
+  if (!Number.isFinite(value) || value === 0) return value;
+  // Below 1, two decimals destroys significant digits (0.014 TSH → 0.01);
+  // keep 2 significant figures there. At/above 1, max 2 decimals matches
+  // sibling printed precision. Never render a non-zero result as zero.
+  if (Math.abs(value) < 1) {
+    const sig = Number(value.toPrecision(2));
+    return sig === 0 ? value : sig;
+  }
   const rounded = Number(value.toFixed(2));
-  // Never render a non-zero result as zero.
-  return rounded === 0 && value !== 0 ? value : rounded;
+  return rounded === 0 ? value : rounded;
 }
 
 function displayValue(lab: Lab): number {

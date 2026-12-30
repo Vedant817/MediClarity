@@ -109,10 +109,24 @@ function greetingName(user: ReturnType<typeof useUser>["user"]): string | null {
   return user?.firstName || user?.fullName || null;
 }
 
+/** Display rounding for corrected (converted) values: max 2 decimals at
+ * >= 1, 2 significant figures below 1 so small results (TSH 0.014) keep
+ * their meaningful digits. Presentation only; stored values unchanged. */
+function formatCorrectedValue(raw: unknown): string {
+  const n = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(n)) return String(raw ?? "");
+  if (n === 0) return "0";
+  if (Math.abs(n) < 1) {
+    const sig = Number(n.toPrecision(2));
+    return String(sig === 0 ? n : sig);
+  }
+  return String(Number(n.toFixed(2)));
+}
+
 function displayedLabValue(lab: Lab): { value: string; unit: string } {
   const corrected = lab.confidence === "corrected" || (lab.correctionCount ?? 0) > 0;
   if (corrected) {
-    return { value: String(lab.value ?? ""), unit: lab.unit ?? "" };
+    return { value: formatCorrectedValue(lab.value), unit: lab.unit ?? "" };
   }
   return {
     value: String(lab.original?.value ?? lab.value ?? ""),

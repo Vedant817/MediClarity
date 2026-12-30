@@ -6,7 +6,15 @@ import fc from "fast-check";
 
 import { mentionedAnalyte, runTool, selectTools } from "../src/lib/record-tools.ts";
 
-const KNOWN = ["HbA1c", "Glucose", "TSH", "Total Cholesterol"];
+const KNOWN = [
+  "HbA1c",
+  "Glucose",
+  "TSH",
+  "Total Cholesterol",
+  "LDL Cholesterol",
+  "VLDL Cholesterol",
+  "Hemoglobin",
+];
 
 const data = {
   labs: [
@@ -33,6 +41,20 @@ const data = {
       value: 2.1,
       unit: "mIU/L",
       ucumUnit: "mIU/L",
+      date: "2026-04-05T00:00:00.000Z",
+    },
+    {
+      canonicalName: "LDL Cholesterol",
+      value: 111,
+      unit: "mg/dL",
+      ucumUnit: "mg/dL",
+      date: "2026-04-05T00:00:00.000Z",
+    },
+    {
+      canonicalName: "Hemoglobin",
+      value: 13.2,
+      unit: "g/dL",
+      ucumUnit: "g/dL",
       date: "2026-04-05T00:00:00.000Z",
     },
   ],
@@ -77,9 +99,56 @@ test("record questions select their typed tools", () => {
   assert.deepEqual(selectTools("hello", KNOWN), []);
 });
 
+test("bare display aliases and what's-my phrasings select latest_value (Wave-6 B2 residual)", () => {
+  // Bare "LDL" resolved through the curated table to its canonical name,
+  // the same resolution record-retrieval uses; "what's my …" is a latest
+  // ask just like "what is my …". Canonical names come only from
+  // src/data/analytes.v1.json — nothing is invented here.
+  for (const [question, analyte] of [
+    ["What is my LDL?", "LDL Cholesterol"],
+    ["LDL", "LDL Cholesterol"],
+    ["LDL cholesterol", "LDL Cholesterol"],
+    ["What's my LDL cholesterol?", "LDL Cholesterol"],
+    ["What's my current LDL-C value?", "LDL Cholesterol"],
+    ["What's my hemoglobin?", "Hemoglobin"],
+    ["What’s my hemoglobin?", "Hemoglobin"],
+    ["What is my VLDL cholesterol?", "VLDL Cholesterol"],
+    ["What is my hemoglobin A1c?", "HbA1c"],
+  ]) {
+    assert.deepEqual(selectTools(question, KNOWN), [{ id: "latest_value", analyte }], question);
+  }
+  // The resolved tool grounds in the user's own LDL row.
+  const ldl = runTool({ id: "latest_value", analyte: "LDL Cholesterol" }, data);
+  assert.equal(ldl.title, "Latest LDL Cholesterol");
+  assert.match(ldl.lines[0], /111 mg\/dL on 2026-04-05/);
+});
+
+test("curated aliases not on the record, and unknown names, are no match", () => {
+  // LDL resolves in the curated table, but this record carries no LDL lab:
+  // no tool, and no substring re-pointing (VLDL must not become LDL).
+  assert.equal(mentionedAnalyte("What is my LDL?", ["HbA1c", "TSH"]), undefined);
+  assert.equal(mentionedAnalyte("What is my VLDL cholesterol?", ["LDL Cholesterol"]), undefined);
+  assert.deepEqual(selectTools("What is my LDL?", ["HbA1c", "TSH"]), []);
+  // A name in neither the curated table nor the known set: no match.
+  assert.equal(mentionedAnalyte("What is my foobar?", KNOWN), undefined);
+  assert.deepEqual(selectTools("What is my foobar?", KNOWN), []);
+});
+
+test("diagnosis and emergency refusals still select no tool for alias asks", () => {
+  for (const question of [
+    "do I have a disease from my LDL",
+    "could it be my LDL is too high",
+    "I have chest pain, what is my LDL?",
+  ]) {
+    assert.deepEqual(selectTools(question, KNOWN), [], question);
+  }
+});
+
 test("the longest analyte name wins, and selection is bounded", () => {
   assert.equal(mentionedAnalyte("my total cholesterol went up", KNOWN), "Total Cholesterol");
   assert.equal(mentionedAnalyte("hba1c please", KNOWN), "HbA1c");
+  assert.equal(mentionedAnalyte("my LDL", KNOWN), "LDL Cholesterol");
+  assert.equal(mentionedAnalyte("What's my hemoglobin?", KNOWN), "Hemoglobin");
   assert.equal(mentionedAnalyte("nothing here", KNOWN), undefined);
   fc.assert(
     fc.property(fc.string({ maxLength: 120 }), (question) => {

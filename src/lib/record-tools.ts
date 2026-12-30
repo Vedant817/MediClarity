@@ -11,6 +11,7 @@
 // data. No ids, no values beyond the user's own rows, no interpretation.
 
 import { rankDocuments, type SearchDocument } from "./local-retrieval.ts";
+import { findNamedAnalyteInQuestion } from "./record-retrieval.ts";
 
 export type RecordToolId =
   | "latest_value"
@@ -66,12 +67,77 @@ function formatRange(min?: number | null, max?: number | null): string {
   return ` (range printed: ${min}-${max})`;
 }
 
-/** The analyte a question names, if any (longest match wins). */
+/**
+ * The analyte a question names, if any (longest match wins).
+ *
+ * Curated display aliases resolve first, via the same helper retrieval uses
+ * (findNamedAnalyteInQuestion over src/data/analytes.v1.json): a bare "LDL"
+ * or "LDL-C" resolves to the canonical "LDL Cholesterol", and "hemoglobin
+ * A1c" beats "hemoglobin". The resolved canonical is matched back onto the
+ * caller's known set, so a name this record does not carry is still no
+ * match — and no substring fallback re-points it (VLDL must not become LDL).
+ * Names outside the curated table keep the previous longest-substring
+ * behaviour over the known set. No analyte code is ever invented here.
+ */
 export function mentionedAnalyte(question: string, known: string[]): string | undefined {
+  const curated = findNamedAnalyteInQuestion(question);
+  if (curated) {
+    return known.find((name) => name.toLowerCase() === curated.toLowerCase());
+  }
   const text = question.toLowerCase();
   return [...known]
     .sort((a, b) => b.length - a.length)
     .find((name) => name.length >= 2 && text.includes(name.toLowerCase()));
+}
+
+const BARE_ASK_FILLER = new Set([
+  "my",
+  "what",
+  "s",
+  "is",
+  "was",
+  "current",
+  "latest",
+  "last",
+  "most",
+  "recent",
+  "value",
+  "values",
+  "level",
+  "levels",
+  "result",
+  "results",
+  "reading",
+  "readings",
+  "please",
+  "the",
+  "tell",
+  "me",
+  "about",
+  "show",
+  "give",
+  "get",
+]);
+
+/**
+ * A question that is only the analyte mention (plus filler: "LDL",
+ * "my LDL value?") is a direct latest-value ask, even with no latest
+ * trigger word. Anything with other content words ("explain LDL",
+ * "when was my LDL high") is not bare and keeps its previous routing.
+ */
+function isBareAnalyteAsk(question: string, analyte: string): boolean {
+  const tokens = question
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .filter((token) => !BARE_ASK_FILLER.has(token));
+  if (tokens.length === 1) return true;
+  const canonicalTokens = analyte
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .join(" ");
+  return tokens.join(" ") === canonicalTokens;
 }
 
 /**
@@ -79,7 +145,7 @@ export function mentionedAnalyte(question: string, known: string[]): string | un
  * the caller routes those away before any tool could run.
  */
 export function selectTools(question: string, knownAnalytes: string[] = []): ToolCall[] {
-  const text = question.toLowerCase();
+  const text = question.toLowerCase().replace(/[’]/g, "'");
   if (
     /\b(chest pain|can'?t breathe|suicid|kill myself|severe bleeding|stroke|overdose|emergency)\b/.test(
       text,
@@ -110,7 +176,13 @@ export function selectTools(question: string, knownAnalytes: string[] = []): Too
     /\b(chang(?:e|ed)|compare|difference|delta|since (?:my )?last|trend|went (?:up|down)|higher|lower)\b/.test(
       text,
     );
-  const latest = /\b(latest|last|most recent|current|what (?:is|was) my)\b/.test(text);
+  // "what's my …" (and the apostrophe-less "whats my") is the same direct
+  // ask as "what is my …"; a bare analyte mention ("LDL") asks for its
+  // latest value too. Mirrors the direct-named-value routing in
+  // record-chat.ts, which retrieval already aligned with.
+  const latest =
+    /\b(latest|last|most recent|current|what(?:'s| is| was) my|whats my)\b/.test(text) ||
+    (analyte ? isBareAnalyteAsk(question, analyte) : false);
 
   if (analyte && compare) calls.push({ id: "compare_last_two", analyte });
   else if (analyte && latest) calls.push({ id: "latest_value", analyte });
