@@ -19,9 +19,13 @@ export async function signOutAction(): Promise<void> {
     const { sessionId } = await auth();
     const secret = serverEnv.CLERK_SECRET_KEY;
     if (sessionId && secret) {
+      // Best-effort revocation must never hold sign-out hostage: an
+      // unbounded fetch to a slow/unreachable API left the button spinning
+      // forever with the session alive (wave-1 strong QA W27).
       await fetch(`https://api.clerk.com/v1/sessions/${sessionId}/revoke`, {
         method: "POST",
         headers: { Authorization: `Bearer ${secret}` },
+        signal: AbortSignal.timeout(5_000),
       }).catch(() => {});
     }
   } catch {

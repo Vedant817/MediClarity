@@ -296,6 +296,7 @@ export async function POST(req: Request) {
               refMax: 1,
               flag: 1,
               confidence: 1,
+              original: 1,
               date: 1,
             })
             .sort({ date: -1 })
@@ -362,6 +363,9 @@ export async function POST(req: Request) {
           value: lab.value,
           unit: lab.unit,
           flag: lab.flag,
+          original: lab.original,
+          confidence: lab.confidence,
+          correctionCount: correctionCountByLab.get(String(lab._id)) ?? 0,
         })),
       })),
       intent,
@@ -385,6 +389,9 @@ export async function POST(req: Request) {
             unit: lab.unit,
             flag: lab.flag,
             date: lab.date,
+            original: lab.original,
+            confidence: lab.confidence,
+            correctionCount: correctionCountByLab.get(String(lab._id)) ?? 0,
           }))
         : undefined,
     });

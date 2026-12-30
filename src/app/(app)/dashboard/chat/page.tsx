@@ -677,6 +677,12 @@ const AIChatPage = () => {
 
       <div className="border-t p-4 bg-card shadow-sm">
         <div className="container mx-auto max-w-4xl space-y-2">
+          {!isSessionInitialized && !initError && !aiConsentWithdrawn ? (
+            <p role="status" className="flex items-center gap-2 text-sm text-brand-muted">
+              <LoaderCircle className="h-4 w-4 animate-spin" />
+              Preparing your medical context… sending opens in a moment.
+            </p>
+          ) : null}
           {aiConsentWithdrawn && (
             <p
               role="status"

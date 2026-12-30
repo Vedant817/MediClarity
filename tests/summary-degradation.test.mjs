@@ -2,7 +2,27 @@
 // never silently pass as a model summary.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classifySummaryFailure, summarizeWithFallback } from "../src/lib/report-summary.ts";
+import {
+  classifySummaryFailure,
+  roundLongDecimalValues,
+  summarizeWithFallback,
+} from "../src/lib/report-summary.ts";
+
+test("rounds away model-invented long decimals but leaves printed precision (W06)", () => {
+  assert.equal(
+    roundLongDecimalValues("Total Cholesterol 5.4305663 mmol/L, HDL 1.2412723 mmol/L."),
+    "Total Cholesterol 5.43 mmol/L, HDL 1.24 mmol/L.",
+  );
+  // Printed precision at or below 4dp, and small values, are never touched.
+  assert.equal(
+    roundLongDecimalValues("TSH 0.014 mIU/L, HbA1c 6.8 %, date 2026-12-30"),
+    "TSH 0.014 mIU/L, HbA1c 6.8 %, date 2026-12-30",
+  );
+  assert.equal(
+    roundLongDecimalValues("Hemoglobin 13.5 g/dL (210.12345 typo)"),
+    "Hemoglobin 13.5 g/dL (210.12 typo)",
+  );
+});
 
 const LABS = [
   {

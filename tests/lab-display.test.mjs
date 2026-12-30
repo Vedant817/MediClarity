@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { labDisplay, labDisplayOptions } from "../src/lib/lab-display.ts";
+import { formatPrintedLabValue, labDisplay, labDisplayOptions } from "../src/lib/lab-display.ts";
 
 const converted = {
   value: 5.55,
@@ -75,4 +75,42 @@ test("a corrected row displays the corrected value, not the printed original (QA
 test("a missing unit renders empty rather than 'undefined'", () => {
   const unitless = { value: 1.2, unit: null, original: { value: 1.2, unit: null } };
   assert.deepEqual(labDisplayOptions(unitless).printed, { value: 1.2, unit: "" });
+});
+
+test("formatPrintedLabValue prefers printed units and rounds long SI floats (W06)", () => {
+  // Stored normalized SI float + printed original -> printed form, clean.
+  assert.deepEqual(
+    formatPrintedLabValue({
+      value: 5.4305663,
+      unit: "mmol/L",
+      original: { value: 210, unit: "mg/dL" },
+    }),
+    { value: "210", unit: "mg/dL" },
+  );
+  // Legacy row without original: stored float is rounded for prose.
+  assert.deepEqual(formatPrintedLabValue({ value: 5.4305663, unit: "mmol/L" }), {
+    value: "5.43",
+    unit: "mmol/L",
+  });
+  // Small precise values keep their significant figures.
+  assert.deepEqual(formatPrintedLabValue({ value: 0.014, unit: "mIU/L" }), {
+    value: "0.014",
+    unit: "mIU/L",
+  });
+  // Corrected rows show the corrected current value, not the original.
+  assert.deepEqual(
+    formatPrintedLabValue({
+      value: 13.6,
+      unit: "g/dL",
+      original: { value: 13.5, unit: "g/dL" },
+      confidence: "corrected",
+      correctionCount: 1,
+    }),
+    { value: "13.6", unit: "g/dL" },
+  );
+  // Missing value renders "?" rather than "undefined".
+  assert.deepEqual(formatPrintedLabValue({ value: null, unit: "mg/dL" }), {
+    value: "?",
+    unit: "mg/dL",
+  });
 });

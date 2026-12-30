@@ -15,6 +15,7 @@ import {
 } from "../server/repositories/encryption-hooks.ts";
 
 import { compactVoiceContext, type VoiceContextPayload } from "./patient-context-compact.ts";
+import { labDisplay, roundConvertedDisplay } from "./lab-display.ts";
 
 export { compactVoiceContext, type VoiceContextPayload };
 
@@ -130,6 +131,8 @@ export async function getPatientVoiceContext(
         refMax: 1,
         flag: 1,
         date: 1,
+        original: 1,
+        confidence: 1,
         _id: 0,
       })
       .sort({ date: -1 })
@@ -270,17 +273,30 @@ export async function getPatientVoiceContext(
       dateFormat: preferences?.dateFormat ?? "YYYY-MM-DD",
     },
     recentReports: resolvedReports,
-    recentLabs: labs.map((lab) => ({
-      test: boundedText(lab.canonicalName, 160),
-      value: lab.value,
-      unit: boundedText(lab.unit, 40),
-      referenceRange: {
-        min: lab.refMin ?? null,
-        max: lab.refMax ?? null,
-      },
-      flag: lab.flag,
-      date: lab.date.toISOString(),
-    })),
+    // Printed form first (wave-1 strong QA W06): the stored value is the
+    // normalized SI form, and feeding its raw float (5.4305663) to chat
+    // made answers quote converted, unrounded numbers that contradict the
+    // paper report. labDisplay mirrors the Labs-tab default exactly;
+    // the reference range follows the same printed/corrected choice.
+    recentLabs: labs.map((lab) => {
+      const printed = labDisplay(lab, "printed");
+      const printedNumeric =
+        typeof printed.value === "number" ? printed.value : Number(printed.value);
+      // correctionCount is derived (LabCorrection aggregation), not a
+      // stored field; the confidence tier is the stored corrected signal.
+      const corrected = lab.confidence === "corrected";
+      return {
+        test: boundedText(lab.canonicalName, 160),
+        value: Number.isFinite(printedNumeric) ? roundConvertedDisplay(printedNumeric) : lab.value,
+        unit: boundedText(printed.unit || lab.unit, 40),
+        referenceRange: {
+          min: corrected ? (lab.refMin ?? null) : (lab.original?.refMin ?? lab.refMin ?? null),
+          max: corrected ? (lab.refMax ?? null) : (lab.original?.refMax ?? lab.refMax ?? null),
+        },
+        flag: lab.flag,
+        date: lab.date.toISOString(),
+      };
+    }),
     recordCounts: { reportCount, labCount, medicationCount, appointmentCount },
     medicationHistory: resolvedMedHistory,
     activeMedications: resolvedActiveMeds,

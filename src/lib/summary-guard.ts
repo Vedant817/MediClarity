@@ -14,6 +14,7 @@
 import { analyteTable } from "./analyte-table.ts";
 import { mapPrintedName } from "./analyte-mapper.ts";
 import { aiDisclaimer } from "./disclaimers.ts";
+import { formatConvertedValue } from "./lab-display.ts";
 
 export type SummaryLab = {
   test: string;
@@ -206,7 +207,7 @@ export function templateSummary(labs: SummaryLab[]): string {
       const name = lab.canonicalName || lab.test;
       const unit = lab.unit ? ` ${lab.unit}` : "";
       const flag = lab.flag && lab.flag !== "unknown" ? ` (${lab.flag})` : "";
-      lines.push(`- ${name}: ${lab.value}${unit}${flag}`);
+      lines.push(`- ${name}: ${formatConvertedValue(lab.value)}${unit}${flag}`);
     }
     if (labs.length > 60) lines.push(`- ... and ${labs.length - 60} more`);
   }
@@ -236,7 +237,8 @@ export function safeCountSummary(labs: SummaryLab[]): string {
   const mapped: string[] = [];
   for (const lab of labs) {
     const mapping = mapPrintedName(lab.test);
-    if (mapping.analyte) mapped.push(`- ${mapping.analyte.canonicalName}: ${lab.value}`);
+    if (mapping.analyte)
+      mapped.push(`- ${mapping.analyte.canonicalName}: ${formatConvertedValue(lab.value)}`);
   }
   if (mapped.length > 0) {
     lines.push("", ...mapped);

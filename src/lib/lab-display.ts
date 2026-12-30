@@ -96,6 +96,52 @@ export function formatConvertedValue(raw: unknown): string {
   return String(roundConvertedDisplay(n));
 }
 
+/**
+ * Printed-form value+unit as display strings for prose contexts (chat
+ * context lines, fallback summaries): the stored normalized float must
+ * never reach patient-facing text raw (wave-1 strong QA W06). Numeric
+ * values pass through {@link formatConvertedValue} rounding; the unit is
+ * the printed unit whenever the original row survives.
+ */
+export function formatPrintedLabValue(lab: {
+  value?: number | string | null;
+  unit?: string | null;
+  original?: { value?: number | string | null; unit?: string | null } | null;
+  ucumUnit?: string | null;
+  canonicalValue?: number | string | null;
+  confidence?: string | null;
+  correctionCount?: number | null;
+}): { value: string; unit: string } {
+  const original = lab.original ?? null;
+  const input: LabDisplayInput = {
+    value: lab.value ?? "",
+    unit: lab.unit ?? null,
+    original: original
+      ? {
+          value:
+            typeof original.value === "number"
+              ? original.value
+              : Number(original.value ?? lab.value ?? 0),
+          unit: original.unit ?? null,
+        }
+      : null,
+    ucumUnit: lab.ucumUnit ?? null,
+    canonicalValue: typeof lab.canonicalValue === "number" ? lab.canonicalValue : null,
+    confidence: lab.confidence ?? null,
+    correctionCount: lab.correctionCount ?? null,
+  };
+  const printed = labDisplay(input, "printed");
+  const raw = printed.value;
+  const value =
+    typeof raw === "number" ||
+    (typeof raw === "string" && raw.trim() !== "" && Number.isFinite(Number(raw)))
+      ? formatConvertedValue(raw)
+      : raw == null || raw === ""
+        ? "?"
+        : String(raw);
+  return { value, unit: printed.unit };
+}
+
 /** The form to render for a given toggle state. */
 export function labDisplay(
   lab: LabDisplayInput,

@@ -64,6 +64,7 @@ export default function SettingsPage() {
   const [preferences, setPreferences] = useState<Preferences>(defaults);
   const [status, setStatus] = useState("");
   const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
   const [consents, setConsents] = useState<ConsentEntry[]>([]);
   const [consentStatus, setConsentStatus] = useState("");
   const [deleteConfirm, setDeleteConfirm] = useState("");
@@ -72,6 +73,10 @@ export default function SettingsPage() {
   const [quota, setQuota] = useState<{ used: number; limit: number | null } | null>(null);
 
   const [consentLoadFailed, setConsentLoadFailed] = useState(false);
+  // Until the first consent load settles, the switches must not render at
+  // all: consentRows defaults missing records to granted, so painting them
+  // early shows a withdrawn AI consent as ON during the fetch (W23).
+  const [consentsLoaded, setConsentsLoaded] = useState(false);
   const [settingsLoadFailed, setSettingsLoadFailed] = useState(false);
   const loadSettings = useCallback(async () => {
     try {
@@ -97,6 +102,7 @@ export default function SettingsPage() {
       const data = await response.json();
       setConsents(data.consents ?? []);
       setConsentLoadFailed(false);
+      setConsentsLoaded(true);
     } catch {
       // Never render unchecked defaults that look like withdrawn consent.
       setConsentLoadFailed(true);
@@ -150,9 +156,32 @@ export default function SettingsPage() {
     }
   }
 
-  function handleSignOut() {
+  async function handleSignOut() {
     clearStoredVoiceTurns();
-    void signOutAction();
+    setSignOutError("");
+    // The server action ends in a redirect; if it never settles (slow
+    // network, hung revoke) the button must not spin forever — after a
+    // grace window, say so and let the user retry (W27). A redirect
+    // rejection from Next is NOT a timeout: only our own flag counts.
+    let timedOut = false;
+    try {
+      await Promise.race([
+        signOutAction(),
+        new Promise<void>((resolve) => {
+          window.setTimeout(() => {
+            timedOut = true;
+            resolve();
+          }, 10_000);
+        }),
+      ]);
+    } catch {
+      // Redirect in flight (or action failed): navigation/error handling
+      // belongs to the router; only the timeout flag surfaces copy below.
+    }
+    if (timedOut) {
+      setSigningOut(false);
+      setSignOutError("Sign-out is taking longer than usual. Check your connection and try again.");
+    }
   }
 
   async function save() {
@@ -516,25 +545,32 @@ export default function SettingsPage() {
               </div>
             ) : null}
             <div className="space-y-3">
-              {consentRows(consents).map((row) => (
-                <label key={row.kind} className="flex items-start gap-3 font-medium">
-                  <input
-                    type="checkbox"
-                    checked={row.checked}
-                    disabled={row.locked}
-                    onChange={(event) => void setConsent(row.kind, event.target.checked)}
-                    className="mt-1 h-4 w-4 accent-teal-700"
-                    aria-label={row.label}
-                  />
-                  <span>
-                    {row.label}
-                    <span className="mt-1 block font-normal text-brand-muted">
-                      {row.hint}
-                      {row.suffix}
-                    </span>
-                  </span>
-                </label>
-              ))}
+              {!consentsLoaded && !consentLoadFailed ? (
+                <p className="text-brand-muted" aria-live="polite">
+                  Loading your privacy choices…
+                </p>
+              ) : null}
+              {consentsLoaded
+                ? consentRows(consents).map((row) => (
+                    <label key={row.kind} className="flex items-start gap-3 font-medium">
+                      <input
+                        type="checkbox"
+                        checked={row.checked}
+                        disabled={row.locked}
+                        onChange={(event) => void setConsent(row.kind, event.target.checked)}
+                        className="mt-1 h-4 w-4 accent-teal-700"
+                        aria-label={row.label}
+                      />
+                      <span>
+                        {row.label}
+                        <span className="mt-1 block font-normal text-brand-muted">
+                          {row.hint}
+                          {row.suffix}
+                        </span>
+                      </span>
+                    </label>
+                  ))
+                : null}
               <p className="text-brand-muted" aria-live="polite">
                 {consentStatus}
               </p>
@@ -544,8 +580,8 @@ export default function SettingsPage() {
               <p className="mt-1 text-brand-muted">
                 A single JSON file with your reports (up to 1,000 per export), results, corrections,
                 conversations, medications, billing profile, invoices, credits, settings, consents
-                and access-log entries. API-key hashes, share-token hashes and provider customer ids
-                are never exported.
+                and access-log entries. No hash values of any kind (API-key, share-token, report
+                content or IP hashes) and no provider customer ids are ever exported.
               </p>
               <Button
                 variant="outline"
@@ -749,7 +785,7 @@ export default function SettingsPage() {
             <Button
               onClick={() => {
                 setSigningOut(true);
-                handleSignOut();
+                void handleSignOut();
               }}
               disabled={signingOut}
               className="bg-rose-600 font-semibold text-white hover:bg-rose-700"
@@ -757,6 +793,11 @@ export default function SettingsPage() {
               <LogOut className="mr-2 h-4 w-4" aria-hidden="true" />
               {signingOut ? "Signing out…" : "Log out"}
             </Button>
+            {signOutError ? (
+              <p role="alert" className="mt-3 text-sm text-rose-700">
+                {signOutError}
+              </p>
+            ) : null}
           </CardContent>
         </Card>
       </div>
