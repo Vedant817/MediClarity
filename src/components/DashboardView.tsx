@@ -109,7 +109,7 @@ export default function DashboardView({
           href="/dashboard/chat"
           className="flex items-center gap-3 rounded-full border bg-card px-5 py-3.5 text-sm text-brand-muted shadow-sm transition-colors hover:border-brand-teal/50"
         >
-          <Search className="h-4.5 w-4.5 shrink-0" />
+          <Search className="h-4 w-4 shrink-0" />
           <span className="flex-1">Ask Medi anything about your reports…</span>
           <Sparkles className="h-4 w-4 shrink-0 text-brand-teal" />
         </Link>
@@ -184,7 +184,7 @@ export default function DashboardView({
               label: "Live",
               href: "/dashboard/voice",
               icon: Video,
-              tint: "bg-[#fdecec] text-[#b91c1c]",
+              tint: "bg-[#efeafd] text-[#6d28d9]",
             },
             {
               label: "Ask chat",
@@ -201,7 +201,7 @@ export default function DashboardView({
               <span
                 className={`flex h-11 w-11 items-center justify-center rounded-2xl ${tile.tint}`}
               >
-                <tile.icon className="h-5.5 w-5.5" />
+                <tile.icon className="h-5 w-5" />
               </span>
               <span className="text-sm font-semibold">{tile.label}</span>
             </Link>
