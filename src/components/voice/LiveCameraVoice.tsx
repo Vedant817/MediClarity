@@ -979,7 +979,7 @@ export default function LiveCameraVoice() {
             </span>
             <a
               href="tel:112"
-              className="inline-flex min-h-11 items-center rounded-md bg-white px-4 py-2 text-xs font-semibold text-rose-800 hover:bg-rose-50 sm:min-h-9"
+              className="inline-flex min-h-11 items-center rounded-md bg-white px-4 py-2 text-xs font-semibold text-[#9f1239] hover:bg-[#ffe4e6] sm:min-h-9"
             >
               Call 112
             </a>

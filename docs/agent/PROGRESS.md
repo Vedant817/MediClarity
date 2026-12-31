@@ -1,6 +1,6 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-29. Synced on `feat/design-rollout` (Framer Cobalt design rollout; landing on `main` via PR)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-29. Synced on `feat/design-rollout` @ `df98533` (Framer Cobalt design rollout; landing on `main` via PR #57)._
 
 ## Current position
 
