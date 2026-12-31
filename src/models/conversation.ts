@@ -14,6 +14,8 @@ export interface IMessage {
 
 export interface IConversation extends Document {
   userId: string;
+  /** F01 subject profile; absent/null = account holder self. */
+  profileId?: import("mongoose").Types.ObjectId | null;
   kind?: "report-chat" | "records-chat" | "appointment";
   sessionId?: string;
   context?: {
@@ -60,6 +62,17 @@ const ConversationSchema = new Schema<IConversation>({
   userId: {
     type: String,
     required: true,
+    index: true,
+  },
+  /**
+   * F01: subject profile this thread is about (null/absent = the
+   * account holder's self). A thread bound to one subject can never
+   * be resumed under another.
+   */
+  profileId: {
+    type: Schema.Types.ObjectId,
+    ref: "Profile",
+    default: null,
     index: true,
   },
   kind: {

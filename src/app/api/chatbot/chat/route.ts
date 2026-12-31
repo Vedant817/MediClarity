@@ -28,7 +28,12 @@ import {
 import { recordSources } from "@/lib/record-sources";
 import { buildRecordEvidence, type RecordCoverage } from "@/lib/record-evidence";
 import { runTool, selectTools } from "@/lib/record-tools";
-import { resolveSubject, subjectMongoFilter, SubjectAccessError } from "@/lib/subject";
+import {
+  profileMatchesSubject,
+  resolveSubject,
+  subjectMongoFilter,
+  SubjectAccessError,
+} from "@/lib/subject";
 import { tenantRepos } from "@/server/repositories";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 import {
@@ -197,6 +202,11 @@ export async function POST(req: Request) {
       viaGrant: subject.viaGrant,
       access: subject.access,
     };
+    // F01 thread binding: a thread bound to another subject can never
+    // be continued under this subject (opaque, same as missing).
+    if (!profileMatchesSubject(conversation.profileId ?? null, subject)) {
+      return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
+    }
 
     const route = classifyRecordChat(userMessage);
 

@@ -166,6 +166,7 @@ beforeEach(async () => {
   });
   await Conversation.create({
     userId: CAREGIVER,
+    profileId: childProfileId,
     kind: "records-chat",
     sessionId: "subj-chat",
     messages: [],
@@ -295,12 +296,11 @@ describe("subject-scoped chat evidence (F01)", () => {
       JSON.stringify(withSubject.body).slice(0, 400),
     );
 
+    // F01 thread binding landed after this test was written: resuming
+    // a child-bound thread under self scope is now an opaque 404 at
+    // the thread level (stronger than per-evidence dropping).
     const without = await restore(CAREGIVER, { sessionId: "subj-chat" });
-    const assistant2 = without.body.messages.at(-1);
-    assert.ok(
-      !(assistant2.evidence ?? []).some((e) => String(e.labId) === String(childLabId)),
-      "without the subject, another account's evidence refs drop on recheck",
-    );
+    assert.equal(without.status, 404);
     setSession(OWNER);
   });
 });
@@ -320,7 +320,10 @@ describe("subject-scoped export (F01)", () => {
     assert.deepEqual(body.medications, []);
     assert.deepEqual(body.auditLog, []);
     assert.equal(body.subscription, null);
-    assert.ok(body.manifest.excludedSections.includes("medications"));
+    // Medications/appointments are profile-scoped (seeded OwnerMed is
+    // self, so the child bundle's section is empty by filter, not by
+    // exclusion); account sections stay excluded + disclosed.
+    assert.ok(!body.manifest.excludedSections.includes("medications"));
     assert.ok(body.manifest.excludedSections.includes("auditLog"));
     assert.equal(body.manifest.subject.profileId, String(childProfileId));
     assert.equal(body.manifest.subject.isSelf, false);

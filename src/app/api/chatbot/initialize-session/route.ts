@@ -2,7 +2,12 @@ import { logger } from "@/lib/logger";
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
-import { resolveSubject, subjectMongoFilter, SubjectAccessError } from "@/lib/subject";
+import {
+  profileMatchesSubject,
+  resolveSubject,
+  subjectMongoFilter,
+  SubjectAccessError,
+} from "@/lib/subject";
 import { tenantRepos } from "@/server/repositories";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 import { formatPrintedLabValue } from "@/lib/lab-display";
@@ -39,6 +44,23 @@ export async function POST(req: Request) {
     }
 
     await connectDB();
+    // F01 thread binding: resolve the subject up front; threads are
+    // bound to one subject at creation and can never be resumed
+    // under another (mismatch = opaque 404, same as missing).
+    let subject: Awaited<ReturnType<typeof resolveSubject>>;
+    try {
+      subject = await resolveSubject(
+        userId,
+        typeof rawProfileId === "string" ? rawProfileId : null,
+      );
+    } catch (error) {
+      if (error instanceof SubjectAccessError) {
+        return NextResponse.json({ error: "Not found" }, { status: 404 });
+      }
+      throw error;
+    }
+    const storageProfileId =
+      subject.vaultEnabled && !subject.isSelf ? subject.subjectProfileId : null;
     // Only overwrite context fields the client actually sent: a cached
     // (304) user-data response sends empty strings, and wiping the stored
     // context on every resync would force a full re-upload next time.
@@ -50,10 +72,19 @@ export async function POST(req: Request) {
       { userId, kind: conversationKind, sessionId },
       {
         $set: contextSet,
-        $setOnInsert: { userId, kind: conversationKind, sessionId, messages: [] },
+        $setOnInsert: {
+          userId,
+          kind: conversationKind,
+          sessionId,
+          messages: [],
+          profileId: storageProfileId,
+        },
       },
       { new: true, upsert: true, setDefaultsOnInsert: true },
     );
+    if (!profileMatchesSubject(conversation.profileId ?? null, subject)) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
 
     // The report context is persisted with the Clerk-owned conversation so
     // records chat remains restart-safe without a second data processor.
@@ -84,18 +115,6 @@ export async function POST(req: Request) {
     // F01: evidence recheck resolves under the same subject rules as
     // the chat turn that produced it (deny-by-default; grantee reads
     // re-verify against the grantor's subject records).
-    let subject: Awaited<ReturnType<typeof resolveSubject>>;
-    try {
-      subject = await resolveSubject(
-        userId,
-        typeof rawProfileId === "string" ? rawProfileId : null,
-      );
-    } catch (error) {
-      if (error instanceof SubjectAccessError) {
-        return NextResponse.json({ error: "Not found" }, { status: 404 });
-      }
-      throw error;
-    }
     const dataOwnerId = subject.subjectOwnerUserId;
     const dataRepos = tenantRepos(dataOwnerId);
     const subjFilter = subjectMongoFilter(subject);

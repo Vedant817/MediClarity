@@ -11,7 +11,12 @@ import {
   OBJECT_ID_RE,
 } from "@/lib/visit-preparation";
 import { calendarDay } from "@/lib/report-date";
-import { profileMatchesSubject, resolveSubject, SubjectAccessError } from "@/lib/subject";
+import {
+  profileMatchesSubject,
+  resolveSubject,
+  subjectMongoFilter,
+  SubjectAccessError,
+} from "@/lib/subject";
 import { tenantRepos } from "@/server/repositories";
 
 export const runtime = "nodejs";
@@ -66,19 +71,48 @@ function gated() {
   return isFeatureEnabled("visitPreparation") ? null : featureDisabledResponse("visitPreparation");
 }
 
-/** F03: the caller's own visit-preparation drafts, newest first. */
-export async function GET() {
+/** F03+F01: drafts for the resolved subject, newest first (grantee read-only list). */
+export async function GET(request?: Request) {
   const blocked = gated();
   if (blocked) return blocked;
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   await connectDB();
-  const drafts = await tenantRepos(userId)
-    .visitPreparations.find({ userId })
+  let subject: Awaited<ReturnType<typeof resolveSubject>>;
+  try {
+    subject = await resolveSubject(
+      userId,
+      request ? new URL(request.url).searchParams.get("profile") : null,
+    );
+  } catch (error) {
+    if (error instanceof SubjectAccessError) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+    throw error;
+  }
+  const subjFilter = subjectMongoFilter(subject);
+  const drafts = await tenantRepos(subject.subjectOwnerUserId)
+    .visitPreparations.find(
+      Object.keys(subjFilter).length > 0
+        ? { $and: [{ userId: subject.subjectOwnerUserId }, subjFilter] }
+        : { userId: subject.subjectOwnerUserId },
+    )
     .sort({ updatedAt: -1 })
     .limit(50)
     .lean();
-  return NextResponse.json({ visitPreparations: drafts.map(serializeVisitDraft) });
+  return NextResponse.json({
+    visitPreparations: drafts.map(serializeVisitDraft),
+    ...(subject.vaultEnabled
+      ? {
+          subject: {
+            profileId: subject.subjectProfileId,
+            isSelf: subject.isSelf,
+            viaGrant: subject.viaGrant,
+            access: subject.access,
+          },
+        }
+      : {}),
+  });
 }
 
 /** F03: create a private draft. Selection is ownership-validated here. */

@@ -50,7 +50,7 @@ Each comma-separated path inherits the row's controls.
 | consentrecords | userId, kind, version, granted, source, userAgent, capturedAt, _id | PII | Plain | Account | userId |
 | consentrecords | ipHash | PII | Digest | Account | userId |
 | consentrecords | __v | Operational | Plain | Account | userId |
-| conversations | userId | PII | Plain | Account | userId |
+| conversations | userId, profileId | PII | Plain | Account | userId |
 | conversations | kind, sessionId, context.summary, context.ocr, messages, messages.role, messages.content, messages.timestamp, messages.sources, messages.evidence, messages.coverage | PHI | Plain | Account | userId |
 | conversations | messages._id, consumedProposal, createdAt, updatedAt, _id | PHI | Plain | Account | userId |
 | conversations | __v, messages.clientId | Operational | Plain | Account | userId |

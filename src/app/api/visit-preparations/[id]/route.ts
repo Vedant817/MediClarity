@@ -11,6 +11,7 @@ import {
   snapshotPacketVersions,
   validateVisitSelection,
 } from "@/lib/visit-preparation";
+import { profileMatchesSubject, resolveSubject, SubjectAccessError } from "@/lib/subject";
 import { tenantRepos } from "@/server/repositories";
 
 export const runtime = "nodejs";
@@ -65,21 +66,44 @@ function gated() {
   return isFeatureEnabled("visitPreparation") ? null : featureDisabledResponse("visitPreparation");
 }
 
-async function loadOwned(userId: string, id: string) {
+async function loadOwned(dataOwnerId: string, id: string) {
   if (!OBJECT_ID_RE.test(id)) return null;
   await connectDB();
-  return tenantRepos(userId).visitPreparations.findOne({ _id: id, userId });
+  return tenantRepos(dataOwnerId).visitPreparations.findOne({ _id: id, userId: dataOwnerId });
 }
 
-/** F03: one draft (owner-only; foreign/malformed ids are opaque 404s). */
-export async function GET(_req: Request, context: { params: Promise<{ id: string }> }) {
+/**
+ * F01: resolve the subject for this request (deny-by-default).
+ * Returns null after sending the opaque 404 response.
+ */
+async function resolveDraftSubject(
+  request: Request,
+  userId: string,
+  forWrite: boolean,
+): Promise<Awaited<ReturnType<typeof resolveSubject>> | null> {
+  try {
+    return await resolveSubject(userId, new URL(request.url).searchParams.get("profile"), {
+      forWrite,
+    });
+  } catch (error) {
+    if (error instanceof SubjectAccessError) return null;
+    throw error;
+  }
+}
+
+/** F03+F01: one draft, subject-scoped (foreign/mismatched ids are opaque 404s). */
+export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
   const blocked = gated();
   if (blocked) return blocked;
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const subject = await resolveDraftSubject(request, userId, false);
+  if (!subject) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const { id } = await context.params;
-  const draft = await loadOwned(userId, id);
-  if (!draft) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const draft = await loadOwned(subject.subjectOwnerUserId, id);
+  if (!draft || !profileMatchesSubject(draft.profileId ?? null, subject)) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
   return NextResponse.json({ visitPreparation: serializeVisitDraft(draft) });
 }
 
@@ -95,8 +119,13 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await context.params;
-  const draft = await loadOwned(userId, id);
-  if (!draft) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  // F01: edits are writes — grantees denied, subject must match the draft.
+  const subject = await resolveDraftSubject(request, userId, true);
+  if (!subject) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const draft = await loadOwned(subject.subjectOwnerUserId, id);
+  if (!draft || !profileMatchesSubject(draft.profileId ?? null, subject)) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
   const parsed = patchSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json(
@@ -127,7 +156,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
 
   const selectionChanged = data.reportIds !== undefined || data.appointmentId !== undefined;
   if (selectionChanged || data.refreshPacketVersions === true) {
-    const selection = await validateVisitSelection(userId, {
+    const selection = await validateVisitSelection(subject.subjectOwnerUserId, {
       appointmentId:
         data.appointmentId !== undefined
           ? data.appointmentId
@@ -139,12 +168,19 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     if (!selection.ok) {
       return NextResponse.json({ error: selection.error, code: selection.code }, { status: 400 });
     }
+    // F01: every selected report must belong to the draft's subject.
+    if (selection.reports.some((r) => !profileMatchesSubject(r.profileId ?? null, subject))) {
+      return NextResponse.json(
+        { error: "Selected reports could not be found", code: "SELECTION_INVALID" },
+        { status: 400 },
+      );
+    }
     if (data.reportIds !== undefined) update.reportIds = [...new Set(data.reportIds)];
     update.packetVersions = snapshotPacketVersions(selection.reports);
   }
 
-  const updated = await tenantRepos(userId).visitPreparations.findOneAndUpdate(
-    { _id: id, userId },
+  const updated = await tenantRepos(subject.subjectOwnerUserId).visitPreparations.findOneAndUpdate(
+    { _id: id, userId: subject.subjectOwnerUserId },
     { $set: update },
     { new: true },
   );
@@ -152,16 +188,25 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   return NextResponse.json({ visitPreparation: serializeVisitDraft(updated) });
 }
 
-/** F03: delete a draft (private preparation only; reports untouched). */
-export async function DELETE(_req: Request, context: { params: Promise<{ id: string }> }) {
+/** F03: delete a draft (private preparation only; reports untouched). F01: write-resolved + subject-matched. */
+export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {
   const blocked = gated();
   if (blocked) return blocked;
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await context.params;
   if (!OBJECT_ID_RE.test(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const subject = await resolveDraftSubject(request, userId, true);
+  if (!subject) return NextResponse.json({ error: "Not found" }, { status: 404 });
   await connectDB();
-  const result = await tenantRepos(userId).visitPreparations.deleteOne({ _id: id, userId });
+  const draft = await loadOwned(subject.subjectOwnerUserId, id);
+  if (!draft || !profileMatchesSubject(draft.profileId ?? null, subject)) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+  const result = await tenantRepos(subject.subjectOwnerUserId).visitPreparations.deleteOne({
+    _id: id,
+    userId: subject.subjectOwnerUserId,
+  });
   if (!result.deletedCount) return NextResponse.json({ error: "Not found" }, { status: 404 });
   return NextResponse.json({ deleted: true });
 }
