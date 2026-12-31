@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { useUser } from "@clerk/expo";
+import * as Crypto from "expo-crypto";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useFocusEffect, useRouter, type Href } from "expo-router";
 import {
@@ -56,6 +57,7 @@ import {
 
 type Lab = {
   _id: string;
+  __v?: number;
   test?: string;
   canonicalName?: string | null;
   value?: number | string;
@@ -1073,6 +1075,11 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
   // completion from the abandoned attempt is ignored instead of unlocking
   // (or closing) a newer save the user started (Codex P2 on PR #53).
   const saveTokenRef = useRef(0);
+  // C03: one operation key per edit attempt (lab + value/unit
+  // fingerprint), reused across this save's internal retry and across
+  // a re-tap after a lost response, so the server replays instead of
+  // duplicating correction history.
+  const correctionOpRef = useRef<{ labId: string; fingerprint: string; key: string } | null>(null);
   const [sharing, setSharing] = useState(false);
   const [loadingFhir, setLoadingFhir] = useState(false);
   const [showPacket, setShowPacket] = useState(false);
@@ -1121,6 +1128,18 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
     // false HIGH flag. Prefilled from the printed form; editable if the
     // correction is in a different unit.
     const unit = editUnit.trim() || editBaseUnit.trim();
+    const fingerprint = `${value}|${unit}`;
+    if (
+      correctionOpRef.current?.labId !== lab._id ||
+      correctionOpRef.current?.fingerprint !== fingerprint
+    ) {
+      correctionOpRef.current = {
+        labId: lab._id,
+        fingerprint,
+        key: `mobile-${Crypto.randomUUID()}`,
+      };
+    }
+    const operationKey = correctionOpRef.current.key;
     // Per-attempt timeouts are explicit (wave-4 retest: offline error took
     // ~90s at the 25s api default ×2 attempts): 15s per attempt means the
     // two-attempt worst case surfaces an error in ~30s + overhead. A slow
@@ -1129,7 +1148,9 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
     const patchCorrection = () =>
       api.patch(
         `/api/reports/${encodeURIComponent(reportId)}/labs/${encodeURIComponent(lab._id)}`,
-        unit ? { value, unit } : { value },
+        unit
+          ? { value, unit, operationKey, expectedVersion: lab.__v }
+          : { value, operationKey, expectedVersion: lab.__v },
         { timeoutMs: 15_000 },
       );
     // Hard cap per attempt (wave-2 mobile retest): a request started as
@@ -1157,12 +1178,19 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
         await withSaveTimeout(patchCorrection());
       }
       if (saveToken !== saveTokenRef.current) return;
+      correctionOpRef.current = null;
       setEditLabId(null);
       setNotice("Correction saved. The lab's printed reference range was kept unchanged.");
       hapticSuccess();
       await load();
     } catch (err) {
       if (saveToken !== saveTokenRef.current) return;
+      // C03 conflict: definitive server answer — the next save is a new
+      // attempt, and the reload shows the winning current value.
+      if (err instanceof ApiError && err.status === 409) {
+        correctionOpRef.current = null;
+        void load();
+      }
       // Inline in the editor (wave-1 mobile QA B4): a screen-level banner
       // above the fold read as a silent failure with the editor left open.
       setCorrectionError(

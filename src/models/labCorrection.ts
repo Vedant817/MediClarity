@@ -25,8 +25,19 @@ const LabCorrectionSchema = new Schema(
       value: { type: Number, required: true },
       unit: { type: String, default: "" },
     },
+    /** C03: client per-edit idempotency key (absent on legacy rows). */
+    operationKey: { type: String, trim: true },
+    /** C03: sha256 of the submitted {value, unit} for key-reuse detection. */
+    fingerprint: { type: String },
   },
   { timestamps: true },
+);
+
+// One correction per (user, lab, operation key); legacy rows without a
+// key are outside the partial index.
+LabCorrectionSchema.index(
+  { userId: 1, labResultId: 1, operationKey: 1 },
+  { unique: true, partialFilterExpression: { operationKey: { $type: "string" } } },
 );
 
 export type ILabCorrection = InstanceType<typeof mongoose.Model>;

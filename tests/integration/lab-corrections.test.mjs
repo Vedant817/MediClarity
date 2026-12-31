@@ -542,6 +542,72 @@ describe("lab corrections", () => {
     await assert.rejects(copyB.save(), (err) => err.name === "VersionError");
   });
 
+  // C03 (reliability plan §4.4): per-edit operation key + expected
+  // version make lost-response retries replay-safe.
+  test("C03: same operation key and payload replays without a second revision", async () => {
+    const { report, lab } = await seed();
+    const { PATCH } = await import("../../src/app/api/reports/[id]/labs/[labId]/route.ts");
+    setSession(ALICE);
+    const args = { reportId: String(report._id), labId: String(lab._id), method: "PATCH" };
+    const body = { value: 14, operationKey: "op-replay-0001" };
+    const first = await invoke(PATCH, { ...args, body });
+    assert.equal(first.status, 200);
+    const firstBody = await first.json();
+    const versionAfterFirst = firstBody.lab.__v;
+
+    const replay = await invoke(PATCH, { ...args, body });
+    assert.equal(replay.status, 200);
+    const replayBody = await replay.json();
+    assert.equal(replayBody.replayed, true);
+    assert.equal(replayBody.lab.__v, versionAfterFirst, "replay must not bump the revision");
+    assert.equal(await LabCorrection.countDocuments({ labResultId: lab._id }), 1);
+  });
+
+  test("C03: same operation key with a changed payload conflicts", async () => {
+    const { report, lab } = await seed();
+    const { PATCH } = await import("../../src/app/api/reports/[id]/labs/[labId]/route.ts");
+    setSession(ALICE);
+    const args = { reportId: String(report._id), labId: String(lab._id), method: "PATCH" };
+    const first = await invoke(PATCH, {
+      ...args,
+      body: { value: 14, operationKey: "op-replay-0002" },
+    });
+    assert.equal(first.status, 200);
+    const conflict = await invoke(PATCH, {
+      ...args,
+      body: { value: 15, operationKey: "op-replay-0002" },
+    });
+    assert.equal(conflict.status, 409);
+    assert.equal((await conflict.json()).code, "OPERATION_KEY_CONFLICT");
+    assert.equal(await LabCorrection.countDocuments({ labResultId: lab._id }), 1);
+  });
+
+  test("C03: stale expectedVersion conflicts without mutating", async () => {
+    const { report, lab } = await seed();
+    const { PATCH } = await import("../../src/app/api/reports/[id]/labs/[labId]/route.ts");
+    setSession(ALICE);
+    const args = { reportId: String(report._id), labId: String(lab._id), method: "PATCH" };
+    const stale = await invoke(PATCH, { ...args, body: { value: 14, expectedVersion: 99 } });
+    assert.equal(stale.status, 409);
+    assert.equal((await stale.json()).code, "VERSION_CONFLICT");
+    assert.equal(await LabCorrection.countDocuments({ labResultId: lab._id }), 0);
+    const stored = await LabResult.findById(lab._id);
+    assert.equal(stored.value, 12.3);
+  });
+
+  test("C03: matching expectedVersion saves once", async () => {
+    const { report, lab } = await seed();
+    const { PATCH } = await import("../../src/app/api/reports/[id]/labs/[labId]/route.ts");
+    setSession(ALICE);
+    const args = { reportId: String(report._id), labId: String(lab._id), method: "PATCH" };
+    const res = await invoke(PATCH, {
+      ...args,
+      body: { value: 14, expectedVersion: lab.__v, operationKey: "op-version-0001" },
+    });
+    assert.equal(res.status, 200);
+    assert.equal((await LabResult.findById(lab._id)).value, 14);
+  });
+
   test("unauthenticated correction is 401", async () => {
     const { report, lab } = await seed();
     setSession(null);

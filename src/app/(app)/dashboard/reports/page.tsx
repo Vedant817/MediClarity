@@ -60,6 +60,7 @@ const ReportVisualize = dynamic(() => import("@/components/anatomy/ReportVisuali
 
 type Lab = {
   _id: string;
+  __v?: number;
   canonicalName: string;
   test: string;
   value: number;
@@ -273,12 +274,30 @@ export default function ReportsPage() {
   const [actionBusy, setActionBusy] = useState<"share" | "pdf" | "fhir" | null>(null);
   const openAbortRef = useRef<AbortController | null>(null);
   const openReqIdRef = useRef(0);
+  // C03: one operation key per edit attempt on a row, kept across
+  // network-failure retries so a lost response replays server-side
+  // instead of duplicating correction history.
+  const editOperationRef = useRef<{ labId: string; key: string } | null>(null);
 
   useEffect(() => {
     return () => {
       openAbortRef.current?.abort();
     };
   }, []);
+
+  // C01: after a correction (or a version conflict), replace the whole
+  // dialog projection from the server so sibling badges and derived
+  // counts never stay stale behind a one-row local patch.
+  const refetchSelectedReport = async () => {
+    if (!selectedReport) return;
+    const detail = await fetch(`/api/reports/${encodeURIComponent(selectedReport._id)}`)
+      .then((response) => (response.ok ? response.json() : null))
+      .catch(() => null);
+    if (detail?.report) {
+      const fresh = detail.report as Report;
+      setSelectedReport((prev) => (prev?._id === fresh._id ? fresh : prev));
+    }
+  };
 
   async function saveLabCorrection(lab: Lab) {
     if (!selectedReport) return;
@@ -288,6 +307,10 @@ export default function ReportsPage() {
       return;
     }
     setEditSaving(true);
+    if (editOperationRef.current?.labId !== lab._id) {
+      editOperationRef.current = { labId: lab._id, key: `op-${crypto.randomUUID()}` };
+    }
+    const operationKey = editOperationRef.current.key;
     try {
       const response = await fetch(
         `/api/reports/${encodeURIComponent(selectedReport._id)}/labs/${encodeURIComponent(lab._id)}`,
@@ -308,11 +331,20 @@ export default function ReportsPage() {
                   (correctedPrintedForm(lab)?.unit ?? lab.unit)
                 : (lab.original?.unit ?? lab.unit)) ||
               undefined,
+            operationKey,
+            expectedVersion: lab.__v,
           }),
         },
       );
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "Correction could not be saved");
+      if (!response.ok) {
+        // Definitive server answer: the next save is a new attempt.
+        // A version conflict also reloads the current row values.
+        editOperationRef.current = null;
+        if (response.status === 409) void refetchSelectedReport();
+        throw new Error(data.error || "Correction could not be saved");
+      }
+      editOperationRef.current = null;
       setSelectedReport((prev) =>
         prev
           ? {
@@ -326,6 +358,7 @@ export default function ReportsPage() {
           : prev,
       );
       setEditingLabId(null);
+      void refetchSelectedReport();
       toast.success("Correction saved", {
         description: "The printed reference range was kept unchanged.",
       });

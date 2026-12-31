@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { logger } from "@/lib/logger";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -13,11 +15,16 @@ export const runtime = "nodejs";
  * Strict body: only value/unit may change. Reference ranges are NEVER
  * client-settable (strict object rejects refMin/refMax/refText and any
  * other field) - ranges remain exactly as printed on the source report.
+ * `operationKey`/`expectedVersion` are write-safety metadata (C03):
+ * a lost-response retry with the same key+payload replays instead of
+ * duplicating history, and a stale expectedVersion conflicts.
  */
 const correctionSchema = z
   .object({
     value: z.number().finite().optional(),
     unit: z.string().trim().min(1).max(32).optional(),
+    operationKey: z.string().trim().min(8).max(128).optional(),
+    expectedVersion: z.number().int().min(0).optional(),
   })
   .strict()
   .refine((v) => v.value !== undefined || v.unit !== undefined, {
@@ -88,6 +95,50 @@ export async function PATCH(request: Request, context: Ctx) {
     const { id, labId } = await context.params;
     const lab = await ownedLab(userId, id, labId);
     if (!lab) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+    // C03 replay/conflict gate, before any write: the same operation
+    // key with the same payload returns the already-saved correction;
+    // the same key with different values is a client bug, not a retry.
+    const operationKey = parsed.data.operationKey;
+    const fingerprint = createHash("sha256")
+      .update(
+        JSON.stringify({
+          value: parsed.data.value ?? null,
+          unit: parsed.data.unit ?? null,
+        }),
+      )
+      .digest("hex");
+    if (operationKey) {
+      const existing = await tenantRepos(userId)
+        .labCorrections.findOne({ userId, labResultId: lab._id, operationKey })
+        .lean();
+      if (existing) {
+        if (existing.fingerprint && existing.fingerprint !== fingerprint) {
+          return NextResponse.json(
+            {
+              error:
+                "This edit was already sent with different values — review the current result and try again.",
+              code: "OPERATION_KEY_CONFLICT",
+            },
+            { status: 409 },
+          );
+        }
+        return NextResponse.json({
+          lab: lab.toObject({ useProjection: true }),
+          correction: existing,
+          replayed: true,
+        });
+      }
+    }
+    if (parsed.data.expectedVersion !== undefined && parsed.data.expectedVersion !== lab.__v) {
+      return NextResponse.json(
+        {
+          error: "This result was just changed — please review the current value and try again.",
+          code: "VERSION_CONFLICT",
+        },
+        { status: 409 },
+      );
+    }
 
     const before = { value: lab.value, unit: lab.unit ?? "" };
     // Re-normalize from the PRINTED fields (never client-supplied ranges):
@@ -226,14 +277,43 @@ export async function PATCH(request: Request, context: Ctx) {
     const recomputedUnitConflict = selfIndex >= 0 ? (conflictFlags[selfIndex] ?? false) : false;
 
     // Pending rows are invisible until the versioned lab save succeeds.
-    const correction = await tenantRepos(userId).labCorrections.create({
-      state: "pending",
-      labResultId: lab._id,
-      reportId: id,
-      userId,
-      before,
-      after: { value: normalized.value, unit: normalized.unit ?? "" },
-    });
+    let correction;
+    try {
+      correction = await tenantRepos(userId).labCorrections.create({
+        state: "pending",
+        labResultId: lab._id,
+        reportId: id,
+        userId,
+        before,
+        after: { value: normalized.value, unit: normalized.unit ?? "" },
+        operationKey: operationKey ?? undefined,
+        fingerprint: operationKey ? fingerprint : undefined,
+      });
+    } catch (err) {
+      // Concurrent same-key writer won the unique index: replay or
+      // conflict exactly like the pre-write lookup above.
+      if (operationKey && (err as { code?: unknown }).code === 11000) {
+        const existing = await tenantRepos(userId)
+          .labCorrections.findOne({ userId, labResultId: lab._id, operationKey })
+          .lean();
+        if (existing && (!existing.fingerprint || existing.fingerprint === fingerprint)) {
+          return NextResponse.json({
+            lab: lab.toObject({ useProjection: true }),
+            correction: existing,
+            replayed: true,
+          });
+        }
+        return NextResponse.json(
+          {
+            error:
+              "This edit was already sent with different values — review the current result and try again.",
+            code: "OPERATION_KEY_CONFLICT",
+          },
+          { status: 409 },
+        );
+      }
+      throw err;
+    }
     try {
       Object.assign(lab, normalized);
       lab.unitConflict = recomputedUnitConflict;
