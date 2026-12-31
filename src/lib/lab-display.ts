@@ -23,6 +23,12 @@ export type LabDisplayInput = {
    */
   confidence?: string | null;
   correctionCount?: number | null;
+  /** Stored normalization provenance (converted flag + printed->canonical factor). */
+  normalization?: {
+    unitConverted?: boolean | null;
+    conversionFactor?: number | null;
+    conversion?: string | null;
+  } | null;
 };
 
 export type LabDisplayForm = { value: number | string; unit: string };
@@ -55,10 +61,44 @@ function sameForm(a: LabDisplayForm, b: LabDisplayForm): boolean {
  * (already normalized) value, and the toggle is hidden because there is
  * nothing else to show.
  */
+/**
+ * The corrected entry expressed back in PRINTED units, when the stored
+ * row was unit-converted at normalization. Corrections are typed against
+ * the printed form (the editor prefills it), but storage normalizes to
+ * canonical SI — displaying the stored pair directly showed "5.33
+ * mmol/L" for a 96 mg/dL correction (wave-2 web regression). Inverting
+ * the exact stored factor restores the entered value (de-noised only);
+ * null when no safe inverse exists (display then stays in stored units).
+ */
+/**
+ * The unit the stored conversion factor converts FROM ("mg/dL" in
+ * "mg/dL to mmol/L"). After a unit-changing correction the factor belongs
+ * to the ENTERED unit, not the printed original (Codex P1 on PR #50:
+ * entering 131 g/L on a g/dL row stores 13.1 g/dL with factor 0.1 —
+ * labeling the inverse with the original unit would overstate tenfold).
+ * The entered unit is read back from conversion provenance; without it
+ * there is no safe inverse label and callers fall back to stored form.
+ */
+export function conversionFromUnit(normalization: LabDisplayInput["normalization"]): string | null {
+  const from = normalization?.conversion?.split(" to ")[0]?.trim();
+  return from ? from : null;
+}
+
+export function correctedPrintedForm(lab: LabDisplayInput): LabDisplayForm | null {
+  const factorRaw = lab.normalization?.conversionFactor;
+  const factor =
+    typeof factorRaw === "number" && Number.isFinite(factorRaw) && factorRaw > 0 ? factorRaw : null;
+  const numericValue = numeric(lab.value as number | string);
+  const fromUnit = conversionFromUnit(lab.normalization);
+  if (!factor || numericValue === null || !fromUnit) return null;
+  return { value: Number((numericValue / factor).toPrecision(8)), unit: fromUnit };
+}
+
 export function labDisplayOptions(lab: LabDisplayInput): LabDisplayOptions {
   const corrected = (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected";
+  const correctedPrinted = corrected ? correctedPrintedForm(lab) : null;
   const printed: LabDisplayForm = corrected
-    ? { value: lab.value, unit: lab.unit ?? "" }
+    ? (correctedPrinted ?? { value: lab.value, unit: lab.unit ?? "" })
     : {
         value: lab.original?.value ?? lab.value,
         unit: lab.original?.unit ?? lab.unit ?? "",
@@ -111,6 +151,11 @@ export function formatPrintedLabValue(lab: {
   canonicalValue?: number | string | null;
   confidence?: string | null;
   correctionCount?: number | null;
+  normalization?: {
+    unitConverted?: boolean | null;
+    conversionFactor?: number | null;
+    conversion?: string | null;
+  } | null;
 }): { value: string; unit: string } {
   const original = lab.original ?? null;
   const input: LabDisplayInput = {
@@ -129,6 +174,7 @@ export function formatPrintedLabValue(lab: {
     canonicalValue: typeof lab.canonicalValue === "number" ? lab.canonicalValue : null,
     confidence: lab.confidence ?? null,
     correctionCount: lab.correctionCount ?? null,
+    normalization: lab.normalization ?? null,
   };
   const printed = labDisplay(input, "printed");
   const raw = printed.value;
@@ -152,12 +198,13 @@ export function formatPrintedLabValue(lab: {
 export type ReferenceBoundsInput = {
   refMin?: number | null;
   refMax?: number | null;
-  original?: { refMin?: number | null; refMax?: number | null } | null;
+  original?: { refMin?: number | null; refMax?: number | null; unit?: string | null } | null;
   confidence?: string | null;
   correctionCount?: number | null;
   normalization?: {
     unitConverted?: boolean | null;
     conversionFactor?: number | null;
+    conversion?: string | null;
   } | null;
 };
 
@@ -185,8 +232,14 @@ export function printedReferenceBounds(lab: ReferenceBoundsInput): {
   const factor =
     typeof factorRaw === "number" && Number.isFinite(factorRaw) && factorRaw > 0 ? factorRaw : null;
   const bound = (canonical: number | null | undefined): number | null => {
-    if (corrected) return canonical ?? null;
     if (canonical == null) return null;
+    if (corrected) {
+      // Displayed in the entered unit when the inverse exists (see
+      // correctedPrintedForm); bounds follow the DISPLAYED unit.
+      return factor && conversionFromUnit(lab.normalization)
+        ? Number((canonical / factor).toPrecision(8))
+        : canonical;
+    }
     if (lab.normalization?.unitConverted === false) return canonical;
     // De-noise only (toPrecision 8 trims float residue from the round trip
     // printed x ()=> canonical  x ()=> printed). Measurement-display

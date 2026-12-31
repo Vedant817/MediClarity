@@ -60,6 +60,11 @@ export type VisualizeLab = {
   canonicalValue?: number | null;
   confidence?: string | null;
   correctionCount?: number | null;
+  normalization?: {
+    unitConverted?: boolean | null;
+    conversionFactor?: number | null;
+    conversion?: string | null;
+  } | null;
   original?: { value: number; unit?: string | null } | null;
   refMin?: number;
   refMax?: number;
@@ -273,6 +278,7 @@ export default function ReportVisualize({
                             canonicalValue={lab.canonicalValue}
                             confidence={lab.confidence}
                             correctionCount={lab.correctionCount}
+                            normalization={lab.normalization}
                           />{" "}
                           · {printedRange(lab)} ·{" "}
                           <strong

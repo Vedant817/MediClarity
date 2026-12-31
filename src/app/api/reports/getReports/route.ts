@@ -25,6 +25,7 @@ export async function POST() {
         sensitivityFlags: 1,
         createdAt: 1,
         updatedAt: 1,
+        reportDate: 1,
       })
       .sort({ createdAt: -1 })
       .lean();

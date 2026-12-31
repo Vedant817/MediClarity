@@ -74,6 +74,13 @@ type Lab = {
   referenceRangeSource?: string | null;
   confidence?: string;
   correctionCount?: number;
+  canonicalValue?: number | null;
+  ucumUnit?: string | null;
+  normalization?: {
+    unitConverted?: boolean | null;
+    conversionFactor?: number | null;
+    conversion?: string | null;
+  } | null;
   unitConflict?: boolean;
   labMarkedCritical?: boolean | null;
   sourceSpan?: { quote?: string; page?: number } | null;
@@ -128,9 +135,33 @@ function formatCorrectedValue(raw: unknown): string {
   return String(Number(n.toFixed(2)));
 }
 
+/**
+ * Inverse-conversion provenance for corrected rows: the entered unit is
+ * read from conversion.factor's recorded conversion string, NOT from
+ * original.unit (a unit-changing correction's factor belongs to the
+ * entered unit). Shared by value display and RangeBar bounds so both
+ * stay in the same unit (mirrors web lab-display).
+ */
+function correctedInverse(lab: Lab): { factor: number; fromUnit: string } | null {
+  const factor = lab.normalization?.conversionFactor;
+  const fromUnit = lab.normalization?.conversion?.split(" to ")[0]?.trim();
+  if (!factor || factor <= 0 || !fromUnit) return null;
+  return { factor, fromUnit };
+}
+
 function displayedLabValue(lab: Lab): { value: string; unit: string } {
   const corrected = lab.confidence === "corrected" || (lab.correctionCount ?? 0) > 0;
   if (corrected) {
+    // Corrections are typed in printed units but stored normalized (SI):
+    // inverse-convert via the stored factor so the row shows what was
+    // entered ("96 mg/dL", not "5.33 mmol/L") — mirrors web lab-display.
+    const inverse = correctedInverse(lab);
+    if (inverse && typeof lab.value === "number" && Number.isFinite(lab.value)) {
+      return {
+        value: formatCorrectedValue(Number((lab.value / inverse.factor).toPrecision(8))),
+        unit: inverse.fromUnit,
+      };
+    }
     return { value: formatCorrectedValue(lab.value), unit: lab.unit ?? "" };
   }
   return {
@@ -953,8 +984,14 @@ function RangeBar({ lab }: { lab: Lab }) {
   const shown = displayedLabValue(lab);
   const value = Number(shown.value);
   const corrected = lab.confidence === "corrected" || (lab.correctionCount ?? 0) > 0;
-  const min = corrected ? lab.refMin : (lab.original?.refMin ?? lab.refMin);
-  const max = corrected ? lab.refMax : (lab.original?.refMax ?? lab.refMax);
+  // Bounds follow the DISPLAYED unit: when the corrected value was
+  // inverse-converted to the entered unit, bounds invert with it
+  // (de-noised only) so the pin compares like with like.
+  const inverse = corrected ? correctedInverse(lab) : null;
+  const invertBound = (n: number | null | undefined) =>
+    n == null ? n : inverse ? Number((n / inverse.factor).toPrecision(8)) : n;
+  const min = corrected ? invertBound(lab.refMin) : (lab.original?.refMin ?? lab.refMin);
+  const max = corrected ? invertBound(lab.refMax) : (lab.original?.refMax ?? lab.refMax);
   if (!Number.isFinite(value) || min == null || max == null || !(max > min)) return null;
   const span = max - min;
   const lo = min - span * 0.22;
@@ -1007,6 +1044,10 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
   const [editLabId, setEditLabId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
   const [editUnit, setEditUnit] = useState("");
+  // Unit the editor opened with (the DISPLAYED unit). A cleared unit field
+  // falls back to this — never to omission, which the server reads as the
+  // stored canonical unit and would convert the typed value (Codex P1).
+  const [editBaseUnit, setEditBaseUnit] = useState("");
   const [correctionError, setCorrectionError] = useState("");
   const [notice, setNotice] = useState("");
   const [shareUrl, setShareUrl] = useState("");
@@ -1063,7 +1104,7 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
     // correcting "95 mg/dL" to 96 without a unit stored 96 mmol/L with a
     // false HIGH flag. Prefilled from the printed form; editable if the
     // correction is in a different unit.
-    const unit = editUnit.trim();
+    const unit = editUnit.trim() || editBaseUnit.trim();
     const patchCorrection = () =>
       api.patch(
         `/api/reports/${encodeURIComponent(reportId)}/labs/${encodeURIComponent(lab._id)}`,
@@ -1609,6 +1650,7 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
                       setEditLabId(lab._id);
                       setEditValue(shown.value);
                       setEditUnit(shown.unit);
+                      setEditBaseUnit(shown.unit);
                       setCorrectionError("");
                     }}
                   >

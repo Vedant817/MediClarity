@@ -140,6 +140,67 @@ test("formatPrintedLabValue prefers printed units and rounds long SI floats (W06
   });
 });
 
+test("corrected rows display in the entered (printed) unit, not canonical SI (wave-2)", () => {
+  // Stored after correction: 96 mg/dL entered -> 5.328 mmol/L stored.
+  const correctedRow = {
+    value: 5.328,
+    unit: "mmol/L",
+    original: { value: 95, unit: "mg/dL" },
+    ucumUnit: "mmol/L",
+    canonicalValue: 5.328,
+    confidence: "corrected",
+    correctionCount: 1,
+    normalization: {
+      unitConverted: true,
+      conversionFactor: 0.0555,
+      conversion: "mg/dL to mmol/L",
+    },
+  };
+  const options = labDisplayOptions(correctedRow);
+  assert.deepEqual(options.printed, { value: 96, unit: "mg/dL" });
+  assert.deepEqual(options.si, { value: 5.328, unit: "mmol/L" });
+  // Bounds follow the displayed (printed) unit for corrected rows too.
+  assert.deepEqual(
+    printedReferenceBounds({
+      ...correctedRow,
+      refMin: 3.885,
+      refMax: 5.4945,
+    }),
+    { min: 70, max: 99 },
+  );
+});
+
+test("unit-changing corrections display in the ENTERED unit, not the original (Codex P1)", () => {
+  // Hemoglobin printed 12.5 g/dL; correction entered 131 g/L. Stored:
+  // 13.1 g/dL with factor 0.1 (g/L -> g/dL). Inverse must read 131 g/L —
+  // labeling it g/dL (the original unit) would overstate tenfold.
+  const rebased = labDisplayOptions({
+    value: 13.1,
+    unit: "g/dL",
+    original: { value: 12.5, unit: "g/dL" },
+    ucumUnit: "g/dL",
+    canonicalValue: 13.1,
+    confidence: "corrected",
+    correctionCount: 1,
+    normalization: {
+      unitConverted: true,
+      conversionFactor: 0.1,
+      conversion: "g/L to g/dL",
+    },
+  });
+  assert.deepEqual(rebased.printed, { value: 131, unit: "g/L" });
+  // No conversion provenance -> no inverse (stored form is the safe display).
+  const noProvenance = labDisplayOptions({
+    value: 13.1,
+    unit: "g/dL",
+    original: { value: 12.5, unit: "g/dL" },
+    confidence: "corrected",
+    correctionCount: 1,
+    normalization: { unitConverted: true, conversionFactor: 0.1 },
+  });
+  assert.deepEqual(noProvenance.printed, { value: 13.1, unit: "g/dL" });
+});
+
 test("printedReferenceBounds keeps bounds in the displayed unit (Codex P1+P2)", () => {
   // refText range, NO conversion (sodium already mmol/L): bounds kept.
   assert.deepEqual(

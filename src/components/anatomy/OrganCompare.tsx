@@ -244,6 +244,7 @@ export default function OrganCompare({
                           canonicalValue={lab.canonicalValue}
                           confidence={lab.confidence}
                           correctionCount={lab.correctionCount}
+                          normalization={lab.normalization}
                         />{" "}
                         · {lab.flag}
                       </td>

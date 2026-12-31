@@ -244,6 +244,7 @@ export async function readPublicShare(token: string, options?: ReadPublicShareOp
         // Provenance tier so a corrected row displays its corrected value
         // instead of the printed original (lab-display policy).
         confidence: 1,
+        normalization: 1,
       })
       .sort({ canonicalName: 1 })
       .lean<ILabResult[]>(),
