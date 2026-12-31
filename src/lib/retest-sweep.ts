@@ -11,6 +11,7 @@
 
 import { randomUUID } from "node:crypto";
 import LabResult from "@/models/labResult";
+import Profile from "@/models/profile";
 import RetestReminder from "@/models/retestReminder";
 import type { EmailTransport } from "./email";
 import { signUnsubscribe } from "./reminder-token";
@@ -50,6 +51,8 @@ export type SweepResult = {
 type ReminderRow = {
   _id: unknown;
   userId: string;
+  /** F01 subject profile (absent/null = account holder self). */
+  profileId?: unknown;
   analytes: string[];
   intervalMonths: number;
   lastSentFor?: string | null;
@@ -61,27 +64,53 @@ type ReminderRow = {
 
 type DueAnalyte = { analyte: string; dueDay: string };
 
-/** The newest report date per (user, analyte) for every reminder in one read. */
+/**
+ * The newest report date per (user, subject, analyte) in one read.
+ * F01: subject key normalizes legacy self labs (profileId null) and
+ * vault-era self labs (profileId = self profile) into one "self"
+ * bucket, so a reminder's clock only ever runs from its own
+ * subject's reports.
+ */
 async function newestReportByAnalyte(reminders: ReminderRow[]): Promise<Map<string, number>> {
   const userIds = [...new Set(reminders.map((reminder) => reminder.userId))];
   const analytes = [...new Set(reminders.flatMap((reminder) => reminder.analytes ?? []))];
   const result = new Map<string, number>();
   if (userIds.length === 0 || analytes.length === 0) return result;
 
+  const selfProfiles = await Profile.find({
+    ownerUserId: { $in: userIds },
+    relation: "self",
+  })
+    .select("_id ownerUserId")
+    .lean();
+  const selfIdByUser = new Map(selfProfiles.map((p) => [p.ownerUserId, String(p._id)]));
+  const subjectKey = (userId: string, profileId: unknown): string => {
+    if (profileId == null) return "self";
+    const pid = String(profileId);
+    return pid === selfIdByUser.get(userId) ? "self" : pid;
+  };
+
   const rows = await LabResult.aggregate<{
-    _id: { userId: string; canonicalName: string };
+    _id: { userId: string; profileKey: unknown; canonicalName: string };
     newest: Date;
   }>([
     { $match: { userId: { $in: userIds }, canonicalName: { $in: analytes } } },
     {
       $group: {
-        _id: { userId: "$userId", canonicalName: "$canonicalName" },
+        _id: {
+          userId: "$userId",
+          profileKey: { $ifNull: ["$profileId", "self"] },
+          canonicalName: "$canonicalName",
+        },
         newest: { $max: "$date" },
       },
     },
   ]);
   for (const row of rows) {
-    result.set(`${row._id.userId}::${row._id.canonicalName}`, new Date(row.newest).valueOf());
+    const key = `${row._id.userId}::${subjectKey(row._id.userId, row._id.profileKey)}::${row._id.canonicalName}`;
+    const ms = new Date(row.newest).valueOf();
+    const existing = result.get(key);
+    if (existing === undefined || ms > existing) result.set(key, ms);
   }
   return result;
 }
@@ -101,7 +130,14 @@ export async function sweepRetestReminders(deps: SweepDeps = {}): Promise<SweepR
   };
 
   const reminders = await RetestReminder.find({ enabled: true })
-    .select({ userId: 1, analytes: 1, intervalMonths: 1, lastSentFor: 1, analyteState: 1 })
+    .select({
+      userId: 1,
+      profileId: 1,
+      analytes: 1,
+      intervalMonths: 1,
+      lastSentFor: 1,
+      analyteState: 1,
+    })
     .lean<ReminderRow[]>();
   result.scanned = reminders.length;
   const newest = await newestReportByAnalyte(reminders);
@@ -114,8 +150,9 @@ export async function sweepRetestReminders(deps: SweepDeps = {}): Promise<SweepR
     const dueAnalytes: DueAnalyte[] = [];
     let anyAnchor = false;
     let anySettled = false;
+    const subjectKey = reminder.profileId ? String(reminder.profileId) : "self";
     for (const analyte of reminder.analytes ?? []) {
-      const newestMs = newest.get(`${reminder.userId}::${analyte}`);
+      const newestMs = newest.get(`${reminder.userId}::${subjectKey}::${analyte}`);
       const state = reminder.analyteState?.[analyte] ?? {};
       const newestDay = newestMs != null ? istDay(new Date(newestMs)) : null;
       const anchorDay = [newestDay, state.anchorOverride].filter(Boolean).sort().at(-1) ?? null;

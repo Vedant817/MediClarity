@@ -17,6 +17,8 @@ export interface VoiceCapabilityClaims {
   jti: string;
   locale: VoiceLocale;
   maxSec?: number;
+  /** F01: subject profile this session may serve context for (absent = self/legacy). */
+  profileId?: string;
 }
 
 function requiredSecret(name: "VOICE_CAPABILITY_SECRET" | "VOICE_SERVICE_SECRET") {
@@ -96,11 +98,12 @@ export function createVoiceCapability(
   userId: string,
   sessionId: string,
   locale: VoiceLocale = "en-IN",
-  nowOrOptions: Date | { now?: Date; maxSec?: number } = new Date(),
+  nowOrOptions: Date | { now?: Date; maxSec?: number; profileId?: string | null } = new Date(),
 ) {
   if (!userId || !sessionId) throw new Error("A user and session are required");
   const now = nowOrOptions instanceof Date ? nowOrOptions : (nowOrOptions.now ?? new Date());
   const maxSec = nowOrOptions instanceof Date ? undefined : nowOrOptions.maxSec;
+  const profileId = nowOrOptions instanceof Date ? undefined : nowOrOptions.profileId;
   if (maxSec !== undefined && (!Number.isInteger(maxSec) || maxSec <= 0)) {
     throw new Error("maxSec must be a positive integer");
   }
@@ -115,6 +118,7 @@ export function createVoiceCapability(
     jti: randomUUID(),
     locale,
     ...(maxSec !== undefined ? { maxSec } : {}),
+    ...(profileId ? { profileId } : {}),
   };
   const header = encode({ alg: "HS256", typ: "JWT" });
   const payload = encode(claims);
@@ -174,7 +178,9 @@ export function verifyVoiceCapability(
       (claims.maxSec !== undefined &&
         (typeof claims.maxSec !== "number" ||
           !Number.isInteger(claims.maxSec) ||
-          claims.maxSec <= 0))
+          claims.maxSec <= 0)) ||
+      (claims.profileId !== undefined &&
+        (typeof claims.profileId !== "string" || !/^[0-9a-fA-F]{24}$/.test(claims.profileId)))
     )
       return null;
     return claims as VoiceCapabilityClaims;

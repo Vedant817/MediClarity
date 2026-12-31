@@ -3,6 +3,8 @@ import { RETEST_BUNDLES, RETEST_INTERVALS } from "@/lib/retest-schedule";
 
 export interface IRetestReminder extends Document {
   userId: string;
+  /** F01 subject profile; absent/null = account holder self. */
+  profileId?: import("mongoose").Types.ObjectId | null;
   bundleId: string;
   /** Canonical analyte names followed by this reminder. */
   analytes: string[];
@@ -30,6 +32,8 @@ export interface IRetestReminder extends Document {
 const RetestReminderSchema = new Schema<IRetestReminder>(
   {
     userId: { type: String, required: true, index: true },
+    /** F01: subject profile this reminder's clock belongs to (null = self). */
+    profileId: { type: Schema.Types.ObjectId, ref: "Profile", default: null, index: true },
     bundleId: {
       type: String,
       required: true,
@@ -53,7 +57,7 @@ const RetestReminderSchema = new Schema<IRetestReminder>(
   { timestamps: true },
 );
 
-RetestReminderSchema.index({ userId: 1, bundleId: 1 }, { unique: true });
+RetestReminderSchema.index({ userId: 1, profileId: 1, bundleId: 1 }, { unique: true });
 RetestReminderSchema.index({ enabled: 1 });
 
 export default mongoose.models.RetestReminder ??

@@ -133,7 +133,7 @@ Each comma-separated path inherits the row's controls.
 | reportquotas | userId, month, used, _id, createdAt, updatedAt | PII | Plain | Account | userId |
 | reportquotas | pending, pending.reportId, pending.expiresAt | PHI | Plain | Free slot finalization or lazy expiry reconciliation | userId |
 | reportquotas | __v | Operational | Plain | Account | userId |
-| retestreminders | userId | PII | Plain | Account | userId |
+| retestreminders | userId, profileId | PII | Plain | Account | userId |
 | retestreminders | bundleId, analytes, intervalMonths, enabled, lastSentFor, lastSentAt, pendingSend, pendingSend.dueDay, analyteState | PHI | Plain | Account | userId |
 | retestreminders | pendingSend.claimedAt, pendingSend.claimId, pendingSend._id, _id, createdAt, updatedAt | PHI | Plain | Account | userId |
 | retestreminders | __v | Operational | Plain | Account | userId |
@@ -159,7 +159,7 @@ Each comma-separated path inherits the row's controls.
 | vaultshares | watermarkLabel, labIds, revisionPolicy, pinnedLabsVersion | PHI | Plain | Share | ownerId |
 | vaultshares | __v | Operational | Plain | Share | ownerId |
 | voiceconversationseeds | turns, turns.role, turns.content | PHI | Plain | Voice | userId |
-| voiceconversationseeds | userId | PII | Plain | Voice | userId |
+| voiceconversationseeds | userId, profileId | PII | Plain | Voice | userId |
 | voiceconversationseeds | expiresAt, createdAt, updatedAt, _id | Operational | Plain | Voice | userId |
 | voiceconversationseeds | __v | Operational | Plain | Voice | userId |
 | voiceusages | userId, month, usedSeconds, activeSessionId, activeLeaseExpiresAt, _id, createdAt, updatedAt | PII | Plain | Account | userId |

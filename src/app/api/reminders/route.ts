@@ -9,22 +9,43 @@ import {
   RETEST_BUNDLES,
   RETEST_INTERVALS,
 } from "@/lib/retest-schedule";
+import { resolveSubject, subjectMongoFilter, SubjectAccessError } from "@/lib/subject";
 import { tenantRepos } from "@/server/repositories";
 
 const reminderSchema = z.object({
   bundleId: z.string().min(1),
   intervalMonths: z.number().int(),
   enabled: z.boolean().optional(),
+  profileId: z.string().trim().max(64).optional(),
 });
 
-export async function GET() {
+export async function GET(request?: Request) {
   const { userId } = await auth();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
   await connectDB();
-  const reminders = await tenantRepos(userId)
-    .reminders.find({ userId })
+  // F01 subject scope (deny-by-default): reminders list and their
+  // per-analyte anchors bind to the resolved subject's reports.
+  let subject: Awaited<ReturnType<typeof resolveSubject>>;
+  try {
+    subject = await resolveSubject(
+      userId,
+      request ? new URL(request.url).searchParams.get("profile") : null,
+    );
+  } catch (error) {
+    if (error instanceof SubjectAccessError) {
+      return Response.json({ error: "Not found" }, { status: 404 });
+    }
+    throw error;
+  }
+  const dataOwnerId = subject.subjectOwnerUserId;
+  const subjFilter = subjectMongoFilter(subject);
+  const scoped = Object.keys(subjFilter).length > 0;
+  const repos = tenantRepos(dataOwnerId);
+  const reminders = await repos.reminders
+    .find(scoped ? { $and: [{ userId: dataOwnerId }, subjFilter] } : { userId: dataOwnerId })
     .select({
       bundleId: 1,
+      profileId: 1,
       analytes: 1,
       intervalMonths: 1,
       enabled: 1,
@@ -42,8 +63,12 @@ export async function GET() {
       >;
       const analytesDetail = await Promise.all(
         (reminder.analytes ?? []).map(async (analyte: string) => {
-          const newest = await tenantRepos(userId)
-            .labs.findOne({ userId, canonicalName: analyte })
+          const newest = await repos.labs
+            .findOne(
+              scoped
+                ? { $and: [{ userId: dataOwnerId, canonicalName: analyte }, subjFilter] }
+                : { userId: dataOwnerId, canonicalName: analyte },
+            )
             .sort({ date: -1 })
             .select({ date: 1 })
             .lean();
@@ -81,6 +106,7 @@ export async function GET() {
           .at(0) ?? null;
       return {
         id: String(reminder._id),
+        profileId: reminder.profileId ? String(reminder.profileId) : null,
         bundleId: reminder.bundleId,
         intervalMonths: reminder.intervalMonths,
         enabled: reminder.enabled,
@@ -98,11 +124,17 @@ export async function GET() {
   const previews = (
     await Promise.all(
       RETEST_BUNDLES.filter((bundle) => !remindedBundles.has(bundle.id)).map(async (bundle) => {
-        const newest = await tenantRepos(userId)
-          .labs.findOne({
-            userId,
-            canonicalName: { $in: bundle.analytes ?? [] },
-          })
+        const newest = await repos.labs
+          .findOne(
+            scoped
+              ? {
+                  $and: [
+                    { userId: dataOwnerId, canonicalName: { $in: bundle.analytes ?? [] } },
+                    subjFilter,
+                  ],
+                }
+              : { userId: dataOwnerId, canonicalName: { $in: bundle.analytes ?? [] } },
+          )
           .sort({ date: -1 })
           .select({ date: 1 })
           .lean();
@@ -116,6 +148,12 @@ export async function GET() {
   return Response.json({
     reminders: withDates,
     previews,
+    subject: {
+      profileId: subject.subjectProfileId,
+      isSelf: subject.isSelf,
+      viaGrant: subject.viaGrant,
+      access: subject.access,
+    },
     bundles: RETEST_BUNDLES.map((bundle) => ({ id: bundle.id, label: bundle.label })),
     intervals: [...RETEST_INTERVALS],
     emailEnabled: Boolean(
@@ -134,13 +172,26 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid reminder" }, { status: 400 });
   }
   await connectDB();
-  const reminder = await tenantRepos(userId).reminders.findOneAndUpdate(
-    { userId, bundleId: bundle.id },
+  // F01: creating/updating a reminder is a write — grantees denied.
+  let subject: Awaited<ReturnType<typeof resolveSubject>>;
+  try {
+    subject = await resolveSubject(userId, parsed.data.profileId ?? null, { forWrite: true });
+  } catch (error) {
+    if (error instanceof SubjectAccessError) {
+      return Response.json({ error: "Not found" }, { status: 404 });
+    }
+    throw error;
+  }
+  const storageProfileId =
+    subject.vaultEnabled && !subject.isSelf ? subject.subjectProfileId : null;
+  const reminder = await tenantRepos(subject.subjectOwnerUserId).reminders.findOneAndUpdate(
+    { userId: subject.subjectOwnerUserId, bundleId: bundle.id, profileId: storageProfileId },
     {
       $set: {
         analytes: bundle.analytes,
         intervalMonths: parsed.data.intervalMonths,
         enabled: parsed.data.enabled ?? true,
+        profileId: storageProfileId,
       },
     },
     { upsert: true, new: true, setDefaultsOnInsert: true },
@@ -148,6 +199,7 @@ export async function POST(request: Request) {
   return Response.json({
     reminder: {
       id: String(reminder._id),
+      profileId: reminder.profileId ? String(reminder.profileId) : null,
       bundleId: reminder.bundleId,
       intervalMonths: reminder.intervalMonths,
       enabled: reminder.enabled,

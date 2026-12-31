@@ -13,6 +13,7 @@ import { consentWithdrawn } from "@/lib/consent";
 import { getEntitlements } from "@/lib/entitlements";
 import { getVoiceQuotaStatus } from "@/lib/voice-quota";
 import { loadVoiceConversationSeed } from "@/lib/voice-conversation-seed";
+import { resolveSubject, SubjectAccessError } from "@/lib/subject";
 import { fitConversationSeedWithinBudget } from "@/lib/patient-context-compact";
 
 export const runtime = "nodejs";
@@ -91,7 +92,22 @@ export async function POST(request: NextRequest) {
       typeof capability.maxSec === "number"
         ? Math.min(capability.maxSec, quota.maxSessionSeconds)
         : quota.maxSessionSeconds;
-    const baseContext = await getPatientVoiceContext(capability.sub, capability.locale);
+    // F01: the capability claim binds the subject server-side; the
+    // context is rebuilt only for that subject of the token owner.
+    let subject: Awaited<ReturnType<typeof resolveSubject>>;
+    try {
+      subject = await resolveSubject(capability.sub, capability.profileId ?? null);
+    } catch (error) {
+      if (error instanceof SubjectAccessError) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+      throw error;
+    }
+    const baseContext = await getPatientVoiceContext(
+      subject.subjectOwnerUserId,
+      capability.locale,
+      subject,
+    );
     // Attach the per-mint conversation resume seed (if the client sent one)
     // to the existing snapshot. Best-effort: any failure serves the plain
     // DB-rebuilt snapshot exactly as before. The worker re-sanitizes the
@@ -99,9 +115,11 @@ export async function POST(request: NextRequest) {
     // byte-fitted against the worker's 64 KiB response cap first: its char
     // caps alone can exceed the headroom left by the 56 KiB-compacted base
     // context when turns carry multibyte text.
-    const conversationSeed = await loadVoiceConversationSeed(capability.sid, capability.sub).catch(
-      () => undefined,
-    );
+    const conversationSeed = await loadVoiceConversationSeed(
+      capability.sid,
+      capability.sub,
+      capability.profileId === undefined ? undefined : (capability.profileId ?? null),
+    ).catch(() => undefined);
     const fittedSeed = fitConversationSeedWithinBudget(baseContext, conversationSeed);
     const patientContext = fittedSeed
       ? { ...baseContext, conversationSeed: fittedSeed }

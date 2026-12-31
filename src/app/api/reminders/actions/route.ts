@@ -4,6 +4,8 @@ import connectDB from "@/lib/db";
 import { tenantRepos } from "@/server/repositories";
 import { addMonthsClamped, istDay } from "@/lib/retest-schedule";
 import { calendarDay } from "@/lib/report-date";
+import { isFeatureEnabled } from "@/lib/features";
+import { resolveSubject, subjectMongoFilter } from "@/lib/subject";
 
 export const runtime = "nodejs";
 
@@ -39,7 +41,7 @@ export async function POST(request: Request) {
   await connectDB();
   const reminder = await tenantRepos(userId)
     .reminders.findOne({ _id: id, userId })
-    .select("analytes intervalMonths analyteState")
+    .select("analytes intervalMonths analyteState profileId")
     .lean();
   if (!reminder) return Response.json({ error: "Not found" }, { status: 404 });
   if (!(reminder.analytes ?? []).includes(analyte)) {
@@ -66,9 +68,21 @@ export async function POST(request: Request) {
     state.snoozedUntil = addDays(today, parsed.data.snoozeDays ?? 30);
   } else {
     // skip: retire the current occurrence (same sentFor semantics as a
-    // delivered reminder) without moving the anchor.
+    // delivered reminder) without moving the anchor. F01: the anchor
+    // lab must belong to the reminder's own subject.
+    let labProfileFilter: Record<string, unknown> = {};
+    if (reminder.profileId) {
+      labProfileFilter = { profileId: reminder.profileId };
+    } else if (isFeatureEnabled("familyVault")) {
+      const selfSubject = await resolveSubject(userId, null);
+      labProfileFilter = subjectMongoFilter(selfSubject);
+    }
     const newest = await tenantRepos(userId)
-      .labs.findOne({ userId, canonicalName: analyte })
+      .labs.findOne(
+        Object.keys(labProfileFilter).length > 0
+          ? { $and: [{ userId, canonicalName: analyte }, labProfileFilter] }
+          : { userId, canonicalName: analyte },
+      )
       .sort({ date: -1 })
       .select("date")
       .lean();

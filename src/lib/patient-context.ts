@@ -16,6 +16,7 @@ import {
 } from "../server/repositories/encryption-hooks.ts";
 
 import { compactVoiceContext, type VoiceContextPayload } from "./patient-context-compact.ts";
+import { subjectMongoFilter, type ResolvedSubject } from "./subject.ts";
 import { labDisplay, printedReferenceBounds, roundConvertedDisplay } from "./lab-display.ts";
 
 export { compactVoiceContext, type VoiceContextPayload };
@@ -97,6 +98,7 @@ function requireNonEmptyString(value: unknown, field: string): string {
 export async function getPatientVoiceContext(
   userId: string,
   voiceLocale?: string,
+  subject?: ResolvedSubject,
 ): Promise<VoiceContextPayload> {
   if (typeof userId !== "string" || userId.length === 0) {
     throw new Error("A user is required to load patient context");
@@ -105,6 +107,17 @@ export async function getPatientVoiceContext(
   await connectDB();
   const today = new Date().toISOString().slice(0, 10);
   const medsEnabled = isFeatureEnabled("medications");
+  // F01: when a vault subject is bound (capability claim), reports and
+  // labs scope to that subject; account kinds (medications,
+  // appointments, account-holder display name) attach only for
+  // self/legacy scope — never guessed across subjects.
+  const subjectScoped = subject?.vaultEnabled === true;
+  const subjFilter = subject ? subjectMongoFilter(subject) : {};
+  const includeAccountKinds = !subjectScoped || subject?.isSelf === true;
+  const scopedFilter = (extra: Record<string, unknown>) =>
+    subjectScoped
+      ? { $and: [{ userId: { $eq: safeUserId }, ...extra }, subjFilter] }
+      : { userId: { $eq: safeUserId }, ...extra };
 
   const [
     reports,
@@ -118,12 +131,12 @@ export async function getPatientVoiceContext(
     medicationCount,
     appointmentCount,
   ] = await Promise.all([
-    Report.find({ userId: { $eq: safeUserId } })
+    Report.find(scopedFilter({}))
       .select({ summary: 1, reportDate: 1, createdAt: 1, sourceLab: 1 })
       .sort({ reportDate: -1, createdAt: -1 })
       .limit(REPORT_LIMIT)
       .lean(),
-    LabResult.find({ userId: { $eq: safeUserId } })
+    LabResult.find(scopedFilter({}))
       .select({
         canonicalName: 1,
         value: 1,
@@ -141,26 +154,32 @@ export async function getPatientVoiceContext(
       .sort({ date: -1 })
       .limit(LAB_LIMIT)
       .lean(),
-    medsEnabled
+    medsEnabled && includeAccountKinds
       ? Medication.find({ userId: { $eq: safeUserId } })
           .select({ name: 1, dose: 1, frequency: 1, startDate: 1, endDate: 1, status: 1 })
           .sort({ updatedAt: -1 })
           .limit(MEDICATION_LIMIT)
           .lean()
       : Promise.resolve([]),
-    Appointment.find({ patientId: { $eq: safeUserId } })
-      .select({ providerId: 1, appointmentType: 1, date: 1, time: 1, status: 1, _id: 0 })
-      .sort({ date: -1, time: -1 })
-      .limit(APPOINTMENT_LIMIT)
-      .lean(),
+    includeAccountKinds
+      ? Appointment.find({ patientId: { $eq: safeUserId } })
+          .select({ providerId: 1, appointmentType: 1, date: 1, time: 1, status: 1, _id: 0 })
+          .sort({ date: -1, time: -1 })
+          .limit(APPOINTMENT_LIMIT)
+          .lean()
+      : Promise.resolve([]),
     UserPreference.findOne({ userId: { $eq: safeUserId } })
       .select({ locale: 1, regionProfile: 1, dateFormat: 1, _id: 0 })
       .lean<VoicePreferences | null>(),
-    fetchClerkDisplayName(safeUserId),
-    Report.countDocuments({ userId: { $eq: safeUserId } }),
-    LabResult.countDocuments({ userId: { $eq: safeUserId } }),
-    medsEnabled ? Medication.countDocuments({ userId: { $eq: safeUserId } }) : Promise.resolve(0),
-    Appointment.countDocuments({ patientId: { $eq: safeUserId } }),
+    includeAccountKinds ? fetchClerkDisplayName(safeUserId) : Promise.resolve(null),
+    Report.countDocuments(scopedFilter({})),
+    LabResult.countDocuments(scopedFilter({})),
+    medsEnabled && includeAccountKinds
+      ? Medication.countDocuments({ userId: { $eq: safeUserId } })
+      : Promise.resolve(0),
+    includeAccountKinds
+      ? Appointment.countDocuments({ patientId: { $eq: safeUserId } })
+      : Promise.resolve(0),
   ]);
 
   // Only issue separate filtered queries when history exceeded the cap, cutting

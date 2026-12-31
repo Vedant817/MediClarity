@@ -24,6 +24,7 @@ import {
   VoiceSessionActiveError,
 } from "@/lib/voice-quota";
 import { sanitizeRecentTurns, storeVoiceConversationSeed } from "@/lib/voice-conversation-seed";
+import { resolveSubject, SubjectAccessError } from "@/lib/subject";
 
 export const runtime = "nodejs";
 
@@ -106,11 +107,30 @@ export async function POST(request: Request) {
     locale?: unknown;
     replaceSessionId?: unknown;
     recentTurns?: unknown;
+    profileId?: unknown;
   };
   const locale = body.locale ?? "en-IN";
   if (!isVoiceLocale(locale)) {
     return jsonNoStore({ error: "Unsupported voice language" }, 400);
   }
+
+  // F01: a voice mint creates a session + seed (a write), so it
+  // resolves as forWrite — read grantees can never mint for another
+  // subject. Denied before lease or budget spend, opaque 404.
+  let subject: Awaited<ReturnType<typeof resolveSubject>>;
+  try {
+    subject = await resolveSubject(
+      userId,
+      typeof body.profileId === "string" ? body.profileId : null,
+      { forWrite: true },
+    );
+  } catch (error) {
+    if (error instanceof SubjectAccessError) {
+      return jsonNoStore({ error: "Not found" }, 404);
+    }
+    throw error;
+  }
+  const claimProfileId = subject.vaultEnabled && !subject.isSelf ? subject.subjectProfileId : null;
 
   // Optional conversation resume seed: the client's last spoken turns, sent
   // only on a fresh mint after a drop so the worker does not restart blank.
@@ -209,13 +229,19 @@ export async function POST(request: Request) {
   try {
     const { token, claims } = createVoiceCapability(userId, sessionId, locale, {
       maxSec: lease.maxSessionSeconds,
+      profileId: claimProfileId,
     });
     if (recentTurns) {
       // Best-effort only: persisted under this sessionId so the worker's
       // context fetch (which happens after the client connects) can attach
       // it to the snapshot. A store failure never fails the mint.
       try {
-        await storeVoiceConversationSeed({ sessionId, userId, turns: recentTurns });
+        await storeVoiceConversationSeed({
+          sessionId,
+          userId,
+          turns: recentTurns,
+          profileId: claimProfileId,
+        });
       } catch {
         // Seed is best-effort resume context; minting continues without it.
       }

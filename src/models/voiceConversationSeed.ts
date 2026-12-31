@@ -15,6 +15,8 @@ const VoiceConversationSeedSchema = new Schema(
   {
     _id: { type: String, required: true },
     userId: { type: String, required: true, index: true },
+    /** F01: subject profile the session was minted for (null = self/legacy). */
+    profileId: { type: Schema.Types.ObjectId, ref: "Profile", default: null, index: true },
     turns: {
       type: [
         {
