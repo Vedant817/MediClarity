@@ -261,6 +261,26 @@ export default function ReportsPage() {
   const [loadError, setLoadError] = useState(false);
   const [shareEmail, setShareEmail] = useState("");
   const [shareUrl, setShareUrl] = useState("");
+  const [shareLinks, setShareLinks] = useState<
+    Array<{
+      id: string;
+      reportId: string;
+      recipientLabel: string;
+      expiresAt: string;
+      status: string;
+      labSelection: string;
+      revisionPolicy: string;
+    }>
+  >([]);
+  const [deletePreview, setDeletePreview] = useState<{
+    labs: number;
+    corrections: number;
+    activeShares: number;
+    pendingMentions: number;
+    confirmedMedicinesKept: number;
+  } | null>(null);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const [actionError, setActionError] = useState("");
   const [actionNotice, setActionNotice] = useState("");
   const [dialogTab, setDialogTab] = useState("summary");
@@ -513,6 +533,81 @@ export default function ReportsPage() {
     };
     // Runs once on mount; openReport identity is stable enough here.
   }, []);
+
+  // S01: this report's live share links (management ids only — the
+  // raw link is shown once at creation and never re-listed).
+  const selectedReportId = selectedReport?._id;
+  useEffect(() => {
+    if (!selectedReportId) return;
+    const controller = new AbortController();
+    void fetch("/api/share", { signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.shares)) {
+          setShareLinks(
+            data.shares.filter((s: { reportId: string }) => s.reportId === selectedReportId),
+          );
+        }
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [selectedReportId]);
+
+  const revokeShareLink = async (id: string) => {
+    const response = await fetch(`/api/share?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }).catch(() => null);
+    if (response?.ok) {
+      setShareLinks((prev) => prev.map((s) => (s.id === id ? { ...s, status: "revoked" } : s)));
+    }
+  };
+
+  const startDeleteReport = async () => {
+    if (!selectedReport) return;
+    setActionError("");
+    const data = await fetch(
+      `/api/reports/${encodeURIComponent(selectedReport._id)}/delete-preview`,
+    )
+      .then((response) => (response.ok ? response.json() : null))
+      .catch(() => null);
+    if (data?.preview) {
+      setDeletePreview(data.preview);
+      setDeleteConfirmText("");
+    } else {
+      setActionError("Could not load the deletion preview. Please try again.");
+    }
+  };
+
+  const confirmDeleteReport = async () => {
+    if (!selectedReport || deleteConfirmText.trim() !== "DELETE" || deleteBusy) return;
+    setDeleteBusy(true);
+    setActionError("");
+    try {
+      const response = await fetch(`/api/reports/${encodeURIComponent(selectedReport._id)}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: "DELETE" }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.status === 207) {
+        setActionError(
+          "This report is hidden and deletion is incomplete — it will finish when you retry.",
+        );
+        return;
+      }
+      if (!response.ok) throw new Error(data.error || "Could not delete this report.");
+      toast.success("Report deleted", {
+        description: "The report and its generated records were removed.",
+      });
+      setDeletePreview(null);
+      setSelectedReport(null);
+      void fetchReports();
+    } catch (reason) {
+      setActionError(reason instanceof Error ? reason.message : "Could not delete this report.");
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
 
   const createShare = async () => {
     if (!selectedReport || actionBusy) return;
@@ -1282,6 +1377,80 @@ export default function ReportsPage() {
                   <p className="border border-brand-line bg-brand-mint p-3 text-sm text-brand-pine">
                     {actionNotice}
                   </p>
+                )}
+                {shareLinks.length > 0 && (
+                  <div className="space-y-1 border border-brand-line bg-card p-3 text-xs">
+                    <p className="font-semibold">Share links for this report</p>
+                    {shareLinks.map((link) => (
+                      <div key={link.id} className="flex flex-wrap items-center gap-2">
+                        <span>
+                          {link.recipientLabel} · {link.labSelection} ·{" "}
+                          {link.revisionPolicy === "pinned"
+                            ? "pinned to this version"
+                            : "follows corrections"}{" "}
+                          · {link.status}
+                        </span>
+                        {link.status === "active" && (
+                          <button
+                            type="button"
+                            className="font-semibold text-rose-700 underline"
+                            onClick={() => void revokeShareLink(link.id)}
+                          >
+                            Revoke
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {deletePreview ? (
+                  <div
+                    role="alert"
+                    className="space-y-2 border border-rose-300 bg-rose-50 p-3 text-sm"
+                  >
+                    <p className="font-semibold text-rose-900">Delete this report permanently?</p>
+                    <p className="text-rose-900">
+                      Removes {deletePreview.labs} results, {deletePreview.corrections} corrections,{" "}
+                      {deletePreview.activeShares} active share links and{" "}
+                      {deletePreview.pendingMentions} unconfirmed medicine mentions.{" "}
+                      {deletePreview.confirmedMedicinesKept} confirmed medicines stay on your list.
+                      This cannot be undone.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Input
+                        aria-label="Type DELETE to confirm"
+                        value={deleteConfirmText}
+                        onChange={(event) => setDeleteConfirmText(event.target.value)}
+                        placeholder="Type DELETE"
+                        className="w-40"
+                      />
+                      <Button
+                        variant="outline"
+                        className="border-rose-300 text-rose-700 hover:bg-rose-50"
+                        disabled={deleteConfirmText.trim() !== "DELETE" || deleteBusy}
+                        onClick={() => void confirmDeleteReport()}
+                      >
+                        {deleteBusy ? "Deleting…" : "Delete permanently"}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        disabled={deleteBusy}
+                        onClick={() => setDeletePreview(null)}
+                      >
+                        Keep report
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <Button
+                      variant="outline"
+                      className="border-rose-300 text-rose-700 hover:bg-rose-50"
+                      onClick={() => void startDeleteReport()}
+                    >
+                      Delete report
+                    </Button>
+                  </div>
                 )}
               </div>
             </div>

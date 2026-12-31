@@ -37,7 +37,7 @@ export async function GET(_req: Request, context: Ctx) {
   }
   await connectDB();
   const report = await tenantRepos(userId)
-    .reports.findOne({ _id: id, userId })
+    .reports.findOne({ _id: id, userId, deletedAt: null })
     .select({ fileUrl: 1, storageId: 1, storageResourceType: 1 })
     .lean<{ fileUrl?: string; storageId?: string; storageResourceType?: string }>();
   if (!report) return NextResponse.json({ error: "Not found" }, { status: 404 });

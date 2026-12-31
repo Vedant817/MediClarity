@@ -35,6 +35,8 @@ export interface IReport extends Document {
   summaryLabsVersion?: number;
   /** U07: an existing report this upload strongly overlaps (review prompt only, never merged). */
   possibleDuplicateOf?: mongoose.Types.ObjectId;
+  /** D01 deletion fence: set the moment single-report deletion starts; reads treat the report as gone. */
+  deletedAt?: Date | null;
   /**
    * B01 durable ingest stage receipts: when each stage completed for
    * this report, plus the typed extraction outcome (U06). Timestamps
@@ -79,6 +81,7 @@ const ReportSchema = new Schema<IReport>(
     labsVersion: { type: Number, default: 0 },
     summaryLabsVersion: { type: Number, default: 0 },
     possibleDuplicateOf: { type: Schema.Types.ObjectId, ref: "Report" },
+    deletedAt: { type: Date, default: null, index: true },
     ingestStages: {
       type: new Schema(
         {

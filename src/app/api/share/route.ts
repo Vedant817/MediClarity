@@ -19,6 +19,12 @@ const createShareSchema = z.object({
   reportId: z.string().min(1),
   email: z.string().email().optional().or(z.literal("")),
   expiresInDays: z.number().int().min(1).max(30).default(7),
+  // S02: selected lab rows only (absent/empty = whole report).
+  labIds: z
+    .array(z.string().regex(/^[0-9a-fA-F]{24}$/))
+    .max(250)
+    .optional(),
+  revisionPolicy: z.enum(["live", "pinned"]).optional(),
   pin: z
     .object({
       kind: z.enum(["pin6", "birth_year"]),
@@ -28,6 +34,49 @@ const createShareSchema = z.object({
   maxViews: z.number().int().min(1).max(MAX_SHARE_VIEWS).optional(),
   watermarkLabel: z.string().trim().max(MAX_WATERMARK_LENGTH).optional(),
 });
+
+/** S01: the owner's share list. Read-only after downgrade; never exposes token material. */
+export async function GET() {
+  const { userId } = await auth();
+  if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  await connectDB();
+  const shares = await tenantRepos(userId)
+    .shares.find({ ownerId: userId })
+    .select(
+      "reportId sharedWithEmail expiresAt revokedAt viewCount maxViews pinHash pinKind lockedUntil labIds revisionPolicy createdAt",
+    )
+    .sort({ createdAt: -1 })
+    .limit(50)
+    .lean();
+  const now = new Date();
+  return Response.json({
+    shares: shares.map((share) => ({
+      id: String(share._id),
+      reportId: String(share.reportId),
+      recipientLabel: share.sharedWithEmail ?? "Anyone with the link",
+      expiresAt: share.expiresAt,
+      revokedAt: share.revokedAt ?? null,
+      viewCount: share.viewCount ?? 0,
+      maxViews: share.maxViews ?? null,
+      hasPin: Boolean(share.pinHash),
+      pinKind: share.pinKind ?? null,
+      labSelection: share.labIds?.length
+        ? `${share.labIds.length} selected results`
+        : "All results",
+      revisionPolicy: share.revisionPolicy ?? "live",
+      status: share.revokedAt
+        ? "revoked"
+        : share.expiresAt <= now
+          ? "expired"
+          : share.lockedUntil && share.lockedUntil > now
+            ? "locked"
+            : share.maxViews != null && (share.viewCount ?? 0) >= share.maxViews
+              ? "view_limit_reached"
+              : "active",
+      createdAt: share.createdAt,
+    })),
+  });
+}
 
 export async function POST(request: Request) {
   const { userId } = await auth();
@@ -61,9 +110,29 @@ export async function POST(request: Request) {
   await connectDB();
   const report = await tenantRepos(userId)
     .reports.findOne({ _id: parsed.data.reportId, userId })
-    .select({ _id: 1 })
+    .select({ _id: 1, labsVersion: 1 })
     .lean();
   if (!report) return Response.json({ error: "Report not found" }, { status: 404 });
+
+  // S02: every selected lab must belong to this report (owner-scoped).
+  let labIds: string[] = [];
+  if (parsed.data.labIds?.length) {
+    const owned = await tenantRepos(userId)
+      .labs.find({ _id: { $in: parsed.data.labIds }, reportId: report._id, userId })
+      .select("_id")
+      .lean();
+    if (owned.length !== new Set(parsed.data.labIds).size) {
+      return Response.json(
+        {
+          error: "Some selected results do not belong to this report",
+          code: "INVALID_LAB_SELECTION",
+        },
+        { status: 400 },
+      );
+    }
+    labIds = [...new Set(parsed.data.labIds)];
+  }
+  const revisionPolicy = parsed.data.revisionPolicy ?? "live";
 
   const { token, tokenHash } = createShareToken();
   const expiresAt = new Date(Date.now() + parsed.data.expiresInDays * 24 * 60 * 60 * 1000);
@@ -76,6 +145,9 @@ export async function POST(request: Request) {
     ...(pinHash ? { pinHash, pinKind } : {}),
     ...(parsed.data.maxViews !== undefined ? { maxViews: parsed.data.maxViews } : {}),
     ...(watermarkLabel ? { watermarkLabel } : {}),
+    ...(labIds.length ? { labIds } : {}),
+    revisionPolicy,
+    ...(revisionPolicy === "pinned" ? { pinnedLabsVersion: report.labsVersion ?? 0 } : {}),
   });
 
   await writeAuditLog({
@@ -97,7 +169,10 @@ export async function POST(request: Request) {
     "",
   );
   return Response.json({
+    id: String(share._id),
     url: `${baseUrl}/share/${token}`,
+    labSelection: labIds.length ? `${labIds.length} selected results` : "All results",
+    revisionPolicy,
     expiresAt,
     hasPin: Boolean(pinHash),
     ...(pinKind ? { pinKind } : {}),

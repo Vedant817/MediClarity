@@ -18,6 +18,7 @@ export const AUDIT_ACTIONS = [
   "export_fhir",
   "data_exported",
   "retention_purge",
+  "report_delete",
   "account_deleted",
   "erasure_requested",
   "erasure_completed",

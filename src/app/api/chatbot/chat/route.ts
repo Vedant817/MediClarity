@@ -256,7 +256,7 @@ export async function POST(req: Request) {
     const [reportIndex, medications, upcomingAppointments] = await Promise.all([
       route.attachReports
         ? tenantRepos(userId)
-            .reports.find({ userId })
+            .reports.find({ userId, deletedAt: null })
             .select({ reportDate: 1, createdAt: 1, sourceLab: 1 })
             .sort({ reportDate: -1, createdAt: -1 })
             .limit(100)
@@ -479,7 +479,7 @@ export async function POST(req: Request) {
     }> = [];
     if (toolCalls.some((call) => call.id === "search_record")) {
       const rows = await tenantRepos(userId)
-        .reports.find({ userId })
+        .reports.find({ userId, deletedAt: null })
         .select({ summary: 1, reportDate: 1, createdAt: 1, sourceLab: 1 })
         .sort({ createdAt: -1 })
         .limit(50)

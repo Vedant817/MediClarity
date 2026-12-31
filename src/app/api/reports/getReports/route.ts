@@ -15,7 +15,7 @@ export async function POST() {
 
     await connectDB();
     const found = await tenantRepos(userId)
-      .reports.find({ userId })
+      .reports.find({ userId, deletedAt: null })
       .select({
         fileUrl: 1,
         summary: 1,

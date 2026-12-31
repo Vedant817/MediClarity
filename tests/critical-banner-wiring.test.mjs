@@ -89,9 +89,11 @@ test("share page renders the banner and narrows what crosses to the client", () 
 test("the share query projects the fields the recipient may see", () => {
   // Without a projection every future field added to LabResult is published to
   // anonymous share-link holders.
+  // S02: the find now spreads the optional labIds selection filter after
+  // the same reportId+ownerId scoping — the scope assertion stays.
   assert.match(
     shareLib,
-    /LabResult\.find\(\{ reportId: share\.reportId, userId: share\.ownerId \}\)\s*\.select\(\{/,
+    /LabResult\.find\(\{\s*reportId: share\.reportId,\s*userId: share\.ownerId,/,
   );
   assert.match(shareLib, /canonicalName: 1/);
   assert.doesNotMatch(shareLib, /userId: 1/);

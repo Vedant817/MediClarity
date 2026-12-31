@@ -15,6 +15,11 @@ export interface IVaultShare {
   maxViews?: number | null;
   viewCount?: number;
   watermarkLabel?: string;
+  /** S02: selected lab rows only (empty/absent = whole report). */
+  labIds?: mongoose.Types.ObjectId[];
+  /** S02: "live" follows corrections; "pinned" pauses when the report's lab set changes. */
+  revisionPolicy?: "live" | "pinned";
+  pinnedLabsVersion?: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -35,6 +40,9 @@ const VaultShareSchema = new Schema<IVaultShare>(
     maxViews: { type: Number, default: null, min: 1 },
     viewCount: { type: Number, default: 0, min: 0 },
     watermarkLabel: { type: String, trim: true, maxlength: 80 },
+    labIds: [{ type: Schema.Types.ObjectId, ref: "LabResult" }],
+    revisionPolicy: { type: String, enum: ["live", "pinned"], default: "live" },
+    pinnedLabsVersion: { type: Number },
   },
   { timestamps: true },
 );

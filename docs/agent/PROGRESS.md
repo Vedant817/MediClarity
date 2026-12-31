@@ -1,9 +1,10 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `7be09a4` (N01–N03 per-analyte reminders)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `f67f74e` (S01–S03 + D01 sharing/deletion)._
 
 ## Current position
 
+- 2026-12-31 (S01–S03/D01) · **Sharing centre landed: owner list with management ids (no token material), selected-results shares, pinned-vs-live revision policies; single-report deletion with preview counts, confirm gate, fence-then-cascade (confirmed medicines kept, retryable resume). Integration 5/5 — F-SU-131. Next: D02–D05, then Stage 3 features (F02 value test, F04 search, F03 visits).**
 - 2026-12-31 (N01–N03) · **Reminders are per-analyte now: own anchors, own sent state, complete/snooze/skip controls, consent rechecked fail-closed before dispatch, provider receipts captured, calendar export. N04 audited existing slot-conflict/proposal machinery. Integration 10/10 — F-SU-130. Next: S01–S03 sharing centre + D01 single-report deletion, D02–D05.**
 - 2026-12-31 (M01–M03) · **Extracted medicine mentions are now pending until confirmed (current/previous/incorrect), excluded from counts/interactions/chat until then; manual duplicates ask first; interaction coverage reports checked/unsupported/unavailable per medicine with label dates. Integration 5/5 — F-SU-129. Next: N01–N04 reminders/appointments, then S/D sharing/privacy (single-report delete D01 first).**
 - 2026-12-31 (V01–V04/B09 slice) · **Voice seed expiry enforced on load; live-camera turns bind frame capture time+facing (previous-camera labelled after switch); numeric speech ambiguity pinned as never-guess. Voice suite 67/67 — F-SU-128. Next: M01–M03 medicines confirmation/reconciliation/interactions, N01–N04 reminders/appointments.**
