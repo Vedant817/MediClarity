@@ -204,6 +204,10 @@ const serverSchema = z
       .enum(["true", "false"])
       .optional()
       .transform((value) => value === "true"),
+    FEATURE_HEALTH_TIMELINE: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((value) => value === "true"),
 
     // Clerk.
     CLERK_SECRET_KEY: optionalString,
