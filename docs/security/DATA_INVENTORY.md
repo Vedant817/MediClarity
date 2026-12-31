@@ -90,6 +90,9 @@ Each comma-separated path inherits the row's controls.
 | visitpreparations | userId, profileId, appointmentId, title, visitDate, reportIds, concerns, notes, consultationNotes, questions, questions.id, questions.text, questions.discussed, questions.sourceEvidence, followUp, followUp.text, followUp.day, followUp.approved, packetVersions, status, _id, createdAt, updatedAt | PHI | Plain | Account | userId |
 | visitpreparations | __v | Operational | Plain | Account | userId |
 | trendannotations | __v | Operational | Plain | Report | userId |
+| emergencycards | userId, profileId | PII | Plain | Account | userId |
+| emergencycards | allergies, allergies.printedText, allergies.confirmedAt, emergencyContact, emergencyContact.name, emergencyContact.relationship, emergencyContact.phonePrintedText, clinicianContact, clinicianContact.name, clinicianContact.relationship, clinicianContact.phonePrintedText, notesPrintedText, confirmedAt, _id, createdAt, updatedAt | PHI | Plain | Account | userId |
+| emergencycards | __v | Operational | Plain | Account | userId |
 | deletionreceipts | userId, status, failures, storageFailures, clerkDeleted, deletedCounts, expiresAt, _id, createdAt, updatedAt | PHI | Plain | Account | userId |
 | deletionreceipts | __v | Operational | Plain | Account | userId |
 | operationreceipts | userId, scope, operationKey, fingerprint, state, leaseExpiresAt, resultRef, _id, createdAt, updatedAt | PHI | Plain | Report | userId |

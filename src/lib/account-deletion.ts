@@ -51,6 +51,7 @@ import HealthTask from "@/models/healthTask";
 import SubjectGrant from "@/models/subjectGrant";
 import SubjectInvitation from "@/models/subjectInvitation";
 import MedicalDocument from "@/models/medicalDocument";
+import EmergencyCard from "@/models/emergencyCard";
 import Membership from "@/models/membership";
 import Profile from "@/models/profile";
 import KeyRing from "@/models/keyRing";
@@ -280,6 +281,7 @@ export async function deleteUserAccount(
     ),
     // F08 documents: destroy stored originals first (best effort,
     // counted), then remove the rows.
+    wipe("emergencyCards", () => EmergencyCard.deleteMany({ userId }).exec()),
     wipe("medicalDocuments", async () => {
       const docs = await MedicalDocument.find({ userId })
         .select("storageId storageResourceType")

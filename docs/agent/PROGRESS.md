@@ -1,7 +1,8 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `1252ab9e` (F08 splitting)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `6ae1da2a` (F09 groundwork)._
 
+- 2026-12-31 (F09 groundwork) · **Emergency-card ADR-0051 + default-off data contract landed: owner-confirmed allergies/contacts, live-derived confirmed meds (pending never populates), stale warning + explicit unknowns, subject-scoped. No rendering/QR exists until clinical + privacy review. Integration 3/3 — F-SU-159. Next: F12 import subject resolution, then A01 anatomy evidence-selection slice.**
 - 2026-12-31 (F08 splitting) · **Mixed-bundle splitting landed on the document-only path: owner-declared typed page ranges become child documents sharing the parent's stored object (sourceDocumentId + pageRange), parent delete blocked while children live, shared object destroyed only with its last reference. Integration 3/3 — F-SU-158. Next: F09 emergency-card ADR + gated slice, or F12 import subject resolution.**
 - 2026-12-31 (F08 slice 5) · **Bills/insurance + dental/eye capture landed, completing the 8-type matrix on the document-only path: verbatim amounts/currencies per entry (mixed stay mixed, unreadable explicit, no totals/coverage decisions), duplicate receipts reported, side/tooth preserved verbatim with conflicts surfaced unresolved. Integration 3/3 — F-SU-157. Next: F08 splitting + OCR slice, then F09.**
 - 2026-12-31 (F08 slice 4) · **Radiology + pathology verbatim capture landed on the document-only path: exact section quotations with negation/laterality/comparisons byte-identical, no image interpretation or derived rows, pathology specimen/state preserved with amendments as distinct linked documents. Integration 3/3 — F-SU-156. Next: F08 slice 5 (bills/insurance + dental/eye), then splitting/OCR.**

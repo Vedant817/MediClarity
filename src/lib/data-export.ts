@@ -41,6 +41,7 @@ import HealthTask from "@/models/healthTask";
 import SubjectGrant from "@/models/subjectGrant";
 import SubjectInvitation from "@/models/subjectInvitation";
 import MedicalDocument from "@/models/medicalDocument";
+import EmergencyCard from "@/models/emergencyCard";
 import { appendAuditEvent } from "./audit-log.ts";
 import { subjectMongoFilter } from "./subject.ts";
 import { createHash } from "node:crypto";
@@ -138,6 +139,7 @@ export async function collectUserExport(
     subjectGrants: 200,
     subjectInvitations: 200,
     medicalDocuments: 500,
+    emergencyCards: 50,
   } as const;
   const truncatedSections: string[] = truncated ? ["reports", "labs"] : [];
   const capped = <T>(label: keyof typeof caps, rows: T[]): T[] => {
@@ -178,6 +180,7 @@ export async function collectUserExport(
     subjectGrantsRaw,
     subjectInvitationsRaw,
     medicalDocumentsRaw,
+    emergencyCardsRaw,
   ] = await Promise.all([
     LabResult.find({ userId, reportId: { $in: reportIds } })
       .limit(caps.labs + 1)
@@ -268,6 +271,10 @@ export async function collectUserExport(
       .sort({ createdAt: 1 })
       .limit(caps.medicalDocuments + 1)
       .lean(),
+    EmergencyCard.find(scoped ? { $and: [{ userId }, subjFilter] } : { userId })
+      .sort({ createdAt: 1 })
+      .limit(caps.emergencyCards + 1)
+      .lean(),
   ]);
   const labs = capped("labs", labsRaw);
   const corrections = capped("corrections", correctionsRaw);
@@ -287,6 +294,7 @@ export async function collectUserExport(
   const subjectGrants = capped("subjectGrants", subjectGrantsRaw);
   const subjectInvitations = capped("subjectInvitations", subjectInvitationsRaw);
   const medicalDocuments = capped("medicalDocuments", medicalDocumentsRaw);
+  const emergencyCards = capped("emergencyCards", emergencyCardsRaw);
 
   // F01: account-level sections carry no subject binding — excluded
   // wholesale for non-self subject bundles (disclosed below).
@@ -334,6 +342,7 @@ export async function collectUserExport(
     subjectGrants,
     subjectInvitations,
     medicalDocuments,
+    emergencyCards,
   };
   const manifest = {
     generatedAt: new Date().toISOString(),
@@ -409,5 +418,6 @@ export async function collectUserExport(
     subjectGrants,
     subjectInvitations,
     medicalDocuments,
+    emergencyCards,
   };
 }

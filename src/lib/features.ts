@@ -22,6 +22,7 @@ export const FEATURE_NAMES = [
   "languageAccess",
   "familyVault",
   "documentOrganizer",
+  "emergencyCard",
 ] as const;
 
 export type FeatureName = (typeof FEATURE_NAMES)[number];
@@ -40,14 +41,15 @@ const ENV_KEYS = {
   languageAccess: "FEATURE_LANGUAGE_ACCESS",
   familyVault: "FEATURE_FAMILY_VAULT",
   documentOrganizer: "FEATURE_DOCUMENT_ORGANIZER",
+  emergencyCard: "FEATURE_EMERGENCY_CARD",
 } as const;
 
 export function isFeatureEnabled(name: FeatureName): boolean {
   const value = serverEnv[ENV_KEYS[name]];
   // Stage-3/4/5 capabilities (visitPreparation, healthTimeline, glossary,
-  // healthTasks, languageAccess, familyVault, documentOrganizer) are
-  // default-OFF per the reliability plan: only an explicit
-  // FEATURE_<NAME>=true enables them. Legacy defaults on until disabled.
+  // healthTasks, languageAccess, familyVault, documentOrganizer,
+  // emergencyCard) are default-OFF per the reliability plan: only an
+  // explicit FEATURE_<NAME>=true enables them. Legacy defaults on.
   if (
     name === "visitPreparation" ||
     name === "healthTimeline" ||
@@ -55,7 +57,8 @@ export function isFeatureEnabled(name: FeatureName): boolean {
     name === "healthTasks" ||
     name === "languageAccess" ||
     name === "familyVault" ||
-    name === "documentOrganizer"
+    name === "documentOrganizer" ||
+    name === "emergencyCard"
   )
     return value === true;
   return value !== false;
