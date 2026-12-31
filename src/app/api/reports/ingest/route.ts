@@ -297,8 +297,13 @@ export async function POST(request: Request) {
 
     // Start the Clerk profile fetch now so it overlaps storage upload,
     // OCR and extraction instead of serializing right before persist
-    // (latency tranche 2; the name is only read far below).
-    const profileUserPromise = currentUser().catch(() => null);
+    // (latency tranche 2; the name is only read far below). Failures are
+    // logged at creation so an unawaited early-return path (NOT_A_LAB_REPORT)
+    // never swallows them silently.
+    const profileUserPromise = currentUser().catch((err) => {
+      logger.warn({ err }, "profile fetch failed; patient-name check skipped");
+      return null;
+    });
 
     upload = await uploadReport(file, bytes);
 
@@ -493,16 +498,22 @@ export async function POST(request: Request) {
     committed = true;
     // The saved report is evidence for reconciliation if cleanup fails.
     await commitReportQuota(reservation).catch(() => logger.warn("Quota finalization deferred"));
+    // S3 staged bytes are deleted SYNCHRONOUSLY before responding (PHI
+    // bytes must not depend on after() flushing; there is no S3 TTL).
+    // Failures are logged, not silently settled away.
+    if (chunkSession) {
+      await discardS3SessionChunks(chunkSession).catch((err) =>
+        logger.warn({ err }, "S3 session chunk discard failed"),
+      );
+    }
     const enrichmentEntitlements = reservation.entitlements;
     after(async () => {
-      // Chunk-session cleanup off the response path (latency tranche 2):
-      // rows expire by TTL regardless; deleting now only saves one
-      // round-trip before the user sees their report.
+      // Mongo chunk/session rows off the response path (latency tranche 2):
+      // both collections carry TTL expiry as backstop if this never runs.
       if (sessionId) {
         await Promise.allSettled([
           tenantRepos(userId).uploadChunks.deleteMany({ sessionId, userId }),
           tenantRepos(userId).uploadSessions.deleteOne({ _id: sessionId, userId }),
-          discardS3SessionChunks(chunkSession),
         ]);
       }
       if (!shouldRunEnrichment(enrichmentEntitlements)) return;
