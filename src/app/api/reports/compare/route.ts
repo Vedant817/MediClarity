@@ -59,7 +59,7 @@ export async function GET(request: NextRequest) {
     const docs = await tenantRepos(userId)
       .labs.find({ userId, reportId: { $in: [older._id, newer._id] } })
       .select(
-        "reportId canonicalName test value unit ucumUnit loinc localCode flag date valueGrounded sourceLab",
+        "reportId canonicalName test value unit ucumUnit loinc localCode flag date valueGrounded sourceLab refMin refMax refText referenceRangeSource",
       )
       .sort({ date: 1, _id: 1 })
       .lean();
@@ -77,6 +77,10 @@ export async function GET(request: NextRequest) {
       date: new Date(doc.date).toISOString(),
       valueGrounded: doc.valueGrounded ?? null,
       sourceLab: doc.sourceLab ?? null,
+      refMin: doc.refMin ?? null,
+      refMax: doc.refMax ?? null,
+      refText: doc.refText ?? null,
+      referenceRangeSource: doc.referenceRangeSource ?? null,
     });
     const olderRows = docs.filter((d) => String(d.reportId) === String(older._id)).map(toRow);
     const newerRows = docs.filter((d) => String(d.reportId) === String(newer._id)).map(toRow);

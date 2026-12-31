@@ -69,6 +69,7 @@ export async function GET(request: NextRequest) {
         flagAsPrinted: 1,
         flagDiscrepancy: 1,
         flag: 1,
+        valueGrounded: 1,
         date: 1,
         createdAt: 1,
         source: 1,
@@ -123,6 +124,7 @@ export async function GET(request: NextRequest) {
       flagAsPrinted: lab.flagAsPrinted ?? null,
       flagDiscrepancy: lab.flagDiscrepancy ?? false,
       flag: lab.flag,
+      valueGrounded: lab.valueGrounded ?? null,
       date: new Date(lab.date).toISOString(),
       // T6.3: the report date and the upload date are different facts; the
       // trends page shows both when they fall on different days.

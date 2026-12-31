@@ -24,6 +24,10 @@ export type CompareRow = {
   date: string;
   valueGrounded?: boolean | null;
   sourceLab?: string | null;
+  refMin?: number | null;
+  refMax?: number | null;
+  refText?: string | null;
+  referenceRangeSource?: "lab_provided" | "not_provided" | null;
 };
 
 export type ComparedPair = {
@@ -35,7 +39,20 @@ export type ComparedPair = {
   change: number | null;
   direction: "higher" | "lower" | "unchanged" | null;
   unit: string | null;
+  /** T03 disclosures for this pair (laboratory / printed-range changes). */
+  contextChanges: string[];
 };
+
+function rangeSignature(row: CompareRow): string {
+  if (row.referenceRangeSource === "not_provided") return "none";
+  return `${row.refMin ?? "?"}-${row.refMax ?? "?"}`;
+}
+
+function rangeLabel(row: CompareRow): string {
+  if (row.referenceRangeSource === "not_provided") return "no printed range";
+  const unit = row.ucumUnit ?? row.unit;
+  return `${row.refMin ?? "?"}–${row.refMax ?? "?"}${unit ? ` ${unit}` : ""}`;
+}
 
 export type ReportComparison = {
   repeated: ComparedPair[];
@@ -104,6 +121,19 @@ export function compareReports(olderRows: CompareRow[], newerRows: CompareRow[])
       classified.add(before.id);
       classified.add(after.id);
       const change = after.value - before.value;
+      const contextChanges: string[] = [];
+      if (
+        before.sourceLab?.trim() &&
+        after.sourceLab?.trim() &&
+        before.sourceLab.trim() !== after.sourceLab.trim()
+      ) {
+        contextChanges.push(
+          `Laboratory changed (${before.sourceLab.trim()} → ${after.sourceLab.trim()})`,
+        );
+      }
+      if (rangeSignature(before) !== rangeSignature(after)) {
+        contextChanges.push(`Printed range changed (${rangeLabel(before)} → ${rangeLabel(after)})`);
+      }
       repeated.push({
         key,
         name: before.canonicalName || before.test,
@@ -112,6 +142,7 @@ export function compareReports(olderRows: CompareRow[], newerRows: CompareRow[])
         change,
         direction: change > 0 ? "higher" : change < 0 ? "lower" : "unchanged",
         unit: after.ucumUnit ?? after.unit ?? null,
+        contextChanges,
       });
     }
     // Excess rows stay unpaired for now: a same-name/different-series

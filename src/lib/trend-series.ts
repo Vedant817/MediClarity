@@ -35,6 +35,10 @@ export type TrendLab = {
   uploadedAt?: string | null;
   localCode?: string | null;
   loinc?: string | null;
+  sourceLab?: string | null;
+  refText?: string | null;
+  /** R01 verdict: false = value not found on its own source row. */
+  valueGrounded?: boolean | null;
   /** `not_provided` means the lab printed no range, whatever bounds exist. */
   referenceRangeSource?: "lab_provided" | "not_provided" | null;
 };
@@ -258,10 +262,47 @@ function printedInterval(min: number | null, max: number | null, unit: string | 
  * Latest versus previous result of one series, with the range status of the
  * latest point. Returns null until the series has two points.
  */
+function intervalSignature(point: TrendLab): string {
+  if (point.referenceRangeSource === "not_provided") return "none";
+  return `${point.refMin ?? "?"}-${point.refMax ?? "?"}`;
+}
+
+/**
+ * T03 context disclosures for one series: laboratory and printed-range
+ * changes across its points. Method/specimen are not stored on labs
+ * today (1B remainder); lab/interval/unit changes are what can be
+ * shown honestly — never silently extend one lab's range over another
+ * lab's results.
+ */
+export function seriesContextNotes(series: TrendSeries): string[] {
+  const notes: string[] = [];
+  const labs = [
+    ...new Set(
+      series.points.map((p) => p.sourceLab?.trim()).filter((name): name is string => Boolean(name)),
+    ),
+  ];
+  if (labs.length > 1) {
+    notes.push(
+      `Laboratory changed during this series (${labs.join(" → ")}). Ranges and methods may differ — treat changes across laboratories with caution.`,
+    );
+  }
+  if (new Set(series.points.map(intervalSignature)).size > 1) {
+    notes.push(
+      "The printed reference range changed during this series. Each point keeps its own report's range.",
+    );
+  }
+  if (series.points.some((p) => p.valueGrounded === false)) {
+    notes.push("Some values in this series could not be verified against their printed reports.");
+  }
+  return notes;
+}
+
 export function deltaFor(series: TrendSeries): TrendDelta | null {
   const latest = series.points[series.points.length - 1];
   const previous = series.points[series.points.length - 2];
   if (!latest || !previous) return null;
+  // T03/R01: an unverified value never produces a computed change.
+  if (latest.valueGrounded === false || previous.valueGrounded === false) return null;
 
   const unit = latest.ucumUnit ?? latest.unit ?? null;
   const change = latest.value - previous.value;
@@ -277,7 +318,11 @@ export function deltaFor(series: TrendSeries): TrendDelta | null {
       : direction === "lower"
         ? "lower than last time"
         : "unchanged since last time";
-  const headline = `Since last test: ${series.name} ${from} → ${to} (${detail}), ${directionCopy}.`;
+  const labChanged =
+    Boolean(latest.sourceLab?.trim()) &&
+    Boolean(previous.sourceLab?.trim()) &&
+    latest.sourceLab?.trim() !== previous.sourceLab?.trim();
+  const headline = `Since last test: ${series.name} ${from} → ${to} (${detail}), ${directionCopy}${labChanged ? ". Laboratory changed since the previous result — ranges may not be comparable" : ""}.`;
 
   // Only a range the report printed counts; a `not_provided` row's stray
   // bounds are never shown (same policy as src/lib/range-display.ts).

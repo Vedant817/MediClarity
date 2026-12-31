@@ -23,6 +23,7 @@ import {
   CHRONIC_BUNDLES,
   dayInTimeZone,
   deltaFor,
+  seriesContextNotes,
   type TrendSeries,
 } from "@/lib/trend-series";
 import { roundConvertedDisplay } from "@/lib/lab-display";
@@ -300,6 +301,11 @@ export default function TrendsPage() {
                           : `Your reports also record this test in a different unit or form. This chart shows the ${series.unit ?? "reported-unit"} series; other results are grouped separately. Each report keeps its printed unit.`}
                       </span>
                     ) : null}
+                    {seriesContextNotes(series).map((note) => (
+                      <span key={note} className="mt-1 block font-medium text-amber-700">
+                        {note}
+                      </span>
+                    ))}
                   </CardDescription>
                 </div>
                 <NativeSelect
@@ -574,6 +580,12 @@ export default function TrendsPage() {
                               {pair.unit ? ` ${pair.unit}` : ""}, {pair.direction})
                             </span>
                           )}
+                          {pair.contextChanges.map((note) => (
+                            <span key={note} className="font-medium text-amber-700">
+                              {" "}
+                              {note}.
+                            </span>
+                          ))}
                         </li>
                       ))}
                     </ul>
