@@ -1,6 +1,6 @@
 # Performance benchmarks
 
-_Last updated: 2026-12-10. Harnesses: `scripts/benchmarks/benchmark.mjs` (pure paths),
+_Last updated: 2026-12-31. Harnesses: `scripts/benchmarks/benchmark.mjs` (pure paths),
 `tests/benchmarks/api.mjs` (API handlers against in-memory MongoDB). Raw
 baseline/final JSON: `docs/performance/benchmark-baseline.json`,
 `docs/performance/benchmark-final.json`._
@@ -102,6 +102,34 @@ the payload grew by less than 512 bytes while the counters stayed exact.
 `/api/meds` is at its floor: `getEntitlements` alone is 1.34 ms of the 4.48 ms,
 the rest is two indexed reads and the serialized medication list. No redundant
 work was found to remove.
+
+### Reports list path (2026-12-31, F-SU-163)
+
+`POST /api/reports/getReports` used to select the full `summary` of every
+report and strip it to a 220-char excerpt per list load, and the reports page
+then fetched all of `GET /api/user-data` (nine-query fan-out) just to read
+`plan`. Now: `summaryExcerpt` is persisted at write time (ingest + FHIR
+import, envelope-encrypted with `summary`), the list projects only the
+excerpt, legacy rows derive from a bounded 8K-char prefix and self-heal via
+one-time encrypted backfill on read, and `plan` rides the list response from
+one `getEntitlements` lookup run in parallel. Harness:
+`npm run bench:reports` (200 reports x ~2.8KB summaries, in-memory Mongo,
+30 iterations after warmup; machine noise applies - treat <2x as noise).
+
+| Path                                             | Before     | After (3 runs) | Delta              |
+| ------------------------------------------------ | ---------- | -------------- | ------------------ |
+| getReports, excerpt rows (200)                   | 22.2 ms/op | 9.6-10.8 ms/op | ~2.2x              |
+| getReports, legacy rows (200, steady state)      | 17.1 ms/op | 9.0-9.3 ms/op  | ~1.9x              |
+| GET /api/user-data (reports page no longer pays) | 5.4 ms/op  | — (removed)    | -1 request, -14 KB |
+
+Wire payload is unchanged (~99 KB for 200 rows: excerpts either way), but
+DB-to-server transfer drops from ~560 KB of summaries to ~44 KB of excerpts
+per list load, and the reports page loses one HTTP round trip plus the
+9-query fan-out. Regression tests: `tests/integration/reports-list-payload
+.test.mjs` (persisted excerpt served as-is, `plan` embedded, no full summary
+or OCR on the wire). First legacy load before backfill measured 23 ms/op
+(fallback query + still-unbackfilled rows) - the backfill is what makes the
+legacy path a one-time cost instead of a permanent tax.
 
 ## Redaction floor
 

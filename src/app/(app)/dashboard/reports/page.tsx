@@ -834,8 +834,9 @@ export default function ReportsPage() {
       if (!res.ok) throw new Error(`getReports failed: ${res.status}`);
       const data = await res.json();
       setReports(data.reports || []);
-      const userRes = await fetch("/api/user-data");
-      if (userRes.ok) setPlan((await userRes.json()).plan ?? null);
+      // Plan rides on the list response (one entitlements lookup);
+      // this page previously fetched all of /api/user-data just for it.
+      setPlan(data.plan ?? null);
     } catch {
       setLoadError(true);
     } finally {

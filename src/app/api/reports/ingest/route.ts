@@ -37,6 +37,7 @@ import { durationBucket, errorClassOf, track } from "@/lib/analytics";
 import { appendAuditEvent } from "@/lib/audit-log";
 import { withSpan } from "@/lib/telemetry";
 import { guardSummary } from "@/lib/summary-guard";
+import { toPlainExcerpt } from "@/lib/summary-excerpt";
 import {
   HeicDecodeUnavailableError,
   MAX_UPLOAD_BODY_BYTES,
@@ -527,6 +528,7 @@ export async function POST(request: Request) {
           storageId: upload?.public_id,
           storageResourceType: upload?.resource_type,
           summary: guarded.summary,
+          summaryExcerpt: toPlainExcerpt(guarded.summary),
           summaryDegraded: summarized.degraded,
           summaryDegradationReason: summarized.degraded ? summarized.reason : undefined,
           // C02: the summary is generated from this exact lab set.

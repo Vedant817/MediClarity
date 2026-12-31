@@ -22,6 +22,15 @@ export interface IReport extends Document {
   storageId?: string;
   storageResourceType?: string;
   summary: string;
+  /**
+   * Perf: list-view excerpt persisted at write time (toPlainExcerpt,
+   * <=220 chars) so list routes never read the full summary just to
+   * cut it down. Absent on pre-field rows; list routes fall back to
+   * deriving from `summary` for those. Envelope-encrypted with
+   * `summary` (ENCRYPTED_PHI_FIELDS) — hence no maxlength here:
+   * Mongoose would validate the ciphertext length, not the plaintext.
+   */
+  summaryExcerpt?: string;
   // Absent on pre-flag documents means "not flagged" (older template
   // fallbacks are indistinguishable) - not "confirmed model summary".
   summaryDegraded?: boolean;
@@ -85,6 +94,7 @@ const ReportSchema = new Schema<IReport>(
     storageId: String,
     storageResourceType: String,
     summary: { type: String, required: true },
+    summaryExcerpt: { type: String },
     summaryDegraded: { type: Boolean, default: false },
     summaryDegradationReason: { type: String, trim: true, maxlength: 80 },
     labsVersion: { type: Number, default: 0 },

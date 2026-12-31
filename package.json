@@ -31,6 +31,7 @@
     "test:e2e": "playwright test",
     "bench": "node --experimental-strip-types scripts/benchmarks/benchmark.mjs",
     "bench:api": "node --import ./tests/integration/register.mjs --experimental-strip-types tests/benchmarks/api.mjs",
+    "bench:reports": "node --import ./tests/integration/register.mjs --experimental-strip-types tests/benchmarks/reports-list.mjs",
     "coverage": "node --experimental-strip-types --test --experimental-test-coverage tests/*.test.mjs tests/e2e/*.test.mjs",
     "e2e:install": "playwright install --with-deps chromium",
     "eval": "node --experimental-strip-types eval/runner/extract-eval.mjs",

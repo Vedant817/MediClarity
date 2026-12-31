@@ -53,3 +53,25 @@ test("list response has summaryExcerpt and no full summary", async () => {
     assert.equal("ocr" in report, false, "OCR text never belonged in list payloads");
   }
 });
+
+test("persisted summaryExcerpt is served as-is and plan rides the list response", async () => {
+  // Perf path: rows written by ingest/import carry summaryExcerpt;
+  // the list must serve it verbatim (not re-derive from summary,
+  // whose prefix deliberately differs here).
+  await Report.create({
+    userId: USER,
+    fileUrl: "https://example.invalid/newest.pdf",
+    summary: "**Different** summary text that must not be re-read for the excerpt.",
+    summaryExcerpt: "Stored excerpt text",
+    ocr: "x",
+  });
+  const { POST } = await import("../../src/app/api/reports/getReports/route.ts");
+  const res = await POST();
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  const newest = body.reports.find((r) => r.fileUrl.includes("newest"));
+  assert.equal(newest.summaryExcerpt, "Stored excerpt text");
+  // No Subscription row in this suite -> free plan, embedded so the
+  // reports page needs no separate /api/user-data fetch.
+  assert.equal(body.plan, "free");
+});

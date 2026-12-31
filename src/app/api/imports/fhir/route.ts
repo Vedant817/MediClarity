@@ -9,6 +9,7 @@ import {
   importFhirBundle,
 } from "@/lib/interop/fhir-import";
 import { resolveSubject, SubjectAccessError } from "@/lib/subject";
+import { toPlainExcerpt } from "@/lib/summary-excerpt";
 import { tenantRepos } from "@/server/repositories";
 
 export const runtime = "nodejs";
@@ -104,11 +105,13 @@ export async function POST(request: Request) {
     (min, l) => (l.date.getTime() < min.getTime() ? l.date : min),
     toImport[0].date,
   );
+  const importSummary = `Imported FHIR bundle (${parsed.bundleType}) — ${toImport.length} result${toImport.length === 1 ? "" : "s"} preserved as received. Originals are external to MediClarity.`;
   const report = await repos.reports.create({
     userId: dataOwnerId,
     profileId: storageProfileId,
     fileUrl: "",
-    summary: `Imported FHIR bundle (${parsed.bundleType}) — ${toImport.length} result${toImport.length === 1 ? "" : "s"} preserved as received. Originals are external to MediClarity.`,
+    summary: importSummary,
+    summaryExcerpt: toPlainExcerpt(importSummary),
     ocr: "Imported via FHIR bundle (no local original).",
     sourceLab: toImport.find((l) => l.sourceLab)?.sourceLab,
     reportDate: earliest,

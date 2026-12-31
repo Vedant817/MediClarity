@@ -134,7 +134,7 @@ Each comma-separated path inherits the row's controls.
 | providers | __v | Operational | Plain | Unbounded | None |
 | reports | userId, profileId | PII | Plain | Report | userId and object |
 | reports | pipeline, pipeline.ocrProvider, pipeline.ocrModel, pipeline.llmProvider, pipeline.llmModel, pipeline.promptVersion, pipeline.normVersion, pipeline.temperature, pipeline.seed | PHI | Plain | Report | userId and object |
-| reports | fileUrl, storageId, storageResourceType, summary, summaryDegraded, summaryDegradationReason, labsVersion, summaryLabsVersion, possibleDuplicateOf, ingestStages, ingestStages.receivedAt, ingestStages.textReadyAt, ingestStages.extractedAt, ingestStages.summarizedAt, ingestStages.persistedAt, ingestStages.extractionOutcome, ocr, labResults, deletedAt | PHI | Plain | Report | userId and object |
+| reports | fileUrl, storageId, storageResourceType, summary, summaryExcerpt, summaryDegraded, summaryDegradationReason, labsVersion, summaryLabsVersion, possibleDuplicateOf, ingestStages, ingestStages.receivedAt, ingestStages.textReadyAt, ingestStages.extractedAt, ingestStages.summarizedAt, ingestStages.persistedAt, ingestStages.extractionOutcome, ocr, labResults, deletedAt | PHI | Plain | Report | userId and object |
 | reports | sourceLab, sourceCountry, reportDate, patientMismatch, sensitivityFlags, visualizations, visualizations.organId, visualizations.subRegion | PHI | Plain | Report | userId and object |
 | reports | visualizations.relatedTo, visualizations.confidence, visualizations.evidence, visualizations.laterality, visualizations.computedAt, visualizations._id, createdAt, updatedAt | PHI | Plain | Report | userId and object |
 | reports | _id | PHI | Plain | Report | userId and object |
