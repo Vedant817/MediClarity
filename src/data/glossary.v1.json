@@ -1,0 +1,207 @@
+{
+  "version": "glossary.v1",
+  "description": "Reviewed general-education terms. Text migrated verbatim from the published MediClarity lab-test explainers (src/lib/lab-tests.ts); no reference ranges are stated here — ranges always come from the reader's own report. Entries without a reviewed explanation are not published; analyte identity alone never implies an explanation.",
+  "entries": [
+    {
+      "slug": "hba1c",
+      "term": "HbA1c",
+      "fullName": "HbA1c (Glycated Haemoglobin)",
+      "aliases": [
+        "hba1c",
+        "hemoglobin a1c",
+        "haemoglobin a1c",
+        "a1c",
+        "glycated hemoglobin",
+        "glycated haemoglobin"
+      ],
+      "canonicalNames": ["HbA1c"],
+      "levels": {
+        "simple": "The percentage of haemoglobin that has glucose attached to it.",
+        "standard": "The percentage of haemoglobin that has glucose attached to it. Because red blood cells live about three months, it reflects average blood sugar over recent weeks rather than a single moment.",
+        "detailed": "The percentage of haemoglobin that has glucose attached to it. Because red blood cells live about three months, it reflects average blood sugar over recent weeks rather than a single moment. Doctors often repeat HbA1c after a few months to see whether average sugar has moved since the last report. MediClarity charts your own HbA1c values over time, in the unit your lab printed."
+      },
+      "whyRepeated": "Doctors often repeat HbA1c after a few months to see whether average sugar has moved since the last report. MediClarity charts your own HbA1c values over time, in the unit your lab printed.",
+      "commonlyPrintedUnits": ["%"],
+      "relatedTerms": [],
+      "source": {
+        "label": "MediClarity lab-test explainers",
+        "url": null,
+        "path": "/lab-tests/hba1c"
+      },
+      "review": {
+        "status": "reviewed",
+        "reviewer": "MediClarity explainer library",
+        "reviewedAt": "2026-12-31"
+      },
+      "languages": ["en"]
+    },
+    {
+      "slug": "tsh",
+      "term": "TSH",
+      "fullName": "TSH (Thyroid Stimulating Hormone)",
+      "aliases": ["tsh", "thyroid stimulating hormone", "s tsh"],
+      "canonicalNames": ["TSH"],
+      "levels": {
+        "simple": "A pituitary signal that tells the thyroid how much hormone to make.",
+        "standard": "A pituitary signal that tells the thyroid how much hormone to make. Labs also commonly print free T3 and free T4 alongside it.",
+        "detailed": "A pituitary signal that tells the thyroid how much hormone to make. Labs also commonly print free T3 and free T4 alongside it. TSH is often rechecked after thyroid dose changes or at regular intervals. Trends are only meaningful against the range printed on your own report, which MediClarity keeps attached to each value."
+      },
+      "whyRepeated": "TSH is often rechecked after thyroid dose changes or at regular intervals. Trends are only meaningful against the range printed on your own report, which MediClarity keeps attached to each value.",
+      "commonlyPrintedUnits": ["mIU/L", "µIU/mL", "uIU/mL"],
+      "relatedTerms": [],
+      "source": {
+        "label": "MediClarity lab-test explainers",
+        "url": null,
+        "path": "/lab-tests/tsh"
+      },
+      "review": {
+        "status": "reviewed",
+        "reviewer": "MediClarity explainer library",
+        "reviewedAt": "2026-12-31"
+      },
+      "languages": ["en"]
+    },
+    {
+      "slug": "lipid-profile",
+      "term": "Lipid Profile",
+      "fullName": "Lipid Profile",
+      "aliases": ["lipid profile", "lipids", "lipid panel"],
+      "canonicalNames": [
+        "Total Cholesterol",
+        "HDL Cholesterol",
+        "LDL Cholesterol",
+        "Non-HDL Cholesterol",
+        "VLDL Cholesterol"
+      ],
+      "levels": {
+        "simple": "A panel of blood fats: total cholesterol, LDL, HDL, triglycerides, and often VLDL.",
+        "standard": "A panel of blood fats: total cholesterol, LDL, HDL, triglycerides, and often VLDL. It describes fat levels in the blood, not an organ by itself.",
+        "detailed": "A panel of blood fats: total cholesterol, LDL, HDL, triglycerides, and often VLDL. It describes fat levels in the blood, not an organ by itself. Lipids are tracked over months, especially after lifestyle or medicine changes. Indian labs commonly print mg/dL while some labs print mmol/L — MediClarity converts for trends and keeps your printed unit on each report."
+      },
+      "whyRepeated": "Lipids are tracked over months, especially after lifestyle or medicine changes. Indian labs commonly print mg/dL while some labs print mmol/L — MediClarity converts for trends and keeps your printed unit on each report.",
+      "commonlyPrintedUnits": ["mg/dL", "mmol/L"],
+      "relatedTerms": [],
+      "source": {
+        "label": "MediClarity lab-test explainers",
+        "url": null,
+        "path": "/lab-tests/lipid-profile"
+      },
+      "review": {
+        "status": "reviewed",
+        "reviewer": "MediClarity explainer library",
+        "reviewedAt": "2026-12-31"
+      },
+      "languages": ["en"]
+    },
+    {
+      "slug": "cbc",
+      "term": "CBC",
+      "fullName": "Complete Blood Count (CBC)",
+      "aliases": ["cbc", "complete blood count", "full blood count"],
+      "canonicalNames": ["Hemoglobin", "Platelets"],
+      "levels": {
+        "simple": "Counts and sizes of blood cells: haemoglobin, white cell count and types, platelets, and red-cell indices such as MCV and RDW.",
+        "standard": "Counts and sizes of blood cells: haemoglobin, white cell count and types, platelets, and red-cell indices such as MCV and RDW.",
+        "detailed": "Counts and sizes of blood cells: haemoglobin, white cell count and types, platelets, and red-cell indices such as MCV and RDW. CBC is one of the most repeated tests in routine care. Seeing your haemoglobin and counts trend next to the printed range from each lab makes changes easier to discuss at your next visit."
+      },
+      "whyRepeated": "CBC is one of the most repeated tests in routine care. Seeing your haemoglobin and counts trend next to the printed range from each lab makes changes easier to discuss at your next visit.",
+      "commonlyPrintedUnits": ["g/dL (haemoglobin)", "10^3/µL (counts)", "fL (indices)"],
+      "relatedTerms": [],
+      "source": {
+        "label": "MediClarity lab-test explainers",
+        "url": null,
+        "path": "/lab-tests/cbc"
+      },
+      "review": {
+        "status": "reviewed",
+        "reviewer": "MediClarity explainer library",
+        "reviewedAt": "2026-12-31"
+      },
+      "languages": ["en"]
+    },
+    {
+      "slug": "vitamin-d",
+      "term": "Vitamin D",
+      "fullName": "Vitamin D (25-OH Vitamin D)",
+      "aliases": ["vitamin d", "25-oh vitamin d", "25-hydroxyvitamin d", "vit d"],
+      "canonicalNames": ["Vitamin D"],
+      "levels": {
+        "simple": "The storage form of vitamin D measured in blood.",
+        "standard": "The storage form of vitamin D measured in blood. Sun exposure, diet and supplements all influence it over time.",
+        "detailed": "The storage form of vitamin D measured in blood. Sun exposure, diet and supplements all influence it over time. Levels move slowly, so repeat testing after some months shows whether supplementation or lifestyle changes have moved your value. Always compare against the range printed on your own report."
+      },
+      "whyRepeated": "Levels move slowly, so repeat testing after some months shows whether supplementation or lifestyle changes have moved your value. Always compare against the range printed on your own report.",
+      "commonlyPrintedUnits": ["ng/mL", "nmol/L"],
+      "relatedTerms": [],
+      "source": {
+        "label": "MediClarity lab-test explainers",
+        "url": null,
+        "path": "/lab-tests/vitamin-d"
+      },
+      "review": {
+        "status": "reviewed",
+        "reviewer": "MediClarity explainer library",
+        "reviewedAt": "2026-12-31"
+      },
+      "languages": ["en"]
+    },
+    {
+      "slug": "vitamin-b12",
+      "term": "Vitamin B12",
+      "fullName": "Vitamin B12",
+      "aliases": ["vitamin b12", "b12", "cobalamin"],
+      "canonicalNames": ["Vitamin B12"],
+      "levels": {
+        "simple": "Blood level of vitamin B12, a vitamin your body needs for red blood cells and nerves.",
+        "standard": "Blood level of vitamin B12, a vitamin your body needs for red blood cells and nerves. It is frequently checked alongside CBC and thyroid tests.",
+        "detailed": "Blood level of vitamin B12, a vitamin your body needs for red blood cells and nerves. It is frequently checked alongside CBC and thyroid tests. B12 is rechecked after supplementation or diet changes. MediClarity keeps each result with its printed range and unit so retests from different labs stay comparable."
+      },
+      "whyRepeated": "B12 is rechecked after supplementation or diet changes. MediClarity keeps each result with its printed range and unit so retests from different labs stay comparable.",
+      "commonlyPrintedUnits": ["pg/mL", "pmol/L"],
+      "relatedTerms": ["cbc", "tsh"],
+      "source": {
+        "label": "MediClarity lab-test explainers",
+        "url": null,
+        "path": "/lab-tests/vitamin-b12"
+      },
+      "review": {
+        "status": "reviewed",
+        "reviewer": "MediClarity explainer library",
+        "reviewedAt": "2026-12-31"
+      },
+      "languages": ["en"]
+    },
+    {
+      "slug": "lft-kft",
+      "term": "LFT & KFT",
+      "fullName": "Liver & Kidney Function (LFT / KFT)",
+      "aliases": [
+        "lft",
+        "kft",
+        "liver function test",
+        "kidney function test",
+        "liver and kidney function"
+      ],
+      "canonicalNames": ["Creatinine"],
+      "levels": {
+        "simple": "Panels that describe how liver enzymes and kidney markers (such as creatinine and urea) appear in blood.",
+        "standard": "Panels that describe how liver enzymes and kidney markers (such as creatinine and urea) appear in blood. They are screening/trend panels, not a diagnosis of any single condition.",
+        "detailed": "Panels that describe how liver enzymes and kidney markers (such as creatinine and urea) appear in blood. They are screening/trend panels, not a diagnosis of any single condition. Kidney and liver markers are trended over time, especially when medicines or blood pressure affect them. MediClarity charts each marker against the range your lab printed on that report."
+      },
+      "whyRepeated": "Kidney and liver markers are trended over time, especially when medicines or blood pressure affect them. MediClarity charts each marker against the range your lab printed on that report.",
+      "commonlyPrintedUnits": ["U/L (enzymes)", "mg/dL (creatinine, urea)", "µmol/L"],
+      "relatedTerms": [],
+      "source": {
+        "label": "MediClarity lab-test explainers",
+        "url": null,
+        "path": "/lab-tests/lft-kft"
+      },
+      "review": {
+        "status": "reviewed",
+        "reviewer": "MediClarity explainer library",
+        "reviewedAt": "2026-12-31"
+      },
+      "languages": ["en"]
+    }
+  ]
+}

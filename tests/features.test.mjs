@@ -17,6 +17,7 @@ const KEYS = [
   "FEATURE_LAB_API",
   "FEATURE_VISIT_PREPARATION",
   "FEATURE_HEALTH_TIMELINE",
+  "FEATURE_GLOSSARY",
 ];
 
 function withEnv(vars, fn) {
@@ -37,7 +38,8 @@ test("all secondary features default on (current behavior preserved)", () => {
     for (const name of FEATURE_NAMES) {
       // Stage-3 flags are default-OFF (reliability plan): explicit
       // FEATURE_<NAME>=true is required to enable them.
-      const stage3 = name === "visitPreparation" || name === "healthTimeline";
+      const stage3 =
+        name === "visitPreparation" || name === "healthTimeline" || name === "glossary";
       const expected = stage3 ? false : true;
       assert.equal(isFeatureEnabled(name), expected, name);
     }
@@ -50,6 +52,15 @@ test("visitPreparation is default-off and requires an explicit true", () => {
   });
   withEnv({ FEATURE_VISIT_PREPARATION: "false" }, () => {
     assert.equal(isFeatureEnabled("visitPreparation"), false);
+  });
+});
+
+test("glossary is default-off and requires an explicit true", () => {
+  withEnv({ FEATURE_GLOSSARY: "true" }, () => {
+    assert.equal(isFeatureEnabled("glossary"), true);
+  });
+  withEnv({ FEATURE_GLOSSARY: "false" }, () => {
+    assert.equal(isFeatureEnabled("glossary"), false);
   });
 });
 
