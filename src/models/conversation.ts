@@ -6,6 +6,10 @@ export interface IMessage {
   timestamp: Date;
   /** Client-generated turn id (web pending-send recovery dedupe); user turns only. */
   clientId?: string;
+  /** AI01: protected source references persisted with the reply for re-verification on restore. */
+  sources?: unknown;
+  evidence?: unknown;
+  coverage?: unknown;
 }
 
 export interface IConversation extends Document {
@@ -47,6 +51,9 @@ const MessageSchema = new Schema<IMessage>({
     type: String,
     maxlength: 64,
   },
+  sources: { type: Schema.Types.Mixed },
+  evidence: { type: Schema.Types.Mixed },
+  coverage: { type: Schema.Types.Mixed },
 });
 
 const ConversationSchema = new Schema<IConversation>({

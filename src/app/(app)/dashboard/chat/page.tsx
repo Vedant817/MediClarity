@@ -18,6 +18,24 @@ type Message = {
   content: string;
   /** What the server grounded this answer in (no ids, no values). */
   sources?: Array<{ type: string; label: string; date?: string | null }>;
+  /** AI01: per-result evidence persisted with the reply (owner-scoped refs). */
+  evidence?: Array<{
+    labId: string;
+    reportId: string;
+    test: string;
+    date: string | null;
+    printedValue: string;
+    printedUnit: string;
+    corrected: boolean;
+    page: number | null;
+  }>;
+  /** AI02: honest search coverage for this turn. */
+  coverage?: {
+    reportsConsidered: number;
+    reportsSearched: number;
+    labsSearched: number;
+    truncated: boolean;
+  } | null;
   /** Client-only id for a locally appended turn. */
   id?: string;
   /** Server-persisted turn id (echoed from clientMessageId) for dedupe. */
@@ -64,6 +82,27 @@ const ChatBubble = memo(function ChatBubble({
   onRetry?: () => void;
   retryDisabled?: boolean;
 }) {
+  const [flagged, setFlagged] = useState(false);
+  const flagAnswer = async () => {
+    if (flagged || !msg.evidence?.length) return;
+    setFlagged(true);
+    try {
+      const response = await fetch("/api/feedback", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          category: "bug",
+          message: `Incorrect chat answer flagged. Evidence labs: ${msg.evidence
+            .map((e) => e.labId)
+            .join(", ")}`,
+          page: "/dashboard/chat",
+        }),
+      });
+      if (!response.ok) setFlagged(false);
+    } catch {
+      setFlagged(false);
+    }
+  };
   return (
     <div
       className={clsx(
@@ -81,6 +120,35 @@ const ChatBubble = memo(function ChatBubble({
           {(msg.sources ?? [])
             .map((source) => (source.date ? `${source.label} (${source.date})` : source.label))
             .join(" · ")}
+        </p>
+      )}
+      {msg.role === "assistant" && (msg.evidence?.length ?? 0) > 0 && (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-brand-line pt-2">
+          {(msg.evidence ?? []).map((item) => (
+            <Link
+              key={item.labId}
+              href={`/dashboard/reports?report=${item.reportId}&lab=${item.labId}`}
+              className="rounded-full border border-brand-line bg-card px-2 py-0.5 text-[11px] font-medium text-brand-teal hover:border-brand-teal"
+            >
+              {item.test} {item.printedValue} {item.printedUnit}
+              {item.corrected ? " · corrected" : ""}
+              {item.page != null ? ` · p.${item.page}` : ""}
+            </Link>
+          ))}
+          <button
+            type="button"
+            disabled={flagged}
+            onClick={() => void flagAnswer()}
+            className="text-[11px] text-brand-muted underline disabled:no-underline"
+          >
+            {flagged ? "Flagged — thank you" : "Report incorrect answer"}
+          </button>
+        </div>
+      )}
+      {msg.role === "assistant" && msg.coverage?.truncated && (
+        <p className="mt-1 text-[11px] text-brand-muted">
+          Searched the latest {msg.coverage.labsSearched} results across{" "}
+          {msg.coverage.reportsSearched} reports. Older results may not be included.
         </p>
       )}
       {msg.role === "user" && msg.sendStatus && (
@@ -417,6 +485,8 @@ const AIChatPage = () => {
             role: "assistant",
             content: data.reply,
             sources: Array.isArray(data.sources) ? data.sources : [],
+            evidence: Array.isArray(data.evidence) ? data.evidence : [],
+            coverage: data.coverage ?? null,
           };
           appendAssistant(assistantMessage);
           clearPendingIfCurrent(pending.clientId);
