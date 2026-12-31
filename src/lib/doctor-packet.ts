@@ -8,6 +8,8 @@
 import { aiDisclaimer } from "./disclaimers.ts";
 import { criticalValueDecision, toFiniteNumber, type CriticalLevel } from "./critical-values.ts";
 import { NO_RANGE_COPY } from "./range-display.ts";
+import { calendarDay } from "./report-date.ts";
+import { seriesKeyOf } from "./trend-series.ts";
 
 export type PacketBlock =
   | { kind: "heading"; text: string }
@@ -184,6 +186,9 @@ export type PacketLabRow = {
   test: string;
   value: number | string;
   unit?: string | null;
+  ucumUnit?: string | null;
+  loinc?: string | null;
+  localCode?: string | null;
   refMin?: number | null;
   refMax?: number | null;
   flag: string;
@@ -229,13 +234,13 @@ export type PacketDoc = {
 };
 
 /**
- * `YYYY-MM-DD` for a stored instant, or "" when unreadable. Date-only so a
- * report date never shifts with the reader's timezone.
+ * `YYYY-MM-DD` calendar day for a stored value, or "" when unreadable.
+ * Delegates to the shared R07 rule (strict real calendar days;
+ * instants resolve in Asia/Kolkata) so the packet can never disagree
+ * with web surfaces about which day a result belongs to.
  */
 export function packetDay(value: string | number | Date | null | undefined): string {
-  if (value == null) return "";
-  const date = new Date(value);
-  return Number.isNaN(date.valueOf()) ? "" : date.toISOString().slice(0, 10);
+  return calendarDay(value);
 }
 
 export type PacketTrend = { name: string; unit: string | null; points: PacketLabRow[] };
@@ -245,16 +250,27 @@ export type PacketTrend = { name: string; unit: string | null; points: PacketLab
  * fewer than two dated results are not a trend and are left out.
  */
 export function recentTrends(rows: PacketLabRow[], limit = 3): PacketTrend[] {
-  const groups = new Map<string, PacketLabRow[]>();
+  // R05: group by the shared series identity (name + unit + analyte
+  // code/printed-test qualifier), never by name alone — fasting and
+  // post-meal glucose must not collapse into one packet trend line
+  // just because web charts keep them apart.
+  const groups = new Map<string, { name: string; points: PacketLabRow[] }>();
   for (const row of rows) {
     if (!packetDay(row.date)) continue;
-    const key = row.canonicalName || row.test;
+    const key = seriesKeyOf({
+      canonicalName: row.canonicalName || row.test,
+      test: row.test,
+      unit: row.unit ?? null,
+      ucumUnit: row.ucumUnit ?? null,
+      loinc: row.loinc ?? null,
+      localCode: row.localCode ?? null,
+    });
     const group = groups.get(key);
-    if (group) group.push(row);
-    else groups.set(key, [row]);
+    if (group) group.points.push(row);
+    else groups.set(key, { name: row.canonicalName || row.test, points: [row] });
   }
   const trends: PacketTrend[] = [];
-  for (const [name, points] of groups) {
+  for (const { name, points } of groups.values()) {
     const ordered = [...points].sort(
       (a, b) => Date.parse(String(a.date)) - Date.parse(String(b.date)),
     );

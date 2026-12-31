@@ -6,6 +6,8 @@
 // Nothing here interprets a value: no "normal", "concerning", "improving" or
 // diagnostic wording ever comes out of this module.
 
+import { roundConvertedDisplay } from "./lab-display.ts";
+
 export type TrendFlag = "normal" | "high" | "low" | "unknown";
 
 /** The subset of a stored lab result a trend needs. */
@@ -214,7 +216,10 @@ export function buildSeries(labs: TrendLab[]): TrendSeries[] {
 }
 
 function formatNumber(value: number): string {
-  return String(Number(value.toFixed(2)));
+  // R06: significant-digit rounding shared with lab-display. Plain
+  // toFixed(2) rendered 0.001/0.004 (and their +0.003 delta) as "0"
+  // while the direction still claimed a change.
+  return String(roundConvertedDisplay(value));
 }
 
 function joinValue(value: number, unit: string | null): string {

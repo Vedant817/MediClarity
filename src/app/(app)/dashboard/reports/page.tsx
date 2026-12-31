@@ -65,6 +65,8 @@ type Lab = {
   value: number;
   unit?: string;
   ucumUnit?: string | null;
+  loinc?: string | null;
+  localCode?: string | null;
   canonicalValue?: number | null;
   original?: { value: number; unit?: string | null; refMin?: number; refMax?: number } | null;
   refMin?: number;
@@ -483,6 +485,9 @@ export default function ReportsPage() {
           const correctedBounds = isCorrected ? printedReferenceBounds(lab) : null;
           return {
             canonicalName: lab.canonicalName ?? null,
+            loinc: lab.loinc ?? null,
+            localCode: lab.localCode ?? null,
+            ucumUnit: lab.ucumUnit ?? null,
             test: lab.test,
             value: correctedForm
               ? Number(correctedForm.value)

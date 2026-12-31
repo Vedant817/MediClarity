@@ -1,12 +1,15 @@
 // Goal 5/7 upload trust signals: deterministic, text-only checks over
 // extracted report text. No diagnosis, no inference beyond presence.
 
+// Name tokens are Unicode letters (+ combining marks, so Devanagari
+// vowel signs stay inside the token — R08). Latin-only classes made
+// every non-Latin printed name invisible to the mismatch check.
 const NAME_PATTERNS = [
   // Patient-labeled only: a bare "Name:" label hijacks lab/clinic names
   // (Tech F3). Newline after the colon is allowed (OCR line breaks);
   // name tokens themselves stay on one line.
-  /\bpatient(?:\s+name)?\s*[:\-]\s*(?!(?:age|sex|gender|date|name|patient|lab|report|by|dob|mrn|uhid|address|mobile|phone|email|ref(?:erence)?(?:\s+no)?|doctor|physician)(?![a-zA-Z]))([A-Z][a-zA-Z.'\-]+(?:[ \t]+[A-Z][a-zA-Z.'\-]+){0,3})/i,
-  /\bname\s+of\s+(?:the\s+)?patient\s*[:\-]\s*(?!(?:age|sex|gender|date|name|patient|lab|report|by|dob|mrn|uhid|address|mobile|phone|email|ref(?:erence)?(?:\s+no)?|doctor|physician)(?![a-zA-Z]))([A-Z][a-zA-Z.'\-]+(?:[ \t]+[A-Z][a-zA-Z.'\-]+){0,3})/i,
+  /\bpatient(?:\s+name)?\s*[:\-]\s*(?!(?:age|sex|gender|date|name|patient|lab|report|by|dob|mrn|uhid|address|mobile|phone|email|ref(?:erence)?(?:\s+no)?|doctor|physician)(?![a-zA-Z]))([\p{L}][\p{L}\p{M}.'\-]+(?:[ \t]+[\p{L}][\p{L}\p{M}.'\-]+){0,3})/iu,
+  /\bname\s+of\s+(?:the\s+)?patient\s*[:\-]\s*(?!(?:age|sex|gender|date|name|patient|lab|report|by|dob|mrn|uhid|address|mobile|phone|email|ref(?:erence)?(?:\s+no)?|doctor|physician)(?![a-zA-Z]))([\p{L}][\p{L}\p{M}.'\-]+(?:[ \t]+[\p{L}][\p{L}\p{M}.'\-]+){0,3})/iu,
 ];
 
 /** Best-effort patient name printed on the document (first match). */
@@ -20,25 +23,40 @@ export function extractPrintedPatientName(text: string): string | null {
 }
 
 const HONORIFICS = new Set(["dr", "mr", "mrs", "ms", "miss", "shri", "kumari"]);
+
+function rawNameTokens(name: string): string[] {
+  return name
+    .toLowerCase()
+    .split(/[^\p{L}\p{M}]+/u)
+    .filter((t) => t.length >= 1 && !HONORIFICS.has(t));
+}
+
 function nameTokens(name: string): Set<string> {
-  return new Set(
-    name
-      .toLowerCase()
-      .split(/[^a-z]+/)
-      .filter((t) => t.length >= 2 && !HONORIFICS.has(t)),
-  );
+  return new Set(rawNameTokens(name).filter((t) => t.length >= 2));
 }
 
 /**
- * True when both names are known and share no token of length >= 2 (honorifics excluded)
- * (initials/nicknames make this conservative: only flag when there is
- * no plausible overlap at all).
+ * True when both names are known but cannot plausibly be the same
+ * person. R08: given names decide first — a shared surname token must
+ * never suppress a mismatch between two different people ("Asha
+ * Example" vs "Raj Example"), swapped order flags uncertainty, and a
+ * cross-script pair flags rather than assumes. Initials on either
+ * side stay conservative (any-token overlap), so "S Kumar" still
+ * matches "Suresh Kumar".
  */
 export function patientNameMismatch(
   printedName: string | null,
   profileName: string | null | undefined,
 ): boolean {
   if (!printedName || !profileName) return false;
+  const printedRaw = rawNameTokens(printedName);
+  const profileRaw = rawNameTokens(profileName);
+  if (!printedRaw.length || !profileRaw.length) return false;
+  const printedGiven = printedRaw[0];
+  const profileGiven = profileRaw[0];
+  if (printedGiven.length >= 2 && profileGiven.length >= 2 && printedGiven !== profileGiven) {
+    return true;
+  }
   const printed = nameTokens(printedName);
   const profile = nameTokens(profileName);
   if (!printed.size || !profile.size) return false;

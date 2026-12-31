@@ -96,10 +96,10 @@ test("patient name extraction + mismatch (conservative)", () => {
   assert.equal(extractPrintedPatientName("Name: Priya Patel"), null);
   assert.equal(extractPrintedPatientName("no patient line here"), null);
   assert.equal(patientNameMismatch("Rahul Sharma", "Rahul Sharma"), false);
-  assert.equal(patientNameMismatch("Rahul Sharma", "Priya Sharma"), false); // shared token
+  assert.equal(patientNameMismatch("Rahul Sharma", "Priya Sharma"), true); // R08: shared surname must not suppress a given-name mismatch
   assert.equal(patientNameMismatch("Rahul Sharma", "Priya Patel"), true);
   assert.equal(patientNameMismatch("Li Wei", "Li Wang"), false); // 2-letter token counts
-  assert.equal(patientNameMismatch("Rahul Kumar", "Vikram Kumar"), false); // Kumar is a surname, not honorific
+  assert.equal(patientNameMismatch("Rahul Kumar", "Vikram Kumar"), true); // R08: different given names flag even with a shared surname
   assert.equal(extractPrintedPatientName("Patient:\nAge: 41 Sex: M"), null); // next-line label, not a name
   assert.equal(patientNameMismatch(null, "Priya Patel"), false);
   assert.equal(patientNameMismatch("Rahul Sharma", null), false);

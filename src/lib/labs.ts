@@ -204,6 +204,21 @@ export function unitKey(value?: string) {
 function finiteDate(value?: string | null, fallback = new Date()) {
   // Ambiguous locale dates (for example 01/02/2026) are deliberately rejected.
   if (!value || !/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(value)) return fallback;
+  // R07: strict calendar round-trip — 2026-02-30 must not roll into March.
+  const parts = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  if (parts) {
+    const y = Number(parts[1]);
+    const mo = Number(parts[2]);
+    const d = Number(parts[3]);
+    const probe = new Date(Date.UTC(y, mo - 1, d));
+    if (
+      probe.getUTCFullYear() !== y ||
+      probe.getUTCMonth() !== mo - 1 ||
+      probe.getUTCDate() !== d
+    ) {
+      return fallback;
+    }
+  }
   const parsed = new Date(value);
   return Number.isNaN(parsed.valueOf()) ? fallback : parsed;
 }
