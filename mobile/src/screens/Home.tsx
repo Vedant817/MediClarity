@@ -41,7 +41,7 @@ import {
   hapticSuccess,
   PageWash,
 } from "../components/ui";
-import { consumeDashboardStale } from "../dashboard-cache";
+import { consumeDashboardStale, isFresh, markDashboardStale, markLoaded } from "../dashboard-cache";
 import { useTextSize } from "../text-size";
 import {
   DISCLAIMER_RECORDS,
@@ -220,12 +220,11 @@ export function DashboardScreen() {
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
 
-  const hasFocusedOnceRef = useRef(false);
-
   const load = useCallback(async () => {
     setError("");
     try {
       setData(await api.get<UserData>("/api/user-data"));
+      markLoaded("dashboard");
     } catch (err) {
       setError(
         err instanceof ApiError ? err.message : "Could not load dashboard. Please try again.",
@@ -241,13 +240,16 @@ export function DashboardScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      if (!hasFocusedOnceRef.current) {
-        hasFocusedOnceRef.current = true;
-      }
       // After a successful upload, drop retained numbers so the skeleton
       // shows instead of stale pre-upload counts during the refetch.
-      if (consumeDashboardStale()) setData(null);
-      void load();
+      if (consumeDashboardStale()) {
+        setData(null);
+        void load();
+        return;
+      }
+      // Within the freshness window a focus reuses the last load
+      // (pull-to-refresh always refetches). First focus: not fresh.
+      if (!isFresh("dashboard")) void load();
     }, [load]),
   );
 
@@ -804,6 +806,7 @@ export function ReportsScreen() {
     try {
       const data = await api.post<{ reports: ReportSummaryRow[] }>("/api/reports/getReports", {});
       setReports(data.reports ?? []);
+      markLoaded("reports");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not load reports. Please try again.");
     }
@@ -817,7 +820,9 @@ export function ReportsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      void load();
+      // Same freshness window as Home: rapid tab switches reuse the
+      // last load; uploads/corrections reset it via the stale flag.
+      if (!isFresh("reports")) void load();
     }, [load]),
   );
 
@@ -1183,6 +1188,9 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
       setEditLabId(null);
       setNotice("Correction saved. The lab's printed reference range was kept unchanged.");
       hapticSuccess();
+      // A correction changes Home's abnormal-labs preview: force the
+      // next Home focus to refetch despite the freshness window.
+      markDashboardStale();
       await load();
     } catch (err) {
       if (saveToken !== saveTokenRef.current) return;

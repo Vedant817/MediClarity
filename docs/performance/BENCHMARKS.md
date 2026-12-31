@@ -378,10 +378,29 @@ framework). Against the 2026-12-10 recorded run: low-end TBT improved
 regressed 768 -> ~1,300 ms (browser/chunking changed since; treat the
 cross-run LCP delta as inconclusive, the TBT/FCP deltas as directional
 only). Budget read: low-end lab LCP ~1.2-1.4 s is inside the 2.5 s
-target; INP and CLS are NOT measured by this harness (no CLS row, lab
-TBT is a proxy only), and TTFB 3 ms is the local static server, not
-production. Raw evidence refreshed in
-`docs/performance/landing-render.json`.
+target; TTFB 3 ms is the local static server, not production. Raw
+evidence refreshed in `docs/performance/landing-render.json`.
+
+**CLS follow-up (same day, F-SU-171).** The harness now accumulates
+layout-shift via PerformanceObserver (web-vitals definition:
+`hadRecentInput` excluded). Two further full runs: CLS desktop 0.001,
+low-end 0.002 in both — two orders of magnitude inside the 0.1 budget
+on the landing page (lab, static-served). INP remains unmeasured by
+this harness; TBT is its stated proxy only.
+
+**Mobile focus-refetch A/B (emulator, F-SU-171).** Expo Home and the
+mobile reports list refetched on every focus. Measured on the
+`aureka_pixel` emulator (signed-in dev build, Metro JS, local prod API
+behind a logging proxy on :3101): before the change, every Home<->Reports
+switch issued exactly 1 API request (4 switches, 4 requests). After a
+30s freshness window (`mobile/src/dashboard-cache.ts`, per-resource
+timestamps; upload/correction `markDashboardStale` and sign-out reset
+authoritative): rapid switches within the window issued 0 requests,
+the first switch after 30s expiry refetched, and pull-to-refresh
+refetched immediately inside the window. No mobile subject-switch,
+med-mutation, or report-delete paths exist to invalidate (verified by
+grep: meds screen is read-only, no delete handler). Metro dev bundle
+(4390 modules, 15.8s) is not release-build evidence.
 
 **After scoping Clerk to the authenticated groups.** `ClerkProvider` moved
 from the root layout into `(app)/layout.tsx` and a new `(auth)/layout.tsx`;

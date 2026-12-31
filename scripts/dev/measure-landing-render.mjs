@@ -68,7 +68,7 @@ async function measureOnce(browser, profile) {
 
   // Installed before any page script runs, so no long task or paint is missed.
   await page.addInitScript(() => {
-    window.__renderMetrics = { lcp: null, fcp: null, longTasks: [] };
+    window.__renderMetrics = { lcp: null, fcp: null, longTasks: [], cls: 0 };
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) window.__renderMetrics.lcp = entry.startTime;
     }).observe({ type: "largest-contentful-paint", buffered: true });
@@ -80,6 +80,12 @@ async function measureOnce(browser, profile) {
       for (const entry of list.getEntries())
         if (entry.name === "first-contentful-paint") window.__renderMetrics.fcp = entry.startTime;
     }).observe({ type: "paint", buffered: true });
+    // CLS per web-vitals definition: sum of layout-shift values,
+    // excluding shifts within 500ms of user input (hadRecentInput).
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries())
+        if (!entry.hadRecentInput) window.__renderMetrics.cls += entry.value;
+    }).observe({ type: "layout-shift", buffered: true });
   });
 
   await page.goto(url, { waitUntil: "load", timeout: 60_000 });
@@ -95,7 +101,7 @@ async function measureOnce(browser, profile) {
     const scripts = performance
       .getEntriesByType("resource")
       .filter((entry) => /\.js(\?|$)/.test(entry.name));
-    const { lcp, fcp, longTasks } = window.__renderMetrics;
+    const { lcp, fcp, longTasks, cls } = window.__renderMetrics;
     // Total blocking time: the standard FCP-to-interactive sum. The idle
     // moment above stands in for interactive (there is no TTI entry).
     const tbt = longTasks
@@ -104,6 +110,7 @@ async function measureOnce(browser, profile) {
     return {
       lcp,
       fcp,
+      cls,
       tbt,
       longTaskCount: longTasks.length,
       longestTask: longTasks.reduce((max, task) => Math.max(max, task.duration), 0),
@@ -138,6 +145,7 @@ for (const profile of profiles) {
   for (const key of [
     "lcp",
     "fcp",
+    "cls",
     "tbt",
     "longestTask",
     "longTaskCount",
@@ -168,6 +176,7 @@ console.table(
     runs: item.runs,
     "LCP ms": Math.round(item.summary.lcp),
     "FCP ms": Math.round(item.summary.fcp),
+    CLS: Number(item.summary.cls?.toFixed(3) ?? 0),
     "TBT ms": Math.round(item.summary.tbt),
     "longest task ms": Math.round(item.summary.longestTask),
     "long tasks": item.summary.longTaskCount,

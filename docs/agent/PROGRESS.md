@@ -1,6 +1,8 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `a74738d2` (landing measurement)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `99797b8c` (CLS + mobile focus window)._
+
+- 2026-12-31 (PERF CLS + Expo focus) · **Landing CLS now measured by harness (layout-shift observer): 0.001 desktop / 0.002 low-end vs 0.1 budget. Mobile focus-refetch window shipped: 30s per-resource freshness in dashboard-cache (upload/correction/sign-out invalidation authoritative); emulator A/B via logging proxy — before 1 req/switch, after 0 in-window, refetch at expiry and on pull-refresh; Home/Reports screenshots verified — F-SU-171. INP, release-build startup, field CWV still UNVERIFIED.**
 
 - 2026-12-31 (PERF landing render) · **Landing measured against production build (system Chrome via new --chrome harness flag; Playwright Chromium install had died with its shell): desktop LCP 168-180ms/TBT 0, low-end LCP 1.21-1.43s/TBT ~0.4s, JS 434kB raw. INP/CLS still not measured by this harness; TTFB is local-static — F-SU-170.**
 
