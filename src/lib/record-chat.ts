@@ -3,6 +3,7 @@ import { isDiagnosisSeeking } from "./chat-safety.ts";
 import { redFlagMatches } from "./triage.ts";
 import { mentionsKnownLab } from "./labs.ts";
 import { parseRecordQuestion, type RecordQuestionIntent } from "./record-retrieval.ts";
+import { formatPrintedLabValue } from "./lab-display.ts";
 
 export const RECORD_CHAT_DISCLAIMER = aiDisclaimer("chat");
 
@@ -131,6 +132,12 @@ export type CorrectedChatLab = {
   correctionCount?: number | null;
   reportLabel?: string | null;
   date?: string | Date | null;
+  original?: { value?: number | string | null; unit?: string | null } | null;
+  normalization?: {
+    unitConverted?: boolean | null;
+    conversionFactor?: number | null;
+    conversion?: string | null;
+  } | null;
 };
 
 // Same corrected signals the reports UI uses (lab-display.ts): the stored
@@ -167,7 +174,11 @@ export function formatCorrectedValuesSection(labs: CorrectedChatLab[]): string {
   if (corrected.length === 0) return "";
   const lines = corrected.map((lab) => {
     const when = [lab.reportLabel, chatLabDate(lab.date)].filter(Boolean).join(" · ");
-    return `- ${when ? `${when} · ` : ""}${lab.canonicalName || lab.test}: ${lab.value ?? "?"} ${lab.unit ?? ""} [${lab.flag ?? "unknown"}] (corrected by you)`
+    // Entered (printed) unit, never the raw canonical float — the model
+    // quotes this section verbatim (wave-2 mobile retest: chat answered
+    // "5.3279462 mmol/L" for a 96 mg/dL correction).
+    const printed = formatPrintedLabValue(lab);
+    return `- ${when ? `${when} · ` : ""}${lab.canonicalName || lab.test}: ${printed.value} ${printed.unit} [${lab.flag ?? "unknown"}] (corrected by you)`
       .replace(/\s+/g, " ")
       .trim();
   });

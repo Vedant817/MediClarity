@@ -184,7 +184,7 @@ function normalizedUnit(value?: string | null) {
     .replace(/lit(er|re)/gi, "L");
 }
 
-function unitKey(value?: string) {
+export function unitKey(value?: string) {
   return value?.toLowerCase().replace("μ", "µ");
 }
 

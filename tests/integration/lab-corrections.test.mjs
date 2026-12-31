@@ -102,6 +102,61 @@ describe("lab corrections", () => {
     assert.equal(history.corrections.length, 1);
     assert.equal(history.corrections[0].state, "committed");
   });
+  test("unit echo with different case is not a rebase: range and flag survive (wave-2 retest)", async () => {
+    // Converted glucose stored canonically (mmol/L); clients echo the unit
+    // as displayed from conversion provenance ("mg/dl"), which must match
+    // the printed "mg/dL" case-insensitively — a strict !== read it as a
+    // unit change and silently dropped the printed range + flag.
+    const report = await Report.create({
+      userId: ALICE,
+      fileUrl: "https://example.invalid/glucose.pdf",
+      summary: "s",
+      ocr: "Glucose 95 mg/dL (70-99)",
+    });
+    const lab = await LabResult.create({
+      userId: ALICE,
+      reportId: report._id,
+      test: "Glucose",
+      canonicalName: "Glucose",
+      value: 5.2725,
+      unit: "mmol/L",
+      ucumUnit: "mmol/L",
+      canonicalValue: 5.2725,
+      refMin: 3.885,
+      refMax: 5.4945,
+      flag: "normal",
+      date: new Date("2026-12-15"),
+      source: "ocr",
+      original: { test: "Glucose", value: 95, unit: "mg/dL", refMin: 70, refMax: 99 },
+      referenceRangeSource: "lab_provided",
+      normalization: {
+        version: "2026-10-15",
+        aliasMatched: true,
+        unitConverted: true,
+        conversion: "mg/dL to mmol/L",
+        conversionFactor: 0.0555,
+        loincMapping: "none",
+        mappingMethod: "exact_alias",
+      },
+    });
+    const { PATCH } = await import("../../src/app/api/reports/[id]/labs/[labId]/route.ts");
+    setSession(ALICE);
+    const response = await invoke(PATCH, {
+      method: "PATCH",
+      reportId: String(report._id),
+      labId: String(lab._id),
+      body: { value: 96, unit: "mg/dl" },
+    });
+    assert.equal(response.status, 200);
+    const saved = await response.json();
+    assert.equal(saved.lab.flag, "normal");
+    assert.notEqual(saved.lab.refMin, null);
+    assert.notEqual(saved.lab.refMax, null);
+    assert.ok(Math.abs(saved.lab.value - 96 * saved.lab.normalization.conversionFactor) < 0.01);
+    const stored = await LabResult.findById(lab._id).lean();
+    assert.equal(stored.flag, "normal");
+    assert.notEqual(stored.refMin, null);
+  });
   test("crash recovery publishes only the pending edit actually saved on this lab", async () => {
     const { report, lab } = await seed();
     const args = { method: "GET", reportId: String(report._id), labId: String(lab._id) };

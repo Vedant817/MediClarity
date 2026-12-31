@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import connectDB from "@/lib/db";
 import { auth } from "@clerk/nextjs/server";
-import { normalizeLab } from "@/lib/labs";
+import { normalizeLab, unitKey } from "@/lib/labs";
 import { detectUnitConflicts } from "@/lib/report-signals";
 import { tenantRepos } from "@/server/repositories";
 
@@ -125,10 +125,14 @@ export async function PATCH(request: Request, context: Ctx) {
           })()
         : 1);
     const enteredUnit = parsed.data.unit ?? storedUnit;
+    // Unit identity is case/format-insensitive (unitKey): clients echo the
+    // unit string as displayed (e.g. conversion.from "mg/dl" vs printed
+    // "mg/dL") — a strict !== read that as a unit CHANGE and silently
+    // dropped the printed range + flag (wave-2 mobile retest).
     const unitRebased =
       parsed.data.unit !== undefined &&
-      parsed.data.unit !== printedUnit &&
-      parsed.data.unit !== storedUnit;
+      unitKey(parsed.data.unit) !== unitKey(printedUnit ?? "") &&
+      unitKey(parsed.data.unit) !== unitKey(storedUnit ?? "");
     let inputValue = parsed.data.value ?? lab.value;
     let inputUnit: string | null = printedUnit;
     if (unitRebased) {
@@ -136,7 +140,7 @@ export async function PATCH(request: Request, context: Ctx) {
     } else if (storedFactor !== 1) {
       inputValue =
         parsed.data.value !== undefined
-          ? enteredUnit === storedUnit
+          ? unitKey(enteredUnit ?? "") === unitKey(storedUnit ?? "")
             ? parsed.data.value / storedFactor
             : parsed.data.value
           : lab.value / storedFactor;

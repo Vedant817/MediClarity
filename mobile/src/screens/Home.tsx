@@ -1067,6 +1067,10 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
   const [fhirTruncated, setFhirTruncated] = useState(false);
   const [fhirFullText, setFhirFullText] = useState("");
   const [savingCorrection, setSavingCorrection] = useState(false);
+  // Generation token for correction saves: Cancel bumps it so a late
+  // completion from the abandoned attempt is ignored instead of unlocking
+  // (or closing) a newer save the user started (Codex P2 on PR #53).
+  const saveTokenRef = useRef(0);
   const [sharing, setSharing] = useState(false);
   const [loadingFhir, setLoadingFhir] = useState(false);
   const [showPacket, setShowPacket] = useState(false);
@@ -1100,6 +1104,7 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
 
   async function saveCorrection(lab: Lab) {
     if (savingCorrection) return;
+    const saveToken = ++saveTokenRef.current;
     const value = Number(editValue);
     if (!editValue.trim() || !Number.isFinite(value)) {
       setCorrectionError("Enter a numeric value.");
@@ -1119,21 +1124,37 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
         `/api/reports/${encodeURIComponent(reportId)}/labs/${encodeURIComponent(lab._id)}`,
         unit ? { value, unit } : { value },
       );
+    // Hard cap per attempt (wave-2 mobile retest): a request started as
+    // connectivity returns can hang past the api client's own abort timer,
+    // leaving Saving… stuck across Cancel/reopen until relaunch. The PATCH
+    // is idempotent (absolute value), so abandoning the wait is safe.
+    const withSaveTimeout = <T,>(pending: Promise<T>): Promise<T> => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("correction-save-timeout")), 40_000);
+      });
+      return Promise.race([pending, timeout]).finally(() => {
+        if (timer) clearTimeout(timer);
+      });
+    };
     try {
       try {
-        await patchCorrection();
+        await withSaveTimeout(patchCorrection());
       } catch (firstErr) {
+        if (saveToken !== saveTokenRef.current) return;
         // First-save timeout/network failures (ApiError status 0) often succeed
         // on an immediate retry; this PATCH sets an absolute value, so it is idempotent.
         const retryable = !(firstErr instanceof ApiError) || firstErr.status === 0;
         if (!retryable) throw firstErr;
-        await patchCorrection();
+        await withSaveTimeout(patchCorrection());
       }
+      if (saveToken !== saveTokenRef.current) return;
       setEditLabId(null);
       setNotice("Correction saved. The lab's printed reference range was kept unchanged.");
       hapticSuccess();
       await load();
     } catch (err) {
+      if (saveToken !== saveTokenRef.current) return;
       // Inline in the editor (wave-1 mobile QA B4): a screen-level banner
       // above the fold read as a silent failure with the editor left open.
       setCorrectionError(
@@ -1142,7 +1163,7 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
           : "Could not save correction. Check your connection and try again.",
       );
     } finally {
-      setSavingCorrection(false);
+      if (saveToken === saveTokenRef.current) setSavingCorrection(false);
     }
   }
 
@@ -1652,7 +1673,9 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
                       label="Cancel"
                       variant="ghost"
                       onPress={() => {
+                        saveTokenRef.current += 1;
                         setEditLabId(null);
+                        setSavingCorrection(false);
                         setCorrectionError("");
                         setError("");
                       }}
