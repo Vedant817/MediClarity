@@ -46,6 +46,8 @@ const UserPreferenceSchema = new Schema(
     textSize: { type: String, enum: ["standard", "large"], default: "standard" },
     /** T08: trend series keys pinned by the user (device-independent). */
     pinnedSeriesKeys: { type: [String], default: [] },
+    /** D03: shared-device privacy mode — idle-lock the signed-in area after inactivity. */
+    privacyMode: { type: Boolean, default: false },
   },
   { timestamps: true },
 );

@@ -1,6 +1,8 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `0367566` (D02/D04/D05 + D03 activity)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `4bec6b7` (D03 privacy lock + F04 search)._
+
+- 2026-12-31 (D03/F04) · **Privacy mode landed (preference + settings toggle + 120s idle lock in the signed-in layout); universal search landed (alias-aware metadata search with verified/shared/date filters on the T01 cursor, web section with deep links). Integration 5/5 — F-SU-133. Next: F03 doctor visit preparation, F05 timeline, F07 glossary, F10 tasks.**
 
 ## Current position
 

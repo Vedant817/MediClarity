@@ -8,6 +8,7 @@ const preferenceSchema = z.object({
   regionProfile: z.enum(REGION_PROFILES),
   dateFormat: z.enum(["YYYY-MM-DD", "DD/MM/YYYY", "MM/DD/YYYY"]),
   labs: z.boolean().optional(),
+  privacyMode: z.boolean().optional(),
   textSize: z.enum(["standard", "large"]).optional(),
   reportRetentionMonths: z.number().int().min(1).max(120).nullable().optional(),
 });
@@ -25,6 +26,7 @@ export async function GET() {
         regionProfile: "GLOBAL",
         dateFormat: "YYYY-MM-DD",
         labs: false,
+        privacyMode: false,
         textSize: "standard",
         reportRetentionMonths: null,
         ...stored,
@@ -36,6 +38,7 @@ export async function GET() {
       regionProfile: "GLOBAL",
       dateFormat: "YYYY-MM-DD",
       labs: false,
+      privacyMode: false,
       textSize: "standard",
       reportRetentionMonths: null,
     },

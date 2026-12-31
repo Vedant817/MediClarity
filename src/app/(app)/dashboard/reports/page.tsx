@@ -261,6 +261,24 @@ export default function ReportsPage() {
   const [loadError, setLoadError] = useState(false);
   const [shareEmail, setShareEmail] = useState("");
   const [shareUrl, setShareUrl] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchVerifiedOnly, setSearchVerifiedOnly] = useState(false);
+  const [searchSharedOnly, setSearchSharedOnly] = useState(false);
+  const [searchResults, setSearchResults] = useState<Array<{
+    id: string;
+    reportId: string;
+    test: string;
+    canonicalName: string;
+    value: number;
+    unit: string | null;
+    date: string;
+    sourceLab: string | null;
+  }> | null>(null);
+  const [searchNextCursor, setSearchNextCursor] = useState<string | null>(null);
+  const [searchHasMore, setSearchHasMore] = useState(false);
+  const [searchTotal, setSearchTotal] = useState(0);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState("");
   const [shareLinks, setShareLinks] = useState<
     Array<{
       id: string;
@@ -609,6 +627,33 @@ export default function ReportsPage() {
     }
   };
 
+  // F04: universal search over lab results (metadata scope — test
+  // names/aliases, laboratory, dates; document text not searched).
+  const runSearch = async (reset: boolean) => {
+    if (searchLoading) return;
+    setSearchLoading(true);
+    setSearchError("");
+    try {
+      const params = new URLSearchParams();
+      if (searchQuery.trim()) params.set("q", searchQuery.trim());
+      if (searchVerifiedOnly) params.set("verifiedOnly", "1");
+      if (searchSharedOnly) params.set("sharedOnly", "1");
+      if (!reset && searchNextCursor) params.set("cursor", searchNextCursor);
+      const response = await fetch(`/api/search?${params.toString()}`);
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Search could not be loaded.");
+      const rows = Array.isArray(data.labs) ? data.labs : [];
+      setSearchResults((prev) => (reset ? rows : [...(prev ?? []), ...rows]));
+      setSearchNextCursor(data.nextCursor ?? null);
+      setSearchHasMore(Boolean(data.hasMore));
+      setSearchTotal(data.coverage?.totalMatches ?? rows.length);
+    } catch (reason) {
+      setSearchError(reason instanceof Error ? reason.message : "Search could not be loaded.");
+    } finally {
+      setSearchLoading(false);
+    }
+  };
+
   const createShare = async () => {
     if (!selectedReport || actionBusy) return;
     setActionBusy("share");
@@ -806,6 +851,97 @@ export default function ReportsPage() {
               {loading ? "…" : `${reports.length} ${reports.length === 1 ? "Report" : "Reports"}`}
             </Badge>
           </div>
+
+          <section
+            aria-label="Search all results"
+            className="mb-6 rounded-2xl border border-brand-line bg-card p-4"
+          >
+            <h2 className="font-semibold">Search all your results</h2>
+            <p className="mt-1 text-sm text-brand-muted">
+              Search by test name (common names included), laboratory, or date. Document text itself
+              is not searched yet.
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <Input
+                aria-label="Search tests or laboratories"
+                placeholder="e.g. thyroid, HbA1c, City Diagnostics"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") void runSearch(true);
+                }}
+                className="w-full sm:w-80"
+              />
+              <Button disabled={searchLoading} onClick={() => void runSearch(true)}>
+                {searchLoading ? "Searching…" : "Search"}
+              </Button>
+              <label className="flex items-center gap-1.5 text-xs">
+                <input
+                  type="checkbox"
+                  checked={searchVerifiedOnly}
+                  onChange={(event) => setSearchVerifiedOnly(event.target.checked)}
+                  className="h-4 w-4 accent-teal-700"
+                />
+                Verified only
+              </label>
+              <label className="flex items-center gap-1.5 text-xs">
+                <input
+                  type="checkbox"
+                  checked={searchSharedOnly}
+                  onChange={(event) => setSearchSharedOnly(event.target.checked)}
+                  className="h-4 w-4 accent-teal-700"
+                />
+                Shared reports only
+              </label>
+            </div>
+            {searchError && (
+              <p role="alert" className="mt-2 text-sm text-rose-700">
+                {searchError}
+              </p>
+            )}
+            {searchResults !== null && (
+              <div className="mt-3">
+                <p className="text-xs text-brand-muted">{searchTotal} matches</p>
+                {searchResults.length === 0 ? (
+                  <p className="mt-1 text-sm text-brand-muted">No results match that search.</p>
+                ) : (
+                  <ul className="mt-1 divide-y">
+                    {searchResults.map((row) => (
+                      <li key={row.id} className="py-2">
+                        <a
+                          href={`/dashboard/reports?report=${row.reportId}&lab=${row.id}`}
+                          className="text-sm font-medium text-brand-teal hover:underline"
+                        >
+                          {row.canonicalName || row.test}: {row.value}
+                          {row.unit ? ` ${row.unit}` : ""}
+                        </a>
+                        <span className="ml-2 text-xs text-brand-muted">
+                          {new Date(row.date).toLocaleDateString("en-IN", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                            timeZone: "UTC",
+                          })}
+                          {row.sourceLab ? ` · ${row.sourceLab}` : ""}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {searchHasMore && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="mt-2"
+                    disabled={searchLoading}
+                    onClick={() => void runSearch(false)}
+                  >
+                    Load more
+                  </Button>
+                )}
+              </div>
+            )}
+          </section>
 
           {!loading && loadError ? (
             <div

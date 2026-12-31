@@ -44,6 +44,8 @@ type Preferences = {
   textSize: "standard" | "large";
   /** Goal 6/7 DPDP: auto-delete reports older than this (null = keep). */
   reportRetentionMonths: number | null;
+  /** D03: idle-lock this device after 2 minutes without input. */
+  privacyMode: boolean;
 };
 
 type ConsentEntry = { kind: string; version: string; granted: boolean };
@@ -53,6 +55,7 @@ const defaults: Preferences = {
   regionProfile: "GLOBAL",
   dateFormat: "YYYY-MM-DD",
   labs: false,
+  privacyMode: false,
   textSize: "standard",
   reportRetentionMonths: null,
 };
@@ -600,6 +603,23 @@ export default function SettingsPage() {
                 <span className="mt-1 block font-normal text-brand-muted">
                   Show voice, 3D Explain, care direction and appointments in the sidebar. Their
                   pages stay reachable by URL either way.
+                </span>
+              </span>
+            </label>
+            <label className="flex items-start gap-3 text-sm font-medium md:col-span-2">
+              <input
+                type="checkbox"
+                checked={preferences.privacyMode}
+                onChange={(event) =>
+                  setPreferences({ ...preferences, privacyMode: event.target.checked })
+                }
+                className="mt-1 h-4 w-4 accent-teal-700"
+              />
+              <span>
+                Privacy mode (shared devices)
+                <span className="mt-1 block font-normal text-brand-muted">
+                  Lock this device automatically after 2 minutes without input. Your session stays
+                  signed in; tap Unlock to continue.
                 </span>
               </span>
             </label>
