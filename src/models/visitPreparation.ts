@@ -17,6 +17,8 @@ export type VisitQuestion = {
 const VisitPreparationSchema = new Schema(
   {
     userId: { type: String, required: true, index: true },
+    /** F01: subject profile this draft prepares for (null = account holder self). */
+    profileId: { type: Schema.Types.ObjectId, ref: "Profile", default: null, index: true },
     appointmentId: { type: Schema.Types.ObjectId, ref: "Appointment", default: null },
     title: { type: String, trim: true, maxlength: 120 },
     visitDate: { type: String, trim: true, maxlength: 10 },

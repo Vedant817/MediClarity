@@ -26,6 +26,8 @@ export const MAX_VISIT_QUESTIONS = 50;
 
 export type SelectedReport = {
   _id: Types.ObjectId;
+  /** F01 subject profile (absent/null = account holder self). */
+  profileId?: Types.ObjectId | null;
   labsVersion?: number | null;
   summaryLabsVersion?: number | null;
   reportDate?: Date | null;
@@ -73,7 +75,9 @@ export async function validateVisitSelection(
     userId,
     deletedAt: null,
   })
-    .select("labsVersion summaryLabsVersion reportDate createdAt summary summaryDegraded sourceLab")
+    .select(
+      "labsVersion summaryLabsVersion reportDate createdAt summary summaryDegraded sourceLab profileId",
+    )
     .lean()) as unknown as SelectedReport[];
   if (reports.length !== reportIds.length) {
     return { ok: false, error: "Selected reports could not be found", code: "SELECTION_INVALID" };
@@ -114,6 +118,7 @@ export function normalizeQuestions(input: unknown): VisitQuestion[] | null {
 export type VisitDraftDoc = {
   _id: unknown;
   userId: string;
+  profileId?: unknown;
   appointmentId?: unknown;
   title?: string | null;
   visitDate?: string | null;
@@ -132,6 +137,7 @@ export type VisitDraftDoc = {
 export function serializeVisitDraft(draft: VisitDraftDoc) {
   return {
     id: String(draft._id),
+    profileId: draft.profileId ? String(draft.profileId) : null,
     appointmentId: draft.appointmentId ? String(draft.appointmentId) : null,
     title: draft.title ?? "",
     visitDate: draft.visitDate ?? null,
@@ -155,17 +161,32 @@ export function serializeVisitDraft(draft: VisitDraftDoc) {
  * function. Only confirmed (active) medicines are included;
  * pending extracted mentions are excluded (M01).
  */
-export async function buildVisitPacketPayload(userId: string, draft: VisitDraftDoc) {
+export async function buildVisitPacketPayload(
+  userId: string,
+  draft: VisitDraftDoc,
+  subject?: { vaultEnabled: boolean; isSelf: boolean; subjectProfileId: string | null },
+) {
   const reportIds = (draft.reportIds ?? []).map(String);
-  const reports = (
+  const fetched = (
     reportIds.length
       ? ((await Report.find({ _id: { $in: reportIds }, userId, deletedAt: null })
           .select(
-            "labsVersion summaryLabsVersion reportDate createdAt summary summaryDegraded sourceLab",
+            "labsVersion summaryLabsVersion reportDate createdAt summary summaryDegraded sourceLab profileId",
           )
           .lean()) as unknown as SelectedReport[])
       : []
   ).sort((a, b) => reportDayOf(a).getTime() - reportDayOf(b).getTime());
+  // F01 mixed-scope guard: with the vault on, reports belonging to a
+  // different subject of the same account never enter the packet —
+  // they surface as excludedReportIds below, not as silent inclusions.
+  const reports =
+    subject?.vaultEnabled === true
+      ? fetched.filter((r) =>
+          subject.isSelf
+            ? r.profileId == null || String(r.profileId) === subject.subjectProfileId
+            : String(r.profileId ?? "") === subject.subjectProfileId,
+        )
+      : fetched;
 
   const foundIds = new Set(reports.map((r) => String(r._id)));
   const excludedReportIds = reportIds.filter((id) => !foundIds.has(id));

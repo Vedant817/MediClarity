@@ -178,6 +178,18 @@ export async function resolveSubject(
   throw new SubjectAccessError();
 }
 
+/**
+ * Does a record's stored profileId belong to this resolved subject?
+ * Legacy null-profile records belong to self. With the vault off,
+ * everything matches (legacy identity — no scoping).
+ */
+export function profileMatchesSubject(profileId: unknown, subject: ResolvedSubject): boolean {
+  if (!subject.vaultEnabled) return true;
+  const pid = profileId ? String(profileId) : null;
+  if (subject.isSelf) return pid === null || pid === subject.subjectProfileId;
+  return pid === subject.subjectProfileId;
+}
+
 /** Effective status for serialization (expired is derived, never stored). */
 export function effectiveGrantStatus(grant: {
   status: string;

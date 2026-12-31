@@ -11,6 +11,7 @@ import {
   OBJECT_ID_RE,
 } from "@/lib/visit-preparation";
 import { calendarDay } from "@/lib/report-date";
+import { profileMatchesSubject, resolveSubject, SubjectAccessError } from "@/lib/subject";
 import { tenantRepos } from "@/server/repositories";
 
 export const runtime = "nodejs";
@@ -39,6 +40,10 @@ const createSchema = z
       .refine((v) => OBJECT_ID_RE.test(v), { message: "invalid appointment id" })
       .nullable()
       .optional(),
+    // F01: subject profile this draft prepares for. Validated
+    // server-side against the caller's own profiles (write path:
+    // grantees can never create drafts for a granted subject).
+    profileId: z.string().trim().max(64).nullable().optional(),
     title: z.string().trim().max(120).optional(),
     visitDate: dayString.nullable().optional(),
     reportIds: z.array(z.string()).max(20).optional(),
@@ -97,15 +102,32 @@ export async function POST(request: Request) {
     );
   }
   await connectDB();
-  const selection = await validateVisitSelection(userId, {
+  let subject: Awaited<ReturnType<typeof resolveSubject>>;
+  try {
+    subject = await resolveSubject(userId, parsed.data.profileId ?? null, { forWrite: true });
+  } catch (error) {
+    if (error instanceof SubjectAccessError) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+    throw error;
+  }
+  const selection = await validateVisitSelection(subject.subjectOwnerUserId, {
     appointmentId: parsed.data.appointmentId ?? null,
     reportIds: parsed.data.reportIds ?? [],
   });
   if (!selection.ok) {
     return NextResponse.json({ error: selection.error, code: selection.code }, { status: 400 });
   }
+  // F01: every selected report must belong to the resolved subject.
+  if (selection.reports.some((r) => !profileMatchesSubject(r.profileId ?? null, subject))) {
+    return NextResponse.json(
+      { error: "Selected reports could not be found", code: "SELECTION_INVALID" },
+      { status: 400 },
+    );
+  }
   const created = await tenantRepos(userId).visitPreparations.create({
     userId,
+    profileId: subject.vaultEnabled ? subject.subjectProfileId : null,
     appointmentId: parsed.data.appointmentId ?? null,
     title: parsed.data.title ?? "",
     visitDate: parsed.data.visitDate ?? null,

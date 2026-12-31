@@ -6,9 +6,10 @@ import { auth } from "@clerk/nextjs/server";
 import { selectCriticalLabs } from "@/lib/critical-banner";
 import { fenceAndDeleteReport, previewReportDeletion } from "@/lib/report-deletion";
 import { appendAuditEvent } from "@/lib/audit-log";
+import { profileMatchesSubject, resolveSubject, SubjectAccessError } from "@/lib/subject";
 import { z } from "zod";
 
-export async function GET(_req: Request, context: { params: Promise<{ id: string }> }) {
+export async function GET(req: Request, context: { params: Promise<{ id: string }> }) {
   try {
     const { userId } = await auth();
 
@@ -21,15 +22,31 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
     await connectDB();
+    // F01 subject scope (deny-by-default): ?profile= resolves
+    // server-side; grantees read under an active grant only. With
+    // the vault off this is the legacy identity. Subject mismatch
+    // is indistinguishable from not-found.
+    let subject: Awaited<ReturnType<typeof resolveSubject>>;
+    try {
+      subject = await resolveSubject(userId, new URL(req.url).searchParams.get("profile"));
+    } catch (error) {
+      if (error instanceof SubjectAccessError) {
+        return NextResponse.json({ error: "Not found" }, { status: 404 });
+      }
+      throw error;
+    }
+    const dataOwnerId = subject.subjectOwnerUserId;
+    const repos = tenantRepos(dataOwnerId);
     // Projected reads (Goal 7 perf): the reports page is the only consumer
     // and uses a fixed field subset; shipping full docs (normalization
     // internals, LOINC review state, visualizations, storage ids) on every
     // report open was pure payload waste. Field list mirrors the page's
     // Lab/Report types plus range-display/critical-banner helper needs.
-    const report = await tenantRepos(userId)
-      .reports.findOne({ _id: params.id, userId, deletedAt: null })
+    const report = await repos.reports
+      .findOne({ _id: params.id, userId: dataOwnerId, deletedAt: null })
       .select({
         fileUrl: 1,
+        profileId: 1,
         summary: 1,
         summaryDegraded: 1,
         summaryDegradationReason: 1,
@@ -41,13 +58,13 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
       })
       .lean();
 
-    if (!report) {
+    if (!report || !profileMatchesSubject(report.profileId ?? null, subject)) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
     const [labs, education] = await Promise.all([
-      tenantRepos(userId)
-        .labs.find({ reportId: report._id, userId })
+      repos.labs
+        .find({ reportId: report._id, userId: dataOwnerId })
         .select({
           test: 1,
           canonicalName: 1,
@@ -78,16 +95,16 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
         })
         .sort({ date: -1, canonicalName: 1 })
         .lean(),
-      tenantRepos(userId)
-        .educationCards.find({ reportId: report._id, userId })
+      repos.educationCards
+        .find({ reportId: report._id, userId: dataOwnerId })
         .sort({ createdAt: 1 })
         .lean(),
     ]);
-    const correctionCounts = await tenantRepos(userId).labCorrections.aggregate<{
+    const correctionCounts = await repos.labCorrections.aggregate<{
       _id: unknown;
       count: number;
     }>([
-      { $match: { reportId: report._id, userId, state: { $ne: "pending" } } },
+      { $match: { reportId: report._id, userId: dataOwnerId, state: { $ne: "pending" } } },
       { $group: { _id: "$labResultId", count: { $sum: 1 } } },
     ]);
     const countByLab = new Map(correctionCounts.map((c) => [String(c._id), c.count]));
@@ -147,11 +164,29 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
     await connectDB();
+    // F01: deletion is a write — grantees (read grants) are denied
+    // here even with an active grant, and with the vault on the
+    // report must belong to the resolved subject.
+    let deleteSubject: Awaited<ReturnType<typeof resolveSubject>>;
+    try {
+      deleteSubject = await resolveSubject(
+        userId,
+        new URL(request.url).searchParams.get("profile"),
+        { forWrite: true },
+      );
+    } catch (error) {
+      if (error instanceof SubjectAccessError) {
+        return NextResponse.json({ error: "Not found" }, { status: 404 });
+      }
+      throw error;
+    }
     const report = await tenantRepos(userId)
       .reports.findOne({ _id: id, userId })
-      .select("storageId storageResourceType fileUrl visualizations deletedAt")
+      .select("storageId storageResourceType fileUrl visualizations deletedAt profileId")
       .lean();
-    if (!report) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (!report || !profileMatchesSubject(report.profileId ?? null, deleteSubject)) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
 
     const preview = report.deletedAt ? null : await previewReportDeletion(userId, report);
     const { failures } = await fenceAndDeleteReport(userId, report);
