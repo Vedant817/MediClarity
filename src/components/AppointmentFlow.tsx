@@ -324,12 +324,12 @@ export default function EnhancedAppointmentFlow({ providers }: { providers: Prov
             >
               <div
                 className={`flex items-center justify-center w-8 h-8 rounded-full 
-                                ${activeStep >= index ? "bg-blue-600 text-white" : "bg-brand-line"}`}
+                                ${activeStep >= index ? "bg-primary text-primary-foreground" : "bg-brand-line"}`}
               >
                 {index + 1}
               </div>
               <div
-                className={`ml-2 text-sm font-medium ${activeStep >= index ? "text-blue-600" : "text-brand-muted"}`}
+                className={`ml-2 text-sm font-medium ${activeStep >= index ? "text-brand-teal" : "text-brand-muted"}`}
               >
                 {step.title}
               </div>
@@ -368,7 +368,7 @@ export default function EnhancedAppointmentFlow({ providers }: { providers: Prov
             <button
               type="button"
               onClick={handleNext}
-              className="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 cursor-pointer"
+              className="bg-primary text-primary-foreground px-5 py-2.5 rounded-full hover:bg-brand-teal-deep cursor-pointer"
             >
               Next
             </button>
@@ -385,7 +385,7 @@ function SubmitButton() {
     <button
       type="submit"
       disabled={pending}
-      className="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 disabled:opacity-50"
+      className="bg-primary text-primary-foreground px-5 py-2.5 rounded-full hover:bg-brand-teal-deep disabled:opacity-50"
     >
       {pending ? "Scheduling..." : "Schedule Appointment"}
     </button>

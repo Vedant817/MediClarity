@@ -9,8 +9,8 @@ import { ScanLine } from "lucide-react";
  */
 export default function AuthShell({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <main className="grid min-h-svh bg-brand-paper lg:grid-cols-[1.05fr_1fr]">
-      <section className="hidden flex-col justify-between bg-brand-pine p-10 text-brand-cream lg:flex">
+    <main className="wash-field grid min-h-svh bg-brand-paper lg:grid-cols-[1.05fr_1fr]">
+      <section className="hidden flex-col justify-between bg-[#101b3f] p-10 text-[#f7f3e9] lg:flex">
         <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
           <span className="grid size-8 place-items-center rounded-full bg-brand-teal text-brand-cream">
             <ScanLine className="size-4" aria-hidden="true" />
@@ -18,18 +18,18 @@ export default function AuthShell({ title, children }: { title: string; children
           MediClarity
         </Link>
         <div className="max-w-md">
-          <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-brand-mint">
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#adbeff]">
             For the tests you repeat
           </p>
           <p className="mt-4 text-4xl font-semibold leading-tight tracking-tight">
             Understand your lab report. Track it over time.
           </p>
-          <p className="mt-4 leading-7 text-brand-mint">
+          <p className="mt-4 leading-7 text-[#adbeff]">
             Structured results, trends across retests, and a clean summary you can share with your
             doctor.
           </p>
         </div>
-        <p className="text-xs text-brand-mint">
+        <p className="text-xs text-[#adbeff]">
           For information only, not medical advice or diagnosis.
         </p>
       </section>

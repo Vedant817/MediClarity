@@ -31,6 +31,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useTextSize } from "../text-size";
 import { colors, fonts, radius, shadowCard, spacing } from "../theme";
 
@@ -62,6 +63,29 @@ export function Enter({
     >
       {children}
     </Animated.View>
+  );
+}
+
+/** Kiwi-style page-field diffusion (top-anchored, melts to transparent):
+ *  the same wash as web `.wash-field`, as an absolute layer behind screen
+ *  content. Cards/controls stay flat solid above it in both schemes. */
+export function PageWash() {
+  return (
+    <View
+      pointerEvents="none"
+      style={{ position: "absolute", top: -80, left: 0, right: 0, height: 560 }}
+    >
+      <Svg width="100%" height="100%">
+        <Defs>
+          <LinearGradient id="pageWash" x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor={colors.washRight} stopOpacity={0.5} />
+            <Stop offset="0.45" stopColor={colors.washLeft} stopOpacity={0.32} />
+            <Stop offset="1" stopColor={colors.bg} stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#pageWash)" />
+      </Svg>
+    </View>
   );
 }
 
@@ -141,7 +165,7 @@ export function Button({
         <View
           style={{
             backgroundColor: white ? "#fff" : colors.brand,
-            borderRadius: 14,
+            borderRadius: radius.pill,
             paddingVertical: 15,
             paddingHorizontal: 18,
             flexDirection: "row",
@@ -152,13 +176,13 @@ export function Button({
           }}
         >
           {loading ? (
-            <ActivityIndicator color={white ? colors.brandDark : "#fff"} />
+            <ActivityIndicator color={white ? "#101b3f" : "#fff"} />
           ) : (
             <>
               {icon}
               <Text
                 style={{
-                  color: white ? colors.brandDark : "#fff",
+                  color: white ? "#101b3f" : "#fff",
                   fontFamily: fonts.displayBold,
                   fontSize: Math.round(16 * scale),
                 }}
@@ -176,14 +200,14 @@ export function Button({
     <PressScale onPress={onPress} disabled={off} style={style}>
       <View
         style={{
-          borderRadius: 14,
+          borderRadius: radius.pill,
           paddingVertical: 14,
           paddingHorizontal: 18,
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "center",
           gap: 8,
-          backgroundColor: danger ? colors.danger : "#fff",
+          backgroundColor: danger ? colors.danger : colors.card,
           borderWidth: danger ? 0 : 1.5,
           borderColor: colors.brandTint2,
           opacity: off ? 0.55 : 1,
@@ -228,7 +252,7 @@ export function Card({
           backgroundColor: colors.card,
           borderColor: colors.line,
           borderWidth: 1,
-          borderRadius: radius.xl,
+          borderRadius: radius.xxl,
           padding: 18,
           ...shadowCard,
         },
@@ -249,6 +273,7 @@ export function Card({
 export function Screen({ children }: { children: ReactNode }) {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={["top", "left", "right"]}>
+      <PageWash />
       {children}
     </SafeAreaView>
   );
@@ -465,7 +490,7 @@ export function Field({
           gap: 10,
           borderWidth: 1.5,
           borderColor: focused ? colors.brand : colors.line,
-          borderRadius: 16,
+          borderRadius: radius.xl,
           backgroundColor: focused ? colors.brandTint : colors.card,
           paddingHorizontal: 14,
         }}

@@ -92,9 +92,9 @@ export default function TrendChart({
           y1={height - padding}
           x2={width - padding}
           y2={height - padding}
-          stroke="#d1d5db"
+          stroke="var(--border)"
         />
-        <line x1={padding} y1={padding} x2={padding} y2={height - padding} stroke="#d1d5db" />
+        <line x1={padding} y1={padding} x2={padding} y2={height - padding} stroke="var(--border)" />
         {ordered.map((point, index) => {
           const hasMin = point.refMin != null;
           const hasMax = point.refMax != null;
@@ -113,7 +113,7 @@ export default function TrendChart({
               x2={x(index)}
               y1={y(high)}
               y2={y(low)}
-              stroke="#94a3b8"
+              stroke="var(--muted-foreground)"
               strokeWidth="10"
               strokeLinecap="round"
               opacity="0.28"
@@ -122,7 +122,7 @@ export default function TrendChart({
             </line>
           ) : null;
         })}
-        <path d={path} fill="none" stroke="#0d9488" strokeWidth="3" />
+        <path d={path} fill="none" stroke="var(--chart-1)" strokeWidth="3" />
         {ordered.map((point, index) => {
           const printed =
             point.original && point.original.value !== point.value
@@ -156,14 +156,14 @@ export default function TrendChart({
                 cx={x(index)}
                 cy={y(point.value)}
                 r={isSelected ? "7.5" : "6"}
-                stroke={isSelected ? "#102c2a" : "none"}
+                stroke={isSelected ? "var(--foreground)" : "none"}
                 strokeWidth={isSelected ? "2" : "0"}
                 fill={
                   point.flag === "normal"
-                    ? "#0d9488"
+                    ? "var(--chart-1)"
                     : point.flag === "unknown"
-                      ? "#64748b"
-                      : "#dc2626"
+                      ? "var(--chart-5)"
+                      : "var(--destructive)"
                 }
               >
                 <title>{label}</title>

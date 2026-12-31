@@ -147,7 +147,7 @@ export default function ChatWithAI({ summary, ocr }: Props) {
             <div
               className={`inline-block max-w-[90%] rounded-lg p-2 text-left ${
                 msg.role === "user"
-                  ? "bg-brand-teal-deep text-white"
+                  ? "bg-primary text-primary-foreground"
                   : "border border-brand-line bg-card text-brand-pine"
               }`}
             >
@@ -195,7 +195,7 @@ export default function ChatWithAI({ summary, ocr }: Props) {
         <Button
           onClick={() => void sendMessage()}
           disabled={loading || !sessionReady || !input.trim()}
-          className="bg-brand-teal text-white hover:bg-brand-teal-deep"
+          className="bg-primary text-primary-foreground hover:bg-primary/90"
         >
           {loading ? "Sending..." : "Send"}
         </Button>

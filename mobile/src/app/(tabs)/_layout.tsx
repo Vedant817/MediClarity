@@ -69,7 +69,7 @@ function TabItem({
             alignItems: "center",
             justifyContent: "center",
             borderWidth: 3,
-            borderColor: "#fff",
+            borderColor: colors.card,
             ...shadowPop,
           }}
         >

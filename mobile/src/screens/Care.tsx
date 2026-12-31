@@ -37,6 +37,7 @@ import {
   SelectChip,
   Skeleton,
   initialsOf,
+  PageWash,
 } from "../components/ui";
 import {
   DISCLAIMER_LEARN,
@@ -154,6 +155,7 @@ export function TriageScreen() {
       contentContainerStyle={{ padding: 18, paddingBottom: 36 }}
       keyboardShouldPersistTaps="handled"
     >
+      <PageWash />
       <SectionTitle>Where should I take these findings?</SectionTitle>
       <Text style={[styles.muted, { marginBottom: 10 }]}>
         Describe symptoms in plain language. This directs care; it does not diagnose.
@@ -317,6 +319,7 @@ export function MedsScreen() {
         />
       }
     >
+      <PageWash />
       <SectionTitle>Medicines found in reports</SectionTitle>
       <Text style={[styles.muted, { marginBottom: 10 }]}>
         Confirm OCR-derived entries against the prescription or packaging.
@@ -414,6 +417,7 @@ export function LearnScreen() {
         />
       }
     >
+      <PageWash />
       <SectionTitle>Topics to understand before your visit</SectionTitle>
       <Text style={[styles.muted, { marginBottom: 10 }]}>
         Short, general explanations linked to findings present in your reports.
@@ -559,6 +563,7 @@ export function TrendsScreen() {
         />
       }
     >
+      <PageWash />
       <SectionTitle>Lab trends</SectionTitle>
       <Text style={[styles.muted, { marginBottom: 10 }]}>
         Compare repeated measurements. Each series is one test in one unit, with the range your lab
@@ -809,6 +814,7 @@ export function RemindersScreen() {
         />
       }
     >
+      <PageWash />
       <SectionTitle>Retest reminders</SectionTitle>
       <Text style={[styles.muted, { marginBottom: 10 }]}>
         Choose how often you want a reminder to retest. These are reminders you set; your doctor can
@@ -1081,6 +1087,7 @@ export function AppointmentsScreen() {
         />
       }
     >
+      <PageWash />
       <SectionTitle>Medical Appointments</SectionTitle>
       {!!error && (
         <View style={{ marginBottom: 12 }}>
@@ -1258,6 +1265,7 @@ export function VoiceScreen() {
       style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ padding: 18, paddingBottom: 36 }}
     >
+      <PageWash />
       <SectionTitle>Talk through your health record</SectionTitle>
       <Text style={[styles.muted, { marginBottom: 10 }]}>
         Ask about saved reports, lab trends, medications, or upcoming visits.
@@ -1417,6 +1425,7 @@ export function ApiKeysScreen() {
         />
       }
     >
+      <PageWash />
       <SectionTitle>Developer dashboard</SectionTitle>
       <Text style={[styles.muted, { marginBottom: 10 }]}>
         Manage API keys for the Lab Structure API. Keys are shown once — copy or share them
@@ -1555,6 +1564,7 @@ export function ProfileScreen() {
         />
       }
     >
+      <PageWash />
       <SectionTitle>My Profile</SectionTitle>
       <Text style={[styles.muted, { marginBottom: 10 }]}>
         Review your account details and care activity.

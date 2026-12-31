@@ -945,7 +945,9 @@ export default function LiveCameraVoice() {
               size="sm"
               variant={cameraOn ? "outline" : "default"}
               className={
-                cameraOn ? "border-brand-line" : "bg-brand-teal text-white hover:bg-brand-teal-deep"
+                cameraOn
+                  ? "border-brand-line"
+                  : "bg-primary text-primary-foreground hover:bg-primary/90"
               }
               onClick={() => (cameraOn ? stopCamera() : void startCamera(facing))}
             >
@@ -1002,7 +1004,7 @@ export default function LiveCameraVoice() {
                   className="pointer-events-none absolute inset-0 flex items-center justify-center bg-white/25"
                   role="status"
                 >
-                  <span className="rounded-full bg-brand-pine/90 px-3 py-1 font-mono text-xs text-white">
+                  <span className="rounded-full bg-[#101b3f]/90 px-3 py-1 font-mono text-xs text-white">
                     Frame captured for this turn
                   </span>
                 </div>
@@ -1014,7 +1016,7 @@ export default function LiveCameraVoice() {
                   className={
                     liveMode
                       ? "bg-rose-600 text-white hover:bg-rose-700"
-                      : "bg-brand-teal text-white hover:bg-brand-teal-deep"
+                      : "bg-primary text-primary-foreground hover:bg-primary/90"
                   }
                   onClick={() => void toggleLiveMode()}
                 >
@@ -1062,7 +1064,7 @@ export default function LiveCameraVoice() {
               <div className="flex flex-wrap justify-center gap-2 pt-1">
                 <Button
                   type="button"
-                  className="bg-white text-brand-pine hover:bg-brand-mint"
+                  className="bg-white text-[#141c2f] hover:bg-[#e6ecff]"
                   onClick={() => void startCamera(facing)}
                 >
                   <Camera className="h-4 w-4" /> Enable camera
@@ -1159,7 +1161,7 @@ export default function LiveCameraVoice() {
                     <div
                       className={`max-w-[88%] rounded-lg px-3 py-2 text-sm leading-5 ${
                         turn.role === "user"
-                          ? "rounded-br-sm bg-brand-teal-deep text-white"
+                          ? "rounded-br-sm bg-primary text-primary-foreground"
                           : turn.emergency
                             ? "rounded-bl-sm border-2 border-rose-500 bg-rose-50 text-rose-950"
                             : "rounded-bl-sm border border-brand-line bg-brand-paper text-brand-ink-soft"
@@ -1168,7 +1170,7 @@ export default function LiveCameraVoice() {
                       <p
                         className={`mb-1 font-mono text-[9px] font-semibold uppercase tracking-widest ${
                           turn.role === "user"
-                            ? "text-brand-mint"
+                            ? "text-primary-foreground/80"
                             : turn.emergency
                               ? "text-rose-700"
                               : "text-brand-teal"
@@ -1271,7 +1273,7 @@ export default function LiveCameraVoice() {
               <Button
                 type="submit"
                 size="icon"
-                className="bg-brand-pine text-white hover:bg-brand-teal-deep"
+                className="bg-[#101b3f] text-white hover:bg-[#23345a]"
                 disabled={thinking || !typed.trim()}
                 aria-label="Send question"
               >

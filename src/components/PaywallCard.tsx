@@ -109,7 +109,7 @@ export default function PaywallCard({
         </svg>
       </div>
 
-      <Button asChild className="mt-5 bg-brand-teal text-white hover:bg-brand-teal-deep">
+      <Button asChild className="mt-5 bg-primary text-primary-foreground hover:bg-primary/90">
         <Link href="/pricing">See plans</Link>
       </Button>
     </section>

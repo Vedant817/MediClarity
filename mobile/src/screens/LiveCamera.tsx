@@ -37,7 +37,7 @@ import {
   Volume2,
 } from "lucide-react-native";
 import { api, ApiError, MAX_AUDIO_BYTES, safeUpgradeUrl, transcribeAudioClip } from "../api";
-import { Banner, Button, Disclaimer, SelectChip, hapticLight } from "../components/ui";
+import { Banner, Button, Disclaimer, SelectChip, hapticLight, PageWash } from "../components/ui";
 import { useTextSize } from "../text-size";
 import {
   DISCLAIMER_AI,
@@ -605,6 +605,7 @@ export default function LiveCameraScreen() {
       style={{ flex: 1, backgroundColor: colors.bg }}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
+      <PageWash />
       {/* Live Camera Viewport */}
       <View
         style={{
@@ -659,7 +660,7 @@ export default function LiveCameraScreen() {
                   position: "absolute",
                   bottom: 58,
                   alignSelf: "center",
-                  backgroundColor: "rgba(11,61,58,0.9)",
+                  backgroundColor: "rgba(16,27,63,0.9)",
                   borderRadius: radius.pill,
                   paddingHorizontal: 12,
                   paddingVertical: 6,
@@ -687,7 +688,7 @@ export default function LiveCameraScreen() {
                   width: 44,
                   height: 44,
                   borderRadius: 22,
-                  backgroundColor: "rgba(11,61,58,0.82)",
+                  backgroundColor: "rgba(16,27,63,0.82)",
                   alignItems: "center",
                   justifyContent: "center",
                 }}

@@ -13,8 +13,16 @@ import { useSignIn, useSignUp } from "@clerk/expo";
 import { StatusBar } from "expo-status-bar";
 import { useRouter, type Href } from "expo-router";
 import { Eye, EyeOff, Hash, HeartPulse, Lock, Mail, ShieldCheck, User } from "lucide-react-native";
-import { Banner, Button, Disclaimer, Enter, Field, hapticLight } from "../components/ui";
-import { DISCLAIMER_RECORDS, WEB_APP_URL, colors, fonts, radius, shadowPop } from "../theme";
+import { Banner, Button, Disclaimer, Enter, Field, hapticLight, PageWash } from "../components/ui";
+import {
+  DISCLAIMER_RECORDS,
+  WEB_APP_URL,
+  colors,
+  fonts,
+  radius,
+  shadowPop,
+  useMobileColorScheme,
+} from "../theme";
 import { validateUsername } from "../validation";
 
 type ClerkErr = { code?: string; message?: string; longMessage?: string } | null | undefined;
@@ -29,6 +37,7 @@ function errText(err: ClerkErr | unknown): string {
 }
 
 export default function AuthScreen() {
+  useMobileColorScheme();
   const { signIn } = useSignIn();
   const { signUp } = useSignUp();
   const router = useRouter();
@@ -366,6 +375,7 @@ export default function AuthScreen() {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <StatusBar style="light" />
+      <PageWash />
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         <View
           style={{
@@ -429,7 +439,7 @@ export default function AuthScreen() {
           <Enter index={1}>
             <View
               style={{
-                backgroundColor: "#fff",
+                backgroundColor: colors.card,
                 borderWidth: 1,
                 borderColor: colors.line,
                 borderRadius: radius.xxl,
@@ -662,7 +672,7 @@ export default function AuthScreen() {
                               borderRadius: radius.pill,
                               paddingVertical: 10,
                               alignItems: "center",
-                              backgroundColor: active ? "#fff" : "transparent",
+                              backgroundColor: active ? colors.card : "transparent",
                               borderWidth: 1,
                               borderColor: active ? colors.line : "transparent",
                             }}

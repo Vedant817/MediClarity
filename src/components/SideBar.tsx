@@ -63,7 +63,7 @@ const SidebarNavLinkContent = ({
   return (
     <span
       aria-disabled={pending || undefined}
-      className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-opacity ${
+      className={`flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition-opacity ${
         active ? "bg-brand-mint text-brand-teal-deep" : "text-brand-muted hover:bg-muted"
       }${pending ? " opacity-60" : ""}`}
     >
@@ -263,7 +263,7 @@ const SideBar = ({ labs = false }: { labs?: boolean }) => {
             role="dialog"
             aria-modal="true"
             aria-label="All dashboard pages"
-            className="fixed inset-x-0 bottom-14 z-50 max-h-[75vh] overflow-y-auto rounded-t-xl border-t bg-card p-4 shadow-xl md:hidden"
+            className="fixed inset-x-3 bottom-24 z-50 max-h-[75vh] overflow-y-auto rounded-[28px] border bg-card p-4 shadow-xl md:hidden"
           >
             <div className="mb-3 flex items-center justify-between border-b pb-2">
               <Link
@@ -309,7 +309,7 @@ const SideBar = ({ labs = false }: { labs?: boolean }) => {
         </>
       )}
       <nav
-        className="fixed inset-x-0 bottom-0 z-50 grid border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+8px)] z-50 grid rounded-full border bg-card shadow-lg md:hidden"
         style={{ gridTemplateColumns: `repeat(${mobileLinks.length + 1}, minmax(0, 1fr))` }}
         aria-label="Dashboard navigation"
       >

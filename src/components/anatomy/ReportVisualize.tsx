@@ -244,7 +244,7 @@ export default function ReportVisualize({
                 aria-pressed={detail === option}
                 className={`rounded-full px-3 py-1 font-mono text-[11px] font-semibold capitalize ${
                   detail === option
-                    ? "bg-brand-teal text-white"
+                    ? "bg-primary text-primary-foreground"
                     : "border border-brand-line bg-card text-brand-muted hover:bg-brand-paper"
                 }`}
               >

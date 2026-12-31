@@ -93,7 +93,7 @@ export default async function PricingPage({
                 key={plan.name}
                 className={`flex flex-col rounded-2xl border p-7 ${
                   plan.name === "Pro"
-                    ? "border-brand-teal bg-brand-surface shadow-[7px_7px_0_#0b766e]"
+                    ? "border-brand-teal bg-brand-surface shadow-[7px_7px_0_var(--brand-teal)]"
                     : "border-brand-pine/20 bg-brand-surface"
                 }`}
               >

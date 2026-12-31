@@ -10,7 +10,15 @@ import { useRouter, type Href } from "expo-router";
 import { api, apiBaseUrl, ApiError } from "../api";
 import { clearChatSessionId } from "../chat-session";
 import { clearLiveTurns } from "../turns-store";
-import { Banner, Button, Disclaimer, Field, ScreenHeader, SelectChip } from "../components/ui";
+import {
+  Banner,
+  Button,
+  Disclaimer,
+  Field,
+  ScreenHeader,
+  SelectChip,
+  PageWash,
+} from "../components/ui";
 import { clearDashboardStale } from "../dashboard-cache";
 import { useTextSize } from "../text-size";
 import {
@@ -404,6 +412,7 @@ export default function SettingsScreen() {
       contentContainerStyle={{ padding: 18, paddingBottom: 44 }}
       keyboardShouldPersistTaps="handled"
     >
+      <PageWash />
       <ScreenHeader title="Settings" subtitle="Privacy, consent and your data." />
       {!!error && (
         <View style={{ marginBottom: 12 }}>
