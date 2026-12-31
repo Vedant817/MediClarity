@@ -126,7 +126,9 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
         ...report,
         // C02: true when the stored summary predates the latest correction.
         summaryStale: (report.summaryLabsVersion ?? 0) !== (report.labsVersion ?? 0),
-        fileUrl: report.fileUrl || `/api/reports/${String(report._id)}/file`,
+        fileUrl:
+          report.fileUrl ||
+          `/api/reports/${String(report._id)}/file${subject.vaultEnabled && subject.subjectProfileId && !subject.isSelf ? `?profile=${subject.subjectProfileId}` : ""}`,
         labs: labsWithCounts,
         education,
         criticalLabs,

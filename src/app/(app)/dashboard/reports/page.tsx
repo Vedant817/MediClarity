@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import MarkdownLazy from "@/components/MarkdownLazy";
 import { toPlainExcerpt } from "@/lib/summary-excerpt";
-import { getStoredSubjectProfileId } from "@/lib/active-subject";
+import { getStoredSubjectProfileId, withSubjectParam } from "@/lib/active-subject";
 import CriticalValuesBanner from "@/components/CriticalValuesBanner";
 import type { CriticalLevel } from "@/lib/critical-level";
 import { formatReferenceRange } from "@/lib/range-display";
@@ -375,7 +375,9 @@ export default function ReportsPage() {
     );
     setCorrectionHistory([]);
     void fetch(
-      `/api/reports/${encodeURIComponent(selectedReport._id)}/labs/${encodeURIComponent(lab._id)}`,
+      withSubjectParam(
+        `/api/reports/${encodeURIComponent(selectedReport._id)}/labs/${encodeURIComponent(lab._id)}`,
+      ),
     )
       .then((response) => (response.ok ? response.json() : null))
       .then((data) => {
@@ -389,7 +391,9 @@ export default function ReportsPage() {
     setRevertingId(correctionId);
     try {
       const response = await fetch(
-        `/api/reports/${encodeURIComponent(selectedReport._id)}/labs/${encodeURIComponent(lab._id)}/revert`,
+        withSubjectParam(
+          `/api/reports/${encodeURIComponent(selectedReport._id)}/labs/${encodeURIComponent(lab._id)}/revert`,
+        ),
         {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -431,7 +435,9 @@ export default function ReportsPage() {
     const operationKey = editOperationRef.current.key;
     try {
       const response = await fetch(
-        `/api/reports/${encodeURIComponent(selectedReport._id)}/labs/${encodeURIComponent(lab._id)}`,
+        withSubjectParam(
+          `/api/reports/${encodeURIComponent(selectedReport._id)}/labs/${encodeURIComponent(lab._id)}`,
+        ),
         {
           method: "PATCH",
           headers: { "content-type": "application/json" },
@@ -822,7 +828,7 @@ export default function ReportsPage() {
     setLoading(true);
     setLoadError(false);
     try {
-      const res = await fetch("/api/reports/getReports", {
+      const res = await fetch(withSubjectParam("/api/reports/getReports"), {
         method: "POST",
       });
       if (!res.ok) throw new Error(`getReports failed: ${res.status}`);

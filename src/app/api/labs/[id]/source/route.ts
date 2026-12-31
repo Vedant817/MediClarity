@@ -2,6 +2,12 @@ import { requestLogger } from "@/lib/logger";
 import { auth } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
 import connectDB from "@/lib/db";
+import {
+  profileMatchesSubject,
+  resolveSubject,
+  subjectMongoFilter,
+  SubjectAccessError,
+} from "@/lib/subject";
 import { tenantRepos } from "@/server/repositories";
 
 const OBJECT_ID = /^[0-9a-fA-F]{24}$/;
@@ -24,23 +30,41 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ id
     if (!OBJECT_ID.test(id)) {
       return NextResponse.json({ error: "Not found", code: "SOURCE_NOT_FOUND" }, { status: 404 });
     }
-    const lab = await tenantRepos(userId)
-      .labs.findOne({ _id: id, userId })
-      .select("reportId test canonicalName value unit flag date sourceSpan confidence")
+    // F01 subject scope: lab + report must belong to the resolved
+    // subject; every failure is the same opaque SOURCE_NOT_FOUND.
+    let subject: Awaited<ReturnType<typeof resolveSubject>>;
+    try {
+      subject = await resolveSubject(userId, new URL(_request.url).searchParams.get("profile"));
+    } catch (error) {
+      if (error instanceof SubjectAccessError) {
+        return NextResponse.json({ error: "Not found", code: "SOURCE_NOT_FOUND" }, { status: 404 });
+      }
+      throw error;
+    }
+    const dataOwnerId = subject.subjectOwnerUserId;
+    const dataRepos = tenantRepos(dataOwnerId);
+    const subjFilter = subjectMongoFilter(subject);
+    const lab = await dataRepos.labs
+      .findOne(
+        Object.keys(subjFilter).length > 0
+          ? { $and: [{ _id: id, userId: dataOwnerId }, subjFilter] }
+          : { _id: id, userId: dataOwnerId },
+      )
+      .select("reportId test canonicalName value unit flag date sourceSpan confidence profileId")
       .lean();
     if (!lab) {
       return NextResponse.json({ error: "Not found", code: "SOURCE_NOT_FOUND" }, { status: 404 });
     }
-    const report = await tenantRepos(userId)
-      .reports.findOne({ _id: lab.reportId, userId })
-      .select("reportDate createdAt labsVersion")
+    const report = await dataRepos.reports
+      .findOne({ _id: lab.reportId, userId: dataOwnerId })
+      .select("reportDate createdAt labsVersion profileId")
       .lean();
-    if (!report) {
+    if (!report || !profileMatchesSubject(report.profileId ?? null, subject)) {
       return NextResponse.json({ error: "Not found", code: "SOURCE_NOT_FOUND" }, { status: 404 });
     }
-    const correctionCount = await tenantRepos(userId).labCorrections.countDocuments({
+    const correctionCount = await dataRepos.labCorrections.countDocuments({
       labResultId: lab._id,
-      userId,
+      userId: dataOwnerId,
       state: { $ne: "pending" },
     });
     return NextResponse.json({

@@ -1,7 +1,8 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `6e3f7fb7` (F01 switcher + exit matrix)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `69247cc6` (F01 reports/source/file)._
 
+- 2026-12-31 (F01 reports/source/file) · **Reports list, lab point-to-source, original-file route, and lab correction/revert reads+writes are subject-scoped behind FEATURE_FAMILY_VAULT (deny-by-default, grantee read-only, owner writes need explicit subject), with client wiring on reports/trends fetches. Integration 4/4 — F-SU-151. Next: Stage 5 F08 document-organizer slice (prescription capture, flag-gated).**
 - 2026-12-31 (F01 switcher/exit) · **Profile-switcher groundwork + F01 exit matrix landed behind FEATURE_FAMILY_VAULT: accessible-driven switcher with persisted active profile and reload-on-switch, ?profile= wiring on trends/timeline/tasks/search/meds fetches, consolidated two-org/similar-name/minor/expired-grant/concurrent-session matrix incl. mid-session revocation closing every surface. Integration 4/4 — F-SU-150. Next: reports-list/source scoping, then Stage 5 F08.**
 - 2026-12-31 (F01 quarantine) · **Legacy ambiguous records quarantine behind FEATURE_FAMILY_VAULT: idempotent owner scan (annotations/manual meds/legacy threads), hidden from subject reads until assigned, ownership-validated assignment with audit. Integration 5/5 — F-SU-149. Next: profile switcher UI + F01 exit test, then Stage 5.**
 - 2026-12-31 (F01 invitations) · **Invitations landed via local delivery sink behind FEATURE_FAMILY_VAULT: single-use 7-day hashed tokens returned once at mint, acceptance atomically mints a read grant with inherited evidence/expiry, owner-only revoke, opaque denials, audited. Integration 5/5 — F-SU-148. Next: quarantine migration + switcher UI groundwork, then Stage 5.**

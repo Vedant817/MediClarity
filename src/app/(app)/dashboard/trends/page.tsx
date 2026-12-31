@@ -225,7 +225,7 @@ export default function TrendsPage() {
   // newest-first; defaults pick the two most recent reports.
   useEffect(() => {
     const controller = new AbortController();
-    void fetch("/api/reports/getReports", { signal: controller.signal })
+    void fetch(withSubjectParam("/api/reports/getReports"), { signal: controller.signal })
       .then((response) => (response.ok ? response.json() : null))
       .then((data) => {
         const list = (data?.reports ?? []) as ReportOption[];
@@ -352,7 +352,9 @@ export default function TrendsPage() {
     setSourceGone(false);
     setSourceInfo(null);
     try {
-      const response = await fetch(`/api/labs/${encodeURIComponent(point.id)}/source`);
+      const response = await fetch(
+        withSubjectParam(`/api/labs/${encodeURIComponent(point.id)}/source`),
+      );
       if (response.status === 404) {
         setSourceGone(true);
         return;

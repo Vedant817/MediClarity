@@ -7,6 +7,12 @@ import connectDB from "@/lib/db";
 import { auth } from "@clerk/nextjs/server";
 import { normalizeLab, unitKey } from "@/lib/labs";
 import { detectUnitConflicts } from "@/lib/report-signals";
+import {
+  profileMatchesSubject,
+  resolveSubject,
+  SubjectAccessError,
+  type ResolvedSubject,
+} from "@/lib/subject";
 import { tenantRepos } from "@/server/repositories";
 
 export const runtime = "nodejs";
@@ -38,14 +44,21 @@ type Ctx = { params: Promise<{ id: string; labId: string }> };
 
 const OBJECT_ID = /^[0-9a-fA-F]{24}$/;
 
-async function ownedLab(userId: string, reportId: string, labId: string) {
+async function ownedLab(
+  userId: string,
+  reportId: string,
+  labId: string,
+  subject?: ResolvedSubject,
+) {
   // Malformed ids -> not found, never a Mongoose CastError 500 (Tech recheck2).
   if (!OBJECT_ID.test(reportId) || !OBJECT_ID.test(labId)) return null;
   const report = await tenantRepos(userId)
     .reports.findOne({ _id: reportId, userId })
-    .select("_id")
+    .select("_id profileId")
     .lean();
   if (!report) return null;
+  // F01: the lab's report must belong to the resolved subject.
+  if (subject && !profileMatchesSubject(report.profileId ?? null, subject)) return null;
   const lab = await tenantRepos(userId)
     .labs.findOne({ _id: labId, reportId, userId })
     .select("+lastCorrectionId");
@@ -60,13 +73,23 @@ async function ownedLab(userId: string, reportId: string, labId: string) {
   return lab;
 }
 
-export async function GET(_req: Request, context: Ctx) {
+export async function GET(req: Request, context: Ctx) {
   try {
-    const { userId } = await auth();
-    if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const { userId: callerId } = await auth();
+    if (!callerId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     await connectDB();
+    let subject: ResolvedSubject;
+    try {
+      subject = await resolveSubject(callerId, new URL(req.url).searchParams.get("profile"));
+    } catch (error) {
+      if (error instanceof SubjectAccessError) {
+        return NextResponse.json({ error: "Not found" }, { status: 404 });
+      }
+      throw error;
+    }
+    const userId = subject.subjectOwnerUserId;
     const { id, labId } = await context.params;
-    const lab = await ownedLab(userId, id, labId);
+    const lab = await ownedLab(userId, id, labId, subject);
     if (!lab) return NextResponse.json({ error: "Not found" }, { status: 404 });
     const corrections = await tenantRepos(userId)
       .labCorrections.find({
@@ -85,8 +108,8 @@ export async function GET(_req: Request, context: Ctx) {
 
 export async function PATCH(request: Request, context: Ctx) {
   try {
-    const { userId } = await auth();
-    if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const { userId: callerId } = await auth();
+    if (!callerId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     const parsed = correctionSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
       return NextResponse.json(
@@ -95,8 +118,21 @@ export async function PATCH(request: Request, context: Ctx) {
       );
     }
     await connectDB();
+    // F01: corrections are writes — resolve as forWrite (grantees denied).
+    let subject: ResolvedSubject;
+    try {
+      subject = await resolveSubject(callerId, new URL(request.url).searchParams.get("profile"), {
+        forWrite: true,
+      });
+    } catch (error) {
+      if (error instanceof SubjectAccessError) {
+        return NextResponse.json({ error: "Not found" }, { status: 404 });
+      }
+      throw error;
+    }
+    const userId = subject.subjectOwnerUserId;
     const { id, labId } = await context.params;
-    const lab = await ownedLab(userId, id, labId);
+    const lab = await ownedLab(userId, id, labId, subject);
     if (!lab) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
     // C03 replay/conflict gate, before any write: the same operation
