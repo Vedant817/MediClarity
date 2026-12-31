@@ -3,6 +3,7 @@
 export { default as Report } from "../../models/report.ts";
 export { default as LabResult } from "../../models/labResult.ts";
 export { default as LabCorrection } from "../../models/labCorrection.ts";
+export { default as OperationReceipt } from "../../models/operationReceipt.ts";
 export { default as EducationCard } from "../../models/educationCard.ts";
 export { default as Appointment } from "../../models/appointment.ts";
 export { default as Provider } from "../../models/provider.ts";

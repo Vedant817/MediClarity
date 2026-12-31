@@ -16,6 +16,12 @@ import type { EmailTransport } from "./email";
 import { signUnsubscribe } from "./reminder-token";
 import { addMonthsClamped, istDay, sendWindow } from "./retest-schedule";
 import { retestEmail } from "./retest-email";
+import {
+  claimOperation,
+  completeOperation,
+  failOperation,
+  operationFingerprint,
+} from "./operation-receipt";
 
 const LEASE_MS = 60 * 60 * 1000;
 
@@ -172,6 +178,26 @@ export async function sweepRetestReminders(deps: SweepDeps = {}): Promise<SweepR
       skip("no_email");
       continue;
     }
+    // B04: durable receipt before the send. If a previous sweep crashed
+    // after sending but before finalizing, the completed receipt makes
+    // this occurrence retire without a duplicate email.
+    const claim = await claimOperation({
+      userId: reminder.userId,
+      scope: "reminder-send",
+      operationKey: `${id}:${dueDay}`,
+      fingerprint: operationFingerprint({ email, dueDay }),
+      leaseMs: LEASE_MS,
+    });
+    if (claim.status === "completed") {
+      successes.push({ id: reminder._id, dueDay });
+      skip("already_dispatched");
+      continue;
+    }
+    if (claim.status !== "claimed") {
+      failures.push(reminder._id);
+      skip(claim.status === "conflict" ? "receipt_conflict" : "in_flight");
+      continue;
+    }
     const unsubscribeUrl = `${appUrl}/api/reminders/unsubscribe?token=${encodeURIComponent(
       signUnsubscribe(id, secret),
     )}`;
@@ -185,9 +211,11 @@ export async function sweepRetestReminders(deps: SweepDeps = {}): Promise<SweepR
           "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
         },
       });
+      await completeOperation(reminder.userId, claim.receiptId);
       successes.push({ id: reminder._id, dueDay });
       result.sent += 1;
     } catch {
+      await failOperation(reminder.userId, claim.receiptId);
       failures.push(reminder._id);
       result.failed += 1;
     }

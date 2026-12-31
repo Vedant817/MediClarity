@@ -15,9 +15,10 @@ let connectDB;
 let Report;
 let LabResult;
 let RetestReminder;
+let OperationReceipt;
+let operationFingerprint;
 let sweepRetestReminders;
 let signUnsubscribe;
-let reminderId;
 
 before(async () => {
   mongod = await MongoMemoryServer.create();
@@ -27,6 +28,8 @@ before(async () => {
   ({ default: Report } = await import("../../src/models/report.ts"));
   ({ default: LabResult } = await import("../../src/models/labResult.ts"));
   ({ default: RetestReminder } = await import("../../src/models/retestReminder.ts"));
+  ({ default: OperationReceipt } = await import("../../src/models/operationReceipt.ts"));
+  ({ operationFingerprint } = await import("../../src/lib/operation-receipt.ts"));
   ({ sweepRetestReminders } = await import("../../src/lib/retest-sweep.ts"));
   ({ signUnsubscribe } = await import("../../src/lib/reminder-token.ts"));
   await connectDB();
@@ -43,6 +46,7 @@ beforeEach(async () => {
   await RetestReminder.deleteMany({});
   await LabResult.deleteMany({});
   await Report.deleteMany({});
+  await OperationReceipt.deleteMany({});
 });
 
 function request(path, init) {
@@ -112,7 +116,6 @@ describe("reminder routes and sweep", () => {
       }),
     );
     assert.equal(created.status, 200);
-    reminderId = (await created.json()).reminder.id;
 
     const listed = await (await GET()).json();
     const reminder = listed.reminders.find((item) => item.bundleId === "diabetes");
@@ -178,6 +181,32 @@ describe("reminder routes and sweep", () => {
     ]);
     assert.equal(a.sent + b.sent, 1);
     assert.equal(sent.length, 1);
+  });
+
+  test("B04: a completed send receipt prevents a duplicate email after a crash", async () => {
+    await seedReport("2026-01-10");
+    const reminder = await RetestReminder.create({
+      userId: USER,
+      bundleId: "diabetes",
+      analytes: ["HbA1c"],
+      intervalMonths: 3,
+    });
+    // Simulate a previous sweep that sent the email but crashed before
+    // finalizing the reminder: receipt completed, lastSentFor unset.
+    await OperationReceipt.create({
+      userId: USER,
+      scope: "reminder-send",
+      operationKey: `${reminder._id}:2026-04-10`,
+      fingerprint: operationFingerprint({ email: "patient@example.test", dueDay: "2026-04-10" }),
+      state: "completed",
+      leaseExpiresAt: new Date("2026-04-11T06:00:00.000Z"),
+    });
+    const { sent, transport } = captureTransport();
+    const result = await sweepRetestReminders(deps({ transport }));
+    assert.equal(sent.length, 0, "completed receipt must block the duplicate send");
+    assert.equal(result.skipped.already_dispatched, 1);
+    const stored = await RetestReminder.findById(reminder._id);
+    assert.equal(stored.lastSentFor, "2026-04-10", "due day retires without a resend");
   });
 
   test("quiet hours, a missing secret and a missing transport all hold the send", async () => {

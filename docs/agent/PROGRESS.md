@@ -1,9 +1,10 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `9dbac62` (reliability plan C04/C05 slice)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `d50931a` (Stage-2 foundations: U06/B04/B01 receipts)._
 
 ## Current position
 
+- 2026-12-31 (Stage-2 foundations U06/B04/B01-slice) · **Typed extraction outcomes end the catch-all `[]` (ingest distinguishes retryable EXTRACTION_FAILED from NOT_A_LAB_REPORT); generic B04 operation receipts adopted in the reminder sweep (crash-after-send no longer duplicates email); durable per-report ingest stage receipts landed. Tests: typed outcomes 5/5, receipts 4/4, reminders incl. B04 scenario green — F-SU-118. Next: U05 progress UI on stage receipts + R02 dispositions; U01–U04 capture/upload recovery; B02 typed provider errors.**
 - 2026-12-31 (Reliability plan C04/C05 slice) · **Test renames and append-only revert (replay-safe) landed on the correction API with web editor/history UI; ungrounded rows are grouped under web "Needs review" (mobile rows labelled). Integration 23/23 incl. new rename/revert/C05-projection tests — F-SU-117. Next: Stage 2 capture/upload (U01–U12) + B01/B04 foundations.**
 - 2026-12-31 (Reliability plan C02) · **Summaries are revision-tagged (`labsVersion`/`summaryLabsVersion`): corrections advance the lab revision once (replays do not), the detail API computes `summaryStale`, and web/mobile/packet label stale summaries while tables show current values. Integration lifecycle test green — F-SU-116. Next: C04 evidence-backed review workflow + C05 unresolved grouping, then Stage 2.**
 - 2026-12-31 (Reliability plan C03/C01) · **Correction writes are now replay-safe end to end: per-edit operation keys + payload fingerprints + expected-version gates on the server (409 conflict semantics, unique sparse index), web/mobile clients reuse keys across network retries and reload current values on conflict; web refetches the full report after save. Integration 18/18 — F-SU-115. Next: C02 artifact revision tagging/staleness, C04/C05 review workflow, then Stage 2 (U/T/AI/V/M/N/S/D).**

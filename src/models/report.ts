@@ -33,6 +33,21 @@ export interface IReport extends Document {
    */
   labsVersion?: number;
   summaryLabsVersion?: number;
+  /**
+   * B01 durable ingest stage receipts: when each stage completed for
+   * this report, plus the typed extraction outcome (U06). Timestamps
+   * are backfilled at persist from the in-request checkpoints; a
+   * crash before persist leaves no report (quota reservation expiry
+   * reconciles), never a silently-partial one.
+   */
+  ingestStages?: {
+    receivedAt?: Date;
+    textReadyAt?: Date;
+    extractedAt?: Date;
+    summarizedAt?: Date;
+    persistedAt?: Date;
+    extractionOutcome?: string;
+  };
   ocr: string;
   labResults: mongoose.Types.ObjectId[];
   sourceLab?: string;
@@ -61,6 +76,23 @@ const ReportSchema = new Schema<IReport>(
     summaryDegradationReason: { type: String, trim: true, maxlength: 80 },
     labsVersion: { type: Number, default: 0 },
     summaryLabsVersion: { type: Number, default: 0 },
+    ingestStages: {
+      type: new Schema(
+        {
+          receivedAt: Date,
+          textReadyAt: Date,
+          extractedAt: Date,
+          summarizedAt: Date,
+          persistedAt: Date,
+          extractionOutcome: {
+            type: String,
+            enum: ["ok", "partial", "no-results", "malformed", "unparseable"],
+          },
+        },
+        { _id: false },
+      ),
+      required: false,
+    },
     ocr: { type: String, required: true },
     labResults: [{ type: Schema.Types.ObjectId, ref: "LabResult" }],
     sourceLab: { type: String, trim: true, maxlength: 160 },

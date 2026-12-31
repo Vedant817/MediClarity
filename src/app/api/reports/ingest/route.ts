@@ -7,7 +7,7 @@ import { storage as uploader } from "@/lib/storage";
 import connectDB from "@/lib/db";
 import { Types } from "mongoose";
 import { setLlmUsageContext } from "@/lib/llm-usage";
-import { extractStructuredLabs } from "@/lib/lab-extraction";
+import { extractStructuredLabsTyped } from "@/lib/lab-extraction";
 import { normalizeLabs } from "@/lib/labs";
 import { modalExtractedReportDate } from "@/lib/report-date";
 import {
@@ -150,6 +150,7 @@ export async function POST(request: Request) {
   // P5 T5.6: process-level analytics only; the person id is hashed inside
   // track() and no clinical content is ever a property.
   const startedAt = performance.now();
+  const receivedAt = new Date();
 
   const contentLength = Number(request.headers.get("content-length"));
   if (Number.isFinite(contentLength) && contentLength > MAX_UPLOAD_BODY_BYTES) {
@@ -352,6 +353,7 @@ export async function POST(request: Request) {
         .join("\n\n")
         .trim();
     }
+    const textReadyAt = new Date();
     if (!fullText) {
       return Response.json(
         { error: "No text could be extracted from the report" },
@@ -375,9 +377,11 @@ export async function POST(request: Request) {
       promptVersion: extractionPromptVersion,
       normVersion: NORMALIZATION_VERSION,
     };
-    const [extractedLabs] = await withSpan("ingest.extract", { "pipeline.step": "extract" }, () =>
-      Promise.all([extractStructuredLabs(analysisText, metadata.data)]),
+    const [typedExtraction] = await withSpan("ingest.extract", { "pipeline.step": "extract" }, () =>
+      Promise.all([extractStructuredLabsTyped(analysisText, metadata.data)]),
     );
+    const extractedLabs = typedExtraction.labs;
+    const extractedAt = new Date();
     // Enrichment (medications + education LLM extraction) runs AFTER the
     // response via after() below: it must never stall the wedge upload,
     // and FEATURE_MEDICATIONS=false removes the call entirely (the flag
@@ -403,6 +407,18 @@ export async function POST(request: Request) {
     // the finally block's job (committed=false: destroy upload +
     // release quota exactly once) - do not duplicate it here.
     if (normalizedLabs.length === 0) {
+      // U06: a provider/malformed failure is retryable, unlike a
+      // genuinely lab-free document — say which one happened.
+      if (typedExtraction.outcome === "malformed" || typedExtraction.outcome === "unparseable") {
+        return Response.json(
+          {
+            error:
+              "We couldn't read the lab results this time. Please try again in a moment, or upload a clearer copy.",
+            code: "EXTRACTION_FAILED",
+          },
+          { status: 422 },
+        );
+      }
       return Response.json(
         {
           error:
@@ -418,6 +434,7 @@ export async function POST(request: Request) {
     const summarized = await withSpan("ingest.summarize", { "pipeline.step": "summarize" }, () =>
       settleSummary(summaryPromise, normalizedLabs),
     );
+    const summarizedAt = new Date();
     // T4.10: check the summary against the structured rows before it is stored.
     // There is no second model call here (the summary already cost one), so an
     // unfaithful text is replaced by the deterministic template. A degraded
@@ -470,6 +487,15 @@ export async function POST(request: Request) {
           // C02: the summary is generated from this exact lab set.
           labsVersion: 0,
           summaryLabsVersion: 0,
+          // B01: durable stage receipts for this ingest.
+          ingestStages: {
+            receivedAt,
+            textReadyAt,
+            extractedAt,
+            summarizedAt,
+            persistedAt: new Date(),
+            extractionOutcome: typedExtraction.outcome,
+          },
           ocr: fullText.slice(0, 500_000),
           labResults: [],
           sourceLab: metadata.data.sourceLab,
@@ -591,6 +617,7 @@ export async function POST(request: Request) {
           summary: report.summary,
           summaryDegraded: report.summaryDegraded ?? false,
           summaryDegradationReason: report.summaryDegradationReason ?? null,
+          extractionOutcome: report.ingestStages?.extractionOutcome ?? null,
           ocr: report.ocr,
         },
         labResultCount: savedLabs.length,
