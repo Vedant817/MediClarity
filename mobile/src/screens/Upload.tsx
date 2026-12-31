@@ -43,6 +43,7 @@ import {
   PageWash,
 } from "../components/ui";
 import { useTextSize } from "../text-size";
+import { assessPhotoQuality } from "../lib/photo-quality";
 import {
   DISCLAIMER_RECORDS,
   WEB_APP_URL,
@@ -54,7 +55,14 @@ import {
   useMobileColorScheme,
 } from "../theme";
 
-type Picked = { uri: string; name: string; type: string; size?: number };
+type Picked = {
+  uri: string;
+  name: string;
+  type: string;
+  size?: number;
+  width?: number | null;
+  height?: number | null;
+};
 
 const ALLOWED_MIMES = new Set([
   "application/pdf",
@@ -188,6 +196,8 @@ export default function UploadScreen() {
         name,
         type: mime,
         size: asset.fileSize,
+        width: asset.width,
+        height: asset.height,
       });
     } catch {
       setError("Could not open the camera. You can pick a file instead.");
@@ -219,6 +229,8 @@ export default function UploadScreen() {
         name,
         type: mime,
         size: asset.fileSize,
+        width: asset.width,
+        height: asset.height,
       });
     } catch {
       setError("Could not open your photo library. Please try again.");
@@ -607,6 +619,11 @@ export default function UploadScreen() {
                     }}
                     resizeMode="contain"
                   />
+                  {assessPhotoQuality(picked).map((warning) => (
+                    <Banner key={warning} tone="warn">
+                      {warning}
+                    </Banner>
+                  ))}
                 </>
               )}
             </View>
