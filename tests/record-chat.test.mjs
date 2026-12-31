@@ -129,6 +129,28 @@ test("corrected labs win over the stale ingest summary in chat context", () => {
   assert.match(context, /HDL Cholesterol: 0\.93095423 mmol\/L \(low\)/);
 });
 
+test("corrected section renders the entered printed unit, not canonical float (wave-2 retest)", () => {
+  const section = formatCorrectedValuesSection([
+    {
+      canonicalName: "Glucose",
+      test: "Glucose",
+      value: 5.328,
+      unit: "mmol/L",
+      flag: "normal",
+      confidence: "corrected",
+      correctionCount: 1,
+      original: { value: 95, unit: "mg/dL" },
+      normalization: {
+        unitConverted: true,
+        conversionFactor: 0.0555,
+        conversion: "mg/dL to mmol/L",
+      },
+    },
+  ]);
+  assert.match(section, /Glucose: 96 mg\/dL \[normal\] \(corrected by you\)/);
+  assert.doesNotMatch(section, /5\.328/);
+});
+
 test("correctionCount alone marks a legacy corrected row (reports-UI signal)", () => {
   assert.equal(isCorrectedLab({ confidence: "ocr", correctionCount: 2 }), true);
   assert.equal(isCorrectedLab({ confidence: "corrected", correctionCount: 0 }), true);

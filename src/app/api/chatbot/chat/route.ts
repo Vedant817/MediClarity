@@ -339,6 +339,8 @@ export async function POST(req: Request) {
           correctionCount: correctionCountByLab.get(String(lab._id)) ?? 0,
           reportLabel: report?.label,
           date: report?.date ?? lab.date,
+          original: lab.original,
+          normalization: lab.normalization,
         };
       }),
     );

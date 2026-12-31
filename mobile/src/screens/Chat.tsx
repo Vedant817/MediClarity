@@ -79,7 +79,14 @@ function restoredMessages(stored: StoredMessage[] | undefined): Msg[] {
       typeof m.timestamp === "string" || typeof m.timestamp === "number"
         ? String(m.timestamp)
         : "unknown-time";
-    msgs.push({ id: `restored-${index}-${ts}`, role: m.role, text: m.content });
+    // Assistant replies are stored/rendered as plain text (new replies are
+    // stripped at ingestion); strip restored ones too or markdown markers
+    // (**bold**) reappear verbatim after relaunch (wave-2 mobile retest).
+    msgs.push({
+      id: `restored-${index}-${ts}`,
+      role: m.role,
+      text: m.role === "assistant" ? plainTextSummary(m.content) : m.content,
+    });
   });
   return msgs;
 }

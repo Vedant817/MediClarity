@@ -1119,15 +1119,26 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
         `/api/reports/${encodeURIComponent(reportId)}/labs/${encodeURIComponent(lab._id)}`,
         unit ? { value, unit } : { value },
       );
+    // Hard cap per attempt (wave-2 mobile retest): a request started as
+    // connectivity returns can hang past the api client's own abort timer,
+    // leaving Saving… stuck across Cancel/reopen until relaunch. The PATCH
+    // is idempotent (absolute value), so abandoning the wait is safe.
+    const withSaveTimeout = <T,>(pending: Promise<T>): Promise<T> =>
+      Promise.race([
+        pending,
+        new Promise<never>((_, reject) => {
+          setTimeout(() => reject(new Error("correction-save-timeout")), 40_000);
+        }),
+      ]);
     try {
       try {
-        await patchCorrection();
+        await withSaveTimeout(patchCorrection());
       } catch (firstErr) {
         // First-save timeout/network failures (ApiError status 0) often succeed
         // on an immediate retry; this PATCH sets an absolute value, so it is idempotent.
         const retryable = !(firstErr instanceof ApiError) || firstErr.status === 0;
         if (!retryable) throw firstErr;
-        await patchCorrection();
+        await withSaveTimeout(patchCorrection());
       }
       setEditLabId(null);
       setNotice("Correction saved. The lab's printed reference range was kept unchanged.");
@@ -1653,6 +1664,7 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
                       variant="ghost"
                       onPress={() => {
                         setEditLabId(null);
+                        setSavingCorrection(false);
                         setCorrectionError("");
                         setError("");
                       }}
