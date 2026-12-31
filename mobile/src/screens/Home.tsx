@@ -1119,10 +1119,16 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
     // false HIGH flag. Prefilled from the printed form; editable if the
     // correction is in a different unit.
     const unit = editUnit.trim() || editBaseUnit.trim();
+    // Per-attempt timeouts are explicit (wave-4 retest: offline error took
+    // ~90s at the 25s api default ×2 attempts): 15s per attempt means the
+    // two-attempt worst case surfaces an error in ~30s + overhead. A slow
+    // first attempt (dev compile) simply succeeds on the immediate retry —
+    // the PATCH is idempotent (absolute value).
     const patchCorrection = () =>
       api.patch(
         `/api/reports/${encodeURIComponent(reportId)}/labs/${encodeURIComponent(lab._id)}`,
         unit ? { value, unit } : { value },
+        { timeoutMs: 15_000 },
       );
     // Hard cap per attempt (wave-2 mobile retest): a request started as
     // connectivity returns can hang past the api client's own abort timer,
@@ -1131,7 +1137,7 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
     const withSaveTimeout = <T,>(pending: Promise<T>): Promise<T> => {
       let timer: ReturnType<typeof setTimeout> | undefined;
       const timeout = new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error("correction-save-timeout")), 40_000);
+        timer = setTimeout(() => reject(new Error("correction-save-timeout")), 20_000);
       });
       return Promise.race([pending, timeout]).finally(() => {
         if (timer) clearTimeout(timer);
