@@ -242,6 +242,36 @@ production p50/p95/p99, pool pressure and live egress — needs prod
 access (HA-gated deploys); external OCR/LLM leg latency — needs
 provider keys. No budgets are claimed met for those surfaces.
 
+### Query-count + explain-plan profile (2026-12-31, F-SU-168)
+
+New harness `npm run bench:profile` (seeded in-memory Mongo: 500
+reports, 3000 labs, 400 appointments, 100 meds; mongoose-debug op
+counts + executionStats). Findings:
+
+- `getDashboardData`: 10 ops/call, ~6.5-7.2 ms/op. Every shape is
+  IXSCAN with docsExamined == nReturned (recent5: 5/5, month count:
+  31/31, abnormal latest-3: 3/3, corrections aggregate: 3/3). The
+  appointments-by-status aggregate scans all of the user's
+  appointments (400/400 at seed scale) — a covered
+  `{patientId:1,status:1}` index would zero the FETCH, but at
+  realistic appointment counts the saving is sub-noise against a
+  permanent write/storage tax, so it was evaluated and NOT added.
+- Reminders GET had an N+1: one `labresults.findOne` per analyte per
+  reminder (parallel, but up to ~25 round trips). Batched into a
+  single `$group $max(date)` aggregate shared with bundle previews:
+  ops/call 6 -> 2 (find + aggregate). Wall-clock in-memory within
+  noise (4106 -> 5030 us/op single runs); the win is round trips and
+  connection pressure on real Mongo. Guard: reminders integration
+  suite 10/10.
+- Trends labs GET: 3 ops, IXSCAN, but 22.5-29.9 ms/op consuming the
+  body — it is payload-bound (414,826 bytes / 500 rows ≈ 829B/row;
+  both web trends and mobile Care consume most projected fields via
+  `original`/`normalization`, so no field trim was taken).
+- Voice context: 13 ops/call; the apparent duplicate meds/appointment
+  finds are deliberate cap-overflow queries (fire only when counts
+  exceed the 50/20 caps), and the 4 countDocuments feed context facts
+  and those decisions. No change.
+
 ## Redaction floor
 
 Profile of a 95-leaf, 1.3 KB telemetry payload: `redact` 92-124 us, of which

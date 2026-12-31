@@ -53,97 +53,96 @@ export async function GET(request?: Request) {
       analyteState: 1,
     })
     .lean();
-  const withDates = await Promise.all(
-    reminders.map(async (reminder) => {
-      // N01: per-analyte anchors — each analyte's clock runs from its
-      // own newest report (or manual completion), never the bundle max.
-      const analyteState = (reminder.analyteState ?? {}) as Record<
-        string,
-        { sentFor?: string; anchorOverride?: string; snoozedUntil?: string }
-      >;
-      const analytesDetail = await Promise.all(
-        (reminder.analytes ?? []).map(async (analyte: string) => {
-          const newest = await repos.labs
-            .findOne(
-              scoped
-                ? { $and: [{ userId: dataOwnerId, canonicalName: analyte }, subjFilter] }
-                : { userId: dataOwnerId, canonicalName: analyte },
-            )
-            .sort({ date: -1 })
-            .select({ date: 1 })
-            .lean();
-          const newestDay = newest?.date ? istDay(new Date(newest.date)) : null;
-          const state = analyteState[analyte] ?? {};
-          const anchorDay = [newestDay, state.anchorOverride].filter(Boolean).sort().at(-1) ?? null;
-          const nextDueDay = anchorDay
-            ? addMonthsClamped(anchorDay, reminder.intervalMonths)
-            : null;
-          return {
-            analyte,
-            lastReportDay: newestDay,
-            nextDueDay,
-            due: Boolean(
-              nextDueDay &&
-              nextDueDay <= istDay(new Date()) &&
-              state.sentFor !== nextDueDay &&
-              !(state.snoozedUntil && istDay(new Date()) < state.snoozedUntil),
-            ),
-            snoozedUntil: state.snoozedUntil ?? null,
-          };
-        }),
-      );
-      const lastReportDay =
-        analytesDetail
-          .map((a) => a.lastReportDay)
-          .filter(Boolean)
-          .sort()
-          .at(-1) ?? null;
-      const nextDueDay =
-        analytesDetail
-          .map((a) => a.nextDueDay)
-          .filter(Boolean)
-          .sort()
-          .at(0) ?? null;
+  // Perf (F-SU-168): newest lab date per analyte used to be one
+  // findOne per analyte per reminder (parallel, but up to ~25 round
+  // trips). One aggregate now resolves every needed analyte at once
+  // ($max date grouped by canonicalName, served by the
+  // {userId, canonicalName, date} index); previews reuse the same map.
+  const remindedBundles = new Set(reminders.map((reminder) => reminder.bundleId));
+  const previewBundles = RETEST_BUNDLES.filter((bundle) => !remindedBundles.has(bundle.id));
+  const neededAnalytes = [
+    ...new Set([
+      ...reminders.flatMap((reminder) => reminder.analytes ?? []),
+      ...previewBundles.flatMap((bundle) => bundle.analytes ?? []),
+    ]),
+  ];
+  const newestByAnalyte = new Map<string, Date>();
+  if (neededAnalytes.length > 0) {
+    const newestRows = await repos.labs.aggregate<{ _id: string; newest: Date }>([
+      {
+        $match: scoped
+          ? { $and: [{ canonicalName: { $in: neededAnalytes } }, subjFilter] }
+          : { canonicalName: { $in: neededAnalytes } },
+      },
+      { $group: { _id: "$canonicalName", newest: { $max: "$date" } } },
+    ]);
+    for (const row of newestRows) newestByAnalyte.set(row._id, row.newest);
+  }
+  const newestDayFor = (analyte: string) => {
+    const newest = newestByAnalyte.get(analyte);
+    return newest ? istDay(new Date(newest)) : null;
+  };
+
+  const withDates = reminders.map((reminder) => {
+    // N01: per-analyte anchors — each analyte's clock runs from its
+    // own newest report (or manual completion), never the bundle max.
+    const analyteState = (reminder.analyteState ?? {}) as Record<
+      string,
+      { sentFor?: string; anchorOverride?: string; snoozedUntil?: string }
+    >;
+    const analytesDetail = (reminder.analytes ?? []).map((analyte: string) => {
+      const newestDay = newestDayFor(analyte);
+      const state = analyteState[analyte] ?? {};
+      const anchorDay = [newestDay, state.anchorOverride].filter(Boolean).sort().at(-1) ?? null;
+      const nextDueDay = anchorDay ? addMonthsClamped(anchorDay, reminder.intervalMonths) : null;
       return {
-        id: String(reminder._id),
-        profileId: reminder.profileId ? String(reminder.profileId) : null,
-        bundleId: reminder.bundleId,
-        intervalMonths: reminder.intervalMonths,
-        enabled: reminder.enabled,
-        lastSentFor: reminder.lastSentFor ?? null,
-        lastReportDay,
+        analyte,
+        lastReportDay: newestDay,
         nextDueDay,
-        analytesDetail,
+        due: Boolean(
+          nextDueDay &&
+          nextDueDay <= istDay(new Date()) &&
+          state.sentFor !== nextDueDay &&
+          !(state.snoozedUntil && istDay(new Date()) < state.snoozedUntil),
+        ),
+        snoozedUntil: state.snoozedUntil ?? null,
       };
-    }),
-  );
+    });
+    const lastReportDay =
+      analytesDetail
+        .map((a: { lastReportDay: string | null }) => a.lastReportDay)
+        .filter(Boolean)
+        .sort()
+        .at(-1) ?? null;
+    const nextDueDay =
+      analytesDetail
+        .map((a: { nextDueDay: string | null }) => a.nextDueDay)
+        .filter(Boolean)
+        .sort()
+        .at(0) ?? null;
+    return {
+      id: String(reminder._id),
+      profileId: reminder.profileId ? String(reminder.profileId) : null,
+      bundleId: reminder.bundleId,
+      intervalMonths: reminder.intervalMonths,
+      enabled: reminder.enabled,
+      lastSentFor: reminder.lastSentFor ?? null,
+      lastReportDay,
+      nextDueDay,
+      analytesDetail,
+    };
+  });
   // Previews for bundles with no reminder doc yet (wave-1 strong QA W21):
   // the newest matching lab date lets the UI say "turn on to start from
   // your <date> report" instead of claiming no matching report exists.
-  const remindedBundles = new Set(reminders.map((reminder) => reminder.bundleId));
-  const previews = (
-    await Promise.all(
-      RETEST_BUNDLES.filter((bundle) => !remindedBundles.has(bundle.id)).map(async (bundle) => {
-        const newest = await repos.labs
-          .findOne(
-            scoped
-              ? {
-                  $and: [
-                    { userId: dataOwnerId, canonicalName: { $in: bundle.analytes ?? [] } },
-                    subjFilter,
-                  ],
-                }
-              : { userId: dataOwnerId, canonicalName: { $in: bundle.analytes ?? [] } },
-          )
-          .sort({ date: -1 })
-          .select({ date: 1 })
-          .lean();
-        return newest?.date
-          ? { bundleId: bundle.id, lastReportDay: istDay(new Date(newest.date)) }
-          : null;
-      }),
-    )
-  ).filter((preview): preview is { bundleId: string; lastReportDay: string } => preview !== null);
+  // Resolved from the same batched newest-per-analyte map above.
+  const previews = previewBundles
+    .map((bundle) => {
+      const days = (bundle.analytes ?? []).map(newestDayFor).filter(Boolean).sort();
+      const lastReportDay = days.at(-1);
+      return lastReportDay ? { bundleId: bundle.id, lastReportDay } : null;
+    })
+    .filter((preview): preview is { bundleId: string; lastReportDay: string } => preview !== null);
 
   return Response.json({
     reminders: withDates,

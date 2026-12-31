@@ -1,6 +1,8 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `4bd78639` (upload audit)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `8210b0a9` (query profile)._
+
+- 2026-12-31 (PERF query profile) · **Explain-plan + op-count profile for hot flows (npm run bench:profile): getDashboardData 10 ops/all IXSCAN docsExamined==nReturned; reminders N+1 batched to one aggregate (ops 6->2, suite 10/10); labs payload-bound (414KB/500 rows, no trim taken); voice duplicates are deliberate cap-overflow queries; covered appointments index evaluated and rejected. Audit in BENCHMARKS.md — F-SU-168. Rendered CWV/device/live still UNVERIFIED behind documented blockers.**
 
 - 2026-12-31 (PERF upload audit) · **Ingest local stages measured negligible (mapper 7us/lookup, guard ~100us, trust scans <0.1ms); external OCR/LLM/storage legs dominate and are UNVERIFIED without credentials. Duplicate-detection deferral evaluated and rejected (sub-noise vs prompt race). Chat/voice context bounded; trends/scheduling/billing benches at kept designs. Flow audit + blockers recorded in BENCHMARKS.md — F-SU-167. Rendered CWV/device/live remain UNVERIFIED behind HA-006/session/device/prod blockers.**
 
