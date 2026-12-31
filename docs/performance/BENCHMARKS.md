@@ -171,6 +171,19 @@ kB (production build, `npm run build` route table). Server-side
 consumers of the table are unaffected (same module, same behavior;
 analyte-table/language-access/labs suites 43/43).
 
+Follow-up chunk audit (same build): scanned the page manifests of
+reports (233 kB First Load), appointments (223 kB), reminders, upload,
+chat and trends for the Zod signature — zero hits on all of them. Their
+extra weight over the ~185 kB baseline is their own route JS (reports
+48.5 kB is the large reports page component itself; its biggest unique
+chunk is sonner toasts), not a dragged-in validation library, so no
+bundle surgery was done there. Remaining dashboard-path candidate,
+recorded not yet taken: `getDashboardData` still reads full `summary`
+for the top-5 recentReports while web dashboard/profile only display
+`toPlainExcerpt(summary)` and mobile Home already prefers
+`summaryExcerpt`; switching that projection to excerpt-first (bounded
+legacy derivation, as in F-SU-163) is the next measured slice.
+
 ## Redaction floor
 
 Profile of a 95-leaf, 1.3 KB telemetry payload: `redact` 92-124 us, of which

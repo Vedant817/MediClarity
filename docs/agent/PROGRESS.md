@@ -1,6 +1,6 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `7638753e` (tasks bundle perf)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `9877d85c` (bundle audit complete)._
 
 - 2026-12-31 (PERF tasks bundle) · **Zod removed from /dashboard/tasks client bundle: normalizeAnalyteName extracted to dependency-free module (analyte-table re-exports), breaking tasks->language-access->analyte-table->zod chain. Build route table: tasks First Load 295->187kB, route JS 13.5->2.25kB; suites 43/43 — F-SU-165. Next perf: chunk-audit reports (233kB) / appointments (223kB) routes, then getDashboardData fan-out.**
 - 2026-12-31 (PERF plan embedding) · **Meds + settings pages no longer fetch /api/user-data for plan/quota scalars: plan rides GET /api/meds, plan+reportQuota ride GET /api/settings (both parallel lookups). Page data cost 5931->1686us (settings) and 6484->2005us (meds) on bench:api, minus one round trip each — F-SU-164. Next perf: getDashboardData fan-out audit.**
