@@ -44,6 +44,8 @@ const UserPreferenceSchema = new Schema(
     reportRetentionMonths: { type: Number, default: null },
     /** Suite 9: large-text (elderly/low-vision) root scaling preference. */
     textSize: { type: String, enum: ["standard", "large"], default: "standard" },
+    /** T08: trend series keys pinned by the user (device-independent). */
+    pinnedSeriesKeys: { type: [String], default: [] },
   },
   { timestamps: true },
 );

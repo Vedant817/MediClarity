@@ -294,7 +294,64 @@ export function seriesContextNotes(series: TrendSeries): string[] {
   if (series.points.some((p) => p.valueGrounded === false)) {
     notes.push("Some values in this series could not be verified against their printed reports.");
   }
+  if (hasUnorderedSameDayPair(series.points)) {
+    notes.push(
+      "More than one result falls on the same day; their order within the day is unknown.",
+    );
+  }
   return notes;
+}
+
+/**
+ * T05: two points share a Kolkata calendar day and neither carries a
+ * real time-of-day (both sit exactly at UTC midnight, the shape of
+ * date-only lab dates). Their collection order cannot be known from
+ * the stored data, so no later/earlier claim may be made between them.
+ */
+export function isUnorderedSameDayPair(a: TrendLab, b: TrendLab): boolean {
+  if (dayInTimeZone(a.date) !== dayInTimeZone(b.date)) return false;
+  const midnight = (value: string) => {
+    const t = new Date(value).valueOf();
+    return Number.isFinite(t) && t % 86_400_000 === 0;
+  };
+  return midnight(a.date) && midnight(b.date);
+}
+
+export function hasUnorderedSameDayPair(points: TrendLab[]): boolean {
+  for (let i = 1; i < points.length; i += 1) {
+    if (isUnorderedSameDayPair(points[i - 1], points[i])) return true;
+  }
+  return false;
+}
+
+/**
+ * T09: break-before flags for chart rendering. A gap breaks the line
+ * only when it is both absolutely long (>90 days) and disproportionate
+ * (>3× the median gap of this series), so routine annual testing
+ * stays one honest line while a long silence does not pretend
+ * continuity.
+ */
+export function segmentBreaks(points: Array<{ date: string }>): boolean[] {
+  const times = points.map((p) => new Date(p.date).valueOf());
+  const diffs = times
+    .slice(1)
+    .map((t, i) => t - times[i])
+    .filter((d) => d > 0);
+  if (diffs.length < 2) return points.map(() => false);
+  const sorted = [...diffs].sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)];
+  const threshold = Math.max(90 * 86_400_000, 3 * median);
+  return points.map((_, i) => i > 0 && times[i] - times[i - 1] > threshold);
+}
+
+/** T10: plain-language state word for a point, independent of color. */
+export function pointStateLabel(point: {
+  valueGrounded?: boolean | null;
+  confidence?: string | null;
+}): string {
+  if (point.valueGrounded === false) return "needs review";
+  if (point.confidence === "corrected") return "corrected by you";
+  return "verified against the report";
 }
 
 export function deltaFor(series: TrendSeries): TrendDelta | null {
@@ -303,6 +360,9 @@ export function deltaFor(series: TrendSeries): TrendDelta | null {
   if (!latest || !previous) return null;
   // T03/R01: an unverified value never produces a computed change.
   if (latest.valueGrounded === false || previous.valueGrounded === false) return null;
+  // T05: same-day pairs with no time-of-day have no known order — a
+  // "since last test" claim between them would be invented sequence.
+  if (isUnorderedSameDayPair(previous, latest)) return null;
 
   const unit = latest.ucumUnit ?? latest.unit ?? null;
   const change = latest.value - previous.value;

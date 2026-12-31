@@ -3,7 +3,13 @@
 // unverified values never produce a computed delta.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildSeries, deltaFor, seriesContextNotes } from "../src/lib/trend-series.ts";
+import {
+  buildSeries,
+  deltaFor,
+  pointStateLabel,
+  segmentBreaks,
+  seriesContextNotes,
+} from "../src/lib/trend-series.ts";
 import { compareReports } from "../src/lib/report-compare.ts";
 
 let nextId = 0;
@@ -111,4 +117,51 @@ test("compareReports annotates laboratory and range changes on the pair", () => 
     [compareRow({ reportId: "r2", value: 13, date: "2026-12-01T00:00:00.000Z" })],
   );
   assert.deepEqual(clean.repeated[0].contextChanges, []);
+});
+
+/* ---------------- T05: same-day ordering honesty ---------------- */
+
+test("T05: same-day date-only points have unknown order — no delta claim", () => {
+  const series = buildSeries([
+    lab({ date: "2026-03-10T00:00:00.000Z", value: 7.0 }),
+    lab({ date: "2026-03-10T00:00:00.000Z", value: 7.3 }),
+  ])[0];
+  assert.equal(deltaFor(series), null);
+  assert.ok(
+    seriesContextNotes(series).some((n) => n.includes("order within the day is unknown")),
+    seriesContextNotes(series).join(" | "),
+  );
+});
+
+test("T05: same-day points with real times keep their order and delta", () => {
+  const series = buildSeries([
+    lab({ date: "2026-03-10T02:30:00.000Z", value: 7.0 }),
+    lab({ date: "2026-03-10T12:30:00.000Z", value: 7.3 }),
+  ])[0];
+  const delta = deltaFor(series);
+  assert.ok(delta, "timed same-day points are ordered");
+  assert.equal(delta.direction, "higher");
+});
+
+/* ---------------- T09: gap breaks ---------------- */
+
+test("T09: a disproportionate gap breaks the line; regular cadence does not", () => {
+  const monthly = [
+    "2026-01-01T00:00:00.000Z",
+    "2026-02-01T00:00:00.000Z",
+    "2026-03-01T00:00:00.000Z",
+    "2027-06-01T00:00:00.000Z",
+    "2027-07-01T00:00:00.000Z",
+  ].map((date) => ({ date }));
+  assert.deepEqual(segmentBreaks(monthly), [false, false, false, true, false]);
+  assert.deepEqual(segmentBreaks(monthly.slice(0, 3)), [false, false, false]);
+  assert.deepEqual(segmentBreaks(monthly.slice(0, 2)), [false, false]);
+});
+
+/* ---------------- T10: state words independent of color ---------------- */
+
+test("T10: point state labels name verification state in words", () => {
+  assert.equal(pointStateLabel({ valueGrounded: false }), "needs review");
+  assert.equal(pointStateLabel({ confidence: "corrected" }), "corrected by you");
+  assert.equal(pointStateLabel({}), "verified against the report");
 });

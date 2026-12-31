@@ -75,6 +75,8 @@ Each comma-separated path inherits the row's controls.
 | labcorrections | updatedAt, state | PHI | Plain | Report | userId |
 | labcorrections | userId | PII | Plain | Report | userId |
 | labcorrections | __v | Operational | Plain | Report | userId |
+| trendannotations | userId, seriesKey, day, text, _id, createdAt, updatedAt | PHI | Plain | Report | userId |
+| trendannotations | __v | Operational | Plain | Report | userId |
 | operationreceipts | userId, scope, operationKey, fingerprint, state, leaseExpiresAt, resultRef, _id, createdAt, updatedAt | PHI | Plain | Report | userId |
 | operationreceipts | __v | Operational | Plain | Report | userId |
 | labresults | userId | PII | Plain | Report | userId |
@@ -138,7 +140,7 @@ Each comma-separated path inherits the row's controls.
 | uploadchunks | sessionId, index, data, expiresAt, _id, createdAt, updatedAt | PHI | Plain | Upload | userId |
 | uploadchunks | userId | PII | Plain | Upload | userId |
 | uploadchunks | __v | Operational | Plain | Upload | userId |
-| userpreferences | userId, locale, regionProfile, dateFormat, labs, reportRetentionMonths, textSize, _id | PII | Plain | Account | userId |
+| userpreferences | userId, locale, regionProfile, dateFormat, labs, reportRetentionMonths, textSize, pinnedSeriesKeys, _id | PII | Plain | Account | userId |
 | userpreferences | createdAt, updatedAt | PII | Plain | Account | userId |
 | userpreferences | onboardingGoal | PHI | Plain | Account | userId |
 | userpreferences | __v | Operational | Plain | Account | userId |

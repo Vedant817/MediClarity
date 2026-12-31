@@ -1,9 +1,10 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `2f0a8d7` (T04 point-to-source)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `75e6f3c` (T05–T10 trend honesty bundle)._
 
 ## Current position
 
+- 2026-12-31 (T05–T10) · **Trend honesty bundle: same-day unordered pairs make no delta claim, chart lines break across disproportionate gaps, point labels carry state words, patient annotations (T07) and series pins (T08) landed with tenant-scoped APIs + web UI. Tests green across trend-context/extras suites — F-SU-125. Next: Stage 2 remainders (AI01–AI06 evidence-per-claim, V01–V04, M01–M03, N01–N04, S/D), mobile trend surfaces.**
 - 2026-12-31 (T04 point-to-source) · **Chart points now resolve to their exact source (report, page/quote when born-digital, corrected state) via `/api/labs/[id]/source`, with deleted/foreign sources as safe opaque 404s; trends source panel deep-links into Reports with the row located, series filter in URL and scroll restored. Integration 4/4 — F-SU-124. Next: T05 same-day ordering, T06 per-point intervals, T07 annotations, T08 pins.**
 - 2026-12-31 (T03 disclosures) · **Series and compare pairs now disclose laboratory and printed-range changes; deltas refuse to compute across unverified values and caveat cross-lab changes. Method/specimen capture recorded as 1B remainder — F-SU-123. Next: T04 point-to-source navigation.**
 - 2026-12-31 (T02/F02 comparison) · **Two-report comparison landed: shared-series matching partitions rows into repeated (numeric change computed), newly present, absent, incompatible (unit/code changed — never compared), and needs-review (unverified kept with counterpart); API resolves chronology server-side and 404s cross-user ids; web trends gained pickers + partition lists. Seeded integration 3/3 — F-SU-122. Next: T03 context disclosures + T04 point-to-source, mobile compare UI.**

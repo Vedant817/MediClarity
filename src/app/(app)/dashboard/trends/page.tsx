@@ -7,6 +7,9 @@ import {
   ArrowUpRight,
   LineChart as LineChartIcon,
   Minus,
+  Pin,
+  PinOff,
+  Trash2,
 } from "lucide-react";
 import Link from "next/link";
 import TrendChart from "@/components/labs/TrendChart";
@@ -125,6 +128,15 @@ export default function TrendsPage() {
   const [comparison, setComparison] = useState<ComparisonResponse | null>(null);
   const [compareError, setCompareError] = useState("");
   const [compareLoading, setCompareLoading] = useState(false);
+  const [pinnedSeriesKeys, setPinnedSeriesKeys] = useState<string[]>([]);
+  const [annotations, setAnnotations] = useState<Array<{ id: string; day: string; text: string }>>(
+    [],
+  );
+  const [annotationDraft, setAnnotationDraft] = useState({
+    day: dayInTimeZone(new Date()),
+    text: "",
+  });
+  const [annotationError, setAnnotationError] = useState("");
   const [sourceInfo, setSourceInfo] = useState<{
     labId: string;
     reportId: string;
@@ -251,6 +263,88 @@ export default function TrendsPage() {
     }
   };
 
+  // T08: pinned series load once; toggle persists server-side.
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch("/api/trends/pins", { signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.pinnedSeriesKeys)) setPinnedSeriesKeys(data.pinnedSeriesKeys);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+
+  const togglePin = async (key: string) => {
+    const pinned = pinnedSeriesKeys.includes(key);
+    const previous = pinnedSeriesKeys;
+    setPinnedSeriesKeys((prev) => (pinned ? prev.filter((k) => k !== key) : [...prev, key]));
+    try {
+      const response = await fetch("/api/trends/pins", {
+        method: pinned ? "DELETE" : "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ seriesKey: key }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Could not update pinned tests.");
+      if (Array.isArray(data.pinnedSeriesKeys)) setPinnedSeriesKeys(data.pinnedSeriesKeys);
+    } catch {
+      setPinnedSeriesKeys(previous);
+    }
+  };
+
+  // T07: annotations for the selected series.
+  useEffect(() => {
+    if (!selected) return;
+    const controller = new AbortController();
+    void fetch(`/api/trends/annotations?seriesKey=${encodeURIComponent(selected)}`, {
+      signal: controller.signal,
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.annotations)) setAnnotations(data.annotations);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [selected]);
+
+  const addAnnotation = async () => {
+    if (!selected || !annotationDraft.text.trim()) return;
+    setAnnotationError("");
+    try {
+      const response = await fetch("/api/trends/annotations", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          seriesKey: selected,
+          day: annotationDraft.day,
+          text: annotationDraft.text.trim(),
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Could not save your note.");
+      setAnnotationDraft((d) => ({ ...d, text: "" }));
+      const listed = await fetch(
+        `/api/trends/annotations?seriesKey=${encodeURIComponent(selected)}`,
+      ).then((r) => (r.ok ? r.json() : null));
+      if (Array.isArray(listed?.annotations)) setAnnotations(listed.annotations);
+    } catch (reason) {
+      setAnnotationError(reason instanceof Error ? reason.message : "Could not save your note.");
+    }
+  };
+
+  const deleteAnnotation = async (id: string) => {
+    try {
+      const response = await fetch(`/api/trends/annotations?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) throw new Error("Could not delete your note.");
+      setAnnotations((prev) => prev.filter((a) => a.id !== id));
+    } catch {
+      setAnnotationError("Could not delete your note.");
+    }
+  };
+
   // T04: resolve a chart point to its exact source report/page.
   const handlePointActivate = async (point: { id: string }) => {
     setSourceLoading(true);
@@ -363,19 +457,52 @@ export default function TrendsPage() {
                     ))}
                   </CardDescription>
                 </div>
-                <NativeSelect
-                  value={series.key}
-                  onValueChange={selectSeries}
-                  ariaLabel="Lab test"
-                  className="w-full md:w-80"
-                  placeholder="Choose a test"
-                  options={allSeries.map((item) => ({
-                    value: item.key,
-                    label: item.label + " (" + (item.unit ?? "unitless") + ")",
-                  }))}
-                />
+                <div className="flex items-start gap-2">
+                  <NativeSelect
+                    value={series.key}
+                    onValueChange={selectSeries}
+                    ariaLabel="Lab test"
+                    className="w-full md:w-80"
+                    placeholder="Choose a test"
+                    options={allSeries.map((item) => ({
+                      value: item.key,
+                      label: item.label + " (" + (item.unit ?? "unitless") + ")",
+                    }))}
+                  />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-pressed={pinnedSeriesKeys.includes(series.key)}
+                    onClick={() => void togglePin(series.key)}
+                  >
+                    {pinnedSeriesKeys.includes(series.key) ? (
+                      <PinOff className="h-4 w-4" aria-hidden />
+                    ) : (
+                      <Pin className="h-4 w-4" aria-hidden />
+                    )}
+                    {pinnedSeriesKeys.includes(series.key) ? "Pinned" : "Pin"}
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent>
+                {pinnedSeriesKeys.length > 0 && (
+                  <div className="mb-3 flex flex-wrap gap-1.5" aria-label="Pinned tests">
+                    {pinnedSeriesKeys.map((key) => {
+                      const item = allSeries.find((s) => s.key === key);
+                      if (!item) return null;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => selectSeries(key)}
+                          className="rounded-full border border-brand-line bg-brand-paper px-3 py-1 text-xs font-medium hover:border-brand-teal"
+                        >
+                          {item.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
                 <TrendChart
                   points={series.points.map((point) => ({
                     ...point,
@@ -452,6 +579,60 @@ export default function TrendsPage() {
                     )}
                   </div>
                 )}
+                <div className="mt-4 rounded-lg border border-brand-line bg-brand-paper p-4">
+                  <h3 className="text-sm font-semibold">Your notes for this test</h3>
+                  <p className="mt-0.5 text-xs text-brand-muted">
+                    Events you noted yourself (visits, medication changes). These are your words,
+                    not medical interpretation.
+                  </p>
+                  {annotations.length > 0 && (
+                    <ul className="mt-2 space-y-1 text-sm">
+                      {annotations.map((a) => (
+                        <li key={a.id} className="flex items-center gap-2">
+                          <span className="font-mono text-xs text-brand-muted">{a.day}</span>
+                          <span className="flex-1">{a.text}</span>
+                          <button
+                            type="button"
+                            aria-label={`Delete note from ${a.day}`}
+                            className="text-brand-muted hover:text-red-700"
+                            onClick={() => void deleteAnnotation(a.id)}
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <input
+                      type="date"
+                      aria-label="Note date"
+                      className="rounded-md border border-input bg-transparent px-2 py-1 text-sm"
+                      value={annotationDraft.day}
+                      onChange={(e) => setAnnotationDraft((d) => ({ ...d, day: e.target.value }))}
+                    />
+                    <input
+                      aria-label="Note text"
+                      className="w-64 rounded-md border border-input bg-transparent px-2 py-1 text-sm"
+                      placeholder="e.g. Started a new medicine today"
+                      maxLength={280}
+                      value={annotationDraft.text}
+                      onChange={(e) => setAnnotationDraft((d) => ({ ...d, text: e.target.value }))}
+                    />
+                    <Button
+                      size="sm"
+                      disabled={!annotationDraft.text.trim() || !annotationDraft.day}
+                      onClick={() => void addAnnotation()}
+                    >
+                      Add note
+                    </Button>
+                  </div>
+                  {annotationError && (
+                    <p role="alert" className="mt-1 text-xs text-red-700">
+                      {annotationError}
+                    </p>
+                  )}
+                </div>
                 <p className="mt-3 text-xs text-brand-muted">
                   Vertical bars show each report&apos;s own range in the series unit; ranges can
                   differ by lab, method, age and sex. MediClarity does not substitute a regional
