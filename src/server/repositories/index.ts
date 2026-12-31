@@ -38,6 +38,7 @@ import {
   HealthTask,
   Profile,
   SubjectGrant,
+  SubjectInvitation,
   UploadChunk,
   UploadSession,
   UserPreference,
@@ -129,6 +130,7 @@ export function tenantRepos(ctxOrUserId: TenantContext | string, options?: Tenan
     // twin serves accessible-subject lookups. Both wrap the same model.
     subjectGrants: createScopedCollection(SubjectGrant, ctx, "subjectOwnerUserId"),
     subjectGrantsByGrantee: createScopedCollection(SubjectGrant, ctx, "granteeUserId"),
+    subjectInvitations: createScopedCollection(SubjectInvitation, ctx, "subjectOwnerUserId"),
     auditLogs: createScopedCollection(AuditLog, ctx, "scope"),
     deletionReceipts: createScopedCollection(DeletionReceipt, ctx, "userId"),
     feedback: createScopedCollection(FeedbackReport, ctx, "userId", txFor("feedbackreports")),
@@ -191,6 +193,15 @@ export const systemRepos = {
   profilesById: {
     find: (ids: unknown[]) => Profile.find({ _id: { $in: ids } } as never),
     findOne: (id: unknown) => Profile.findOne({ _id: id } as never),
+  },
+  /**
+   * F01 invitation acceptance by token hash. Callers MUST treat the
+   * token as a bearer secret: anyone presenting it can accept (that
+   * is the local-sink delivery model), and acceptance is single-use.
+   */
+  subjectInvitationsByTokenHash: {
+    findOne: (tokenHash: string) =>
+      SubjectInvitation.findOne({ tokenHash: { $eq: tokenHash } } as never),
   },
   /** Admin-only cross-tenant read helpers. Always call requireAdmin() / isAdminUser() before invoking. */
   admin: {

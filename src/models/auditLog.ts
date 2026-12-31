@@ -30,6 +30,9 @@ export const AUDIT_ACTIONS = [
   "admin_access",
   "subject_grant_created",
   "subject_grant_revoked",
+  "subject_invitation_created",
+  "subject_invitation_accepted",
+  "subject_invitation_revoked",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

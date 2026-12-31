@@ -49,6 +49,7 @@ import Organization from "@/models/organization";
 import VisitPreparation from "@/models/visitPreparation";
 import HealthTask from "@/models/healthTask";
 import SubjectGrant from "@/models/subjectGrant";
+import SubjectInvitation from "@/models/subjectInvitation";
 import Membership from "@/models/membership";
 import Profile from "@/models/profile";
 import KeyRing from "@/models/keyRing";
@@ -269,6 +270,11 @@ export async function deleteUserAccount(
     wipe("subjectGrants", () =>
       SubjectGrant.deleteMany({
         $or: [{ subjectOwnerUserId: userId }, { granteeUserId: userId }],
+      }).exec(),
+    ),
+    wipe("subjectInvitations", () =>
+      SubjectInvitation.deleteMany({
+        $or: [{ subjectOwnerUserId: userId }, { acceptedByUserId: userId }],
       }).exec(),
     ),
     wipe("retestReminders", () => RetestReminder.deleteMany({ userId }).exec()),

@@ -39,6 +39,7 @@ import Profile from "@/models/profile";
 import VisitPreparation from "@/models/visitPreparation";
 import HealthTask from "@/models/healthTask";
 import SubjectGrant from "@/models/subjectGrant";
+import SubjectInvitation from "@/models/subjectInvitation";
 import { appendAuditEvent } from "./audit-log.ts";
 import { subjectMongoFilter } from "./subject.ts";
 import { createHash } from "node:crypto";
@@ -134,6 +135,7 @@ export async function collectUserExport(
     visitPreparations: 200,
     healthTasks: 500,
     subjectGrants: 200,
+    subjectInvitations: 200,
   } as const;
   const truncatedSections: string[] = truncated ? ["reports", "labs"] : [];
   const capped = <T>(label: keyof typeof caps, rows: T[]): T[] => {
@@ -172,6 +174,7 @@ export async function collectUserExport(
     visitPreparationsRaw,
     healthTasksRaw,
     subjectGrantsRaw,
+    subjectInvitationsRaw,
   ] = await Promise.all([
     LabResult.find({ userId, reportId: { $in: reportIds } })
       .limit(caps.labs + 1)
@@ -251,6 +254,13 @@ export async function collectUserExport(
       .sort({ createdAt: 1 })
       .limit(caps.subjectGrants + 1)
       .lean(),
+    // Token hashes are excluded from the bundle (digests of bearer
+    // secrets never export); the invitation lifecycle rows do.
+    SubjectInvitation.find({ subjectOwnerUserId: userId })
+      .select({ tokenHash: 0 })
+      .sort({ createdAt: 1 })
+      .limit(caps.subjectInvitations + 1)
+      .lean(),
   ]);
   const labs = capped("labs", labsRaw);
   const corrections = capped("corrections", correctionsRaw);
@@ -268,6 +278,7 @@ export async function collectUserExport(
   const visitPreparations = capped("visitPreparations", visitPreparationsRaw);
   const healthTasks = capped("healthTasks", healthTasksRaw);
   const subjectGrants = capped("subjectGrants", subjectGrantsRaw);
+  const subjectInvitations = capped("subjectInvitations", subjectInvitationsRaw);
 
   // F01: account-level sections carry no subject binding — excluded
   // wholesale for non-self subject bundles (disclosed below).
@@ -313,6 +324,7 @@ export async function collectUserExport(
     visitPreparations,
     healthTasks,
     subjectGrants,
+    subjectInvitations,
   };
   const manifest = {
     generatedAt: new Date().toISOString(),
@@ -386,5 +398,6 @@ export async function collectUserExport(
     visitPreparations,
     healthTasks,
     subjectGrants,
+    subjectInvitations,
   };
 }

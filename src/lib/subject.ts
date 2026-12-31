@@ -25,6 +25,7 @@
  * guardian-enforcement and clinician-expansion semantics beyond
  * read grants remain future work. See docs/security/SUBJECT_INVENTORY.md.
  */
+import { createHash, randomBytes } from "node:crypto";
 import mongoose from "mongoose";
 import { isFeatureEnabled } from "./features.ts";
 import Membership from "@/models/membership";
@@ -188,6 +189,52 @@ export function profileMatchesSubject(profileId: unknown, subject: ResolvedSubje
   const pid = profileId ? String(profileId) : null;
   if (subject.isSelf) return pid === null || pid === subject.subjectProfileId;
   return pid === subject.subjectProfileId;
+}
+
+/** Single-use invitation token: 32 random bytes, stored only as sha256. */
+export function mintInvitationToken(): { token: string; tokenHash: string } {
+  const token = randomBytes(32).toString("base64url");
+  return { token, tokenHash: hashInvitationToken(token) };
+}
+
+export function hashInvitationToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+export function serializeSubjectInvitation(invitation: {
+  _id: unknown;
+  subjectProfileId: unknown;
+  subjectOwnerUserId: string;
+  invitedBy: string;
+  invitedEmail?: string | null;
+  access: string;
+  status: string;
+  authorityEvidence: { kind: string; reference?: string } | undefined;
+  expiresAt: Date;
+  acceptedByUserId?: string | null;
+  acceptedAt?: Date | null;
+  revokedAt?: Date | null;
+  createdAt?: Date;
+  updatedAt?: Date;
+}) {
+  const expired =
+    invitation.status === "pending" && new Date(invitation.expiresAt).getTime() <= Date.now();
+  return {
+    id: String(invitation._id),
+    subjectProfileId: String(invitation.subjectProfileId),
+    subjectOwnerUserId: invitation.subjectOwnerUserId,
+    invitedBy: invitation.invitedBy,
+    invitedEmail: invitation.invitedEmail ?? null,
+    access: invitation.access,
+    status: expired ? "expired" : invitation.status,
+    authorityEvidence: invitation.authorityEvidence ?? null,
+    expiresAt: new Date(invitation.expiresAt).toISOString(),
+    acceptedByUserId: invitation.acceptedByUserId ?? null,
+    acceptedAt: invitation.acceptedAt ? new Date(invitation.acceptedAt).toISOString() : null,
+    revokedAt: invitation.revokedAt ? new Date(invitation.revokedAt).toISOString() : null,
+    createdAt: invitation.createdAt ? new Date(invitation.createdAt).toISOString() : null,
+    updatedAt: invitation.updatedAt ? new Date(invitation.updatedAt).toISOString() : null,
+  };
 }
 
 /** Effective status for serialization (expired is derived, never stored). */
