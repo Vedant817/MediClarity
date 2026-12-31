@@ -1195,7 +1195,7 @@ export default function PatientVoiceAgent() {
                 }`}
                 aria-label={`${currentState.label}. Microphone level ${Math.round(audioLevel * 100)} percent.`}
               >
-                <div className="relative flex h-16 w-16 items-center justify-center gap-0.5 rounded-full bg-brand-pine px-3 sm:h-20 sm:w-20 sm:gap-1 sm:px-4 lg:h-24 lg:w-24">
+                <div className="relative flex h-16 w-16 items-center justify-center gap-0.5 rounded-full bg-[#101b3f] px-3 sm:h-20 sm:w-20 sm:gap-1 sm:px-4 lg:h-24 lg:w-24">
                   {waveform.map((scale, index) => {
                     const liveHeight = active
                       ? Math.max(10, 14 + audioLevel * 38 * scale)
@@ -1230,7 +1230,7 @@ export default function PatientVoiceAgent() {
               <div className="mt-3 flex flex-wrap justify-center gap-2 sm:mt-4">
                 {!active ? (
                   <Button
-                    className="h-10 rounded-md bg-brand-pine px-5 text-white hover:bg-brand-teal-deep"
+                    className="h-10 rounded-md bg-[#101b3f] text-white hover:bg-[#23345a]"
                     onClick={() => void beginCall()}
                     disabled={isPreparing}
                   >
@@ -1268,7 +1268,7 @@ export default function PatientVoiceAgent() {
                       </Button>
                     )}
                     <Button
-                      className="h-10 rounded-md bg-brand-pine px-4 text-white hover:bg-brand-teal-deep"
+                      className="h-10 rounded-md bg-[#101b3f] text-white hover:bg-[#23345a]"
                       onClick={finishCall}
                     >
                       <CircleStop /> End session
@@ -1347,12 +1347,12 @@ export default function PatientVoiceAgent() {
                           lang={session?.locale ?? selectedLocale}
                           className={`max-w-[88%] rounded-lg px-3 py-2 text-sm leading-5 ${
                             fromPatient
-                              ? "rounded-br-sm bg-brand-teal-deep text-white"
+                              ? "rounded-br-sm bg-primary text-primary-foreground"
                               : "rounded-bl-sm border border-brand-line bg-brand-paper text-brand-ink-soft"
                           }`}
                         >
                           <p
-                            className={`mb-1 font-mono text-[9px] font-semibold uppercase tracking-widest ${fromPatient ? "text-brand-mint" : "text-brand-teal"}`}
+                            className={`mb-1 font-mono text-[9px] font-semibold uppercase tracking-widest ${fromPatient ? "text-primary-foreground/80" : "text-brand-teal"}`}
                           >
                             {fromPatient ? "You" : "MediClarity AI"}
                           </p>
@@ -1395,7 +1395,7 @@ export default function PatientVoiceAgent() {
                 <Button
                   type="submit"
                   size="icon"
-                  className="rounded-md bg-brand-pine hover:bg-brand-teal-deep"
+                  className="rounded-md bg-[#101b3f] text-white hover:bg-[#23345a]"
                   disabled={!connected || !text.trim()}
                   aria-label="Send typed question"
                 >

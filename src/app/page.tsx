@@ -67,7 +67,7 @@ type FeatureTier = "free" | "pro" | "lab";
 const tierBadge: Record<FeatureTier, { label: string; className: string }> = {
   free: { label: "Included free", className: "border-brand-teal/40 text-brand-teal" },
   pro: { label: "Pro", className: "border-brand-pine/40 bg-brand-pine text-brand-cream" },
-  lab: { label: "Lab plan", className: "border-brand-teal bg-brand-teal text-white" },
+  lab: { label: "Lab plan", className: "border-brand-teal bg-primary text-primary-foreground" },
 };
 
 type Feature = { title: string; description: string; icon: typeof FileText; tier: FeatureTier };
@@ -250,7 +250,7 @@ export default function Home() {
                 <Button
                   size="lg"
                   asChild
-                  className="rounded-full bg-brand-teal text-white hover:bg-brand-teal-deep"
+                  className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90"
                 >
                   <Link href="/signup">
                     Start with 3 free reports <ArrowRight aria-hidden="true" />
@@ -317,18 +317,18 @@ export default function Home() {
                   </div>
                 ))}
               </div>
-              <div className="grid grid-cols-3 border-t border-brand-pine/15 bg-brand-pine px-5 py-4 text-brand-cream">
+              <div className="grid grid-cols-3 border-t border-[#101b3f] bg-[#101b3f] px-5 py-4 text-[#f7f3e9]">
                 <div>
-                  <p className="font-mono text-xs uppercase text-brand-mint">Test</p>
+                  <p className="font-mono text-xs uppercase text-[#adbeff]">Test</p>
                   <p className="text-sm">Hemoglobin</p>
                 </div>
                 <div>
-                  <p className="font-mono text-xs uppercase text-brand-mint">Value</p>
+                  <p className="font-mono text-xs uppercase text-[#adbeff]">Value</p>
                   <p className="text-sm">13.2 g/dL</p>
                 </div>
                 <div>
-                  <p className="font-mono text-xs uppercase text-brand-mint">Flag</p>
-                  <p className="text-sm text-brand-mint">Source range</p>
+                  <p className="font-mono text-xs uppercase text-[#adbeff]">Flag</p>
+                  <p className="text-sm text-[#adbeff]">Source range</p>
                 </div>
               </div>
             </div>
@@ -474,7 +474,7 @@ export default function Home() {
             {plans.map((plan) => (
               <article
                 key={plan.name}
-                className={`flex flex-col rounded-[28px] border p-7 ${plan.name === "Pro" ? "border-brand-teal bg-brand-surface shadow-[7px_7px_0_#0b766e]" : "border-brand-pine/20 bg-brand-surface"}`}
+                className={`flex flex-col rounded-[28px] border p-7 ${plan.name === "Pro" ? "border-brand-teal bg-brand-surface shadow-[7px_7px_0_var(--brand-teal)]" : "border-brand-pine/20 bg-brand-surface"}`}
               >
                 <p className="font-mono text-xs uppercase tracking-widest text-brand-teal">
                   {plan.name}
@@ -513,26 +513,23 @@ export default function Home() {
           </div>
         </section>
 
-        <section
-          id="boundaries"
-          className="border-y border-brand-pine/15 bg-brand-pine text-brand-cream"
-        >
+        <section id="boundaries" className="border-y border-[#101b3f] bg-[#101b3f] text-[#f7f3e9]">
           <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 lg:grid-cols-[.8fr_1.2fr] lg:px-8">
             <div>
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-brand-mint">
+              <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#adbeff]">
                 Deliberate boundaries
               </p>
               <h2 className="mt-4 text-4xl font-semibold tracking-tight">
                 Useful now. Clear about the limits.
               </h2>
-              <p className="mt-5 max-w-lg leading-7 text-brand-mint">
+              <p className="mt-5 max-w-lg leading-7 text-[#adbeff]">
                 MediClarity explains documents and tracks values. It does not diagnose, treat,
                 prescribe, dose, triage symptoms, or replace emergency services. For urgent
                 symptoms, contact your doctor or emergency services (112 in India).
               </p>
             </div>
             <div>
-              <p className="mb-4 font-mono text-xs uppercase tracking-widest text-brand-mint">
+              <p className="mb-4 font-mono text-xs uppercase tracking-widest text-[#adbeff]">
                 What MediClarity is not
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -541,7 +538,7 @@ export default function Home() {
                     key={item}
                     className="flex items-center gap-3 rounded-lg border border-brand-cream/15 px-4 py-3 text-sm"
                   >
-                    <CircleDashed className="size-4 text-brand-mint" aria-hidden="true" />
+                    <CircleDashed className="size-4 text-[#adbeff]" aria-hidden="true" />
                     {item}
                   </div>
                 ))}

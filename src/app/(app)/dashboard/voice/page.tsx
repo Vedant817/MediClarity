@@ -66,7 +66,9 @@ export default function VoiceAgentPage() {
             onClick={() => setMode("camera")}
             onKeyDown={(e) => handleTabKeyDown(e, "camera")}
             className={`inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
-              mode === "camera" ? "bg-brand-teal text-white" : "text-brand-ink-soft hover:bg-card"
+              mode === "camera"
+                ? "bg-primary text-primary-foreground"
+                : "text-brand-ink-soft hover:bg-card"
             }`}
           >
             <Camera className="h-3.5 w-3.5" aria-hidden="true" />
@@ -85,7 +87,9 @@ export default function VoiceAgentPage() {
             onClick={() => setMode("voice")}
             onKeyDown={(e) => handleTabKeyDown(e, "voice")}
             className={`inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
-              mode === "voice" ? "bg-brand-teal text-white" : "text-brand-ink-soft hover:bg-card"
+              mode === "voice"
+                ? "bg-primary text-primary-foreground"
+                : "text-brand-ink-soft hover:bg-card"
             }`}
           >
             <Mic2 className="h-3.5 w-3.5" aria-hidden="true" />

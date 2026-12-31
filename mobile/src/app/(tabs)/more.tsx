@@ -16,8 +16,15 @@ import {
   User,
   type LucideIcon,
 } from "lucide-react-native";
-import { Enter, ListRow, PressScale, ScreenHeader, initialsOf } from "../../components/ui";
-import { colors, fonts, radius, shadowCard } from "../../theme";
+import {
+  Enter,
+  ListRow,
+  PressScale,
+  ScreenHeader,
+  initialsOf,
+  PageWash,
+} from "../../components/ui";
+import { colors, fonts, radius, shadowCard, useMobileColorScheme } from "../../theme";
 
 type Item = {
   id: string;
@@ -177,6 +184,7 @@ function Group({
 }
 
 export default function MoreScreen() {
+  useMobileColorScheme();
   const router = useRouter();
   const { user, isLoaded } = useUser();
   const email = user?.primaryEmailAddress?.emailAddress || user?.emailAddresses?.[0]?.emailAddress;
@@ -186,6 +194,7 @@ export default function MoreScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <PageWash />
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 36 }}>
         <Enter index={0}>
           <ScreenHeader title="More" subtitle="Care, records and account." />

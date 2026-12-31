@@ -532,7 +532,7 @@ export default function AnatomyStage(props: Props) {
                 type="button"
                 key={value}
                 aria-pressed={mode === value}
-                className="rounded-md px-2.5 py-2 aria-pressed:bg-white aria-pressed:text-brand-pine"
+                className="rounded-md px-2.5 py-2 aria-pressed:bg-white aria-pressed:text-[#141c2f]"
                 onClick={() => {
                   setSpinning(false);
                   setMode(value);

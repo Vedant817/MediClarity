@@ -40,6 +40,7 @@ import {
   PressScale,
   ScreenHeader,
   hapticSuccess,
+  PageWash,
 } from "../components/ui";
 import { useTextSize } from "../text-size";
 import {
@@ -306,6 +307,7 @@ export default function UploadScreen() {
       style={{ flex: 1, backgroundColor: colors.bg }}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
+      <PageWash />
       <ScrollView
         contentContainerStyle={{ padding: 18, paddingBottom: 40 }}
         keyboardShouldPersistTaps="handled"
@@ -390,7 +392,7 @@ export default function UploadScreen() {
                 borderWidth: 2,
                 borderStyle: "dashed",
                 borderColor: picked ? colors.brand : colors.brandTint2,
-                backgroundColor: picked ? colors.brandTint : "#fff",
+                backgroundColor: picked ? colors.brandTint : colors.card,
                 borderRadius: radius.xxl,
                 paddingVertical: 28,
                 paddingHorizontal: 20,

@@ -686,7 +686,7 @@ export default function ConversationalScheduler() {
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto flex flex-col h-[calc(100dvh-160px)] bg-card rounded-lg shadow-md">
+    <div className="w-full max-w-7xl mx-auto flex flex-col h-[calc(100dvh-160px)] bg-card rounded-[24px] shadow-none">
       <div className="p-4 border-b">
         <h2 className="text-2xl font-bold text-center">MediClarity AI Scheduler</h2>
         <p className="text-sm text-brand-muted text-center">
@@ -704,7 +704,7 @@ export default function ConversationalScheduler() {
               className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
             >
               <div
-                className={`w-fit min-w-0 max-w-[80%] break-words p-3 rounded-lg ${m.role === "user" ? "bg-blue-500 text-white rounded-br-none" : "bg-brand-line text-brand-pine rounded-bl-none overflow-hidden"}`}
+                className={`w-fit min-w-0 max-w-[80%] break-words p-3 rounded-lg ${m.role === "user" ? "bg-primary text-primary-foreground rounded-br-md" : "bg-brand-line text-brand-pine rounded-bl-none overflow-hidden"}`}
               >
                 <Markdown>
                   {m.role === "assistant"
@@ -897,7 +897,7 @@ export default function ConversationalScheduler() {
           <Button
             type="submit"
             disabled={isLoading || !input.trim() || isBookingReady || isRescheduleReady}
-            className="bg-brand-teal hover:bg-brand-teal text-white"
+            className="bg-brand-teal hover:bg-primary text-primary-foreground"
           >
             Send
           </Button>

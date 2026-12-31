@@ -62,7 +62,7 @@ export default function CaptionBlock({
               aria-pressed={lang === option}
               className={`rounded-full px-3 py-1 text-xs font-semibold ${
                 lang === option
-                  ? "bg-brand-teal text-white"
+                  ? "bg-primary text-primary-foreground"
                   : "border border-brand-line bg-card text-brand-muted hover:bg-brand-paper"
               }`}
             >

@@ -89,50 +89,50 @@
 
 :root {
   --font-geist-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
-  --brand-cream: #f7f3e9;
-  --brand-surface: #fffdf7;
-  --brand-paper: #faf7f0;
-  --brand-mint: #dcece7;
-  --brand-pine: #102c2a;
-  --brand-ink-soft: #36514e;
-  --brand-teal: #0b766e;
-  --brand-teal-deep: #075e58;
-  --brand-muted: #526864;
-  --brand-line: #e4e0d5;
-  --brand-shadow: #c7ddd6;
+  --brand-cream: #f3f5fa;
+  --brand-surface: #ffffff;
+  --brand-paper: #f3f5fa;
+  --brand-mint: #e6ecff;
+  --brand-pine: #141c2f;
+  --brand-ink-soft: #516079;
+  --brand-teal: #384fd3;
+  --brand-teal-deep: #304ac6;
+  --brand-muted: #516079;
+  --brand-line: #dbe1ed;
+  --brand-shadow: #cfdbff;
   --radius: 0.625rem;
   /* The brand palette, tuned for a warm, calm clinical surface. */
-  --background: #faf7f0;
-  --foreground: #102c2a;
-  --card: #fffdf7;
-  --card-foreground: #102c2a;
-  --popover: #fffdf7;
-  --popover-foreground: #102c2a;
-  --primary: #0b766e;
+  --background: #f3f5fa;
+  --foreground: #141c2f;
+  --card: #ffffff;
+  --card-foreground: #141c2f;
+  --popover: #ffffff;
+  --popover-foreground: #141c2f;
+  --primary: #384fd3;
   --primary-foreground: #ffffff;
-  --secondary: #dcece7;
-  --secondary-foreground: #102c2a;
-  --muted: #f0ede4;
-  --muted-foreground: #526864;
-  --accent: #dcece7;
-  --accent-foreground: #102c2a;
+  --secondary: #e6ecff;
+  --secondary-foreground: #141c2f;
+  --muted: #eef1f8;
+  --muted-foreground: #516079;
+  --accent: #e6ecff;
+  --accent-foreground: #141c2f;
   --destructive: oklch(0.577 0.245 27.325);
-  --border: #e4e0d5;
-  --input: #e4e0d5;
-  --ring: #0b766e;
-  --chart-1: #0b766e;
+  --border: #dbe1ed;
+  --input: #dbe1ed;
+  --ring: #304ac6;
+  --chart-1: #384fd3;
   --chart-2: #c2410c;
-  --chart-3: #102c2a;
-  --chart-4: #a16207;
-  --chart-5: #526864;
-  --sidebar: #fffdf7;
-  --sidebar-foreground: #102c2a;
-  --sidebar-primary: #0b766e;
+  --chart-3: #141c2f;
+  --chart-4: #834400;
+  --chart-5: #516079;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #141c2f;
+  --sidebar-primary: #384fd3;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #dcece7;
-  --sidebar-accent-foreground: #102c2a;
-  --sidebar-border: #e4e0d5;
-  --sidebar-ring: #0b766e;
+  --sidebar-accent: #e6ecff;
+  --sidebar-accent-foreground: #141c2f;
+  --sidebar-border: #dbe1ed;
+  --sidebar-ring: #304ac6;
 }
 
 /* Dark palette (District-inspired deep ink-teal base with a teal-violet
@@ -141,54 +141,62 @@
    theme without per-component edits. Wired by theme-provider (toggle in
    Settings; system default). */
 .dark {
-  --background: #071210;
-  --foreground: #e6f2ee;
-  --card: #0e1e1a;
-  --card-foreground: #e6f2ee;
-  --popover: #0e1e1a;
-  --popover-foreground: #e6f2ee;
-  --primary: #14b8a6;
-  --primary-foreground: #04211d;
-  --secondary: #1c2f2a;
-  --secondary-foreground: #e6f2ee;
-  --muted: #16241f;
-  --muted-foreground: #93a5a0;
-  --accent: #1c2f2a;
-  --accent-foreground: #e6f2ee;
+  --background: #10141d;
+  --foreground: #f4f6fc;
+  --card: #1e2533;
+  --card-foreground: #f4f6fc;
+  --popover: #1e2533;
+  --popover-foreground: #f4f6fc;
+  --primary: #9bb2ff;
+  --primary-foreground: #101b3f;
+  --secondary: #23345a;
+  --secondary-foreground: #f4f6fc;
+  --muted: #1a2233;
+  --muted-foreground: #bbc5d6;
+  --accent: #23345a;
+  --accent-foreground: #f4f6fc;
   --destructive: oklch(0.55 0.22 25);
-  --border: #24403a;
-  --input: #24403a;
-  --ring: #2dd4bf;
-  --chart-1: #2dd4bf;
+  --border: #3a4455;
+  --input: #3a4455;
+  --ring: #adbeff;
+  --chart-1: #9bb2ff;
   --chart-2: #fb923c;
-  --chart-3: #e6f2ee;
+  --chart-3: #f4f6fc;
   --chart-4: #facc15;
-  --chart-5: #93a5a0;
-  --sidebar: #0e1e1a;
-  --sidebar-foreground: #e6f2ee;
-  --sidebar-primary: #14b8a6;
-  --sidebar-primary-foreground: #04211d;
-  --sidebar-accent: #1c2f2a;
-  --sidebar-accent-foreground: #e6f2ee;
-  --sidebar-border: #24403a;
-  --sidebar-ring: #2dd4bf;
-  --brand-cream: #0d1a17;
-  --brand-surface: #0e1e1a;
-  --brand-paper: #071210;
-  --brand-mint: #1c2f2a;
-  --brand-pine: #e6f2ee;
-  --brand-ink-soft: #a7b8b3;
-  --brand-teal: #2dd4bf;
-  --brand-teal-deep: #14b8a6;
-  --brand-muted: #93a5a0;
-  --brand-line: #24403a;
-  --brand-shadow: #0a1412;
-  --wash-glow: radial-gradient(
-    60% 50% at 50% 0%,
-    rgba(45, 212, 191, 0.16),
-    rgba(76, 29, 149, 0.1) 55%,
-    transparent 75%
-  );
+  --chart-5: #bbc5d6;
+  --sidebar: #1e2533;
+  --sidebar-foreground: #f4f6fc;
+  --sidebar-primary: #9bb2ff;
+  --sidebar-primary-foreground: #101b3f;
+  --sidebar-accent: #23345a;
+  --sidebar-accent-foreground: #f4f6fc;
+  --sidebar-border: #3a4455;
+  --sidebar-ring: #adbeff;
+  --brand-cream: #10141d;
+  --brand-surface: #1e2533;
+  --brand-paper: #10141d;
+  --brand-mint: #23345a;
+  --brand-pine: #f4f6fc;
+  --brand-ink-soft: #bbc5d6;
+  --brand-teal: #adbeff;
+  --brand-teal-deep: #9bb2ff;
+  --brand-muted: #bbc5d6;
+  --brand-line: #3a4455;
+  --brand-shadow: #0b101d;
+  --wash-glow:
+    radial-gradient(
+      ellipse 80% 73% at 95% 8%,
+      rgba(0, 107, 119, 0.5) 1%,
+      rgba(0, 107, 119, 0.2) 33%,
+      transparent 88%
+    ),
+    radial-gradient(
+      ellipse 95% 77% at 12% 3%,
+      rgba(73, 58, 175, 0.55) 0%,
+      rgba(73, 58, 175, 0.25) 34%,
+      transparent 92%
+    ),
+    radial-gradient(ellipse 62% 72% at 60% 0%, rgba(73, 58, 175, 0.35) 0%, transparent 98%);
 }
 
 @layer base {
@@ -200,7 +208,20 @@
     /* Kiwi-inspired light diffusion: a barely-there diagonal mint wash
        melting into the warm paper background. Surfaces/cards stay flat
        solid above it; the wash only tints the page field itself. */
-    background-image: linear-gradient(135deg, #eef5e9 0%, var(--background) 48%, #e9f2ee 100%);
+    background-image:
+      radial-gradient(
+        ellipse 80% 73% at 95% 8%,
+        rgba(117, 231, 226, 0.5) 1%,
+        rgba(117, 231, 226, 0.18) 33%,
+        transparent 88%
+      ),
+      radial-gradient(
+        ellipse 95% 77% at 12% 3%,
+        rgba(172, 173, 255, 0.55) 0%,
+        rgba(172, 173, 255, 0.22) 34%,
+        transparent 92%
+      ),
+      radial-gradient(ellipse 62% 72% at 60% 0%, rgba(172, 173, 255, 0.3) 0%, transparent 98%);
   }
   .dark body {
     background-image: var(--wash-glow);
@@ -210,12 +231,76 @@
      wrappers (landing root, dashboard shell) that would otherwise cover
      the body gradient. Cards/surfaces above it stay flat solid. */
   .wash-field {
-    background-image: linear-gradient(135deg, #eef5e9 0%, var(--background) 48%, #e9f2ee 100%);
+    background-image:
+      radial-gradient(
+        ellipse 80% 73% at 95% 8%,
+        rgba(117, 231, 226, 0.5) 1%,
+        rgba(117, 231, 226, 0.18) 33%,
+        transparent 88%
+      ),
+      radial-gradient(
+        ellipse 95% 77% at 12% 3%,
+        rgba(172, 173, 255, 0.55) 0%,
+        rgba(172, 173, 255, 0.22) 34%,
+        transparent 92%
+      ),
+      radial-gradient(ellipse 62% 72% at 60% 0%, rgba(172, 173, 255, 0.3) 0%, transparent 98%);
   }
   .dark .wash-field {
     background-image: var(--wash-glow);
     background-repeat: no-repeat;
   }
+}
+
+/* Dark-mode surfaces for the amber/rose/yellow alert washes used across
+   dashboard pages: the light fills would otherwise stay glaring panels
+   on the ink-teal base. Scoped to .dark; light mode untouched. */
+.dark .bg-amber-50 {
+  background-color: rgb(69 26 3 / 0.45);
+}
+.dark .bg-rose-50 {
+  background-color: rgb(80 7 36 / 0.45);
+}
+.dark .bg-rose-50\/60 {
+  background-color: rgb(80 7 36 / 0.55);
+}
+.dark .bg-yellow-50 {
+  background-color: rgb(66 48 3 / 0.45);
+}
+.dark .bg-yellow-50\/60 {
+  background-color: rgb(66 48 3 / 0.55);
+}
+.dark .bg-sky-50 {
+  background-color: rgb(8 47 73 / 0.45);
+}
+.dark .border-amber-200,
+.dark .border-amber-300 {
+  border-color: rgb(146 64 14 / 0.6);
+}
+.dark .border-rose-200,
+.dark .border-rose-300 {
+  border-color: rgb(159 18 57 / 0.55);
+}
+.dark .text-amber-800,
+.dark .text-amber-900,
+.dark .text-amber-950 {
+  color: #fcd34d;
+}
+.dark .text-rose-700,
+.dark .text-rose-800,
+.dark .text-rose-900,
+.dark .text-rose-950 {
+  color: #fecdd3;
+}
+.dark .text-yellow-800,
+.dark .text-yellow-900 {
+  color: #fde68a;
+}
+.dark .text-sky-900 {
+  color: #bae6fd;
+}
+.dark .bg-white\/70 {
+  background-color: rgb(30 37 51 / 0.8);
 }
 
 @layer base {

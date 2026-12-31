@@ -279,7 +279,7 @@ export default function TrendsPage() {
                       onClick={() => setBundle(item.id)}
                       className={`rounded-full border px-3 py-1 text-xs font-medium ${
                         bundle === item.id
-                          ? "border-brand-teal bg-brand-teal text-white"
+                          ? "border-brand-teal bg-primary text-primary-foreground"
                           : "border-brand-line bg-card text-brand-ink-soft hover:bg-brand-paper"
                       }`}
                     >

@@ -38,6 +38,7 @@ import {
   ScreenHeader,
   Skeleton,
   hapticSuccess,
+  PageWash,
 } from "../components/ui";
 import { consumeDashboardStale } from "../dashboard-cache";
 import { useTextSize } from "../text-size";
@@ -830,6 +831,7 @@ export function ReportsScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <PageWash />
       <FlatList
         data={visible}
         keyExtractor={(item) => item.report._id}
@@ -1250,6 +1252,7 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <PageWash />
       <ScrollView
         contentContainerStyle={{ padding: 18, paddingBottom: 36 }}
         keyboardShouldPersistTaps="handled"

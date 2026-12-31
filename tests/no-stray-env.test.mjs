@@ -19,6 +19,7 @@ const SKIP_DIRS = new Set([
   "dist",
   "build",
   "mobile", // separate Expo project (ADR-0047): EXPO_PUBLIC_* reads are its config surface
+  "output", // gitignored Framer-export scratch (design reference artifacts, not application code)
 ]);
 const SOURCE_EXT = new Set([".ts", ".tsx", ".mjs", ".js", ".cjs"]);
 

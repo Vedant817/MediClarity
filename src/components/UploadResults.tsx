@@ -91,7 +91,7 @@ export default function UploadResults({
           {!showChat && (
             <Button
               onClick={() => setShowChat(true)}
-              className="w-full cursor-pointer bg-brand-teal text-white hover:bg-brand-teal-deep sm:w-auto sm:flex-1"
+              className="w-full cursor-pointer bg-primary text-primary-foreground hover:bg-primary/90 sm:w-auto sm:flex-1"
             >
               Have a chat with report
             </Button>

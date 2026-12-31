@@ -108,7 +108,7 @@ export default function CreditsCard() {
         name: "MediClarity",
         description: `${data.credits} report credits`,
         handler: (payload: RazorpayResponse) => void verify(payload),
-        theme: { color: "#0b766e" },
+        theme: { color: "#384fd3" },
       });
       checkout.open();
     } catch {

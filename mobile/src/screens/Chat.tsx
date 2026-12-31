@@ -21,7 +21,7 @@ import Animated, {
 import * as Crypto from "expo-crypto";
 import { api, ApiError } from "../api";
 import { loadChatSessionId, saveChatSessionId } from "../chat-session";
-import { Button, Enter, hapticLight } from "../components/ui";
+import { Button, Enter, hapticLight, PageWash } from "../components/ui";
 import { useTextSize } from "../text-size";
 import {
   DISCLAIMER_AI,
@@ -385,6 +385,7 @@ export default function ChatScreen() {
       style={{ flex: 1, backgroundColor: colors.bg }}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
+      <PageWash />
       <View style={{ paddingHorizontal: 18, paddingTop: 16 }}>
         <Enter index={0}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 14 }}>

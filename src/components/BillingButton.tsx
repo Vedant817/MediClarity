@@ -51,7 +51,7 @@ export function BillingButton({
         type="button"
         onClick={startCheckout}
         disabled={loading}
-        className={`w-full bg-brand-teal text-white hover:bg-brand-teal-deep focus-visible:ring-brand-teal/50 ${className ?? ""}`}
+        className={`w-full bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-brand-teal/50 ${className ?? ""}`}
       >
         {loading ? (
           <Loader2 className="animate-spin" aria-hidden="true" />

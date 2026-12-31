@@ -115,7 +115,7 @@ export default function DashboardView({
         </Link>
 
         <div className="grid gap-4 md:grid-cols-3">
-          <Card className="rounded-[28px] border-transparent bg-[#0b3d3a] text-white shadow-none">
+          <Card className="rounded-[28px] border-transparent bg-[#101b3f] text-white shadow-none">
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-white/70">Total Reports</CardTitle>
             </CardHeader>
