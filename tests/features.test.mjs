@@ -20,6 +20,7 @@ const KEYS = [
   "FEATURE_GLOSSARY",
   "FEATURE_HEALTH_TASKS",
   "FEATURE_LANGUAGE_ACCESS",
+  "FEATURE_FAMILY_VAULT",
 ];
 
 function withEnv(vars, fn) {
@@ -45,7 +46,8 @@ test("all secondary features default on (current behavior preserved)", () => {
         name === "healthTimeline" ||
         name === "glossary" ||
         name === "healthTasks" ||
-        name === "languageAccess";
+        name === "languageAccess" ||
+        name === "familyVault";
       const expected = stage3 ? false : true;
       assert.equal(isFeatureEnabled(name), expected, name);
     }
@@ -58,6 +60,15 @@ test("visitPreparation is default-off and requires an explicit true", () => {
   });
   withEnv({ FEATURE_VISIT_PREPARATION: "false" }, () => {
     assert.equal(isFeatureEnabled("visitPreparation"), false);
+  });
+});
+
+test("familyVault is default-off and requires an explicit true", () => {
+  withEnv({ FEATURE_FAMILY_VAULT: "true" }, () => {
+    assert.equal(isFeatureEnabled("familyVault"), true);
+  });
+  withEnv({ FEATURE_FAMILY_VAULT: "false" }, () => {
+    assert.equal(isFeatureEnabled("familyVault"), false);
   });
 });
 

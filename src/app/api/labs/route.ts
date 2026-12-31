@@ -9,6 +9,7 @@ import { getEntitlements } from "@/lib/entitlements";
 import { mappingProvenance } from "@/lib/loinc";
 import { seriesKeyOf } from "@/lib/trend-series";
 import { decodeLabsCursor, encodeLabsCursor } from "@/lib/labs-cursor";
+import { resolveSubject, subjectMongoFilter, SubjectAccessError } from "@/lib/subject";
 
 export async function GET(request: NextRequest) {
   const { requestId, log } = requestLogger(request, { route: "/api/labs" });
@@ -43,11 +44,38 @@ export async function GET(request: NextRequest) {
         { status: 400 },
       );
     }
-    const query: Record<string, unknown> = canonicalName ? { userId, canonicalName } : { userId };
+    // F01 subject scope: server-resolved, deny-by-default. With the
+    // vault flag off this is the legacy identity (parameter ignored).
+    let subject: Awaited<ReturnType<typeof resolveSubject>>;
+    try {
+      subject = await resolveSubject(userId, searchParams.get("profile"));
+    } catch (error) {
+      if (error instanceof SubjectAccessError) {
+        return NextResponse.json(
+          { error: "Profile not found", code: "SUBJECT_NOT_FOUND", requestId },
+          { status: 404 },
+        );
+      }
+      throw error;
+    }
+    const subjectMeta = {
+      profileId: subject.subjectProfileId,
+      isSelf: subject.isSelf,
+      vaultEnabled: subject.vaultEnabled,
+    };
+    const conditions: Array<Record<string, unknown>> = [
+      canonicalName ? { userId, canonicalName } : { userId },
+    ];
     if (cursor) {
       const cursorDate = new Date(cursor.dateMs);
-      query.$or = [{ date: { $lt: cursorDate } }, { date: cursorDate, _id: { $lt: cursor.id } }];
+      conditions.push({
+        $or: [{ date: { $lt: cursorDate } }, { date: cursorDate, _id: { $lt: cursor.id } }],
+      });
     }
+    const subjFilter = subjectMongoFilter(subject);
+    if (Object.keys(subjFilter).length > 0) conditions.push(subjFilter);
+    const query: Record<string, unknown> =
+      conditions.length === 1 ? conditions[0] : { $and: conditions };
     // DB-side projection (Goal 7 perf): output mapping below is unchanged;
     // this only stops hauling unused stored fields (sourceSpan, refBands,
     // unitConflict, userId, updatedAt) from Mongo on every trends load.
@@ -160,10 +188,10 @@ export async function GET(request: NextRequest) {
         return result;
       }, {});
       // groupBy describes this page only; follow nextCursor for more.
-      return NextResponse.json({ labs, grouped, nextCursor, hasMore });
+      return NextResponse.json({ labs, grouped, nextCursor, hasMore, subject: subjectMeta });
     }
 
-    return NextResponse.json({ labs, nextCursor, hasMore });
+    return NextResponse.json({ labs, nextCursor, hasMore, subject: subjectMeta });
   } catch (error) {
     log.error({ err: error }, "Lab results fetch failed");
     return NextResponse.json({ error: "Failed to fetch lab results", requestId }, { status: 500 });

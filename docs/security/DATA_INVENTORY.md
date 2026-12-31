@@ -85,7 +85,7 @@ Each comma-separated path inherits the row's controls.
 | deletionreceipts | __v | Operational | Plain | Account | userId |
 | operationreceipts | userId, scope, operationKey, fingerprint, state, leaseExpiresAt, resultRef, _id, createdAt, updatedAt | PHI | Plain | Report | userId |
 | operationreceipts | __v | Operational | Plain | Report | userId |
-| labresults | userId | PII | Plain | Report | userId |
+| labresults | userId, profileId | PII | Plain | Report | userId |
 | labresults | lastCorrectionId, pipeline, pipeline.ocrProvider, pipeline.ocrModel, pipeline.llmProvider, pipeline.llmModel, pipeline.promptVersion, pipeline.normVersion, pipeline.temperature, pipeline.seed | PHI | Plain | Report | userId |
 | labresults | reportId, test, canonicalName, value, unit, ucumUnit, canonicalValue, refMin | PHI | Plain | Report | userId |
 | labresults | refMax, refText, refBands, refBands.label, refBands.text, refBands.min, refBands.max, refBands._id | PHI | Plain | Report | userId |
@@ -120,7 +120,7 @@ Each comma-separated path inherits the row's controls.
 | providers | acceptingNewPatients, insuranceAccepted, hospital, verifiedCredentials, communicationStyle, videoUrl, weeklyAvailability, weeklyAvailability.weekday | PII | Plain | Unbounded | None |
 | providers | weeklyAvailability.slots, weeklyAvailability._id, _id | PII | Plain | Unbounded | None |
 | providers | __v | Operational | Plain | Unbounded | None |
-| reports | userId | PII | Plain | Report | userId and object |
+| reports | userId, profileId | PII | Plain | Report | userId and object |
 | reports | pipeline, pipeline.ocrProvider, pipeline.ocrModel, pipeline.llmProvider, pipeline.llmModel, pipeline.promptVersion, pipeline.normVersion, pipeline.temperature, pipeline.seed | PHI | Plain | Report | userId and object |
 | reports | fileUrl, storageId, storageResourceType, summary, summaryDegraded, summaryDegradationReason, labsVersion, summaryLabsVersion, possibleDuplicateOf, ingestStages, ingestStages.receivedAt, ingestStages.textReadyAt, ingestStages.extractedAt, ingestStages.summarizedAt, ingestStages.persistedAt, ingestStages.extractionOutcome, ocr, labResults, deletedAt | PHI | Plain | Report | userId and object |
 | reports | sourceLab, sourceCountry, reportDate, patientMismatch, sensitivityFlags, visualizations, visualizations.organId, visualizations.subRegion | PHI | Plain | Report | userId and object |

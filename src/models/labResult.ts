@@ -6,6 +6,8 @@ export interface ILabResult extends Document {
   lastCorrectionId?: mongoose.Types.ObjectId;
   pipeline?: ExtractionPipeline;
   userId: string;
+  /** F01 subject profile, denormalized from the parent report. */
+  profileId?: mongoose.Types.ObjectId | null;
   reportId: mongoose.Types.ObjectId;
   /** From `{ timestamps: true }`: when the row was written. */
   createdAt?: Date;
@@ -75,6 +77,8 @@ const LabResultSchema = new Schema<ILabResult>(
     lastCorrectionId: { type: Schema.Types.ObjectId, select: false },
     pipeline: { type: extractionPipelineSchema, immutable: true },
     userId: { type: String, required: true, index: true },
+    /** F01: denormalized from the parent report at ingest (subject filter without a join). */
+    profileId: { type: Schema.Types.ObjectId, ref: "Profile", default: null, index: true },
     reportId: { type: Schema.Types.ObjectId, ref: "Report", required: true, index: true },
     test: { type: String, required: true },
     canonicalName: { type: String, required: true, index: true },

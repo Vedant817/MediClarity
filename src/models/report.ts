@@ -15,6 +15,8 @@ export interface IReport extends Document {
   _id: mongoose.Types.ObjectId;
   pipeline?: ExtractionPipeline;
   userId: string;
+  /** F01 subject profile; absent/null = account holder's own profile. */
+  profileId?: mongoose.Types.ObjectId | null;
   fileUrl?: string;
   /** Storage object id (Cloudinary public_id / S3 key) for purge + signed reads. Absent on legacy rows (parsed from fileUrl). */
   storageId?: string;
@@ -72,6 +74,13 @@ const ReportSchema = new Schema<IReport>(
   {
     pipeline: { type: extractionPipelineSchema, immutable: true },
     userId: { type: String, required: true, index: true },
+    /**
+     * F01 subject contract: the family Profile this report belongs
+     * to. Null/absent = the account holder's own ("self") profile —
+     * every legacy report. Set only via server-validated subject
+     * resolution at ingest; never trusted from the client as-is.
+     */
+    profileId: { type: Schema.Types.ObjectId, ref: "Profile", default: null, index: true },
     fileUrl: { type: String },
     storageId: String,
     storageResourceType: String,

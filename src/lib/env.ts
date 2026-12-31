@@ -220,6 +220,10 @@ const serverSchema = z
       .enum(["true", "false"])
       .optional()
       .transform((value) => value === "true"),
+    FEATURE_FAMILY_VAULT: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((value) => value === "true"),
 
     // Clerk.
     CLERK_SECRET_KEY: optionalString,

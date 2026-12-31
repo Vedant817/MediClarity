@@ -12,6 +12,7 @@ import { findPossibleDuplicate, type DuplicateRow } from "@/lib/duplicate-detect
 import { normalizeLabs } from "@/lib/labs";
 import { modalExtractedReportDate } from "@/lib/report-date";
 import { subtractMonths } from "@/lib/retention";
+import { resolveSubject, SubjectAccessError } from "@/lib/subject";
 import {
   ocrSettings,
   OcrUnavailableError,
@@ -68,6 +69,9 @@ const metadataSchema = z.object({
   sourceLab: z.string().trim().max(160).optional(),
   sourceCountry: z.string().trim().max(80).optional(),
   reportDate: isoDateSchema.optional(),
+  // F01: subject profile this report belongs to (validated server-side
+  // against the caller's own profiles; never trusted as-is).
+  profileId: z.string().trim().max(64).optional(),
 });
 
 type CloudinaryUpload = {
@@ -206,6 +210,7 @@ export async function POST(request: Request) {
       sourceLab: optionalFormString(formData, "sourceLab"),
       sourceCountry: optionalFormString(formData, "sourceCountry"),
       reportDate: optionalFormString(formData, "reportDate"),
+      profileId: optionalFormString(formData, "profileId"),
     };
   }
   if (!(file instanceof File)) {
@@ -229,6 +234,7 @@ export async function POST(request: Request) {
     sourceLab: cleanMeta(metadataSource.sourceLab),
     sourceCountry: cleanMeta(metadataSource.sourceCountry),
     reportDate: cleanMeta(metadataSource.reportDate),
+    profileId: cleanMeta(metadataSource.profileId),
   });
   if (!metadata.success) {
     await cleanupSession();
@@ -236,6 +242,24 @@ export async function POST(request: Request) {
       { error: "Invalid report metadata", details: metadata.error.flatten() },
       { status: 400 },
     );
+  }
+
+  // F01 subject resolution (server-side, deny-by-default): a foreign
+  // or unknown profile id is an opaque 404 before any processing.
+  let subjectProfileId: string | null = null;
+  try {
+    await connectDB();
+    const subject = await resolveSubject(userId, metadata.data.profileId ?? null);
+    subjectProfileId = subject.vaultEnabled ? subject.subjectProfileId : null;
+  } catch (error) {
+    await cleanupSession();
+    if (error instanceof SubjectAccessError) {
+      return Response.json(
+        { error: "Profile not found", code: "SUBJECT_NOT_FOUND" },
+        { status: 404 },
+      );
+    }
+    throw error;
   }
 
   let bytes: Uint8Array;
@@ -496,6 +520,7 @@ export async function POST(request: Request) {
           _id: ingestReportId,
           pipeline,
           userId,
+          profileId: subjectProfileId,
           fileUrl: persistedFileUrl,
           storageId: upload?.public_id,
           storageResourceType: upload?.resource_type,
@@ -538,6 +563,7 @@ export async function POST(request: Request) {
             ...lab,
             pipeline,
             userId,
+            profileId: subjectProfileId,
             reportId: report._id,
             // Per-value provenance (Goal 5/7): born-digital text layer is
             // exact text; OCR-path values are model-read and labeled so.
