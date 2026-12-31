@@ -6,6 +6,7 @@ import { buildFhirBundle } from "@/lib/interop/fhir-bundle";
 import { tenantRepos } from "@/server/repositories";
 import type { NormalizedLab } from "@/lib/labs";
 import { appendAuditEvent } from "@/lib/audit-log";
+import { profileMatchesSubject, resolveSubject, SubjectAccessError } from "@/lib/subject";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -17,13 +18,27 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     }
     const format = new URL(request.url).searchParams.get("format");
     await connectDB();
-    const report = await tenantRepos(userId)
-      .reports.findOne({ _id: id, userId })
-      .select({ _id: 1, sourceLab: 1, reportDate: 1 })
+    // F01/F12: FHIR export is subject-scoped like report detail
+    // (deny-by-default; grantee reads under an active grant only).
+    let subject: Awaited<ReturnType<typeof resolveSubject>>;
+    try {
+      subject = await resolveSubject(userId, new URL(request.url).searchParams.get("profile"));
+    } catch (error) {
+      if (error instanceof SubjectAccessError) {
+        return Response.json({ error: "Report not found" }, { status: 404 });
+      }
+      throw error;
+    }
+    const dataOwnerId = subject.subjectOwnerUserId;
+    const report = await tenantRepos(dataOwnerId)
+      .reports.findOne({ _id: id, userId: dataOwnerId })
+      .select({ _id: 1, sourceLab: 1, reportDate: 1, profileId: 1 })
       .lean();
-    if (!report) return Response.json({ error: "Report not found" }, { status: 404 });
-    const labs = await tenantRepos(userId)
-      .labs.find({ reportId: id, userId })
+    if (!report || !profileMatchesSubject(report.profileId ?? null, subject)) {
+      return Response.json({ error: "Report not found" }, { status: 404 });
+    }
+    const labs = await tenantRepos(dataOwnerId)
+      .labs.find({ reportId: id, userId: dataOwnerId })
       .lean<NormalizedLab[]>();
     await appendAuditEvent({
       scope: userId,
