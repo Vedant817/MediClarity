@@ -28,6 +28,7 @@ import {
 import { recordSources } from "@/lib/record-sources";
 import { buildRecordEvidence, type RecordCoverage } from "@/lib/record-evidence";
 import { runTool, selectTools } from "@/lib/record-tools";
+import { resolveSubject, subjectMongoFilter, SubjectAccessError } from "@/lib/subject";
 import { tenantRepos } from "@/server/repositories";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 import {
@@ -170,6 +171,32 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Message is too long" }, { status: 400 });
     }
 
+    // F01 subject scope (deny-by-default): the conversation stays the
+    // caller's own thread; record reads bind to the resolved subject
+    // owner. Medications/appointments have no subject binding yet and
+    // are only attached for self/legacy scope.
+    let subject: Awaited<ReturnType<typeof resolveSubject>>;
+    try {
+      const rawProfile = (body as { profileId?: unknown }).profileId;
+      subject = await resolveSubject(userId, typeof rawProfile === "string" ? rawProfile : null);
+    } catch (error) {
+      if (error instanceof SubjectAccessError) {
+        return NextResponse.json({ error: "Not found" }, { status: 404 });
+      }
+      throw error;
+    }
+    const dataOwnerId = subject.subjectOwnerUserId;
+    const dataRepos = tenantRepos(dataOwnerId);
+    const subjFilter = subjectMongoFilter(subject);
+    const subjectScoped = Object.keys(subjFilter).length > 0;
+    const includeAccountKinds = !subject.vaultEnabled || subject.isSelf;
+    const subjectMeta = {
+      profileId: subject.subjectProfileId,
+      isSelf: subject.isSelf,
+      viaGrant: subject.viaGrant,
+      access: subject.access,
+    };
+
     const route = classifyRecordChat(userMessage);
 
     // Server-side idempotency for automatic resends: atomically claim this
@@ -244,6 +271,7 @@ export async function POST(req: Request) {
         tools,
         evidence: extras?.evidence ?? [],
         coverage: extras?.coverage ?? null,
+        ...(subject.vaultEnabled ? { subject: subjectMeta } : {}),
       });
     };
 
@@ -255,8 +283,12 @@ export async function POST(req: Request) {
     const intent = route.recordIntent;
     const [reportIndex, medications, upcomingAppointments] = await Promise.all([
       route.attachReports
-        ? tenantRepos(userId)
-            .reports.find({ userId, deletedAt: null })
+        ? dataRepos.reports
+            .find(
+              subjectScoped
+                ? { $and: [{ userId: dataOwnerId, deletedAt: null }, subjFilter] }
+                : { userId: dataOwnerId, deletedAt: null },
+            )
             .select({ reportDate: 1, createdAt: 1, sourceLab: 1 })
             .sort({ reportDate: -1, createdAt: -1 })
             .limit(100)
@@ -269,17 +301,17 @@ export async function POST(req: Request) {
               }>
             >()
         : Promise.resolve([]),
-      route.attachMeds && isFeatureEnabled("medications")
-        ? tenantRepos(userId)
-            .medications.find({ userId, status: "active" })
+      route.attachMeds && isFeatureEnabled("medications") && includeAccountKinds
+        ? dataRepos.medications
+            .find({ userId: dataOwnerId, status: "active" })
             .select({ name: 1, dose: 1, frequency: 1 })
             .sort({ createdAt: -1 })
             .limit(20)
             .lean()
         : Promise.resolve([]),
-      route.attachAppointments
-        ? tenantRepos(userId)
-            .appointments.find({ patientId: userId, status: "scheduled", date: { $gte: today } })
+      route.attachAppointments && includeAccountKinds
+        ? dataRepos.appointments
+            .find({ patientId: dataOwnerId, status: "scheduled", date: { $gte: today } })
             .select({ providerId: 1, date: 1, time: 1, reason: 1 })
             .sort({ date: 1 })
             .limit(5)
@@ -304,20 +336,23 @@ export async function POST(req: Request) {
     const selectedIds = selectedMeta.map((report) => report.id);
     const [selectedDocs, labHistory] = await Promise.all([
       selectedIds.length
-        ? tenantRepos(userId)
-            .reports.find({ userId, _id: { $in: selectedIds } })
+        ? dataRepos.reports
+            .find({ userId: dataOwnerId, _id: { $in: selectedIds } })
             .select({ summary: 1 })
             .lean<Array<{ _id: { toString(): string }; summary?: string }>>()
         : Promise.resolve([]),
       route.attachLabs && (intent.includeLabHistory || selectedIds.length)
-        ? tenantRepos(userId)
-            .labs.find(
+        ? dataRepos.labs
+            .find(
               // AI02: an explicit picker scope wins over history-wide reads.
+              // F01: history-wide reads stay inside the resolved subject.
               pickerIds.length
-                ? { userId, reportId: { $in: pickerIds } }
+                ? { userId: dataOwnerId, reportId: { $in: pickerIds } }
                 : intent.includeLabHistory
-                  ? { userId }
-                  : { userId, reportId: { $in: selectedIds } },
+                  ? subjectScoped
+                    ? { $and: [{ userId: dataOwnerId }, subjFilter] }
+                    : { userId: dataOwnerId }
+                  : { userId: dataOwnerId, reportId: { $in: selectedIds } },
             )
             .select({
               reportId: 1,
@@ -346,14 +381,14 @@ export async function POST(req: Request) {
     // existed, so chat identifies corrected labs by tier OR count.
     const correctionCountByLab = new Map<string, number>();
     if (labHistory.length > 0) {
-      const correctionCounts = await tenantRepos(userId).labCorrections.aggregate<{
+      const correctionCounts = await dataRepos.labCorrections.aggregate<{
         _id: unknown;
         count: number;
       }>([
         {
           $match: {
             labResultId: { $in: labHistory.map((lab) => lab._id) },
-            userId,
+            userId: dataOwnerId,
             state: { $ne: "pending" },
           },
         },
@@ -366,12 +401,14 @@ export async function POST(req: Request) {
     const labsLimit = intent.includeLabHistory ? 80 : 40;
     let labsTruncated = labHistory.length >= labsLimit;
     if (labsTruncated) {
-      const totalLabs = await tenantRepos(userId).labs.countDocuments(
+      const totalLabs = await dataRepos.labs.countDocuments(
         pickerIds.length
-          ? { userId, reportId: { $in: pickerIds } }
+          ? { userId: dataOwnerId, reportId: { $in: pickerIds } }
           : intent.includeLabHistory
-            ? { userId }
-            : { userId, reportId: { $in: selectedIds } },
+            ? subjectScoped
+              ? { $and: [{ userId: dataOwnerId }, subjFilter] }
+              : { userId: dataOwnerId }
+            : { userId: dataOwnerId, reportId: { $in: selectedIds } },
       );
       labsTruncated = totalLabs > labHistory.length;
     }
@@ -478,8 +515,12 @@ export async function POST(req: Request) {
       date: string;
     }> = [];
     if (toolCalls.some((call) => call.id === "search_record")) {
-      const rows = await tenantRepos(userId)
-        .reports.find({ userId, deletedAt: null })
+      const rows = await dataRepos.reports
+        .find(
+          subjectScoped
+            ? { $and: [{ userId: dataOwnerId, deletedAt: null }, subjFilter] }
+            : { userId: dataOwnerId, deletedAt: null },
+        )
         .select({ summary: 1, reportDate: 1, createdAt: 1, sourceLab: 1 })
         .sort({ createdAt: -1 })
         .limit(50)

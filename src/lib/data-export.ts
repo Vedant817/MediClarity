@@ -40,6 +40,7 @@ import VisitPreparation from "@/models/visitPreparation";
 import HealthTask from "@/models/healthTask";
 import SubjectGrant from "@/models/subjectGrant";
 import { appendAuditEvent } from "./audit-log.ts";
+import { subjectMongoFilter } from "./subject.ts";
 import { createHash } from "node:crypto";
 
 export const EXPORT_REPORT_LIMIT = 1000;
@@ -69,11 +70,37 @@ export function decodeExportCursor(raw: string): ExportCursor | null {
 
 export async function collectUserExport(
   userId: string,
-  options: { reportCursor?: ExportCursor | null } = {},
+  options: {
+    reportCursor?: ExportCursor | null;
+    /**
+     * F01: when the vault is on, restrict the bundle to one subject.
+     * Reports/labs/corrections/cards/shares/drafts/tasks scope by
+     * profileId (shares/cards/corrections via the subject's reports);
+     * account-level sections are excluded for non-self subjects and
+     * disclosed in manifest.excludedSections. Absent = legacy bundle.
+     */
+    subject?: import("./subject.ts").ResolvedSubject | null;
+  } = {},
 ) {
   await connectDB();
+  const subject = options.subject ?? null;
+  const scoped = subject?.vaultEnabled === true;
+  const subjFilter = subject ? subjectMongoFilter(subject) : {};
+  const includeAccountSections = !scoped || subject?.isSelf === true;
+  const excludedSections: string[] = includeAccountSections
+    ? []
+    : [
+        "medications",
+        "appointments",
+        "retestReminders",
+        "conversations",
+        "auditLog",
+        "feedbackReports",
+        "invoices",
+        "apiJobs",
+      ];
   const cursor = options.reportCursor ?? null;
-  const reportFilter = cursor
+  const baseReportFilter = cursor
     ? {
         userId,
         $or: [
@@ -82,6 +109,7 @@ export async function collectUserExport(
         ],
       }
     : { userId };
+  const reportFilter = scoped ? { $and: [baseReportFilter, subjFilter] } : baseReportFilter;
   const reports = await Report.find(reportFilter)
     .select({ fileHash: 0 })
     .sort({ createdAt: 1, _id: 1 })
@@ -157,13 +185,17 @@ export async function collectUserExport(
     LabResult.find({ userId, reportId: { $in: reportIds } })
       .limit(caps.labs + 1)
       .lean(),
-    LabCorrection.find({ userId, state: { $ne: "pending" } })
+    LabCorrection.find(
+      scoped
+        ? { userId, state: { $ne: "pending" }, reportId: { $in: reportIds } }
+        : { userId, state: { $ne: "pending" } },
+    )
       .limit(caps.corrections + 1)
       .lean(),
     Medication.find({ userId })
       .limit(caps.medications + 1)
       .lean(),
-    EducationCard.find({ userId })
+    EducationCard.find(scoped ? { userId, reportId: { $in: reportIds } } : { userId })
       .limit(caps.educationCards + 1)
       .lean(),
     Appointment.find({ patientId: userId })
@@ -174,7 +206,9 @@ export async function collectUserExport(
       .lean(),
     LabBrand.findOne({ userId }).lean(),
     Subscription.findOne({ userId }).lean(),
-    VaultShare.find({ ownerId: userId })
+    VaultShare.find(
+      scoped ? { ownerId: userId, reportId: { $in: reportIds } } : { ownerId: userId },
+    )
       .select({ tokenHash: 0, pinHash: 0 })
       .limit(caps.shares + 1)
       .lean(),
@@ -211,11 +245,11 @@ export async function collectUserExport(
       .sort({ seq: 1 })
       .limit(caps.auditLog + 1)
       .lean(),
-    VisitPreparation.find({ userId })
+    VisitPreparation.find(scoped ? { $and: [{ userId }, subjFilter] } : { userId })
       .sort({ updatedAt: 1 })
       .limit(caps.visitPreparations + 1)
       .lean(),
-    HealthTask.find({ userId })
+    HealthTask.find(scoped ? { $and: [{ userId }, subjFilter] } : { userId })
       .sort({ createdAt: 1 })
       .limit(caps.healthTasks + 1)
       .lean(),
@@ -243,6 +277,22 @@ export async function collectUserExport(
   const visitPreparations = capped("visitPreparations", visitPreparationsRaw);
   const healthTasks = capped("healthTasks", healthTasksRaw);
   const subjectGrants = capped("subjectGrants", subjectGrantsRaw);
+
+  // F01: account-level sections carry no subject binding — excluded
+  // wholesale for non-self subject bundles (disclosed below).
+  if (!includeAccountSections) {
+    medications.length = 0;
+    appointments.length = 0;
+    retestReminders.length = 0;
+    conversations.length = 0;
+    auditEntries.length = 0;
+    feedbackReports.length = 0;
+    invoices.length = 0;
+    apiJobs.length = 0;
+    reportQuotas.length = 0;
+    aiUsageCounters.length = 0;
+    voiceUsages.length = 0;
+  }
 
   await appendAuditEvent({
     scope: userId,
@@ -288,6 +338,10 @@ export async function collectUserExport(
       ]),
     ),
     truncatedSections,
+    subject: scoped
+      ? { profileId: subject?.subjectProfileId ?? null, isSelf: subject?.isSelf ?? true }
+      : null,
+    excludedSections,
     originals: {
       included: false,
       reason:
@@ -304,7 +358,10 @@ export async function collectUserExport(
     truncatedSections,
     manifest,
     nextCursor,
-    preferences: preferences ?? null,
+    subject: scoped
+      ? { profileId: subject?.subjectProfileId ?? null, isSelf: subject?.isSelf ?? true }
+      : null,
+    preferences: includeAccountSections ? (preferences ?? null) : null,
     consents,
     reports: boundedReports,
     labs,
@@ -313,22 +370,23 @@ export async function collectUserExport(
     educationCards,
     appointments,
     retestReminders,
-    labBrand: labBrand ?? null,
-    subscription: subscription
-      ? {
-          plan: subscription.plan,
-          status: subscription.status,
-          provider: subscription.provider,
-          currentPeriodEnd: subscription.currentPeriodEnd ?? null,
-          cancelAtPeriodEnd: subscription.cancelAtPeriodEnd ?? null,
-        }
-      : null,
+    labBrand: includeAccountSections ? (labBrand ?? null) : null,
+    subscription:
+      includeAccountSections && subscription
+        ? {
+            plan: subscription.plan,
+            status: subscription.status,
+            provider: subscription.provider,
+            currentPeriodEnd: subscription.currentPeriodEnd ?? null,
+            cancelAtPeriodEnd: subscription.cancelAtPeriodEnd ?? null,
+          }
+        : null,
     shares,
     conversations,
     auditLog: auditEntries,
-    billingProfile: billingProfile ?? null,
+    billingProfile: includeAccountSections ? (billingProfile ?? null) : null,
     invoices,
-    creditLedger: creditLedger ?? null,
+    creditLedger: includeAccountSections ? (creditLedger ?? null) : null,
     reportQuotas,
     aiUsageCounters,
     apiJobs,

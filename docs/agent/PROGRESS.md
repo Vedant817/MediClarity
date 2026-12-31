@@ -1,7 +1,8 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `395034d` (F01 compare/tasks)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `3bd9ce7` (F01 chat/export)._
 
+- 2026-12-31 (F01 chat/export) · **Records-chat evidence + account export are subject-scoped behind FEATURE_FAMILY_VAULT: chat reads bind to the resolved subject (picker/history/search-tool), restore recheck follows the same rules, subject bundles exclude account sections with manifest disclosure, grantee export denied owner-only. Integration 5/5 — F-SU-144. Next: sweep/voice subject binding, then Stage 5.**
 - 2026-12-31 (F01 compare/tasks) · **Compare + F10 task derivation are subject-scoped behind FEATURE_FAMILY_VAULT: mixed-subject pairs 404, tasks stored per (owner, subject) with unbound kinds excluded/disclosed for non-self, grantee task views read-only. Integration 5/5 — F-SU-143. Next: chat evidence + export joins, then sweep/voice binding fields.**
 - 2026-12-31 (F01 search/timeline) · **Universal search + health timeline are subject-scoped behind FEATURE_FAMILY_VAULT (deny-by-default ?profile=, grantee read-only, unbound timeline kinds excluded for non-self with coverage disclosure, flag-off legacy). Integration 4/4 — F-SU-142. Next: compare + tasks derivation scoping, then export/chat joins.**
 - 2026-12-31 (F01 read joins) · **Report detail + visit packet-data are subject-scoped behind FEATURE_FAMILY_VAULT: explicit-profile rule for owners, grantee read-only access, DELETE write-guard, draft profileId binding with mixed-subject packet exclusion. Integration 5/5 — F-SU-141. Next: remaining joins (compare/search/timeline/tasks/export), then Stage 5.**

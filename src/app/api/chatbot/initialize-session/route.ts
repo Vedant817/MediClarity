@@ -2,6 +2,7 @@ import { logger } from "@/lib/logger";
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
+import { resolveSubject, subjectMongoFilter, SubjectAccessError } from "@/lib/subject";
 import { tenantRepos } from "@/server/repositories";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 import { formatPrintedLabValue } from "@/lib/lab-display";
@@ -22,10 +23,16 @@ export async function POST(req: Request) {
     if (!body || typeof body !== "object") {
       return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
     }
-    const { sessionId, summary, ocr } = body as {
+    const {
+      sessionId,
+      summary,
+      ocr,
+      profileId: rawProfileId,
+    } = body as {
       sessionId?: unknown;
       summary?: unknown;
       ocr?: unknown;
+      profileId?: unknown;
     };
     if (typeof sessionId !== "string" || !sessionId.trim() || sessionId.length > 128) {
       return NextResponse.json({ error: "Missing sessionId" }, { status: 400 });
@@ -74,11 +81,35 @@ export async function POST(req: Request) {
         ),
       ),
     ];
+    // F01: evidence recheck resolves under the same subject rules as
+    // the chat turn that produced it (deny-by-default; grantee reads
+    // re-verify against the grantor's subject records).
+    let subject: Awaited<ReturnType<typeof resolveSubject>>;
+    try {
+      subject = await resolveSubject(
+        userId,
+        typeof rawProfileId === "string" ? rawProfileId : null,
+      );
+    } catch (error) {
+      if (error instanceof SubjectAccessError) {
+        return NextResponse.json({ error: "Not found" }, { status: 404 });
+      }
+      throw error;
+    }
+    const dataOwnerId = subject.subjectOwnerUserId;
+    const dataRepos = tenantRepos(dataOwnerId);
+    const subjFilter = subjectMongoFilter(subject);
+    const subjectScoped = Object.keys(subjFilter).length > 0;
+
     let liveById = new Map<string, Record<string, unknown>>();
     const correctedIds = new Set<string>();
     if (evidenceLabIds.length > 0) {
-      const labs = await tenantRepos(userId)
-        .labs.find({ _id: { $in: evidenceLabIds }, userId })
+      const labs = await dataRepos.labs
+        .find(
+          subjectScoped
+            ? { $and: [{ _id: { $in: evidenceLabIds }, userId: dataOwnerId }, subjFilter] }
+            : { _id: { $in: evidenceLabIds }, userId: dataOwnerId },
+        )
         .select("value unit confidence original normalization sourceSpan")
         .lean();
       liveById = new Map(
@@ -87,14 +118,14 @@ export async function POST(req: Request) {
           l as unknown as Record<string, unknown>,
         ]),
       );
-      const counts = await tenantRepos(userId).labCorrections.aggregate<{
+      const counts = await dataRepos.labCorrections.aggregate<{
         _id: unknown;
         count: number;
       }>([
         {
           $match: {
             labResultId: { $in: labs.map((l) => (l as { _id: unknown })._id) },
-            userId,
+            userId: dataOwnerId,
             state: { $ne: "pending" },
           },
         },
