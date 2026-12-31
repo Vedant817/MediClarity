@@ -7,6 +7,7 @@ import connectDB from "@/lib/db";
 import { tenantRepos } from "@/server/repositories";
 import { getEntitlements } from "@/lib/entitlements";
 import { compareReports, type CompareRow } from "@/lib/report-compare";
+import { profileMatchesSubject, resolveSubject, SubjectAccessError } from "@/lib/subject";
 
 const OBJECT_ID = /^[0-9a-fA-F]{24}$/;
 
@@ -44,11 +45,26 @@ export async function GET(request: NextRequest) {
         { status: 400 },
       );
     }
-    const reports = await tenantRepos(userId)
-      .reports.find({ _id: { $in: [from, to] }, userId })
-      .select("_id reportDate createdAt")
+    // F01 subject scope: both reports must belong to the resolved
+    // subject (mixed-subject pairs are rejected like missing ids).
+    let subject: Awaited<ReturnType<typeof resolveSubject>>;
+    try {
+      subject = await resolveSubject(userId, searchParams.get("profile"));
+    } catch (error) {
+      if (error instanceof SubjectAccessError) {
+        return NextResponse.json({ error: "Not found" }, { status: 404 });
+      }
+      throw error;
+    }
+    const dataOwnerId = subject.subjectOwnerUserId;
+    const reports = await tenantRepos(dataOwnerId)
+      .reports.find({ _id: { $in: [from, to] }, userId: dataOwnerId })
+      .select("_id reportDate createdAt profileId")
       .lean();
-    if (reports.length !== 2) {
+    if (
+      reports.length !== 2 ||
+      reports.some((r) => !profileMatchesSubject(r.profileId ?? null, subject))
+    ) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
     const orderKey = (r: (typeof reports)[number]) =>
@@ -56,8 +72,8 @@ export async function GET(request: NextRequest) {
     const [older, newer] = [...reports].sort((a, b) => (orderKey(a) < orderKey(b) ? -1 : 1));
     const swapped = String(older._id) !== from;
 
-    const docs = await tenantRepos(userId)
-      .labs.find({ userId, reportId: { $in: [older._id, newer._id] } })
+    const docs = await tenantRepos(dataOwnerId)
+      .labs.find({ userId: dataOwnerId, reportId: { $in: [older._id, newer._id] } })
       .select(
         "reportId canonicalName test value unit ucumUnit loinc localCode flag date valueGrounded sourceLab refMin refMax refText referenceRangeSource",
       )
@@ -89,6 +105,12 @@ export async function GET(request: NextRequest) {
       olderId: String(older._id),
       newerId: String(newer._id),
       swapped,
+      subject: {
+        profileId: subject.subjectProfileId,
+        isSelf: subject.isSelf,
+        viaGrant: subject.viaGrant,
+        access: subject.access,
+      },
       olderDate: older.reportDate ? new Date(older.reportDate).toISOString() : null,
       newerDate: newer.reportDate ? new Date(newer.reportDate).toISOString() : null,
       ...compareReports(olderRows, newerRows),

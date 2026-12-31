@@ -28,6 +28,13 @@ export type HealthTaskStatus = (typeof HEALTH_TASK_STATUSES)[number];
 const HealthTaskSchema = new Schema(
   {
     userId: { type: String, required: true, index: true },
+    /**
+     * F01: subject profile these tasks belong to. Null/absent = the
+     * account holder's own ("self") subject — all legacy rows. One
+     * account can hold task sets for several subjects, keyed apart
+     * by (userId, profileId, dedupeKey).
+     */
+    profileId: { type: Schema.Types.ObjectId, ref: "Profile", default: null, index: true },
     /** Stable per source fact, e.g. `uncertain:<labId>` — derivation is idempotent. */
     dedupeKey: { type: String, required: true, maxlength: 200 },
     kind: { type: String, enum: [...HEALTH_TASK_KINDS], required: true },
@@ -48,7 +55,10 @@ const HealthTaskSchema = new Schema(
   { timestamps: true },
 );
 
-HealthTaskSchema.index({ userId: 1, dedupeKey: 1 }, { unique: true, name: "userDedupe" });
+HealthTaskSchema.index(
+  { userId: 1, profileId: 1, dedupeKey: 1 },
+  { unique: true, name: "userProfileDedupe" },
+);
 HealthTaskSchema.index({ userId: 1, status: 1, dueDay: 1 });
 
 export type IHealthTask = InstanceType<typeof mongoose.Model>;

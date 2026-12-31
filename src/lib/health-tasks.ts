@@ -16,6 +16,7 @@ import RetestReminder from "@/models/retestReminder";
 import VaultShare from "@/models/vaultShare";
 import VisitPreparation from "@/models/visitPreparation";
 import { calendarDay } from "./report-date.ts";
+import { profileMatchesSubject, subjectMongoFilter, type ResolvedSubject } from "./subject.ts";
 
 export const REVIEW_KINDS = [
   "uncertain_row",
@@ -41,6 +42,7 @@ export type TaskCandidate = {
 export type HealthTaskDoc = {
   _id: unknown;
   userId: string;
+  profileId?: unknown;
   dedupeKey: string;
   kind: string;
   status: string;
@@ -63,6 +65,7 @@ export function serializeHealthTask(task: HealthTaskDoc) {
   return {
     id: String(task._id),
     dedupeKey: task.dedupeKey,
+    profileId: task.profileId ? String(task.profileId) : null,
     kind: task.kind,
     status: task.status,
     safetyCritical: task.safetyCritical === true,
@@ -97,25 +100,46 @@ async function capped<T>(
   return rows.slice(0, cap);
 }
 
-/** Collect every currently-actionable source fact for this user. */
+/**
+ * Collect every currently-actionable source fact for this user.
+ * F01: `userId` is the DATA owner; when a vault subject is given,
+ * sources are restricted to that subject (labs/reports/drafts by
+ * their profileId; shares via their report's subject). Kinds with
+ * no subject binding yet (medications, reminders) yield no
+ * candidates for non-self subjects and are reported excluded.
+ */
 export async function collectTaskCandidates(
   userId: string,
   now: Date,
-): Promise<{ candidates: TaskCandidate[]; truncatedKinds: string[] }> {
+  subject?: ResolvedSubject,
+): Promise<{
+  candidates: TaskCandidate[];
+  truncatedKinds: string[];
+  excludedKinds: string[];
+}> {
   const truncated = new Set<string>();
+  const excludedKinds: string[] = [];
   const candidates: TaskCandidate[] = [];
+  const scoped = subject?.vaultEnabled === true;
+  const subjFilter = subject ? subjectMongoFilter(subject) : {};
+  const includeAccountKinds = !scoped || subject?.isSelf === true;
+  if (!includeAccountKinds) {
+    excludedKinds.push("unconfirmed_medicine", "reminder_no_anchor");
+  }
+  const labFilter = (extra: Record<string, unknown>) =>
+    scoped ? { $and: [{ userId, ...extra }, subjFilter] } : { userId, ...extra };
 
   // Lab-row tasks (uncertain grounding + lab-marked critical).
   const [uncertainLabs, criticalLabs] = await Promise.all([
     capped("uncertain_row", 1000, truncated, (lim) =>
-      LabResult.find({ userId, valueGrounded: false })
+      LabResult.find(labFilter({ valueGrounded: false }))
         .select("_id reportId canonicalName test")
         .sort({ date: -1, _id: -1 })
         .limit(lim)
         .lean(),
     ),
     capped("critical_review", 1000, truncated, (lim) =>
-      LabResult.find({ userId, labMarkedCritical: true })
+      LabResult.find(labFilter({ labMarkedCritical: true }))
         .select("_id reportId canonicalName test")
         .sort({ date: -1, _id: -1 })
         .limit(lim)
@@ -172,13 +196,16 @@ export async function collectTaskCandidates(
   }
 
   // Unconfirmed extracted medicines (M01 pending mentions).
-  const pendingMeds = await capped("unconfirmed_medicine", 1000, truncated, (lim) =>
-    Medication.find({ userId, status: "pending" })
-      .select("_id name printedText")
-      .sort({ createdAt: -1 })
-      .limit(lim)
-      .lean(),
-  );
+  // Medications carry no subject binding yet: non-self excluded.
+  const pendingMeds = includeAccountKinds
+    ? await capped("unconfirmed_medicine", 1000, truncated, (lim) =>
+        Medication.find({ userId, status: "pending" })
+          .select("_id name printedText")
+          .sort({ createdAt: -1 })
+          .limit(lim)
+          .lean(),
+      )
+    : [];
   for (const med of pendingMeds) {
     const name = med.printedText || med.name;
     candidates.push({
@@ -194,12 +221,13 @@ export async function collectTaskCandidates(
   }
 
   // Reports that saved incompletely.
+  const incompleteFilter = {
+    userId,
+    deletedAt: null,
+    "ingestStages.extractionOutcome": { $in: ["partial", "no-results"] },
+  };
   const incompleteReports = await capped("incomplete_report", 500, truncated, (lim) =>
-    Report.find({
-      userId,
-      deletedAt: null,
-      "ingestStages.extractionOutcome": { $in: ["partial", "no-results"] },
-    })
+    Report.find(scoped ? { $and: [incompleteFilter, subjFilter] } : incompleteFilter)
       .select("_id ingestStages.extractionOutcome")
       .sort({ createdAt: -1 })
       .limit(lim)
@@ -227,7 +255,9 @@ export async function collectTaskCandidates(
 
   // Visit questions not yet discussed + approved follow-ups (F03).
   const drafts = await capped("visit_question", 200, truncated, (lim) =>
-    VisitPreparation.find({ userId, status: "draft" })
+    VisitPreparation.find(
+      scoped ? { $and: [{ userId, status: "draft" }, subjFilter] } : { userId, status: "draft" },
+    )
       .select("_id questions visitDate followUp")
       .sort({ updatedAt: -1 })
       .limit(lim)
@@ -262,14 +292,17 @@ export async function collectTaskCandidates(
     }
   }
 
-  // Enabled reminders with no anchor can never fire.
-  const reminders = await capped("reminder_no_anchor", 500, truncated, (lim) =>
-    RetestReminder.find({ userId, enabled: true })
-      .select("_id analytes analyteState")
-      .sort({ updatedAt: -1 })
-      .limit(lim)
-      .lean(),
-  );
+  // Enabled reminders with no anchor can never fire. Reminders
+  // carry no subject binding yet: non-self excluded.
+  const reminders = includeAccountKinds
+    ? await capped("reminder_no_anchor", 500, truncated, (lim) =>
+        RetestReminder.find({ userId, enabled: true })
+          .select("_id analytes analyteState")
+          .sort({ updatedAt: -1 })
+          .limit(lim)
+          .lean(),
+      )
+    : [];
   if (reminders.length > 0) {
     const allAnalytes = [...new Set(reminders.flatMap((r) => r.analytes ?? []))];
     const anchoredAnalytes = new Set(
@@ -316,7 +349,23 @@ export async function collectTaskCandidates(
       .limit(lim)
       .lean(),
   );
-  for (const share of expiringShares) {
+  // F01: shares inherit their report's subject.
+  const visibleShares =
+    scoped && subject
+      ? await (async () => {
+          const shareReportIds = [...new Set(expiringShares.map((s) => String(s.reportId)))];
+          const reports = shareReportIds.length
+            ? await Report.find({ _id: { $in: shareReportIds }, userId })
+                .select("_id profileId")
+                .lean()
+            : [];
+          const byId = new Map(reports.map((r) => [String(r._id), r]));
+          return expiringShares.filter((s) =>
+            profileMatchesSubject(byId.get(String(s.reportId))?.profileId ?? null, subject),
+          );
+        })()
+      : expiringShares;
+  for (const share of visibleShares) {
     candidates.push({
       dedupeKey: `share-expiring:${share._id}`,
       kind: "expiring_share",
@@ -330,7 +379,7 @@ export async function collectTaskCandidates(
     });
   }
 
-  return { candidates, truncatedKinds: [...truncated] };
+  return { candidates, truncatedKinds: [...truncated], excludedKinds };
 }
 
 /**
@@ -343,20 +392,38 @@ export async function collectTaskCandidates(
 export async function deriveHealthTasks(
   userId: string,
   now: Date = new Date(),
-): Promise<{ truncatedKinds: string[]; candidateCount: number }> {
-  const { candidates, truncatedKinds } = await collectTaskCandidates(userId, now);
+  subject?: ResolvedSubject,
+): Promise<{
+  truncatedKinds: string[];
+  excludedKinds: string[];
+  candidateCount: number;
+}> {
+  // F01: tasks are stored under the DATA owner, keyed apart by
+  // subject (self always storage-null, matching legacy rows).
+  const dataOwnerId = subject?.subjectOwnerUserId ?? userId;
+  const storageProfileId =
+    subject?.vaultEnabled === true && !subject.isSelf ? subject.subjectProfileId : null;
+  const { candidates, truncatedKinds, excludedKinds } = await collectTaskCandidates(
+    dataOwnerId,
+    now,
+    subject,
+  );
   const truncatedKindSet = new Set(truncatedKinds);
   const candidateByKey = new Map(candidates.map((c) => [c.dedupeKey, c]));
   const today = calendarDay(now);
 
-  const existing = await HealthTask.find({ userId }).lean();
+  const existing = await HealthTask.find({
+    userId: dataOwnerId,
+    profileId: storageProfileId,
+  }).lean();
   const existingByKey = new Map(existing.map((t) => [t.dedupeKey, t]));
 
   for (const candidate of candidates) {
     const current = existingByKey.get(candidate.dedupeKey);
     if (!current) {
       await HealthTask.create({
-        userId,
+        userId: dataOwnerId,
+        profileId: storageProfileId,
         dedupeKey: candidate.dedupeKey,
         kind: candidate.kind,
         status: "open",
@@ -415,7 +482,7 @@ export async function deriveHealthTasks(
     );
   }
 
-  return { truncatedKinds, candidateCount: candidates.length };
+  return { truncatedKinds, excludedKinds, candidateCount: candidates.length };
 }
 
 export type TaskBucket =

@@ -11,6 +11,7 @@ import {
   type TaskBucket,
 } from "@/lib/health-tasks";
 import { calendarDay } from "@/lib/report-date";
+import { resolveSubject, subjectMongoFilter, SubjectAccessError } from "@/lib/subject";
 import { tenantRepos } from "@/server/repositories";
 
 export const runtime = "nodejs";
@@ -42,10 +43,29 @@ export async function GET(request: Request) {
   const bucket = bucketParam as TaskBucket;
 
   await connectDB();
+  // F01 subject scope: derivation and listing are bound to the
+  // resolved subject (deny-by-default). Actions remain owner-only
+  // (the actions route binds tasks to the caller), so grantee task
+  // views are strictly read-only.
+  let subject: Awaited<ReturnType<typeof resolveSubject>>;
+  try {
+    subject = await resolveSubject(userId, new URL(request.url).searchParams.get("profile"));
+  } catch (error) {
+    if (error instanceof SubjectAccessError) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+    throw error;
+  }
+  const dataOwnerId = subject.subjectOwnerUserId;
   const now = new Date();
-  const derivation = await deriveHealthTasks(userId, now);
-  const all = await tenantRepos(userId)
-    .healthTasks.find({ userId })
+  const derivation = await deriveHealthTasks(userId, now, subject);
+  const subjFilter = subjectMongoFilter(subject);
+  const scopedFilter: Record<string, unknown> =
+    Object.keys(subjFilter).length > 0
+      ? { $and: [{ userId: dataOwnerId }, subjFilter] }
+      : { userId: dataOwnerId };
+  const all = await tenantRepos(dataOwnerId)
+    .healthTasks.find(scopedFilter)
     .sort({ createdAt: -1 })
     .limit(501)
     .lean();
@@ -57,8 +77,15 @@ export async function GET(request: Request) {
     tasks: page.map(serializeHealthTask),
     counts: bucketCounts(all, today),
     bucket,
+    subject: {
+      profileId: subject.subjectProfileId,
+      isSelf: subject.isSelf,
+      viaGrant: subject.viaGrant,
+      access: subject.access,
+    },
     coverage: {
       truncatedKinds: derivation.truncatedKinds,
+      excludedKinds: derivation.excludedKinds,
       candidateCount: derivation.candidateCount,
       scopeNote:
         "Tasks are derived from your own records on every load. Safety items (lab-marked critical results) can be completed but never dismissed.",
