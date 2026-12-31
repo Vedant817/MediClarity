@@ -37,6 +37,7 @@ import Organization from "@/models/organization";
 import Membership from "@/models/membership";
 import Profile from "@/models/profile";
 import VisitPreparation from "@/models/visitPreparation";
+import HealthTask from "@/models/healthTask";
 import { appendAuditEvent } from "./audit-log.ts";
 import { createHash } from "node:crypto";
 
@@ -111,6 +112,7 @@ export async function collectUserExport(
     apiJobs: 500,
     feedbackReports: 500,
     visitPreparations: 200,
+    healthTasks: 500,
   } as const;
   const truncatedSections: string[] = truncated ? ["reports", "labs"] : [];
   const capped = <T>(label: keyof typeof caps, rows: T[]): T[] => {
@@ -147,6 +149,7 @@ export async function collectUserExport(
     profiles,
     auditEntriesRaw,
     visitPreparationsRaw,
+    healthTasksRaw,
   ] = await Promise.all([
     LabResult.find({ userId, reportId: { $in: reportIds } })
       .limit(caps.labs + 1)
@@ -209,6 +212,10 @@ export async function collectUserExport(
       .sort({ updatedAt: 1 })
       .limit(caps.visitPreparations + 1)
       .lean(),
+    HealthTask.find({ userId })
+      .sort({ createdAt: 1 })
+      .limit(caps.healthTasks + 1)
+      .lean(),
   ]);
   const labs = capped("labs", labsRaw);
   const corrections = capped("corrections", correctionsRaw);
@@ -224,6 +231,7 @@ export async function collectUserExport(
   const apiJobs = capped("apiJobs", apiJobsRaw);
   const feedbackReports = capped("feedbackReports", feedbackReportsRaw);
   const visitPreparations = capped("visitPreparations", visitPreparationsRaw);
+  const healthTasks = capped("healthTasks", healthTasksRaw);
 
   await appendAuditEvent({
     scope: userId,
@@ -254,6 +262,7 @@ export async function collectUserExport(
     apiJobs,
     feedbackReports,
     visitPreparations,
+    healthTasks,
   };
   const manifest = {
     generatedAt: new Date().toISOString(),
@@ -317,5 +326,6 @@ export async function collectUserExport(
     memberships,
     profiles,
     visitPreparations,
+    healthTasks,
   };
 }
