@@ -338,6 +338,12 @@ export async function PATCH(request: Request, context: Ctx) {
       }
       throw err;
     }
+    // C02: the lab set changed — summaries generated from the previous
+    // set are stale until regenerated. Best-effort: the correction is
+    // already committed, a failed increment only delays the label.
+    await tenantRepos(userId)
+      .reports.updateOne({ _id: id, userId }, { $inc: { labsVersion: 1 } })
+      .catch(() => logger.warn("labsVersion increment deferred after correction"));
     let state = "pending";
     try {
       const result = await tenantRepos(userId).labCorrections.updateOne(

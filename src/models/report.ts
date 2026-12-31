@@ -24,6 +24,15 @@ export interface IReport extends Document {
   // fallbacks are indistinguishable) - not "confirmed model summary".
   summaryDegraded?: boolean;
   summaryDegradationReason?: string;
+  /**
+   * C02 artifact revisions: `labsVersion` increments on every committed
+   * lab correction; `summaryLabsVersion` is the labsVersion the stored
+   * summary was generated from. summaryLabsVersion !== labsVersion
+   * means the summary prose predates the latest correction (stale).
+   * Legacy rows without either field read as 0/0 (unknown, not stale).
+   */
+  labsVersion?: number;
+  summaryLabsVersion?: number;
   ocr: string;
   labResults: mongoose.Types.ObjectId[];
   sourceLab?: string;
@@ -50,6 +59,8 @@ const ReportSchema = new Schema<IReport>(
     summary: { type: String, required: true },
     summaryDegraded: { type: Boolean, default: false },
     summaryDegradationReason: { type: String, trim: true, maxlength: 80 },
+    labsVersion: { type: Number, default: 0 },
+    summaryLabsVersion: { type: Number, default: 0 },
     ocr: { type: String, required: true },
     labResults: [{ type: Schema.Types.ObjectId, ref: "LabResult" }],
     sourceLab: { type: String, trim: true, maxlength: 160 },

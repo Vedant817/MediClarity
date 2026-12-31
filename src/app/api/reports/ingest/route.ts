@@ -467,6 +467,9 @@ export async function POST(request: Request) {
           summary: guarded.summary,
           summaryDegraded: summarized.degraded,
           summaryDegradationReason: summarized.degraded ? summarized.reason : undefined,
+          // C02: the summary is generated from this exact lab set.
+          labsVersion: 0,
+          summaryLabsVersion: 0,
           ocr: fullText.slice(0, 500_000),
           labResults: [],
           sourceLab: metadata.data.sourceLab,

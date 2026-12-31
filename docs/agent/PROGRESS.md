@@ -1,9 +1,10 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `305d76b` (reliability plan C03 + C01 client refetch)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `a12d35d` (reliability plan C02 artifact staleness)._
 
 ## Current position
 
+- 2026-12-31 (Reliability plan C02) · **Summaries are revision-tagged (`labsVersion`/`summaryLabsVersion`): corrections advance the lab revision once (replays do not), the detail API computes `summaryStale`, and web/mobile/packet label stale summaries while tables show current values. Integration lifecycle test green — F-SU-116. Next: C04 evidence-backed review workflow + C05 unresolved grouping, then Stage 2.**
 - 2026-12-31 (Reliability plan C03/C01) · **Correction writes are now replay-safe end to end: per-edit operation keys + payload fingerprints + expected-version gates on the server (409 conflict semantics, unique sparse index), web/mobile clients reuse keys across network retries and reload current values on conflict; web refetches the full report after save. Integration 18/18 — F-SU-115. Next: C02 artifact revision tagging/staleness, C04/C05 review workflow, then Stage 2 (U/T/AI/V/M/N/S/D).**
 - 2026-12-31 (Reliability plan R05–R08 containment) · **Packet trends adopt shared series identity (fasting/post-meal no longer merge); trend deltas use significant-digit rounding (0.003 no longer renders "0"); strict calendar validation + one Asia/Kolkata day rule across modal date, normalization and packet; patient-name mismatch is given-name-first with Unicode (Devanagari) capture. Red-first tests 11/11, focused 64/64 — F-SU-114. Next: Stage 1B data contracts (result/date/revision/ownership) + C01–C05 correction propagation.**
 - 2026-12-31 (Reliability plan R01+R02 containment) · **Grounding now row-local for values (sibling-row numbers cannot verify a row) with the verdict carried to storage (`valueGrounded`; ungrounded rows are flag-unknown with no trend value), and the PDF text layer now dispositions every physical page (`totalPages`/`pageDispositions`; `usable` requires all pages text, else OCR path). Red-first tests 7/7, adjacent suites green, medi-in ratchet PASS — F-SU-113. Next: R08 subject containment, then R05–R07 display/date/comparison contracts.**

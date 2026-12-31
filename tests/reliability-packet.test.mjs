@@ -125,6 +125,22 @@ test("R04: packet never prints the account holder name as the patient", () => {
   assert.ok(!drawn.includes("Prepared for:"), `unexpected patient line:\n${drawn}`);
 });
 
+test("C02: a stale summary is labelled in the packet, never presented as current", () => {
+  const doc = fakeDoc();
+  buildDoctorPacket(doc, {
+    createdAt: "2026-12-31T10:00:00.000Z",
+    summary: "Analyte A was 5 mg/L.",
+    summaryStale: true,
+    labs: REPORT_A_LABS,
+    history: [],
+  });
+  const drawn = doc.texts.join("\n");
+  assert.ok(
+    drawn.includes("written before the latest correction"),
+    `stale note missing:\n${drawn}`,
+  );
+});
+
 test("R03: comparators survive a real PDF text round-trip", async () => {
   const pdf = new jsPDF({ unit: "pt", format: "a4" });
   buildDoctorPacket(pdf, {

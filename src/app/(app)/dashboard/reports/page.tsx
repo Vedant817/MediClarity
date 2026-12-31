@@ -96,6 +96,7 @@ type Report = {
   summary?: string;
   summaryExcerpt?: string;
   summaryDegraded?: boolean;
+  summaryStale?: boolean;
   summaryDegradationReason?: string;
   patientMismatch?: boolean;
   sensitivityFlags?: string[];
@@ -510,6 +511,7 @@ export default function ReportsPage() {
         reportDay: fullReport.reportDate ?? null,
         summary: fullReport.summary ?? fullReport.summaryExcerpt ?? "",
         summaryDegraded: fullReport.summaryDegraded ?? false,
+        summaryStale: fullReport.summaryStale ?? false,
         labs: (fullReport.labs ?? []).map((lab) => {
           const isCorrected = (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected";
           // Corrected rows display in the unit the correction was entered
@@ -757,6 +759,15 @@ export default function ReportsPage() {
                       className="mb-3 border border-brand-line bg-muted px-3 py-2 text-xs text-brand-muted"
                     >
                       Summary reflects the original report text. Corrected values are marked below.
+                    </p>
+                  )}
+                  {selectedReport.summaryStale && (
+                    <p
+                      role="status"
+                      className="mb-3 border border-brand-line bg-muted px-3 py-2 text-xs text-brand-muted"
+                    >
+                      This summary was written before the latest correction. The values in the Labs
+                      tab are current.
                     </p>
                   )}
                   {selectedReport.summaryDegraded && (

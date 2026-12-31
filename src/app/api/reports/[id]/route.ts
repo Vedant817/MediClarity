@@ -30,6 +30,8 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
         summary: 1,
         summaryDegraded: 1,
         summaryDegradationReason: 1,
+        labsVersion: 1,
+        summaryLabsVersion: 1,
         patientMismatch: 1,
         sensitivityFlags: 1,
         createdAt: 1,
@@ -49,6 +51,8 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
           value: 1,
           unit: 1,
           ucumUnit: 1,
+          loinc: 1,
+          localCode: 1,
           canonicalValue: 1,
           refMin: 1,
           refMax: 1,
@@ -99,6 +103,8 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
     return NextResponse.json({
       report: {
         ...report,
+        // C02: true when the stored summary predates the latest correction.
+        summaryStale: (report.summaryLabsVersion ?? 0) !== (report.labsVersion ?? 0),
         fileUrl: report.fileUrl || `/api/reports/${String(report._id)}/file`,
         labs: labsWithCounts,
         education,

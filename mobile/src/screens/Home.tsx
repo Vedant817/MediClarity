@@ -1268,6 +1268,7 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
   const sensitivityFlags = ((report?.sensitivityFlags as string[] | undefined) ?? []) as string[];
   const patientMismatch = Boolean(report?.patientMismatch);
   const summaryDegraded = Boolean(report?.summaryDegraded);
+  const summaryStale = report?.summaryStale === true;
   const hasCorrectedLabs = labs.some(
     (lab) => lab.confidence === "corrected" || (lab.correctionCount ?? 0) > 0,
   );
@@ -1463,6 +1464,12 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
           <Banner tone="warn">
             Simplified summary: wording was generated automatically from your results because the
             summary service was unavailable. Please discuss the results with your doctor.
+          </Banner>
+        )}
+
+        {summaryStale && (
+          <Banner tone="warn">
+            This summary was written before the latest correction. The values below are current.
           </Banner>
         )}
 

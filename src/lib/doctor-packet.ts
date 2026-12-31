@@ -205,6 +205,8 @@ export type PacketReport = {
   reportDay?: string | number | Date | null;
   summary: string;
   summaryDegraded?: boolean;
+  /** C02: true when the summary predates the latest lab correction. */
+  summaryStale?: boolean;
   labs?: PacketLabRow[] | null;
   /** Earlier results for the same analytes (from the lab history API). */
   history?: PacketLabRow[] | null;
@@ -591,6 +593,12 @@ export function buildDoctorPacket(pdf: PacketDoc, report: PacketReport): void {
   if (report.summaryDegraded) {
     paragraph(
       "Note: this summary was generated automatically from the results because the summary service was unavailable.",
+      MARGIN,
+    );
+  }
+  if (report.summaryStale) {
+    paragraph(
+      "Note: this summary was written before the latest correction. The tables in this packet show current values.",
       MARGIN,
     );
   }
