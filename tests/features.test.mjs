@@ -19,6 +19,7 @@ const KEYS = [
   "FEATURE_HEALTH_TIMELINE",
   "FEATURE_GLOSSARY",
   "FEATURE_HEALTH_TASKS",
+  "FEATURE_LANGUAGE_ACCESS",
 ];
 
 function withEnv(vars, fn) {
@@ -43,7 +44,8 @@ test("all secondary features default on (current behavior preserved)", () => {
         name === "visitPreparation" ||
         name === "healthTimeline" ||
         name === "glossary" ||
-        name === "healthTasks";
+        name === "healthTasks" ||
+        name === "languageAccess";
       const expected = stage3 ? false : true;
       assert.equal(isFeatureEnabled(name), expected, name);
     }
@@ -56,6 +58,15 @@ test("visitPreparation is default-off and requires an explicit true", () => {
   });
   withEnv({ FEATURE_VISIT_PREPARATION: "false" }, () => {
     assert.equal(isFeatureEnabled("visitPreparation"), false);
+  });
+});
+
+test("languageAccess is default-off and requires an explicit true", () => {
+  withEnv({ FEATURE_LANGUAGE_ACCESS: "true" }, () => {
+    assert.equal(isFeatureEnabled("languageAccess"), true);
+  });
+  withEnv({ FEATURE_LANGUAGE_ACCESS: "false" }, () => {
+    assert.equal(isFeatureEnabled("languageAccess"), false);
   });
 });
 

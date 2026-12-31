@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { formatDisplayDay } from "@/lib/language-access";
 
 type Task = {
   id: string;
@@ -59,14 +60,8 @@ function sourceHref(task: Task): { href: string; label: string } {
 }
 
 function formatDay(day: string): string {
-  const parsed = new Date(`${day}T00:00:00.000Z`);
-  if (Number.isNaN(parsed.getTime())) return day;
-  return parsed.toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+  // F11 regional display formatting (display-only; storage stays YYYY-MM-DD).
+  return formatDisplayDay(day, "en-IN");
 }
 
 export default function TasksPage() {

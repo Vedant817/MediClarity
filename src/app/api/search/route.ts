@@ -7,6 +7,8 @@ import {
   getAnalytesByCanonicalName,
   normalizeAnalyteName,
 } from "@/lib/analyte-table";
+import { isFeatureEnabled } from "@/lib/features";
+import { searchSynonymsFor } from "@/lib/language-access";
 import { decodeLabsCursor, encodeLabsCursor } from "@/lib/labs-cursor";
 import { calendarDay } from "@/lib/report-date";
 
@@ -65,6 +67,15 @@ export async function GET(request: Request) {
         (a) => a.canonicalName,
       );
       orConditions.push({ canonicalName: { $in: canonicalNames } });
+    }
+    // F11: reviewed common/regional phrasing ("sugar", "thyroid")
+    // widens retrieval to curated canonical analytes — search-only,
+    // never identity assignment. Behind FEATURE_LANGUAGE_ACCESS.
+    if (isFeatureEnabled("languageAccess")) {
+      const synonyms = searchSynonymsFor(q);
+      if (synonyms.length > 0) {
+        orConditions.push({ canonicalName: { $in: synonyms } });
+      }
     }
     const rx = new RegExp(escapeRegExp(normalizeAnalyteName(q)), "i");
     orConditions.push({ canonicalName: rx }, { test: rx });

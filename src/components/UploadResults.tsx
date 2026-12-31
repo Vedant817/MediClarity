@@ -19,6 +19,10 @@ import {
 export const languageOptions = [
   { code: "en", label: "English" },
   { code: "hi", label: "Hindi" },
+  // F11: served only when the server enables FEATURE_LANGUAGE_ACCESS;
+  // when off, the translate route rejects it and the previous
+  // language (with the original text) stays on screen.
+  { code: "hinglish", label: "Hinglish" },
   { code: "pa", label: "Punjabi" },
   { code: "bn", label: "Bengali" },
   { code: "ta", label: "Tamil" },
@@ -62,10 +66,21 @@ export default function UploadResults({
         <div className="relative space-y-2 rounded-md bg-yellow-50 p-3" aria-busy={translating}>
           <p className="text-sm font-medium text-yellow-800">Summary:</p>
           <div
+            lang={selectedLang}
             className={`text-xs leading-relaxed text-yellow-900 transition-opacity ${translating ? "opacity-50" : ""}`}
           >
             <Markdown>{translatedSummary || summary}</Markdown>
           </div>
+          {/* F11: original stays one tap away beside any translation,
+              so a reader (or screen reader) can always cross-check. */}
+          {selectedLang !== "en" && translatedSummary && translatedSummary !== summary && (
+            <details className="text-xs text-yellow-900">
+              <summary className="cursor-pointer font-medium">Original (English)</summary>
+              <div lang="en" className="mt-1 leading-relaxed">
+                <Markdown>{summary}</Markdown>
+              </div>
+            </details>
+          )}
           {translating && (
             <div
               className="absolute inset-0 grid place-items-center rounded-md bg-yellow-50/60"

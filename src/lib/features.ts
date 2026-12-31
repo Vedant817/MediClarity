@@ -19,6 +19,7 @@ export const FEATURE_NAMES = [
   "healthTimeline",
   "glossary",
   "healthTasks",
+  "languageAccess",
 ] as const;
 
 export type FeatureName = (typeof FEATURE_NAMES)[number];
@@ -34,19 +35,21 @@ const ENV_KEYS = {
   healthTimeline: "FEATURE_HEALTH_TIMELINE",
   glossary: "FEATURE_GLOSSARY",
   healthTasks: "FEATURE_HEALTH_TASKS",
+  languageAccess: "FEATURE_LANGUAGE_ACCESS",
 } as const;
 
 export function isFeatureEnabled(name: FeatureName): boolean {
   const value = serverEnv[ENV_KEYS[name]];
   // Stage-3 capabilities (visitPreparation, healthTimeline, glossary,
-  // healthTasks) are default-OFF per the reliability plan: only an
-  // explicit FEATURE_<NAME>=true enables them. Legacy secondary
-  // features default on until disabled.
+  // healthTasks, languageAccess) are default-OFF per the reliability
+  // plan: only an explicit FEATURE_<NAME>=true enables them. Legacy
+  // secondary features default on until disabled.
   if (
     name === "visitPreparation" ||
     name === "healthTimeline" ||
     name === "glossary" ||
-    name === "healthTasks"
+    name === "healthTasks" ||
+    name === "languageAccess"
   )
     return value === true;
   return value !== false;
