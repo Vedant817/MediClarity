@@ -212,6 +212,15 @@ export type PacketReport = {
   history?: PacketLabRow[] | null;
   /** Optional patient-provided name for the cover page. */
   patientName?: string | null;
+  /**
+   * F03: the patient's own selected questions for this visit, in
+   * order. When provided (even empty), they replace the fixed-only
+   * list as the primary questions; the reviewed prompts follow.
+   * Private notes/concerns are never passed here.
+   */
+  visitQuestions?: string[] | null;
+  /** F03: confirmed medicines only (pending mentions never reach a packet). */
+  medications?: Array<{ name: string; dose?: string | null; frequency?: string | null }> | null;
   /** Optional subtle watermark stamped on share-originated packets. */
   watermark?: string | null;
 };
@@ -720,13 +729,49 @@ export function buildDoctorPacket(pdf: PacketDoc, report: PacketReport): void {
     }
   }
 
+  const selectedQuestions = (report.visitQuestions ?? [])
+    .map((q) => cleanPacketText(q))
+    .filter(Boolean);
+  const medications = (report.medications ?? []).filter((m) => cleanPacketText(m.name));
+  if (medications.length > 0) {
+    sectionHeading("Confirmed medicines");
+    paragraph(
+      "Medicines confirmed by the patient. Doses are as recorded; confirm before acting.",
+      MARGIN,
+      8.5,
+    );
+    for (const med of medications) {
+      const parts = [cleanPacketText(med.name)];
+      if (cleanPacketText(med.dose)) parts.push(cleanPacketText(med.dose));
+      if (cleanPacketText(med.frequency)) parts.push(cleanPacketText(med.frequency));
+      paragraph(`-  ${parts.join(", ")}`, MARGIN + 6);
+    }
+  }
+
   sectionHeading("Questions to ask");
-  for (const question of [
+  const reviewedPrompts = [
     "Which results need follow-up?",
     "Should any test be repeated, and when?",
     "Do medicines or recent illness affect these results?",
-  ]) {
-    paragraph(`-  ${question}`, MARGIN + 6);
+  ];
+  if (Array.isArray(report.visitQuestions)) {
+    // F03: the patient's selected questions lead; reviewed prompts
+    // remain available below them, never instead of them.
+    if (selectedQuestions.length === 0) {
+      paragraph("No personal questions were selected for this visit.");
+    } else {
+      for (const question of selectedQuestions) {
+        paragraph(`-  ${question}`, MARGIN + 6);
+      }
+    }
+    paragraph("Reviewed prompts:", MARGIN, 9, 13.5, true);
+    for (const question of reviewedPrompts) {
+      paragraph(`-  ${question}`, MARGIN + 6);
+    }
+  } else {
+    for (const question of reviewedPrompts) {
+      paragraph(`-  ${question}`, MARGIN + 6);
+    }
   }
   y += 12;
   ensureSpace(24);

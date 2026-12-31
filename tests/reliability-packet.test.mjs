@@ -141,6 +141,47 @@ test("C02: a stale summary is labelled in the packet, never presented as current
   );
 });
 
+test("F03: selected visit questions and confirmed medicines render in the packet", () => {
+  const doc = fakeDoc();
+  buildDoctorPacket(doc, {
+    createdAt: "2026-12-31T10:00:00.000Z",
+    summary: "Analyte A was 5 mg/L.",
+    labs: REPORT_A_LABS,
+    history: [],
+    visitQuestions: ["Should I repeat this test in <3 months?", "Chosen question two?"],
+    medications: [{ name: "ConfirmedMed", dose: "5 mg", frequency: "daily" }],
+  });
+  const drawn = doc.texts.join("\n");
+  const mineIdx = drawn.indexOf("Chosen question two?");
+  const reviewedIdx = drawn.indexOf("Reviewed prompts:");
+  assert.ok(
+    drawn.includes("Should I repeat this test in <3 months?"),
+    `selected question missing:\n${drawn}`,
+  );
+  assert.ok(drawn.includes("ConfirmedMed"), `confirmed medicine missing:\n${drawn}`);
+  assert.ok(
+    mineIdx !== -1 && reviewedIdx !== -1 && mineIdx < reviewedIdx,
+    "selected questions must precede reviewed prompts",
+  );
+  assert.ok(
+    drawn.includes("Which results need follow-up?"),
+    "reviewed prompts retained below selected",
+  );
+});
+
+test("F03: legacy packets without visitQuestions keep the fixed list only", () => {
+  const doc = fakeDoc();
+  buildDoctorPacket(doc, {
+    createdAt: "2026-12-31T10:00:00.000Z",
+    summary: "Analyte A was 5 mg/L.",
+    labs: REPORT_A_LABS,
+    history: [],
+  });
+  const drawn = doc.texts.join("\n");
+  assert.ok(drawn.includes("Which results need follow-up?"));
+  assert.ok(!drawn.includes("Reviewed prompts:"));
+});
+
 test("R03: comparators survive a real PDF text round-trip", async () => {
   const pdf = new jsPDF({ unit: "pt", format: "a4" });
   buildDoctorPacket(pdf, {

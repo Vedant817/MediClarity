@@ -15,6 +15,7 @@ export const FEATURE_NAMES = [
   "medications",
   "recordChat",
   "labApi",
+  "visitPreparation",
 ] as const;
 
 export type FeatureName = (typeof FEATURE_NAMES)[number];
@@ -26,10 +27,16 @@ const ENV_KEYS = {
   medications: "FEATURE_MEDICATIONS",
   recordChat: "FEATURE_RECORD_CHAT",
   labApi: "FEATURE_LAB_API",
+  visitPreparation: "FEATURE_VISIT_PREPARATION",
 } as const;
 
 export function isFeatureEnabled(name: FeatureName): boolean {
-  return serverEnv[ENV_KEYS[name]] !== false;
+  const value = serverEnv[ENV_KEYS[name]];
+  // Stage-3 capabilities (visitPreparation) are default-OFF per the
+  // reliability plan: only an explicit FEATURE_VISIT_PREPARATION=true
+  // enables them. Legacy secondary features default on until disabled.
+  if (name === "visitPreparation") return value === true;
+  return value !== false;
 }
 
 /**

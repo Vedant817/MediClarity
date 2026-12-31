@@ -36,6 +36,7 @@ import VoiceUsage from "@/models/voiceUsage";
 import Organization from "@/models/organization";
 import Membership from "@/models/membership";
 import Profile from "@/models/profile";
+import VisitPreparation from "@/models/visitPreparation";
 import { appendAuditEvent } from "./audit-log.ts";
 import { createHash } from "node:crypto";
 
@@ -109,6 +110,7 @@ export async function collectUserExport(
     invoices: 500,
     apiJobs: 500,
     feedbackReports: 500,
+    visitPreparations: 200,
   } as const;
   const truncatedSections: string[] = truncated ? ["reports", "labs"] : [];
   const capped = <T>(label: keyof typeof caps, rows: T[]): T[] => {
@@ -144,6 +146,7 @@ export async function collectUserExport(
     memberships,
     profiles,
     auditEntriesRaw,
+    visitPreparationsRaw,
   ] = await Promise.all([
     LabResult.find({ userId, reportId: { $in: reportIds } })
       .limit(caps.labs + 1)
@@ -202,6 +205,10 @@ export async function collectUserExport(
       .sort({ seq: 1 })
       .limit(caps.auditLog + 1)
       .lean(),
+    VisitPreparation.find({ userId })
+      .sort({ updatedAt: 1 })
+      .limit(caps.visitPreparations + 1)
+      .lean(),
   ]);
   const labs = capped("labs", labsRaw);
   const corrections = capped("corrections", correctionsRaw);
@@ -216,6 +223,7 @@ export async function collectUserExport(
   const invoices = capped("invoices", invoicesRaw);
   const apiJobs = capped("apiJobs", apiJobsRaw);
   const feedbackReports = capped("feedbackReports", feedbackReportsRaw);
+  const visitPreparations = capped("visitPreparations", visitPreparationsRaw);
 
   await appendAuditEvent({
     scope: userId,
@@ -245,6 +253,7 @@ export async function collectUserExport(
     invoices,
     apiJobs,
     feedbackReports,
+    visitPreparations,
   };
   const manifest = {
     generatedAt: new Date().toISOString(),
@@ -307,5 +316,6 @@ export async function collectUserExport(
     organizations,
     memberships,
     profiles,
+    visitPreparations,
   };
 }

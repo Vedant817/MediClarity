@@ -46,6 +46,7 @@ import VoiceConversationSeed from "@/models/voiceConversationSeed";
 import DeletionReceipt from "@/models/deletionReceipt";
 import ChatTurnClaim from "@/models/chatTurnClaim";
 import Organization from "@/models/organization";
+import VisitPreparation from "@/models/visitPreparation";
 import Membership from "@/models/membership";
 import Profile from "@/models/profile";
 import KeyRing from "@/models/keyRing";
@@ -261,6 +262,7 @@ export async function deleteUserAccount(
     wipe("medications", () => Medication.deleteMany({ userId }).exec()),
     wipe("educationCards", () => EducationCard.deleteMany({ userId }).exec()),
     wipe("appointments", () => Appointment.deleteMany({ patientId: userId }).exec()),
+    wipe("visitPreparations", () => VisitPreparation.deleteMany({ userId }).exec()),
     wipe("retestReminders", () => RetestReminder.deleteMany({ userId }).exec()),
     wipe("shares", () => VaultShare.deleteMany({ ownerId: userId }).exec()),
     wipe("conversations", () => Conversation.deleteMany({ userId }).exec()),

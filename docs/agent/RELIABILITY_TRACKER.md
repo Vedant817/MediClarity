@@ -57,7 +57,7 @@ _Source plan: [RELIABILITY_AND_FEATURE_IMPLEMENTATION_PLAN.md](RELIABILITY_AND_F
 
 ## Stage 3 — Returning users & doctor visits (plan §6)
 
-F02 comparison · F04 universal search · F03 visit preparation · F05 timeline · F07 glossary · F10 tasks · F11 language/a11y — F04 DONE-containment (metadata search API + web UI on T01 cursor; mobile search UI + document-text scope + saved searches remain); F02 comparator/API/web landed in Stage 2 (value test remains); rest OPEN, each behind default-off flag + value test (plan §6). Dependencies: Stage 1 evidence contract, Stage 2 access controls.
+F02 comparison · F04 universal search · F03 visit preparation · F05 timeline · F07 glossary · F10 tasks · F11 language/a11y — F04 DONE-containment (metadata search API + web UI on T01 cursor; mobile search UI + document-text scope + saved searches remain); F02 comparator/API/web landed in Stage 2 (value test remains); F03 DONE-containment (default-off FEATURE_VISIT_PREPARATION drafts, ownership-validated selection with labsVersion snapshots, private-text-free packet payloads with stale-source preview gate, during-visit view; F10 follow-up tasks, mobile UI, tester value test, pinned-answer picker remain); rest OPEN, each behind default-off flag + value test (plan §6). Dependencies: Stage 1 evidence contract, Stage 2 access controls.
 
 ## Stage 4 — Family Health Vault (plan §7)
 

@@ -76,6 +76,8 @@ Each comma-separated path inherits the row's controls.
 | labcorrections | userId | PII | Plain | Report | userId |
 | labcorrections | __v | Operational | Plain | Report | userId |
 | trendannotations | userId, seriesKey, day, text, _id, createdAt, updatedAt | PHI | Plain | Report | userId |
+| visitpreparations | userId, appointmentId, title, visitDate, reportIds, concerns, notes, consultationNotes, questions, questions.id, questions.text, questions.discussed, questions.sourceEvidence, followUp, followUp.text, followUp.day, followUp.approved, packetVersions, status, _id, createdAt, updatedAt | PHI | Plain | Account | userId |
+| visitpreparations | __v | Operational | Plain | Account | userId |
 | trendannotations | __v | Operational | Plain | Report | userId |
 | deletionreceipts | userId, status, failures, storageFailures, clerkDeleted, deletedCounts, expiresAt, _id, createdAt, updatedAt | PHI | Plain | Account | userId |
 | deletionreceipts | __v | Operational | Plain | Account | userId |

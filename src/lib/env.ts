@@ -199,6 +199,11 @@ const serverSchema = z
       .enum(["true", "false"])
       .optional()
       .transform((value) => value !== "false"),
+    // Stage-3 capabilities are default-OFF: only an explicit "true" enables.
+    FEATURE_VISIT_PREPARATION: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((value) => value === "true"),
 
     // Clerk.
     CLERK_SECRET_KEY: optionalString,
