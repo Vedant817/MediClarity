@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { formatDisplayDay } from "@/lib/language-access";
+import { getStoredSubjectProfileId } from "@/lib/active-subject";
 
 type Task = {
   id: string;
@@ -76,7 +77,10 @@ export default function TasksPage() {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch(`/api/tasks?bucket=${activeBucket}`);
+      const storedProfile = getStoredSubjectProfileId();
+      const res = await fetch(
+        `/api/tasks?bucket=${activeBucket}${storedProfile ? `&profile=${encodeURIComponent(storedProfile)}` : ""}`,
+      );
       const data = (await res.json().catch(() => ({}))) as {
         tasks?: Task[];
         counts?: Record<string, number>;

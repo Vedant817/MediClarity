@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import MarkdownLazy from "@/components/MarkdownLazy";
 import { toPlainExcerpt } from "@/lib/summary-excerpt";
+import { getStoredSubjectProfileId } from "@/lib/active-subject";
 import CriticalValuesBanner from "@/components/CriticalValuesBanner";
 import type { CriticalLevel } from "@/lib/critical-level";
 import { formatReferenceRange } from "@/lib/range-display";
@@ -635,6 +636,8 @@ export default function ReportsPage() {
     setSearchError("");
     try {
       const params = new URLSearchParams();
+      const storedProfile = getStoredSubjectProfileId();
+      if (storedProfile) params.set("profile", storedProfile);
       if (searchQuery.trim()) params.set("q", searchQuery.trim());
       if (searchVerifiedOnly) params.set("verifiedOnly", "1");
       if (searchSharedOnly) params.set("sharedOnly", "1");

@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { getStoredSubjectProfileId } from "@/lib/active-subject";
 
 type TimelineEvent = {
   id: string;
@@ -115,6 +116,8 @@ export default function TimelinePage() {
       setError("");
       try {
         const params = new URLSearchParams();
+        const storedProfile = getStoredSubjectProfileId();
+        if (storedProfile) params.set("profile", storedProfile);
         if (activeTypes.length > 0) params.set("type", activeTypes.join(","));
         if (activeFrom) params.set("from", activeFrom);
         if (activeTo) params.set("to", activeTo);

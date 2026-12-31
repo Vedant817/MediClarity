@@ -29,6 +29,7 @@ import {
   seriesContextNotes,
   type TrendSeries,
 } from "@/lib/trend-series";
+import { withSubjectParam } from "@/lib/active-subject";
 import { roundConvertedDisplay } from "@/lib/lab-display";
 import type { CompareRow, ReportComparison } from "@/lib/report-compare";
 
@@ -168,7 +169,7 @@ export default function TrendsPage() {
       let cursor: string | null = null;
       for (let page = 0; page < 20; page += 1) {
         const response = await fetch(
-          cursor ? `/api/labs?cursor=${encodeURIComponent(cursor)}` : "/api/labs",
+          withSubjectParam(cursor ? `/api/labs?cursor=${encodeURIComponent(cursor)}` : "/api/labs"),
           {
             signal,
           },

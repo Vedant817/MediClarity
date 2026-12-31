@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import AiDisclaimer from "@/components/AiDisclaimer";
+import { withSubjectParam } from "@/lib/active-subject";
 
 type MedicationReport = {
   _id: string;
@@ -69,7 +70,7 @@ export default function MedicationsPage() {
     setError("");
     setSignalError("");
     try {
-      const medsResponse = await fetch("/api/meds");
+      const medsResponse = await fetch(withSubjectParam("/api/meds"));
       if (medsResponse.status === 402) {
         setPaywalled(true);
         setLoadingMeds(false);
