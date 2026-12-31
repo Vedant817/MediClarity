@@ -251,7 +251,7 @@ function SourcePanel({ lab, fileUrl }: { lab: Lab; fileUrl: string }) {
 export default function ReportsPage() {
   const [reports, setReports] = useState<Report[]>([]);
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
-  const { userId, user } = useSessionIdentity();
+  const { userId } = useSessionIdentity();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [shareEmail, setShareEmail] = useState("");
@@ -444,12 +444,10 @@ export default function ReportsPage() {
     try {
       const { jsPDF } = await import("jspdf");
       const { buildDoctorPacket } = await import("@/lib/doctor-packet");
-      // History powers the trends-at-a-glance table and the source list. A
-      // free user without trends gets an empty list and the packet still builds.
-      const history = await fetch("/api/labs")
-        .then((response) => (response.ok ? response.json() : null))
-        .then((data) => data?.labs ?? [])
-        .catch(() => []);
+      // R04 containment: the packet defaults to the selected report
+      // only. No automatic account-wide history fetch — trends, the
+      // source list and the cover period scope to this report unless
+      // a future inclusion screen explicitly selects more rows.
       const pdf = new jsPDF({ unit: "pt", format: "a4" });
       // Packet needs the FULL summary and labs; list rows carry only an excerpt,
       // so fetch the detail first if either has not landed yet.
@@ -463,9 +461,18 @@ export default function ReportsPage() {
           setSelectedReport((cur) => (cur?._id === fullReport._id ? fullReport : cur));
         }
       }
+      // R04 fail-safe: never build a "complete" packet from a list
+      // excerpt or an upload date. Without the full lab rows, stop
+      // with a retry path instead of substituting partial data.
+      if (!Array.isArray(fullReport.labs)) {
+        setActionError(
+          "We couldn't load the full report for the packet. Check your connection and try again.",
+        );
+        return;
+      }
       buildDoctorPacket(pdf, {
         createdAt: fullReport.createdAt,
-        patientName: user?.fullName ?? null,
+        reportDay: fullReport.reportDate ?? null,
         summary: fullReport.summary ?? fullReport.summaryExcerpt ?? "",
         summaryDegraded: fullReport.summaryDegraded ?? false,
         labs: (fullReport.labs ?? []).map((lab) => {
@@ -499,44 +506,12 @@ export default function ReportsPage() {
                 : (lab.original?.refMax ?? lab.refMax ?? null),
             flag: lab.flag,
             labMarkedCritical: lab.labMarkedCritical ?? null,
+            date: fullReport.reportDate ?? fullReport.createdAt,
             sourceLab: lab.sourceLab ?? null,
             source: lab.source ?? null,
           };
         }),
-        history: history.map(
-          (lab: {
-            canonicalName?: string | null;
-            test: string;
-            value: number;
-            unit?: string | null;
-            refMin?: number | null;
-            refMax?: number | null;
-            flag: string;
-            date: string;
-            sourceLab?: string | null;
-            source?: string | null;
-            original?: { value?: number; unit?: string | null } | null;
-            confidence?: string | null;
-            correctionCount?: number | null;
-          }) => ({
-            canonicalName: lab.canonicalName ?? null,
-            test: lab.test,
-            value:
-              (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected"
-                ? lab.value
-                : (lab.original?.value ?? lab.value),
-            unit:
-              (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected"
-                ? (lab.unit ?? null)
-                : (lab.original?.unit ?? lab.unit ?? null),
-            refMin: lab.refMin ?? null,
-            refMax: lab.refMax ?? null,
-            flag: lab.flag,
-            date: lab.date,
-            sourceLab: lab.sourceLab ?? null,
-            source: lab.source ?? null,
-          }),
-        ),
+        history: [],
       });
       pdf.save(`mediclarity-doctor-packet-${selectedReport._id}.pdf`);
       // Success must be visible, not just a silent busy-reset (W10).

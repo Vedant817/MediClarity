@@ -32,21 +32,32 @@ function stripEmphasis(text: string): string {
  */
 export function cleanPacketText(value: unknown): string {
   if (typeof value !== "string") return "";
-  return value
-    .replace(/\r\n?/g, "\n")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/[\u201C\u201D]/g, '"')
-    .replace(/[\u2018\u2019]/g, "'")
-    .replace(/[\u2014\u2013]/g, "-")
-    .replace(/\u2022/g, "-")
-    .replace(/\u00A0/g, " ")
-    .replace(/\t/g, " ")
-    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "")
-    .split("\n")
-    .map((line) => stripEmphasis(line).replace(/ {2,}/g, " ").trimEnd())
-    .join("\n")
-    .trim();
+  return (
+    value
+      .replace(/\r\n?/g, "\n")
+      .replace(/<br\s*\/?>/gi, "\n")
+      // Only letter-led tags count as markup. A blanket strip eats
+      // measurement comparators: "A <5 mg/L, B >12 mg/L" lost
+      // "<5 mg/L, B >" and printed "A 12 mg/L" (R03).
+      .replace(/<\/?[a-zA-Z][^>]*>/g, " ")
+      .replace(/[\u201C\u201D]/g, '"')
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/[\u2014\u2013]/g, "-")
+      .replace(/\u2022/g, "-")
+      // ≤/≥ and the Unicode minus are outside WinAnsi; map them to the
+      // ASCII forms that preserve the printed meaning. <, >, ±, µ, ×
+      // are WinAnsi-safe and pass through untouched.
+      .replace(/\u2264/g, "<=")
+      .replace(/\u2265/g, ">=")
+      .replace(/\u2212/g, "-")
+      .replace(/\u00A0/g, " ")
+      .replace(/\t/g, " ")
+      .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "")
+      .split("\n")
+      .map((line) => stripEmphasis(line).replace(/ {2,}/g, " ").trimEnd())
+      .join("\n")
+      .trim()
+  );
 }
 
 function splitPipeRow(line: string): string[] {
@@ -185,6 +196,8 @@ export type PacketLabRow = {
 
 export type PacketReport = {
   createdAt: string | number | Date;
+  /** The report's own printed/collected day, when known. Never the upload instant. */
+  reportDay?: string | number | Date | null;
   summary: string;
   summaryDegraded?: boolean;
   labs?: PacketLabRow[] | null;
@@ -397,10 +410,12 @@ export function buildDoctorPacket(pdf: PacketDoc, report: PacketReport): void {
     y += 12;
   };
 
-  // History is the user's earlier results for these analytes; it already
-  // contains this report, so it is the only source for trends and sources.
+  // Scope (R04): trends, the source list and the cover period derive
+  // from this packet's own rows plus any explicitly selected extra
+  // rows in `history` — never from automatic account-wide history.
+  // Callers pass history: [] for a report-only packet.
   const history = report.history ?? [];
-  const allRows = history;
+  const allRows = [...(report.labs ?? []).filter((row) => packetDay(row.date)), ...history];
   const days = allRows
     .map((row) => packetDay(row.date))
     .filter(Boolean)
@@ -442,7 +457,7 @@ export function buildDoctorPacket(pdf: PacketDoc, report: PacketReport): void {
       ? firstDay === lastDay
         ? `Report date: ${firstDay}`
         : `Reports from ${firstDay} to ${lastDay}`
-      : `Report date: ${packetDay(report.createdAt) || "unknown"}`,
+      : `Report date: ${packetDay(report.reportDay) || "unknown"}`,
   );
   coverLine(`Generated: ${packetDay(new Date())}`);
   coverY += 14;
