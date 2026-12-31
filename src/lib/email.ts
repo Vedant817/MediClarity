@@ -14,7 +14,7 @@ export type EmailMessage = {
 };
 
 export type EmailTransport = {
-  send(message: EmailMessage): Promise<void>;
+  send(message: EmailMessage): Promise<{ id?: string } | void>;
 };
 
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
@@ -71,6 +71,8 @@ export function resendTransport(options: {
       if (!response.ok) {
         throw new Error(`Email provider rejected the message (${response.status})`);
       }
+      const data = (await response.json().catch(() => null)) as { id?: unknown } | null;
+      return { id: typeof data?.id === "string" ? data.id : undefined };
     },
   };
 }

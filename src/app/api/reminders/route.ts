@@ -23,19 +23,62 @@ export async function GET() {
   await connectDB();
   const reminders = await tenantRepos(userId)
     .reminders.find({ userId })
-    .select({ bundleId: 1, analytes: 1, intervalMonths: 1, enabled: 1, lastSentFor: 1 })
+    .select({
+      bundleId: 1,
+      analytes: 1,
+      intervalMonths: 1,
+      enabled: 1,
+      lastSentFor: 1,
+      analyteState: 1,
+    })
     .lean();
   const withDates = await Promise.all(
     reminders.map(async (reminder) => {
-      const newest = await tenantRepos(userId)
-        .labs.findOne({
-          userId,
-          canonicalName: { $in: reminder.analytes ?? [] },
-        })
-        .sort({ date: -1 })
-        .select({ date: 1 })
-        .lean();
-      const lastReportDay = newest?.date ? istDay(new Date(newest.date)) : null;
+      // N01: per-analyte anchors — each analyte's clock runs from its
+      // own newest report (or manual completion), never the bundle max.
+      const analyteState = (reminder.analyteState ?? {}) as Record<
+        string,
+        { sentFor?: string; anchorOverride?: string; snoozedUntil?: string }
+      >;
+      const analytesDetail = await Promise.all(
+        (reminder.analytes ?? []).map(async (analyte: string) => {
+          const newest = await tenantRepos(userId)
+            .labs.findOne({ userId, canonicalName: analyte })
+            .sort({ date: -1 })
+            .select({ date: 1 })
+            .lean();
+          const newestDay = newest?.date ? istDay(new Date(newest.date)) : null;
+          const state = analyteState[analyte] ?? {};
+          const anchorDay = [newestDay, state.anchorOverride].filter(Boolean).sort().at(-1) ?? null;
+          const nextDueDay = anchorDay
+            ? addMonthsClamped(anchorDay, reminder.intervalMonths)
+            : null;
+          return {
+            analyte,
+            lastReportDay: newestDay,
+            nextDueDay,
+            due: Boolean(
+              nextDueDay &&
+              nextDueDay <= istDay(new Date()) &&
+              state.sentFor !== nextDueDay &&
+              !(state.snoozedUntil && istDay(new Date()) < state.snoozedUntil),
+            ),
+            snoozedUntil: state.snoozedUntil ?? null,
+          };
+        }),
+      );
+      const lastReportDay =
+        analytesDetail
+          .map((a) => a.lastReportDay)
+          .filter(Boolean)
+          .sort()
+          .at(-1) ?? null;
+      const nextDueDay =
+        analytesDetail
+          .map((a) => a.nextDueDay)
+          .filter(Boolean)
+          .sort()
+          .at(0) ?? null;
       return {
         id: String(reminder._id),
         bundleId: reminder.bundleId,
@@ -43,7 +86,8 @@ export async function GET() {
         enabled: reminder.enabled,
         lastSentFor: reminder.lastSentFor ?? null,
         lastReportDay,
-        nextDueDay: lastReportDay ? addMonthsClamped(lastReportDay, reminder.intervalMonths) : null,
+        nextDueDay,
+        analytesDetail,
       };
     }),
   );

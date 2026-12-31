@@ -196,8 +196,11 @@ describe("reminder routes and sweep", () => {
     await OperationReceipt.create({
       userId: USER,
       scope: "reminder-send",
-      operationKey: `${reminder._id}:2026-04-10`,
-      fingerprint: operationFingerprint({ email: "patient@example.test", dueDay: "2026-04-10" }),
+      operationKey: `${reminder._id}:HbA1c@2026-04-10`,
+      fingerprint: operationFingerprint({
+        email: "patient@example.test",
+        due: [{ analyte: "HbA1c", dueDay: "2026-04-10" }],
+      }),
       state: "completed",
       leaseExpiresAt: new Date("2026-04-11T06:00:00.000Z"),
     });
@@ -287,5 +290,126 @@ describe("reminder routes and sweep", () => {
     });
     assert.equal(response.status, 404);
     assert.ok(await RetestReminder.findById(other._id));
+  });
+
+  // N01: each analyte anchors on its own newest report; a Glucose
+  // report must not reset the HbA1c clock (the old bundle-max anchor).
+  test("N01: per-analyte anchors — one analyte due does not move the other", async () => {
+    await seedReport("2026-01-10"); // HbA1c anchor → due 2026-04-10
+    await LabResult.create({
+      userId: USER,
+      reportId: (await Report.findOne({ userId: USER }).lean())._id,
+      test: "Glucose",
+      canonicalName: "Glucose",
+      value: 95,
+      unit: "mg/dL",
+      ucumUnit: "mg/dL",
+      flag: "normal",
+      date: new Date("2026-04-01T00:00:00.000Z"),
+      source: "ocr",
+      original: { test: "Glucose", value: 95, unit: "mg/dL" },
+      referenceRangeSource: "not_provided",
+      normalization: {
+        version: "2026-10-15",
+        aliasMatched: true,
+        unitConverted: false,
+        loincMapping: "curated_v1",
+      },
+    });
+    const { POST } = await import("../../src/app/api/reminders/route.ts");
+    await POST(
+      request("/api/reminders", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ bundleId: "diabetes", intervalMonths: 3 }),
+      }),
+    );
+    const { sent, transport } = captureTransport();
+    const first = await sweepRetestReminders(deps({ transport }));
+    assert.equal(first.sent, 1);
+    assert.equal(sent.length, 1);
+    const stored = await RetestReminder.findOne({ userId: USER }).lean();
+    assert.equal(stored.analyteState?.HbA1c?.sentFor, "2026-04-10");
+    assert.equal(stored.analyteState?.Glucose?.sentFor, undefined);
+
+    const second = await sweepRetestReminders(deps({ transport }));
+    assert.equal(second.sent, 0);
+    assert.equal(sent.length, 1);
+  });
+
+  test("N02: complete, snooze and skip act per analyte through the actions route", async () => {
+    await seedReport("2026-01-10");
+    const { POST } = await import("../../src/app/api/reminders/route.ts");
+    await POST(
+      request("/api/reminders", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ bundleId: "diabetes", intervalMonths: 3 }),
+      }),
+    );
+    const reminder = await RetestReminder.findOne({ userId: USER });
+    const { POST: act } = await import("../../src/app/api/reminders/actions/route.ts");
+    const call = (body) =>
+      act(
+        request("/api/reminders/actions", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        }),
+      );
+
+    const bad = await call({ id: String(reminder._id), analyte: "Nope", action: "complete" });
+    assert.equal(bad.status, 400);
+
+    const snoozed = await call({
+      id: String(reminder._id),
+      analyte: "HbA1c",
+      action: "snooze",
+      snoozeDays: 30,
+    });
+    assert.equal(snoozed.status, 200);
+    const { sent, transport } = captureTransport();
+    assert.equal((await sweepRetestReminders(deps({ transport }))).sent, 0);
+    assert.equal(sent.length, 0);
+
+    const completed = await call({
+      id: String(reminder._id),
+      analyte: "HbA1c",
+      action: "complete",
+      day: "2026-04-20",
+    });
+    assert.equal(completed.status, 200);
+    const body = await completed.json();
+    assert.equal(body.analyteState.anchorOverride, "2026-04-20");
+    assert.equal(body.analyteState.snoozedUntil, undefined);
+    assert.equal((await sweepRetestReminders(deps({ transport }))).sent, 0);
+
+    setSession("user_someone_else");
+    const foreign = await call({
+      id: String(reminder._id),
+      analyte: "HbA1c",
+      action: "complete",
+    });
+    assert.equal(foreign.status, 404);
+    setSession(USER);
+  });
+
+  test("N03: consent withdrawn at dispatch holds the send (fail-closed)", async () => {
+    await seedReport("2026-01-10");
+    const { POST } = await import("../../src/app/api/reminders/route.ts");
+    await POST(
+      request("/api/reminders", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ bundleId: "diabetes", intervalMonths: 3 }),
+      }),
+    );
+    const { sent, transport } = captureTransport();
+    const result = await sweepRetestReminders(
+      deps({ transport, consentWithdrawn: async () => true }),
+    );
+    assert.equal(result.sent, 0);
+    assert.equal(result.skipped.consent_off, 1);
+    assert.equal(sent.length, 0);
   });
 });

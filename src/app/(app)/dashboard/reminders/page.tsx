@@ -20,6 +20,13 @@ type Reminder = {
   enabled: boolean;
   lastReportDay: string | null;
   nextDueDay: string | null;
+  analytesDetail?: Array<{
+    analyte: string;
+    lastReportDay: string | null;
+    nextDueDay: string | null;
+    due: boolean;
+    snoozedUntil: string | null;
+  }>;
 };
 type Payload = {
   reminders: Reminder[];
@@ -97,6 +104,31 @@ function Row({
     }
   }
 
+  async function act(analyte: string, action: "complete" | "snooze" | "skip") {
+    if (!reminder || saving) return;
+    setSaving(true);
+    setStatus("");
+    try {
+      const response = await fetch("/api/reminders/actions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: reminder.id,
+          analyte,
+          action,
+          ...(action === "snooze" ? { snoozeDays: 30 } : {}),
+        }),
+      });
+      if (!response.ok) throw new Error("failed");
+      setStatus("Saved");
+      onSaved();
+    } catch {
+      setStatus("Could not save — check your connection");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <li className="flex flex-wrap items-center gap-x-6 gap-y-3 py-4">
       <label className="flex w-44 items-center gap-2 text-sm font-medium">
@@ -146,6 +178,53 @@ function Row({
       <span className="ml-auto text-xs text-brand-muted" role="status">
         {saving ? "Saving…" : status}
       </span>
+      {reminder && (reminder.analytesDetail ?? []).length > 0 && (
+        <div className="w-full space-y-1">
+          {(reminder.analytesDetail ?? []).map((detail) => (
+            <div
+              key={detail.analyte}
+              className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs"
+            >
+              <span className="font-medium">{detail.analyte}</span>
+              <span className="text-brand-muted">
+                {detail.nextDueDay
+                  ? detail.snoozedUntil
+                    ? `snoozed until ${formatDay(detail.snoozedUntil)}`
+                    : `next due ${formatDay(detail.nextDueDay)}`
+                  : "no matching report yet"}
+              </span>
+              {detail.due && (
+                <>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    className="font-medium text-brand-teal hover:underline disabled:opacity-50"
+                    onClick={() => void act(detail.analyte, "complete")}
+                  >
+                    Mark done today
+                  </button>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    className="text-brand-muted hover:underline disabled:opacity-50"
+                    onClick={() => void act(detail.analyte, "snooze")}
+                  >
+                    Snooze 30d
+                  </button>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    className="text-brand-muted hover:underline disabled:opacity-50"
+                    onClick={() => void act(detail.analyte, "skip")}
+                  >
+                    Skip this time
+                  </button>
+                </>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </li>
   );
 }
@@ -181,7 +260,10 @@ export default function RemindersPage() {
           </h1>
           <p className="mt-1 text-sm text-brand-muted">
             Choose how often you want a reminder to retest. These are reminders you set; your doctor
-            can advise how often to retest.
+            can advise how often to retest.{" "}
+            <a href="/api/reminders/calendar.ics" className="font-medium text-brand-teal underline">
+              Download calendar file
+            </a>
           </p>
         </header>
 

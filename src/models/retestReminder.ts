@@ -13,6 +13,16 @@ export interface IRetestReminder extends Document {
   lastSentAt?: Date | null;
   /** A send in progress; stale claims are retried after an hour. */
   pendingSend?: { dueDay: string; claimedAt: Date } | null;
+  /**
+   * N01 per-analyte state: { [analyte]: { sentFor?: dueDay notified,
+   * anchorOverride?: YYYY-MM-DD manual completion anchor,
+   * snoozedUntil?: YYYY-MM-DD } }. Stored as Mixed (keys are analyte
+   * names); every write goes through the reminders actions route.
+   */
+  analyteState?: Record<
+    string,
+    { sentFor?: string; anchorOverride?: string; snoozedUntil?: string }
+  > | null;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -38,6 +48,7 @@ const RetestReminderSchema = new Schema<IRetestReminder>(
       },
       default: null,
     },
+    analyteState: { type: Schema.Types.Mixed, default: null },
   },
   { timestamps: true },
 );

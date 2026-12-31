@@ -126,7 +126,7 @@ Each comma-separated path inherits the row's controls.
 | reportquotas | pending, pending.reportId, pending.expiresAt | PHI | Plain | Free slot finalization or lazy expiry reconciliation | userId |
 | reportquotas | __v | Operational | Plain | Account | userId |
 | retestreminders | userId | PII | Plain | Account | userId |
-| retestreminders | bundleId, analytes, intervalMonths, enabled, lastSentFor, lastSentAt, pendingSend, pendingSend.dueDay | PHI | Plain | Account | userId |
+| retestreminders | bundleId, analytes, intervalMonths, enabled, lastSentFor, lastSentAt, pendingSend, pendingSend.dueDay, analyteState | PHI | Plain | Account | userId |
 | retestreminders | pendingSend.claimedAt, pendingSend.claimId, pendingSend._id, _id, createdAt, updatedAt | PHI | Plain | Account | userId |
 | retestreminders | __v | Operational | Plain | Account | userId |
 | subscriptions | userId, provider, stripeCustomerId, stripeSubscriptionId, razorpayCustomerId, razorpaySubscriptionId, stripePriceId, plan | PII | Plain | Account | userId |
