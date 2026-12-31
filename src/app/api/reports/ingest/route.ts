@@ -85,7 +85,13 @@ function optionalFormString(formData: FormData, name: string): string | undefine
   return trimmed || undefined;
 }
 
-async function uploadReport(file: File, bytes: Uint8Array): Promise<CloudinaryUpload> {
+/** Local EXIF strip + mime relabel (no network). Split from the upload PUT
+ *  so OCR on the prepared bytes can overlap the storage round-trip
+ *  (latency tranche 3; prepared bytes are exactly what OCR always saw). */
+async function prepareStoredBytes(
+  file: File,
+  bytes: Uint8Array,
+): Promise<{ storedBytes: Uint8Array; storedMime: string }> {
   // Strip EXIF/GPS metadata from images before storage (Suite 8):
   // stored originals are reachable via share links and packets.
   const storedBytes = file.type.startsWith("image/")
@@ -95,7 +101,14 @@ async function uploadReport(file: File, bytes: Uint8Array): Promise<CloudinaryUp
   // downstream OCR/consumers see the actual stored format.
   const storedMime =
     file.type === "image/heic" || file.type === "image/heif" ? "image/jpeg" : file.type;
-  const dataUri = `data:${storedMime};base64,${Buffer.from(storedBytes).toString("base64")}`;
+  return { storedBytes, storedMime };
+}
+
+async function putPreparedUpload(prepared: {
+  storedBytes: Uint8Array;
+  storedMime: string;
+}): Promise<CloudinaryUpload> {
+  const dataUri = `data:${prepared.storedMime};base64,${Buffer.from(prepared.storedBytes).toString("base64")}`;
   const result = await uploader.upload(dataUri, {
     invalidate: true,
     resource_type: "auto",
@@ -108,8 +121,8 @@ async function uploadReport(file: File, bytes: Uint8Array): Promise<CloudinaryUp
     secure_url: result.secure_url,
     public_id: result.public_id,
     resource_type: result.resource_type,
-    storedBytes,
-    storedMime,
+    storedBytes: prepared.storedBytes,
+    storedMime: prepared.storedMime,
   };
 }
 
@@ -270,6 +283,7 @@ export async function POST(request: Request) {
 
   let reservation: ReportQuotaReservation | null = null;
   let upload: CloudinaryUpload | null = null;
+  let uploadPromise: Promise<CloudinaryUpload> | null = null;
   let reportId: string | null = null;
   let committed = false;
 
@@ -305,7 +319,14 @@ export async function POST(request: Request) {
       return null;
     });
 
-    upload = await uploadReport(file, bytes);
+    // Storage PUT overlaps OCR (latency tranche 3): both consume the
+    // locally prepared (EXIF-stripped) bytes, so neither waits for the
+    // other. The PUT is joined before any exit path that needs the
+    // uploaded object; the attached catch keeps a pre-join rejection
+    // handled (the await below still surfaces it).
+    const prepared = await prepareStoredBytes(file, bytes);
+    uploadPromise = putPreparedUpload(prepared);
+    void uploadPromise.catch(() => undefined);
 
     // A born-digital PDF already carries its text: read it in-house and skip
     // the vision OCR vendor. Scans and photos pass EXIF-stripped bytes directly
@@ -316,16 +337,16 @@ export async function POST(request: Request) {
     if (textLayer?.usable) {
       fullText = textLayer.text;
     } else {
-      const ocrKind = upload.storedMime === "application/pdf" ? "pdf" : "image";
+      const ocrKind = prepared.storedMime === "application/pdf" ? "pdf" : "image";
       const ocrExt =
-        upload.storedMime === "application/pdf"
+        prepared.storedMime === "application/pdf"
           ? "pdf"
-          : upload.storedMime === "image/png"
+          : prepared.storedMime === "image/png"
             ? "png"
-            : upload.storedMime === "image/webp"
+            : prepared.storedMime === "image/webp"
               ? "webp"
               : "jpg";
-      const ocr = await runOcrFromBytes(upload.storedBytes, ocrKind, `report.${ocrExt}`);
+      const ocr = await runOcrFromBytes(prepared.storedBytes, ocrKind, `report.${ocrExt}`);
       fullText = ((ocr.pages ?? []) as OcrPage[])
         .map((page) => page.markdown || page.text || "")
         .join("\n\n")
@@ -412,6 +433,12 @@ export async function POST(request: Request) {
         "Summary guard replaced an unfaithful summary",
       );
     }
+    // Join the storage PUT started near the top of processing (latency
+    // tranche 3): until here it overlapped OCR/extraction/summary. Every
+    // earlier exit either happens before the PUT starts or flows through
+    // the finally cleanup, which settles the in-flight PUT and destroys
+    // the object, so no orphan can leak from overlapping.
+    upload = await uploadPromise;
     // Always prefer the owner proxy (/api/reports/[id]/file) when storageId is set
     // so neither public Cloudinary URLs nor expiring S3 presigned URLs are persisted.
     const persistedFileUrl = upload.public_id ? undefined : upload.secure_url;
@@ -667,7 +694,11 @@ export async function POST(request: Request) {
           tenantRepos(userId).reports.deleteOne({ _id: reportId, userId }),
         ]);
       }
-      await Promise.allSettled([destroyUpload(upload), releaseReportQuota(reservation)]);
+      // If the PUT was still in flight when this attempt failed, let it
+      // settle so its object can be destroyed instead of orphaned.
+      const settledUpload =
+        upload ?? (uploadPromise ? await uploadPromise.catch(() => null) : null);
+      await Promise.allSettled([destroyUpload(settledUpload), releaseReportQuota(reservation)]);
       // Resumable-session cleanup (F-SU-30): every non-committed outcome
       // inside the try is terminal for this session (402/422/500, dedupe
       // race). Delete staged bytes now. A retry with a retained key
