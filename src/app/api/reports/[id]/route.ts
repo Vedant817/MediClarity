@@ -62,6 +62,7 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
           flagAsPrinted: 1,
           flagDiscrepancy: 1,
           flag: 1,
+          valueGrounded: 1,
           confidence: 1,
           unitConflict: 1,
           sourceSpan: 1,

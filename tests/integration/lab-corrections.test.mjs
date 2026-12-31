@@ -608,6 +608,94 @@ describe("lab corrections", () => {
     assert.equal((await LabResult.findById(lab._id)).value, 14);
   });
 
+  // C04 (reliability plan §4.4): test rename + append-only revert.
+  test("C04: test rename re-derives identity and keeps the printed original", async () => {
+    const { report, lab } = await seed();
+    const { PATCH } = await import("../../src/app/api/reports/[id]/labs/[labId]/route.ts");
+    setSession(ALICE);
+    const res = await invoke(PATCH, {
+      method: "PATCH",
+      reportId: String(report._id),
+      labId: String(lab._id),
+      body: { test: "Hemoglobin A1c", operationKey: "op-rename-001" },
+    });
+    assert.equal(
+      res.status,
+      200,
+      await res
+        .clone()
+        .text()
+        .catch(() => ""),
+    );
+    const saved = await res.json();
+    assert.equal(saved.lab.test, "Hemoglobin A1c");
+    assert.equal(
+      saved.lab.original.test,
+      "Hemoglobin (Hb)",
+      "printed snapshot is immutable provenance",
+    );
+    assert.equal(saved.correction.after.test, "Hemoglobin A1c");
+    assert.equal(saved.correction.before.test, "Hemoglobin (Hb)");
+    // Ranges are never client-settable through the rename path either.
+    assert.equal(saved.lab.refMin, 13.0);
+    assert.equal(saved.lab.refMax, 17.0);
+  });
+
+  test("C04: revert appends a reversing revision; replay does not duplicate it", async () => {
+    const { report, lab } = await seed();
+    const { PATCH } = await import("../../src/app/api/reports/[id]/labs/[labId]/route.ts");
+    const { POST } = await import("../../src/app/api/reports/[id]/labs/[labId]/revert/route.ts");
+    setSession(ALICE);
+    const args = { reportId: String(report._id), labId: String(lab._id) };
+    const corrected = await invoke(PATCH, {
+      ...args,
+      method: "PATCH",
+      body: { value: 14, operationKey: "op-revert-base1" },
+    });
+    assert.equal(corrected.status, 200);
+    const correctionId = (await corrected.json()).correction._id;
+
+    const revertBody = { correctionId, operationKey: "op-revert-0001" };
+    const reverted = await invoke(POST, { ...args, method: "POST", body: revertBody });
+    assert.equal(
+      reverted.status,
+      200,
+      await reverted
+        .clone()
+        .text()
+        .catch(() => ""),
+    );
+    assert.equal((await LabResult.findById(lab._id)).value, 12.3);
+    assert.equal(await LabCorrection.countDocuments({ labResultId: lab._id }), 2);
+
+    const replay = await invoke(POST, { ...args, method: "POST", body: revertBody });
+    assert.equal(replay.status, 200);
+    assert.equal((await replay.json()).replayed, true);
+    assert.equal(await LabCorrection.countDocuments({ labResultId: lab._id }), 2);
+  });
+
+  test("C04: reverting another user's correction is 404", async () => {
+    const { report, lab } = await seed();
+    const { PATCH } = await import("../../src/app/api/reports/[id]/labs/[labId]/route.ts");
+    const { POST } = await import("../../src/app/api/reports/[id]/labs/[labId]/revert/route.ts");
+    const args = { reportId: String(report._id), labId: String(lab._id) };
+    setSession(ALICE);
+    const corrected = await invoke(PATCH, {
+      ...args,
+      method: "PATCH",
+      body: { value: 14, operationKey: "op-revert-base2" },
+    });
+    const correctionId = (await corrected.json()).correction._id;
+    setSession(BOB);
+    const res = await invoke(POST, {
+      ...args,
+      method: "POST",
+      body: { correctionId, operationKey: "op-revert-bob1" },
+    });
+    assert.equal(res.status, 404);
+    assert.equal((await LabResult.findById(lab._id)).value, 14);
+  });
+
   test("unauthenticated correction is 401", async () => {
     const { report, lab } = await seed();
     setSession(null);

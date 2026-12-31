@@ -106,4 +106,18 @@ describe("artifact staleness (C02)", () => {
     assert.equal(after2.report.labsVersion, 1);
     assert.equal(after2.report.summaryStale, true);
   });
+
+  test("C05: detail projection carries the grounding verdict for review grouping", async () => {
+    const { report, lab } = await seed();
+    await LabResult.updateOne({ _id: lab._id }, { $set: { valueGrounded: false } });
+    const { GET } = await import("../../src/app/api/reports/[id]/route.ts");
+    setSession(ALICE);
+    const res = await GET(new Request("http://localhost/api"), {
+      params: Promise.resolve({ id: String(report._id) }),
+    });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.report.labs.length, 1);
+    assert.equal(body.report.labs[0].valueGrounded, false);
+  });
 });

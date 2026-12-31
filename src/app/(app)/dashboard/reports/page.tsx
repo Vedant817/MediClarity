@@ -82,6 +82,7 @@ type Lab = {
   unitConflict?: boolean;
   sourceSpan?: { page: number; x: number; y: number; w: number; h: number; quote: string } | null;
   flag: "normal" | "high" | "low" | "unknown";
+  valueGrounded?: boolean;
   sourceLab?: string;
   source?: string | null;
   labMarkedCritical?: boolean | null;
@@ -267,10 +268,20 @@ export default function ReportsPage() {
   const [plan, setPlan] = useState<string | null>(null);
   const [editingLabId, setEditingLabId] = useState<string | null>(null);
   const [sourceLabId, setSourceLabId] = useState<string | null>(null);
-  const [editDraft, setEditDraft] = useState<{ value: string; unit: string }>({
+  const [editDraft, setEditDraft] = useState<{ value: string; unit: string; testName: string }>({
     value: "",
     unit: "",
+    testName: "",
   });
+  const [correctionHistory, setCorrectionHistory] = useState<
+    Array<{
+      _id: string;
+      state?: string;
+      before: { value: number; unit?: string; test?: string };
+      after: { value: number; unit?: string; test?: string };
+    }>
+  >([]);
+  const [revertingId, setRevertingId] = useState<string | null>(null);
   const [editSaving, setEditSaving] = useState(false);
   const [actionBusy, setActionBusy] = useState<"share" | "pdf" | "fhir" | null>(null);
   const openAbortRef = useRef<AbortController | null>(null);
@@ -299,6 +310,73 @@ export default function ReportsPage() {
       setSelectedReport((prev) => (prev?._id === fresh._id ? fresh : prev));
     }
   };
+
+  // Shared by the row Edit button and the C05 needs-review list:
+  // prefill with the DISPLAYED form (corrected rows edit the
+  // entered-unit form they are shown; untouched rows the printed
+  // form) and load this row's correction history for revert.
+  const openLabEditor = (lab: Lab) => {
+    if (!selectedReport) return;
+    setEditingLabId(lab._id);
+    const correctedForm = correctedPrintedForm(lab);
+    setEditDraft(
+      (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected"
+        ? correctedForm
+          ? {
+              value: String(correctedForm.value),
+              unit: correctedForm.unit,
+              testName: lab.test,
+            }
+          : { value: String(lab.value), unit: lab.unit ?? "", testName: lab.test }
+        : {
+            value: String(lab.original?.value ?? lab.value),
+            unit: lab.original?.unit ?? lab.unit ?? "",
+            testName: lab.test,
+          },
+    );
+    setCorrectionHistory([]);
+    void fetch(
+      `/api/reports/${encodeURIComponent(selectedReport._id)}/labs/${encodeURIComponent(lab._id)}`,
+    )
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.corrections)) setCorrectionHistory(data.corrections);
+      })
+      .catch(() => undefined);
+  };
+
+  async function revertCorrection(lab: Lab, correctionId: string) {
+    if (!selectedReport || revertingId) return;
+    setRevertingId(correctionId);
+    try {
+      const response = await fetch(
+        `/api/reports/${encodeURIComponent(selectedReport._id)}/labs/${encodeURIComponent(lab._id)}/revert`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            correctionId,
+            operationKey: `op-${crypto.randomUUID()}`,
+            expectedVersion: lab.__v,
+          }),
+        },
+      );
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Revert could not be saved");
+      toast.success("Correction reverted", {
+        description: "The earlier value was restored as a new correction.",
+      });
+      setEditingLabId(null);
+      void refetchSelectedReport();
+    } catch (err) {
+      toast.error("Revert could not be saved", {
+        description: err instanceof Error ? err.message : undefined,
+      });
+      void refetchSelectedReport();
+    } finally {
+      setRevertingId(null);
+    }
+  }
 
   async function saveLabCorrection(lab: Lab) {
     if (!selectedReport) return;
@@ -332,6 +410,7 @@ export default function ReportsPage() {
                   (correctedPrintedForm(lab)?.unit ?? lab.unit)
                 : (lab.original?.unit ?? lab.unit)) ||
               undefined,
+            test: editDraft.testName.trim() || undefined,
             operationKey,
             expectedVersion: lab.__v,
           }),
@@ -383,7 +462,7 @@ export default function ReportsPage() {
     setDialogTab("summary");
     setEditingLabId(null);
     setSourceLabId(null);
-    setEditDraft({ value: "", unit: "" });
+    setEditDraft({ value: "", unit: "", testName: "" });
     try {
       const response = await fetch(`/api/reports/${encodeURIComponent(report._id)}`, {
         signal: controller.signal,
@@ -761,6 +840,40 @@ export default function ReportsPage() {
                       Summary reflects the original report text. Corrected values are marked below.
                     </p>
                   )}
+                  {(selectedReport.labs ?? []).some((l) => l.valueGrounded === false) && (
+                    <div
+                      role="status"
+                      className="mb-3 border border-brand-line bg-muted px-3 py-2 text-xs text-brand-muted"
+                    >
+                      <p className="font-semibold text-brand-pine">Needs review</p>
+                      <p className="mt-0.5">
+                        These values could not be verified against the printed report. Review each
+                        one in the Labs tab — correct it, or leave it marked unverified.
+                      </p>
+                      <ul className="mt-1 space-y-0.5">
+                        {(selectedReport.labs ?? [])
+                          .filter((l) => l.valueGrounded === false)
+                          .map((l) => (
+                            <li key={l._id} className="flex items-center gap-2">
+                              <span>
+                                {l.test}: {String(l.original?.value ?? l.value)}
+                                {l.unit ? ` ${l.unit}` : ""}
+                              </span>
+                              <button
+                                type="button"
+                                className="text-brand-teal hover:underline"
+                                onClick={() => {
+                                  setDialogTab("labs");
+                                  openLabEditor(l);
+                                }}
+                              >
+                                Review
+                              </button>
+                            </li>
+                          ))}
+                      </ul>
+                    </div>
+                  )}
                   {selectedReport.summaryStale && (
                     <p
                       role="status"
@@ -923,6 +1036,14 @@ export default function ReportsPage() {
                                   {editingLabId === lab._id ? (
                                     <div className="flex flex-wrap items-center gap-1">
                                       <input
+                                        aria-label="Corrected test name"
+                                        className="w-32 rounded border border-input bg-transparent px-1 py-0.5"
+                                        value={editDraft.testName}
+                                        onChange={(e) =>
+                                          setEditDraft({ ...editDraft, testName: e.target.value })
+                                        }
+                                      />
+                                      <input
                                         aria-label="Corrected value"
                                         inputMode="decimal"
                                         className="w-16 rounded border border-input bg-transparent px-1 py-0.5 sm:w-20"
@@ -954,37 +1075,39 @@ export default function ReportsPage() {
                                       >
                                         Cancel
                                       </button>
+                                      {correctionHistory.filter((c) => c.state !== "pending")
+                                        .length > 0 && (
+                                        <div className="mt-1 w-full space-y-0.5 text-[10px] text-brand-muted">
+                                          {correctionHistory
+                                            .filter((c) => c.state !== "pending")
+                                            .map((c) => (
+                                              <div key={c._id} className="flex items-center gap-2">
+                                                <span>
+                                                  {c.before.value}
+                                                  {c.before.unit ? ` ${c.before.unit}` : ""}
+                                                  {" → "}
+                                                  {c.after.value}
+                                                  {c.after.unit ? ` ${c.after.unit}` : ""}
+                                                </span>
+                                                <button
+                                                  type="button"
+                                                  disabled={!!revertingId}
+                                                  onClick={() => void revertCorrection(lab, c._id)}
+                                                  className="text-brand-teal hover:underline disabled:opacity-50"
+                                                >
+                                                  {revertingId === c._id ? "Reverting…" : "Revert"}
+                                                </button>
+                                              </div>
+                                            ))}
+                                        </div>
+                                      )}
                                     </div>
                                   ) : (
                                     <div className="flex items-center gap-2">
                                       <button
                                         type="button"
                                         className="text-brand-teal hover:underline"
-                                        onClick={() => {
-                                          setEditingLabId(lab._id);
-                                          // Prefill with the DISPLAYED form:
-                                          // corrected rows edit the entered-unit
-                                          // form they are shown (inverse-converted);
-                                          // untouched rows edit the printed form.
-                                          const correctedForm = correctedPrintedForm(lab);
-                                          setEditDraft(
-                                            (lab.correctionCount ?? 0) > 0 ||
-                                              lab.confidence === "corrected"
-                                              ? correctedForm
-                                                ? {
-                                                    value: String(correctedForm.value),
-                                                    unit: correctedForm.unit,
-                                                  }
-                                                : {
-                                                    value: String(lab.value),
-                                                    unit: lab.unit ?? "",
-                                                  }
-                                              : {
-                                                  value: String(lab.original?.value ?? lab.value),
-                                                  unit: lab.original?.unit ?? lab.unit ?? "",
-                                                },
-                                          );
-                                        }}
+                                        onClick={() => openLabEditor(lab)}
                                       >
                                         Edit
                                       </button>

@@ -20,10 +20,12 @@ const LabCorrectionSchema = new Schema(
     before: {
       value: { type: Number, required: true },
       unit: { type: String, default: "" },
+      test: { type: String },
     },
     after: {
       value: { type: Number, required: true },
       unit: { type: String, default: "" },
+      test: { type: String },
     },
     /** C03: client per-edit idempotency key (absent on legacy rows). */
     operationKey: { type: String, trim: true },

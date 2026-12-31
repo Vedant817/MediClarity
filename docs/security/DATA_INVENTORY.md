@@ -71,7 +71,7 @@ Each comma-separated path inherits the row's controls.
 | keyrings | __v | Operational | Plain | Account (until crypto-shred) | tenantId |
 | labbrands | userId, organizationName, logoUrl, accentColor, _id, createdAt, updatedAt | PII | Plain | Account | userId |
 | labbrands | __v | Operational | Plain | Account | userId |
-| labcorrections | labResultId, reportId, before.value, before.unit, after.value, after.unit, operationKey, fingerprint, _id, createdAt | PHI | Plain | Report | userId |
+| labcorrections | labResultId, reportId, before.value, before.unit, before.test, after.value, after.unit, after.test, operationKey, fingerprint, _id, createdAt | PHI | Plain | Report | userId |
 | labcorrections | updatedAt, state | PHI | Plain | Report | userId |
 | labcorrections | userId | PII | Plain | Report | userId |
 | labcorrections | __v | Operational | Plain | Report | userId |

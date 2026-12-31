@@ -12,9 +12,11 @@ import { tenantRepos } from "@/server/repositories";
 export const runtime = "nodejs";
 
 /**
- * Strict body: only value/unit may change. Reference ranges are NEVER
- * client-settable (strict object rejects refMin/refMax/refText and any
- * other field) - ranges remain exactly as printed on the source report.
+ * Strict body: only value/unit/test-name may change. Reference ranges
+ * are NEVER client-settable (strict object rejects refMin/refMax/refText
+ * and any other field) - ranges remain exactly as printed on the
+ * source report. A test rename re-derives canonical identity through
+ * the curated mapper; the printed row stays in `original` (C04).
  * `operationKey`/`expectedVersion` are write-safety metadata (C03):
  * a lost-response retry with the same key+payload replays instead of
  * duplicating history, and a stale expectedVersion conflicts.
@@ -23,12 +25,13 @@ const correctionSchema = z
   .object({
     value: z.number().finite().optional(),
     unit: z.string().trim().min(1).max(32).optional(),
+    test: z.string().trim().min(1).max(160).optional(),
     operationKey: z.string().trim().min(8).max(128).optional(),
     expectedVersion: z.number().int().min(0).optional(),
   })
   .strict()
-  .refine((v) => v.value !== undefined || v.unit !== undefined, {
-    message: "Nothing to correct: provide a new value and/or unit",
+  .refine((v) => v.value !== undefined || v.unit !== undefined || v.test !== undefined, {
+    message: "Nothing to correct: provide a new value, unit, and/or test name",
   });
 
 type Ctx = { params: Promise<{ id: string; labId: string }> };
@@ -105,6 +108,7 @@ export async function PATCH(request: Request, context: Ctx) {
         JSON.stringify({
           value: parsed.data.value ?? null,
           unit: parsed.data.unit ?? null,
+          test: parsed.data.test ?? null,
         }),
       )
       .digest("hex");
@@ -140,7 +144,7 @@ export async function PATCH(request: Request, context: Ctx) {
       );
     }
 
-    const before = { value: lab.value, unit: lab.unit ?? "" };
+    const before = { value: lab.value, unit: lab.unit ?? "", test: lab.test };
     // Re-normalize from the PRINTED fields (never client-supplied ranges):
     // original test/unit/range come from the stored document.
     //
@@ -198,7 +202,9 @@ export async function PATCH(request: Request, context: Ctx) {
     }
     const normalized = normalizeLab(
       {
-        test: lab.original?.test ?? lab.test,
+        // C04: a user-supplied test rename re-derives identity through
+        // the curated mapper; the printed name stays in `original`.
+        test: parsed.data.test ?? lab.original?.test ?? lab.test,
         value: inputValue,
         unit: inputUnit,
         // Do not compare a rebased unit against a printed range in the old unit (prevents bogus flags).
@@ -285,7 +291,11 @@ export async function PATCH(request: Request, context: Ctx) {
         reportId: id,
         userId,
         before,
-        after: { value: normalized.value, unit: normalized.unit ?? "" },
+        after: {
+          value: normalized.value,
+          unit: normalized.unit ?? "",
+          test: normalized.test,
+        },
         operationKey: operationKey ?? undefined,
         fingerprint: operationKey ? fingerprint : undefined,
       });

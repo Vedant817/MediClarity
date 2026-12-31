@@ -85,6 +85,7 @@ type Lab = {
     conversion?: string | null;
   } | null;
   unitConflict?: boolean;
+  valueGrounded?: boolean;
   labMarkedCritical?: boolean | null;
   sourceSpan?: { quote?: string; page?: number } | null;
 };
@@ -1652,6 +1653,19 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
                     }}
                   >
                     Units differ in this report — converted for trends.
+                  </Text>
+                )}
+
+                {lab.valueGrounded === false && (
+                  <Text
+                    style={{
+                      fontFamily: fonts.body,
+                      fontSize: 12,
+                      color: colors.warnInk,
+                      marginTop: 4,
+                    }}
+                  >
+                    Needs review: this value could not be verified against the printed report.
                   </Text>
                 )}
 
