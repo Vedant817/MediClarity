@@ -57,6 +57,17 @@ describe("spoken transcript repair", () => {
     expect(isHallucinatedWhisperPhrase("What is my hemoglobin?")).toBe(false);
   });
 
+  it("V01: never guesses between confusable spoken numbers (fifteen/fifty)", () => {
+    // Deterministic repair must leave ambiguous number words untouched:
+    // resolving fifteen-vs-fifty by rule would invent a value. The
+    // confirmation/clarification flow owns that decision.
+    expect(applyDeterministicMedicalRepairs("my hemo a one c is fifteen")).toBe(
+      "my HbA1c is fifteen",
+    );
+    expect(applyDeterministicMedicalRepairs("my sugar is fifty")).toBe("my sugar is fifty");
+    expect(applyDeterministicMedicalRepairs("hemoglobin is 13.2")).toBe("hemoglobin is 13.2");
+  });
+
   it("parses a repair JSON payload from model output", () => {
     expect(extractRepairJson('Sure. {"cleaned":"What was my HbA1c?","confident":true}')).toEqual({
       cleaned: "What was my HbA1c?",

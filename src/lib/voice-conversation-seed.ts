@@ -120,7 +120,13 @@ export async function loadVoiceConversationSeed(
 ): Promise<VoiceConversationTurn[] | undefined> {
   if (!SEED_SESSION_ID_RE.test(sessionId)) return undefined;
   await connectDB();
-  const doc = await VoiceConversationSeed.findOne({ _id: sessionId, userId })
+  // B09: expiry is enforced on read, not only by the TTL sweeper — an
+  // expired seed must never prime a later session.
+  const doc = await VoiceConversationSeed.findOne({
+    _id: sessionId,
+    userId,
+    expiresAt: { $gt: new Date() },
+  })
     .select({ turns: 1 })
     .lean<{ turns?: unknown }>();
   return sanitizeRecentTurns(doc?.turns);
