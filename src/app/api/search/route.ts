@@ -11,6 +11,7 @@ import { isFeatureEnabled } from "@/lib/features";
 import { searchSynonymsFor } from "@/lib/language-access";
 import { decodeLabsCursor, encodeLabsCursor } from "@/lib/labs-cursor";
 import { calendarDay } from "@/lib/report-date";
+import { resolveSubject, subjectMongoFilter, SubjectAccessError } from "@/lib/subject";
 
 export const runtime = "nodejs";
 
@@ -54,7 +55,23 @@ export async function GET(request: Request) {
   }
 
   await connectDB();
-  const repos = tenantRepos(userId);
+  // F01 subject scope: server-resolved, deny-by-default. Reads bind
+  // to the subject owner's tenant scope after verification (owner
+  // or active read grant); flag off = legacy identity.
+  let subject: Awaited<ReturnType<typeof resolveSubject>>;
+  try {
+    subject = await resolveSubject(userId, params.get("profile"));
+  } catch (error) {
+    if (error instanceof SubjectAccessError) {
+      return NextResponse.json(
+        { error: "Profile not found", code: "SUBJECT_NOT_FOUND" },
+        { status: 404 },
+      );
+    }
+    throw error;
+  }
+  const dataOwnerId = subject.subjectOwnerUserId;
+  const repos = tenantRepos(dataOwnerId);
 
   const orConditions: Array<Record<string, unknown>> = [];
   if (analyte) {
@@ -83,7 +100,11 @@ export async function GET(request: Request) {
   const labQuery = lab || q;
   if (labQuery) {
     const matchedReports = await repos.reports
-      .find({ userId, deletedAt: null, sourceLab: new RegExp(escapeRegExp(labQuery), "i") })
+      .find({
+        userId: dataOwnerId,
+        deletedAt: null,
+        sourceLab: new RegExp(escapeRegExp(labQuery), "i"),
+      })
       .select("_id")
       .lean();
     if (matchedReports.length > 0) {
@@ -91,7 +112,7 @@ export async function GET(request: Request) {
     }
   }
 
-  const baseFilter: Record<string, unknown> = { userId };
+  const baseFilter: Record<string, unknown> = { userId: dataOwnerId };
   if (orConditions.length > 0) baseFilter.$or = orConditions;
   if (from || to) {
     baseFilter.date = {
@@ -102,15 +123,18 @@ export async function GET(request: Request) {
   if (verifiedOnly) baseFilter.valueGrounded = { $ne: false };
   if (sharedOnly) {
     const shares = await repos.shares
-      .find({ ownerId: userId, revokedAt: null, expiresAt: { $gt: new Date() } })
+      .find({ ownerId: dataOwnerId, revokedAt: null, expiresAt: { $gt: new Date() } })
       .select("reportId")
       .lean();
     baseFilter.reportId = { $in: [...new Set(shares.map((s) => String(s.reportId)))] };
   }
+  const subjFilter = subjectMongoFilter(subject);
+  const scopedFilter: Record<string, unknown> =
+    Object.keys(subjFilter).length > 0 ? { $and: [baseFilter, subjFilter] } : baseFilter;
   const filter: Record<string, unknown> = cursor
     ? {
         $and: [
-          baseFilter,
+          scopedFilter,
           {
             $or: [
               { date: { $lt: new Date(cursor.dateMs) } },
@@ -119,8 +143,8 @@ export async function GET(request: Request) {
           },
         ],
       }
-    : baseFilter;
-  const total = await repos.labs.countDocuments(baseFilter);
+    : scopedFilter;
+  const total = await repos.labs.countDocuments(scopedFilter);
 
   const documents = await repos.labs
     .find(filter)
@@ -153,6 +177,12 @@ export async function GET(request: Request) {
     })),
     nextCursor: hasMore && last ? encodeLabsCursor(new Date(last.date), String(last._id)) : null,
     hasMore,
+    subject: {
+      profileId: subject.subjectProfileId,
+      isSelf: subject.isSelf,
+      viaGrant: subject.viaGrant,
+      access: subject.access,
+    },
     coverage: {
       totalMatches: total,
       searchedScope: "lab results by test name, laboratory and date (document text not searched)",

@@ -11,6 +11,7 @@ import {
   type TimelineEvent,
   type TimelineKind,
 } from "@/lib/timeline";
+import { resolveSubject, subjectMongoFilter, SubjectAccessError } from "@/lib/subject";
 import { tenantRepos } from "@/server/repositories";
 
 export const runtime = "nodejs";
@@ -60,7 +61,27 @@ export async function GET(request: Request) {
   }
 
   await connectDB();
-  const repos = tenantRepos(userId);
+  // F01 subject scope: server-resolved, deny-by-default. Kinds with
+  // no subject binding yet (appointments, medications, reminders —
+  // keyed to the account holder) are excluded for non-self subjects
+  // and disclosed in coverage.subjectExcludedKinds, never guessed.
+  let subject: Awaited<ReturnType<typeof resolveSubject>>;
+  try {
+    subject = await resolveSubject(userId, params.get("profile"));
+  } catch (error) {
+    if (error instanceof SubjectAccessError) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+    throw error;
+  }
+  const dataOwnerId = subject.subjectOwnerUserId;
+  const subjFilter = subjectMongoFilter(subject);
+  const scoped = Object.keys(subjFilter).length > 0;
+  const includeAccountKinds = !subject.vaultEnabled || subject.isSelf;
+  const subjectExcludedKinds: string[] = includeAccountKinds
+    ? []
+    : ["appointment", "medication", "reminder_completed"];
+  const repos = tenantRepos(dataOwnerId);
   const truncatedSources: string[] = [];
   const cappedFetch = async <T>(
     label: string,
@@ -77,8 +98,12 @@ export async function GET(request: Request) {
   // Reports: effective = printed/collected day, recorded = upload instant.
   const reports = await cappedFetch("reports", 1000, (lim) =>
     repos.reports
-      .find({ userId, deletedAt: null })
-      .select("reportDate createdAt sourceLab")
+      .find(
+        scoped
+          ? { $and: [{ userId: dataOwnerId, deletedAt: null }, subjFilter] }
+          : { userId: dataOwnerId, deletedAt: null },
+      )
+      .select("reportDate createdAt sourceLab profileId")
       .sort({ createdAt: -1 })
       .limit(lim)
       .lean(),
@@ -87,11 +112,17 @@ export async function GET(request: Request) {
   const [labCounts, correctionCounts] = reportIds.length
     ? await Promise.all([
         repos.labs.aggregate<{ _id: unknown; count: number }>([
-          { $match: { userId, reportId: { $in: reportIds } } },
+          { $match: { userId: dataOwnerId, reportId: { $in: reportIds } } },
           { $group: { _id: "$reportId", count: { $sum: 1 } } },
         ]),
         repos.labCorrections.aggregate<{ _id: unknown; count: number }>([
-          { $match: { userId, reportId: { $in: reportIds }, state: { $ne: "pending" } } },
+          {
+            $match: {
+              userId: dataOwnerId,
+              reportId: { $in: reportIds },
+              state: { $ne: "pending" },
+            },
+          },
           { $group: { _id: "$reportId", count: { $sum: 1 } } },
         ]),
       ])
@@ -119,7 +150,11 @@ export async function GET(request: Request) {
   // Corrections: revisions of existing results, never second tests.
   const corrections = await cappedFetch("corrections", 2000, (lim) =>
     repos.labCorrections
-      .find({ userId, state: { $ne: "pending" } })
+      .find(
+        scoped
+          ? { userId: dataOwnerId, state: { $ne: "pending" }, reportId: { $in: reportIds } }
+          : { userId: dataOwnerId, state: { $ne: "pending" } },
+      )
       .select("_id labResultId reportId createdAt after")
       .sort({ createdAt: -1 })
       .limit(lim)
@@ -128,7 +163,7 @@ export async function GET(request: Request) {
   const labIds = corrections.map((c) => c.labResultId);
   const correctionLabs = labIds.length
     ? await repos.labs
-        .find({ _id: { $in: labIds }, userId })
+        .find({ _id: { $in: labIds }, userId: dataOwnerId })
         .select("_id date canonicalName test")
         .lean()
     : [];
@@ -158,15 +193,19 @@ export async function GET(request: Request) {
     });
   }
 
-  // Appointments (scoped by patientId in the repo).
-  const appointments = await cappedFetch("appointments", 500, (lim) =>
-    repos.appointments
-      .find({})
-      .select("_id date time reason status createdAt")
-      .sort({ date: -1, createdAt: -1 })
-      .limit(lim)
-      .lean(),
-  );
+  // Appointments (scoped by patientId in the repo). No subject
+  // binding exists on appointments yet: non-self subjects exclude
+  // them (disclosed in coverage) instead of guessing ownership.
+  const appointments = includeAccountKinds
+    ? await cappedFetch("appointments", 500, (lim) =>
+        repos.appointments
+          .find({})
+          .select("_id date time reason status createdAt")
+          .sort({ date: -1, createdAt: -1 })
+          .limit(lim)
+          .lean(),
+      )
+    : [];
   for (const appointment of appointments) {
     const day = calendarDay(appointment.date) === appointment.date ? appointment.date : "";
     events.push({
@@ -188,7 +227,16 @@ export async function GET(request: Request) {
   // Consultation notes recorded during F03 visits (text stays in the draft).
   const visitDrafts = await cappedFetch("consultationNotes", 200, (lim) =>
     repos.visitPreparations
-      .find({ userId, consultationNotes: { $type: "string", $ne: "" } })
+      .find(
+        scoped
+          ? {
+              $and: [
+                { userId: dataOwnerId, consultationNotes: { $type: "string", $ne: "" } },
+                subjFilter,
+              ],
+            }
+          : { userId: dataOwnerId, consultationNotes: { $type: "string", $ne: "" } },
+      )
       .select("_id title visitDate updatedAt consultationNotes")
       .sort({ updatedAt: -1 })
       .limit(lim)
@@ -210,15 +258,18 @@ export async function GET(request: Request) {
     });
   }
 
-  // Medication changes derived from recorded fields only.
-  const medications = await cappedFetch("medications", 1000, (lim) =>
-    repos.medications
-      .find({ userId })
-      .select("_id name dose status source confirmedAt createdAt endDate updatedAt")
-      .sort({ createdAt: -1 })
-      .limit(lim)
-      .lean(),
-  );
+  // Medication changes derived from recorded fields only. Medications
+  // carry no subject binding yet — excluded for non-self subjects.
+  const medications = includeAccountKinds
+    ? await cappedFetch("medications", 1000, (lim) =>
+        repos.medications
+          .find({ userId: dataOwnerId })
+          .select("_id name dose status source confirmedAt createdAt endDate updatedAt")
+          .sort({ createdAt: -1 })
+          .limit(lim)
+          .lean(),
+      )
+    : [];
   for (const med of medications) {
     if (med.confirmedAt && med.status !== "pending") {
       const day = calendarDay(med.confirmedAt);
@@ -262,14 +313,17 @@ export async function GET(request: Request) {
   }
 
   // Reminder completions: manual retest anchors (N02 complete action).
-  const reminders = await cappedFetch("reminders", 500, (lim) =>
-    repos.reminders
-      .find({ userId })
-      .select("_id bundleId analyteState updatedAt")
-      .sort({ updatedAt: -1 })
-      .limit(lim)
-      .lean(),
-  );
+  // Reminders carry no subject binding yet — excluded for non-self.
+  const reminders = includeAccountKinds
+    ? await cappedFetch("reminders", 500, (lim) =>
+        repos.reminders
+          .find({ userId: dataOwnerId })
+          .select("_id bundleId analyteState updatedAt")
+          .sort({ updatedAt: -1 })
+          .limit(lim)
+          .lean(),
+      )
+    : [];
   for (const reminder of reminders) {
     const state = (reminder.analyteState ?? {}) as Record<
       string,
@@ -309,10 +363,17 @@ export async function GET(request: Request) {
     events: page,
     nextCursor,
     hasMore,
+    subject: {
+      profileId: subject.subjectProfileId,
+      isSelf: subject.isSelf,
+      viaGrant: subject.viaGrant,
+      access: subject.access,
+    },
     coverage: {
       totalEvents: filtered.length,
       fetchedEvents,
       truncatedSources,
+      subjectExcludedKinds,
       scopeNote:
         "Feed is projected from your own records. Date filters use effective days; undated events appear last without a date filter.",
     },

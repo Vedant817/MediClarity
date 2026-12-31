@@ -1,7 +1,8 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `bfcc766` (F01 read joins)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `2dd1d9a` (F01 search/timeline)._
 
+- 2026-12-31 (F01 search/timeline) · **Universal search + health timeline are subject-scoped behind FEATURE_FAMILY_VAULT (deny-by-default ?profile=, grantee read-only, unbound timeline kinds excluded for non-self with coverage disclosure, flag-off legacy). Integration 4/4 — F-SU-142. Next: compare + tasks derivation scoping, then export/chat joins.**
 - 2026-12-31 (F01 read joins) · **Report detail + visit packet-data are subject-scoped behind FEATURE_FAMILY_VAULT: explicit-profile rule for owners, grantee read-only access, DELETE write-guard, draft profileId binding with mixed-subject packet exclusion. Integration 5/5 — F-SU-141. Next: remaining joins (compare/search/timeline/tasks/export), then Stage 5.**
 - 2026-12-31 (F01 grants) · **Caregiver read grants landed behind FEATURE_FAMILY_VAULT: expiring/revocable SubjectGrants with mandatory authority evidence, grantee read-only subject resolution (writes/delegation deny opaquely), accessible-subjects endpoint, audit trail. Integration 8/8 — F-SU-140. Next: per-collection subject wiring (packet/compare first), invitations, switcher UI.**
 - 2026-12-31 (F01 groundwork) · **Subject-isolation inventory + pilot contract landed behind default-off FEATURE_FAMILY_VAULT: all 41 collections classified (coverage-tested), deny-by-default server-side subject resolution with idempotent personal-org/self ensure, profileId on reports/labs, ingest validation, labs scoping with opaque foreign-profile 404s. Inventory 2/2 + integration 7/7 — F-SU-139. Next: F01 grant model + per-collection join wiring (packet first), then Stage 5.**
