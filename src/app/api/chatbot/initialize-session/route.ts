@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import { tenantRepos } from "@/server/repositories";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
+import { formatPrintedLabValue } from "@/lib/lab-display";
 
 const conversationKind = "records-chat";
 
@@ -56,11 +57,80 @@ export async function POST(req: Request) {
           ? "context_saved"
           : "no_data";
 
+    // AI04 restore-time recheck: persisted evidence refs are pointers,
+    // not proof. Re-resolve every referenced lab under the caller's
+    // identity: deleted rows drop out, and rows corrected since the
+    // answer was written are refreshed and marked superseded so the
+    // client never presents a stale printed value as current.
+    const rawMessages = (conversation.messages ?? []) as Array<Record<string, unknown>>;
+    const evidenceLabIds = [
+      ...new Set(
+        rawMessages.flatMap((m) =>
+          Array.isArray(m.evidence)
+            ? (m.evidence as Array<{ labId?: unknown }>)
+                .map((e) => (typeof e?.labId === "string" ? e.labId : ""))
+                .filter((id) => /^[0-9a-fA-F]{24}$/.test(id))
+            : [],
+        ),
+      ),
+    ];
+    let liveById = new Map<string, Record<string, unknown>>();
+    const correctedIds = new Set<string>();
+    if (evidenceLabIds.length > 0) {
+      const labs = await tenantRepos(userId)
+        .labs.find({ _id: { $in: evidenceLabIds }, userId })
+        .select("value unit confidence original normalization sourceSpan")
+        .lean();
+      liveById = new Map(
+        labs.map((l) => [
+          String((l as { _id: unknown })._id),
+          l as unknown as Record<string, unknown>,
+        ]),
+      );
+      const counts = await tenantRepos(userId).labCorrections.aggregate<{
+        _id: unknown;
+        count: number;
+      }>([
+        {
+          $match: {
+            labResultId: { $in: labs.map((l) => (l as { _id: unknown })._id) },
+            userId,
+            state: { $ne: "pending" },
+          },
+        },
+        { $group: { _id: "$labResultId", count: { $sum: 1 } } },
+      ]);
+      for (const row of counts) correctedIds.add(String(row._id));
+    }
+    const messages = rawMessages.map((message) => {
+      if (!Array.isArray(message.evidence) || message.evidence.length === 0) return message;
+      const evidence: Array<Record<string, unknown>> = [];
+      for (const entry of message.evidence as Array<Record<string, unknown>>) {
+        const live = typeof entry.labId === "string" ? liveById.get(entry.labId) : undefined;
+        if (!live) continue;
+        const printed = formatPrintedLabValue(live as never);
+        const superseded =
+          printed.value !== entry.printedValue || printed.unit !== entry.printedUnit;
+        evidence.push({
+          ...entry,
+          printedValue: printed.value,
+          printedUnit: printed.unit,
+          corrected: correctedIds.has(String(entry.labId)) || live.confidence === "corrected",
+          page:
+            typeof (live.sourceSpan as { page?: unknown } | undefined)?.page === "number"
+              ? (live.sourceSpan as { page: number }).page
+              : null,
+          superseded,
+        });
+      }
+      return { ...message, evidence };
+    });
+
     return NextResponse.json({
       status: "Session initialized",
       dataStatus,
       conversationId: conversation._id,
-      messages: conversation.messages,
+      messages,
     });
   } catch (error) {
     logger.error({ err: error }, "Error initializing session:");

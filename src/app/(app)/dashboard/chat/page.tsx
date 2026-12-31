@@ -28,6 +28,7 @@ type Message = {
     printedUnit: string;
     corrected: boolean;
     page: number | null;
+    superseded?: boolean;
   }>;
   /** AI02: honest search coverage for this turn. */
   coverage?: {
@@ -132,6 +133,7 @@ const ChatBubble = memo(function ChatBubble({
             >
               {item.test} {item.printedValue} {item.printedUnit}
               {item.corrected ? " · corrected" : ""}
+              {item.superseded ? " · updated since" : ""}
               {item.page != null ? ` · p.${item.page}` : ""}
             </Link>
           ))}

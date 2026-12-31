@@ -1,9 +1,10 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `2bc0bbb` (AI01–AI03 chat evidence/coverage/deterministic)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `0604afe` (AI04 restore recheck)._
 
 ## Current position
 
+- 2026-12-31 (AI04 lifecycle) · **Session restore now re-verifies persisted evidence under the caller's identity: deleted/foreign refs drop, corrected rows refresh and mark superseded (web chips show "updated since"); deletion/sign-out semantics audited and recorded. Tests green — F-SU-127. Next: V01–V04 voice/camera provenance + cleanup (B09), then M01–M03.**
 - 2026-12-31 (AI01–AI03) · **Record chat now persists per-result evidence (printed value, correction state, source page) on the assistant message, discloses search coverage/truncation, honors an explicit report-picker scope, and answers latest/compare/count lookups deterministically without a model call; web renders evidence deep-links, coverage notes, and an incorrect-answer flag. Integration 3/3 — F-SU-126. Next: AI04 lifecycle audit, V01–V04 voice/camera, M01–M03 medicines.**
 - 2026-12-31 (T05–T10) · **Trend honesty bundle: same-day unordered pairs make no delta claim, chart lines break across disproportionate gaps, point labels carry state words, patient annotations (T07) and series pins (T08) landed with tenant-scoped APIs + web UI. Tests green across trend-context/extras suites — F-SU-125. Next: Stage 2 remainders (AI01–AI06 evidence-per-claim, V01–V04, M01–M03, N01–N04, S/D), mobile trend surfaces.**
 - 2026-12-31 (T04 point-to-source) · **Chart points now resolve to their exact source (report, page/quote when born-digital, corrected state) via `/api/labs/[id]/source`, with deleted/foreign sources as safe opaque 404s; trends source panel deep-links into Reports with the row located, series filter in URL and scroll restored. Integration 4/4 — F-SU-124. Next: T05 same-day ordering, T06 per-point intervals, T07 annotations, T08 pins.**

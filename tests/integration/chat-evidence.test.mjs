@@ -168,6 +168,87 @@ describe("chat evidence, coverage and deterministic answers (AI01–AI03)", () =
     assert.ok(body.evidence.every((e) => e.reportId === String(olderId)));
   });
 
+  test("AI04: restore rechecks evidence — deleted/foreign refs drop, corrected rows refresh", async () => {
+    const foreign = await (async () => {
+      const { default: LabResultModel } = await import("../../src/models/labResult.ts");
+      const doc = await LabResultModel.create(
+        labRow(newerId, 99, Date.UTC(2026, 3, 5), { userId: "user_someone_else" }),
+      );
+      return doc;
+    })();
+    const ghostId = new mongoose.Types.ObjectId();
+    await Conversation.updateOne(
+      { sessionId: "evidence-proof" },
+      {
+        $set: {
+          messages: [
+            { role: "user", content: "latest?", timestamp: new Date() },
+            {
+              role: "assistant",
+              content: "HbA1c 7.4%",
+              timestamp: new Date(),
+              evidence: [
+                {
+                  labId: String(newerLabId),
+                  reportId: String(newerId),
+                  test: "HbA1c",
+                  date: "2026-04-05",
+                  printedValue: "7.4",
+                  printedUnit: "%",
+                  corrected: false,
+                  page: 2,
+                },
+                {
+                  labId: String(foreign._id),
+                  reportId: String(newerId),
+                  test: "HbA1c",
+                  date: "2026-04-05",
+                  printedValue: "99",
+                  printedUnit: "%",
+                  corrected: false,
+                  page: null,
+                },
+                {
+                  labId: String(ghostId),
+                  reportId: String(newerId),
+                  test: "HbA1c",
+                  date: "2026-04-05",
+                  printedValue: "1",
+                  printedUnit: "%",
+                  corrected: false,
+                  page: null,
+                },
+              ],
+            },
+          ],
+        },
+      },
+    );
+    // The row was corrected after the answer was written: current
+    // value 7.9 (printed original 7.4 stays immutable provenance).
+    await LabResult.updateOne(
+      { _id: newerLabId },
+      { $set: { value: 7.9, confidence: "corrected" } },
+    );
+
+    const { POST } = await import("../../src/app/api/chatbot/initialize-session/route.ts");
+    const res = await POST(
+      new Request("http://localhost/api/chatbot/initialize-session", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ sessionId: "evidence-proof" }),
+      }),
+    );
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    const assistant = body.messages.at(-1);
+    assert.equal(assistant.evidence.length, 1, "foreign and deleted refs must drop");
+    assert.equal(assistant.evidence[0].labId, String(newerLabId));
+    assert.equal(assistant.evidence[0].superseded, true);
+    assert.equal(assistant.evidence[0].printedValue, "7.9");
+    assert.equal(assistant.evidence[0].corrected, true);
+  });
+
   test("coverage discloses truncation past the context limit", async () => {
     const extra = Array.from({ length: 85 }, (_, i) =>
       labRow(newerId, 6 + (i % 20) / 10, Date.UTC(2026, 3, 5) + i * 86_400_000),
