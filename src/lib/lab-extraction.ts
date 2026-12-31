@@ -103,6 +103,9 @@ export async function extractStructuredLabs(
         patientAge: lab.patientAge,
         patientSex: lab.patientSex,
         reportDate: lab.reportDate ?? metadata?.reportDate,
+        // Carry the R01 grounding verdict to storage; dropping it here
+        // is what let ungrounded rows persist as ordinary results.
+        valueGrounded: lab.valueGrounded,
         source: lab.source,
         sourceLab: lab.sourceLab ?? metadata?.sourceLab,
         sourceCountry: lab.sourceCountry ?? metadata?.sourceCountry,

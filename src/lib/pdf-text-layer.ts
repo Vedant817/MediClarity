@@ -24,13 +24,28 @@ export type TextSpanItem = {
   h: number;
 };
 
+export type PageDisposition = {
+  page: number;
+  chars: number;
+  /** "text" meets the per-page floor; "empty" needs OCR or an incomplete marker. */
+  disposition: "text" | "empty";
+};
+
 export type TextLayerResult = {
   /** True when pdf.js refused the document as password-protected. */
   passwordProtected?: boolean;
   text: string;
   pages: number;
+  /** Physical page count of the document, before any processing cap (R02). */
+  totalPages: number;
+  /** One disposition per processed page, in order (R02). */
+  pageDispositions: PageDisposition[];
   charsPerPage: number;
-  /** True when the layer is substantial enough to replace OCR. */
+  /**
+   * True only when EVERY physical page carries a usable text layer.
+   * Previously an average over capped pages, which let one dense page
+   * mask an image-only page (R02).
+   */
   usable: boolean;
   /** Positioned items for source-region lookup (born-digital only). */
   items: TextSpanItem[];
@@ -118,7 +133,16 @@ export async function extractPdfTextLayer(
   bytes: Uint8Array,
   options: { maxPages?: number; minCharsPerPage?: number } = {},
 ): Promise<TextLayerResult> {
-  const empty: TextLayerResult = { text: "", pages: 0, charsPerPage: 0, usable: false, items: [] };
+  const empty: TextLayerResult = {
+    text: "",
+    pages: 0,
+    totalPages: 0,
+    pageDispositions: [],
+    charsPerPage: 0,
+    usable: false,
+    items: [],
+  };
+  const minChars = options.minCharsPerPage ?? MIN_CHARS_PER_PAGE;
   if (!(bytes instanceof Uint8Array) || bytes.byteLength === 0) return empty;
 
   // Server-side: point pdf.js at its worker file on disk. Without this
@@ -141,9 +165,11 @@ export async function extractPdfTextLayer(
   });
   try {
     const document = await task.promise;
-    const pages = Math.min(document.numPages, options.maxPages ?? MAX_PAGES);
+    const totalPages = document.numPages;
+    const pages = Math.min(totalPages, options.maxPages ?? MAX_PAGES);
     const parts: string[] = [];
     const items: TextSpanItem[] = [];
+    const pageDispositions: PageDisposition[] = [];
     for (let pageNumber = 1; pageNumber <= pages; pageNumber += 1) {
       const page = await document.getPage(pageNumber);
       const content = await page.getTextContent();
@@ -166,6 +192,11 @@ export async function extractPdfTextLayer(
         .join(" ")
         .replace(/[ \t]+/g, " ")
         .trim();
+      pageDispositions.push({
+        page: pageNumber,
+        chars: text.length,
+        disposition: text.length >= minChars ? "text" : "empty",
+      });
       if (text) parts.push(text);
       if (items.length >= 5000) break;
     }
@@ -174,8 +205,17 @@ export async function extractPdfTextLayer(
     return {
       text,
       pages,
+      totalPages,
+      pageDispositions,
       charsPerPage,
-      usable: charsPerPage >= (options.minCharsPerPage ?? MIN_CHARS_PER_PAGE),
+      // R02: usable only when every physical page was processed and
+      // carries text — pages past the cap or image-only pages make
+      // the layer incomplete, never silently "usable".
+      usable:
+        totalPages > 0 &&
+        pages === totalPages &&
+        pageDispositions.length === totalPages &&
+        pageDispositions.every((d) => d.disposition === "text"),
       items,
     };
   } catch (err) {

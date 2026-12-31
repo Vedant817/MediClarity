@@ -40,6 +40,13 @@ export const extractedLabSchema = z.object({
     .transform((v) => (v === true || v === "true" || v === "yes" ? true : undefined))
     .optional(),
   reportDate: z.string().trim().max(40).nullish(),
+  /**
+   * Server-set post-grounding annotation (never trusted from model
+   * output; grounding overwrites it): whether this row's printed value
+   * was found on its own row in the source text. Absent = not checked
+   * (legacy rows and direct callers).
+   */
+  valueGrounded: z.boolean().optional(),
   source: z.string().trim().max(160).nullish(),
   sourceLab: z.string().trim().max(160).nullish(),
   sourceCountry: z.string().trim().max(80).nullish(),
@@ -66,6 +73,12 @@ export type NormalizedLab = {
   refMin?: number;
   refMax?: number;
   flag: "normal" | "high" | "low" | "unknown";
+  /**
+   * Grounding verdict carried from extraction (R01): false when the
+   * value was not found on its own row in the source text. Ungrounded
+   * rows keep flag "unknown" and no canonical (trend) value.
+   */
+  valueGrounded?: boolean;
   /** The flag the document itself printed, captured but never trusted alone. */
   flagAsPrinted?: "normal" | "high" | "low";
   /** True when the printed flag disagrees with the one computed from the range. */
@@ -238,8 +251,11 @@ export function normalizeLab(lab: ExtractedLab, fallbackDate = new Date()): Norm
   // The trending value is only comparable when the stored unit really is the
   // row's canonical unit; otherwise it stays absent and trends keep the series
   // separate rather than mixing units.
-  const canonicalValue =
-    ucumUnit !== undefined && canonicalUnit !== undefined && ucumUnit === canonicalUnit
+  // R01: an ungrounded value never enters cross-report comparison.
+  const ungrounded = lab.valueGrounded === false;
+  const canonicalValue = ungrounded
+    ? undefined
+    : ucumUnit !== undefined && canonicalUnit !== undefined && ucumUnit === canonicalUnit
       ? value
       : undefined;
 
@@ -252,7 +268,7 @@ export function normalizeLab(lab: ExtractedLab, fallbackDate = new Date()): Norm
   // from it (N2: never trust a flag printed without a range). When no range is
   // provided by the source document the flag is `unknown` — never an extracted
   // flag; a flag without a range would let the model invent one.
-  const flag = bandUnresolved
+  const computedFlag = bandUnresolved
     ? "unknown"
     : refMin != null && value < refMin
       ? "low"
@@ -261,6 +277,9 @@ export function normalizeLab(lab: ExtractedLab, fallbackDate = new Date()): Norm
         : refMin != null || refMax != null
           ? "normal"
           : "unknown";
+  // R01: a value not grounded in its own source row earns no computed
+  // flag — the row stays visible for review but claims nothing.
+  const flag = ungrounded ? "unknown" : computedFlag;
 
   // The document's own flag is provenance, not a source of truth: it is kept so
   // a disagreement can be shown, and it never changes the computed flag.
@@ -283,6 +302,7 @@ export function normalizeLab(lab: ExtractedLab, fallbackDate = new Date()): Norm
     refBands: parsedRange.bands,
     bandLabel: band?.label,
     flag,
+    valueGrounded: lab.valueGrounded,
     flagAsPrinted,
     flagDiscrepancy,
     date: finiteDate(lab.reportDate, fallbackDate),

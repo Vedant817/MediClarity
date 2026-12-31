@@ -79,7 +79,7 @@ Each comma-separated path inherits the row's controls.
 | labresults | lastCorrectionId, pipeline, pipeline.ocrProvider, pipeline.ocrModel, pipeline.llmProvider, pipeline.llmModel, pipeline.promptVersion, pipeline.normVersion, pipeline.temperature, pipeline.seed | PHI | Plain | Report | userId |
 | labresults | reportId, test, canonicalName, value, unit, ucumUnit, canonicalValue, refMin | PHI | Plain | Report | userId |
 | labresults | refMax, refText, refBands, refBands.label, refBands.text, refBands.min, refBands.max, refBands._id | PHI | Plain | Report | userId |
-| labresults | bandLabel, flagAsPrinted, flagDiscrepancy, flag, confidence, unitConflict, sourceSpan.page, sourceSpan.x | PHI | Plain | Report | userId |
+| labresults | bandLabel, flagAsPrinted, flagDiscrepancy, flag, valueGrounded, confidence, unitConflict, sourceSpan.page, sourceSpan.x | PHI | Plain | Report | userId |
 | labresults | sourceSpan.y, sourceSpan.w, sourceSpan.h, sourceSpan.quote, date, source, sourceLab, sourceCountry | PHI | Plain | Report | userId |
 | labresults | loinc, loincReview, localCode, codingProvenance, labMarkedCritical, original.test, original.value, original.unit | PHI | Plain | Report | userId |
 | labresults | original.refMin, original.refMax, referenceRangeSource, normalization.version, normalization.aliasMatched, normalization.unitConverted, normalization.conversion, normalization.conversionFactor | PHI | Plain | Report | userId |

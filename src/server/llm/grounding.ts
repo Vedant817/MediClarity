@@ -134,6 +134,26 @@ function refTextGroundedInOcr(refText: string | null | undefined, ocrText: strin
   return bounds.every((b) => hasGroundedNumber(b, globalSet));
 }
 
+/**
+ * Numbers printed on the very lines that name this test. The value must
+ * come from its own row: a sibling row's number elsewhere in the
+ * document is not evidence for this row (R01 — B's 172 grounded A).
+ * Returns null when the printed name appears on no line (OCR-garbled
+ * name or value wrapped onto the next line), letting the caller fall
+ * back to the wider line-window check used for ranges.
+ */
+function localValueNumbersForLab(lab: ExtractedLab, ocrText: string): ReadonlySet<number> | null {
+  const lines = normalizeOcrTextForGrounding(ocrText).split(/\r?\n/);
+  const needle = normalizeOcrTextForGrounding(lab.test ?? "")
+    .toLowerCase()
+    .trim();
+  if (!needle) return null;
+  const matched = lines.filter((line) => line.toLowerCase().includes(needle));
+  if (matched.length === 0) return null;
+  const numbers = new Set(extractGroundedNumbers(matched.join("\n")));
+  return numbers.size > 0 ? numbers : null;
+}
+
 function localGroundedNumbersForLab(lab: ExtractedLab, ocrText: string): ReadonlySet<number> {
   const lines = normalizeOcrTextForGrounding(ocrText).split(/\r?\n/);
   if (lines.length <= 2) return new Set(extractGroundedNumbers(ocrText));
@@ -169,7 +189,13 @@ export function groundExtractedLabsToOcr(labs: ExtractedLab[], ocrText: string):
 
   return labs.map((lab) => {
     const failures: GroundingFailureField[] = [];
-    const valueGrounded = hasGroundedNumber(lab.value, globalGroundedSet);
+    // R01: ground the value against its own row's numbers when the
+    // printed name is locatable; only fall back to the document-wide
+    // set when the name itself cannot be found in the text.
+    const localValueSet = localValueNumbersForLab(lab, ocrText);
+    const valueGrounded = localValueSet
+      ? hasGroundedNumber(lab.value, localValueSet)
+      : hasGroundedNumber(lab.value, globalGroundedSet);
     if (!valueGrounded) {
       failures.push("value");
     }
