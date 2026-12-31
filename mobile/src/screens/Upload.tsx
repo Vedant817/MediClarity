@@ -186,6 +186,10 @@ export default function UploadScreen() {
       const result = await ImagePicker.launchCameraAsync({
         mediaTypes: ["images"],
         quality: 0.85,
+        // U02: let the user crop out background/clutter before upload.
+        // Skipping the crop keeps the full frame — nothing is uploaded
+        // uncropped silently beyond what the user just framed.
+        allowsEditing: true,
       });
       if (result.canceled || !result.assets?.[0]) return;
       const asset = result.assets[0];
@@ -219,6 +223,7 @@ export default function UploadScreen() {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
         quality: 0.85,
+        allowsEditing: true,
       });
       if (result.canceled || !result.assets?.[0]) return;
       const asset = result.assets[0];

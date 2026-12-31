@@ -1,4 +1,5 @@
 import { assertAllowedGatewayUrl, serverEnv } from "./env.ts";
+import { classifyProviderError } from "./provider-errors.ts";
 import { FixtureChatModel, fixturesEnabled } from "./fixtures.ts";
 import { PROMPT_VERSIONS, withLlmTrace } from "./llm-observability.ts";
 import { ChatGroq } from "@langchain/groq";
@@ -92,10 +93,6 @@ export function rateLimitDelayMs(error: unknown, attempt: number): number {
   return Math.min(60_000, 4_000 * 2 ** attempt);
 }
 
-const TRANSIENT_STATUS = new Set([408, 425, 429, 500, 502, 503, 504]);
-const TRANSIENT_MESSAGE =
-  /overload|timeout|temporar|try again|fetch failed|socket hang up|ECONNRESET|ETIMEDOUT|EAI_AGAIN|service unavailable|bad gateway|gateway timeout|internal error/i;
-
 /**
  * Retryable provider failures: rate limits plus overloaded/unreachable
  * servers and dropped connections. Groq free tier returns 503/500/overload
@@ -104,13 +101,10 @@ const TRANSIENT_MESSAGE =
  * the same prompt is side-effect free.
  */
 export function isTransientLLMError(error: unknown): boolean {
-  if (isRateLimitError(error)) return true;
-  if (typeof error === "string") return TRANSIENT_MESSAGE.test(error);
-  if (!error || typeof error !== "object") return false;
-  const candidate = error as { status?: unknown; code?: unknown; message?: unknown };
-  if (typeof candidate.status === "number" && TRANSIENT_STATUS.has(candidate.status)) return true;
-  if (typeof candidate.code === "number" && TRANSIENT_STATUS.has(candidate.code)) return true;
-  return TRANSIENT_MESSAGE.test(String(candidate.message ?? ""));
+  // B02: one taxonomy. Transient ⟺ the classifier calls it retryable,
+  // which preserves the previous transient set (429/408/425/5xx,
+  // overload/timeout/network wording) by construction.
+  return classifyProviderError(error, "llm").retryable;
 }
 
 /**

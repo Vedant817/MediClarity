@@ -8,6 +8,7 @@ import connectDB from "@/lib/db";
 import { Types } from "mongoose";
 import { setLlmUsageContext } from "@/lib/llm-usage";
 import { extractStructuredLabsTyped } from "@/lib/lab-extraction";
+import { findPossibleDuplicate, type DuplicateRow } from "@/lib/duplicate-detection";
 import { normalizeLabs } from "@/lib/labs";
 import { modalExtractedReportDate } from "@/lib/report-date";
 import {
@@ -538,6 +539,60 @@ export async function POST(request: Request) {
           })),
         )
       : [];
+    // U07: a strong row overlap with an existing report (same lab or
+    // same day) flags a possible duplicate for human review. Never
+    // merges; detection failure must not fail the ingest.
+    let possibleDuplicateOf: string | null = null;
+    try {
+      const dayStart = reportDate ? new Date(reportDate) : null;
+      if (dayStart) dayStart.setUTCHours(0, 0, 0, 0);
+      const dayEnd = dayStart ? new Date(dayStart.getTime() + 86_400_000) : null;
+      const candidateFilter: Record<string, unknown> = {
+        userId,
+        _id: { $ne: report._id },
+      };
+      if (metadata.data.sourceLab) candidateFilter.sourceLab = metadata.data.sourceLab;
+      else if (dayStart && dayEnd) candidateFilter.reportDate = { $gte: dayStart, $lt: dayEnd };
+      if (metadata.data.sourceLab || (dayStart && dayEnd)) {
+        const candidateReports = await tenantRepos(userId)
+          .reports.find(candidateFilter)
+          .sort({ createdAt: -1 })
+          .limit(5)
+          .select("_id")
+          .lean();
+        if (candidateReports.length > 0) {
+          const candidateLabs = await tenantRepos(userId)
+            .labs.find({
+              userId,
+              reportId: { $in: candidateReports.map((r) => r._id) },
+            })
+            .select("reportId canonicalName test value unit original")
+            .lean();
+          const byReport = new Map<string, DuplicateRow[]>();
+          for (const row of candidateLabs) {
+            const key = String(row.reportId);
+            const list = byReport.get(key) ?? [];
+            list.push(row as DuplicateRow);
+            byReport.set(key, list);
+          }
+          possibleDuplicateOf = findPossibleDuplicate(
+            normalizedLabs,
+            candidateReports.map((r) => ({
+              id: String(r._id),
+              rows: byReport.get(String(r._id)) ?? [],
+            })),
+          );
+          if (possibleDuplicateOf) {
+            await tenantRepos(userId).reports.updateOne(
+              { _id: report._id, userId },
+              { $set: { possibleDuplicateOf } },
+            );
+          }
+        }
+      }
+    } catch (err) {
+      logger.warn({ err }, "possible-duplicate detection deferred");
+    }
     await appendAuditEvent({
       scope: userId,
       actorId: userId,
@@ -618,6 +673,7 @@ export async function POST(request: Request) {
           summaryDegraded: report.summaryDegraded ?? false,
           summaryDegradationReason: report.summaryDegradationReason ?? null,
           extractionOutcome: report.ingestStages?.extractionOutcome ?? null,
+          possibleDuplicateOf: possibleDuplicateOf ?? null,
           ocr: report.ocr,
         },
         labResultCount: savedLabs.length,

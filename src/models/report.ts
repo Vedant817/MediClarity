@@ -33,6 +33,8 @@ export interface IReport extends Document {
    */
   labsVersion?: number;
   summaryLabsVersion?: number;
+  /** U07: an existing report this upload strongly overlaps (review prompt only, never merged). */
+  possibleDuplicateOf?: mongoose.Types.ObjectId;
   /**
    * B01 durable ingest stage receipts: when each stage completed for
    * this report, plus the typed extraction outcome (U06). Timestamps
@@ -76,6 +78,7 @@ const ReportSchema = new Schema<IReport>(
     summaryDegradationReason: { type: String, trim: true, maxlength: 80 },
     labsVersion: { type: Number, default: 0 },
     summaryLabsVersion: { type: Number, default: 0 },
+    possibleDuplicateOf: { type: Schema.Types.ObjectId, ref: "Report" },
     ingestStages: {
       type: new Schema(
         {
