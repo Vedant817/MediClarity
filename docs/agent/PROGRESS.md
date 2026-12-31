@@ -1,7 +1,8 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `0d79d513` (A01 evidence selection)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `39b7609a` (A02 inventory verification)._
 
+- 2026-12-31 (A02) · **Runnable asset-inventory verification landed: sha256 pins for all nine shipped GLBs, manifest completeness + GLB node-contract tests, catalog doc with sign-off columns honestly pending. HA-023/024 remain the human gate. Integration (inventory) 11/11 — F-SU-162. Next: A03 coverage-order slice (kidney/urinary tract expansion checks) or A04 interaction groundwork.**
 - 2026-12-31 (A01) · **Anatomy evidence selection landed: sentence-level polarity/time/family/side extraction with conservative resolution (negated->text, past->organ, family->text, conflicts->overview, manual never a finding), visualize route subject-scoped and resolver-gated per suggestion. Unit 7/7 + integration 3/3 — F-SU-161. Next: A02 asset-inventory verification slice (manifest/license/checksum checks runnable locally; sign-off stays HA-gated).**
 - 2026-12-31 (F12 import) · **FHIR import subject resolution landed behind FEATURE_FAMILY_VAULT: source identity+revision dedupe within bundles and against stored rows (higher revision imports as a distinct row, distinct visits never merge), subject-bound import route persisting one imported report per bundle. Unit 4/4 + integration 4/4 — F-SU-160. Next: A01 anatomy evidence-selection slice.**
 - 2026-12-31 (F09 groundwork) · **Emergency-card ADR-0051 + default-off data contract landed: owner-confirmed allergies/contacts, live-derived confirmed meds (pending never populates), stale warning + explicit unknowns, subject-scoped. No rendering/QR exists until clinical + privacy review. Integration 3/3 — F-SU-159. Next: F12 import subject resolution, then A01 anatomy evidence-selection slice.**
