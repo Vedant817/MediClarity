@@ -179,6 +179,11 @@ export async function resolveSubject(
   throw new SubjectAccessError();
 }
 
+/** Mongo fragment excluding F01-quarantined records (legacy rows predate the field). */
+export function notQuarantinedFilter(): Record<string, unknown> {
+  return { subjectQuarantined: { $ne: true } };
+}
+
 /**
  * Does a record's stored profileId belong to this resolved subject?
  * Legacy null-profile records belong to self. With the vault off,

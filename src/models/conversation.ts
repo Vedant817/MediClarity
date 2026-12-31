@@ -16,6 +16,8 @@ export interface IConversation extends Document {
   userId: string;
   /** F01 subject profile; absent/null = account holder self. */
   profileId?: import("mongoose").Types.ObjectId | null;
+  /** F01 quarantine: legacy thread whose subject cannot be proven. */
+  subjectQuarantined?: boolean;
   kind?: "report-chat" | "records-chat" | "appointment";
   sessionId?: string;
   context?: {
@@ -73,6 +75,11 @@ const ConversationSchema = new Schema<IConversation>({
     type: Schema.Types.ObjectId,
     ref: "Profile",
     default: null,
+    index: true,
+  },
+  subjectQuarantined: {
+    type: Boolean,
+    default: false,
     index: true,
   },
   kind: {

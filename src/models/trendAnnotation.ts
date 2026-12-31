@@ -9,6 +9,10 @@ import mongoose, { Schema } from "mongoose";
 const TrendAnnotationSchema = new Schema(
   {
     userId: { type: String, required: true, index: true },
+    /** F01 subject profile (null = self/legacy, resolved at quarantine assign). */
+    profileId: { type: Schema.Types.ObjectId, ref: "Profile", default: null, index: true },
+    /** F01 quarantine: subject ambiguous until the owner assigns one. */
+    subjectQuarantined: { type: Boolean, default: false, index: true },
     seriesKey: { type: String, required: true, index: true },
     /** Calendar day the event belongs to (YYYY-MM-DD, user-entered). */
     day: { type: String, required: true },

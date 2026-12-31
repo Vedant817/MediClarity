@@ -1,7 +1,8 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `e7de4f9` (F01 invitations)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `2c8ddf6b` (F01 quarantine)._
 
+- 2026-12-31 (F01 quarantine) · **Legacy ambiguous records quarantine behind FEATURE_FAMILY_VAULT: idempotent owner scan (annotations/manual meds/legacy threads), hidden from subject reads until assigned, ownership-validated assignment with audit. Integration 5/5 — F-SU-149. Next: profile switcher UI + F01 exit test, then Stage 5.**
 - 2026-12-31 (F01 invitations) · **Invitations landed via local delivery sink behind FEATURE_FAMILY_VAULT: single-use 7-day hashed tokens returned once at mint, acceptance atomically mints a read grant with inherited evidence/expiry, owner-only revoke, opaque denials, audited. Integration 5/5 — F-SU-148. Next: quarantine migration + switcher UI groundwork, then Stage 5.**
 - 2026-12-31 (F01 drafts/threads) · **Visit-draft CRUD + conversation threads are subject-bound behind FEATURE_FAMILY_VAULT (deny-by-default list/get/patch/delete, thread profileId bound at creation with cross-subject resume/continue 404s, recovery filtering). Integration 5/5 — F-SU-147. Next: invitations (local sink), quarantine migration, switcher UI.**
 - 2026-12-31 (F01 account kinds) · **Appointments + medications carry profileId behind FEATURE_FAMILY_VAULT (creation-bound, confirm-inherited, list-scoped); timeline/tasks/chat/voice/export now scope them per subject instead of excluding. Integration 6/6 — F-SU-146. Next: draft CRUD surfaces + conversation thread binding, then invitations/switcher.**

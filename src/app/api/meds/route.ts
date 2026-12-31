@@ -5,7 +5,12 @@ import { tenantRepos } from "@/server/repositories";
 import { getEntitlements } from "@/lib/entitlements";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 import { normalizeDrugName } from "@/lib/medication-interactions";
-import { resolveSubject, subjectMongoFilter, SubjectAccessError } from "@/lib/subject";
+import {
+  notQuarantinedFilter,
+  resolveSubject,
+  subjectMongoFilter,
+  SubjectAccessError,
+} from "@/lib/subject";
 
 async function requireMedicationPlan(userId: string) {
   return (await getEntitlements(userId)).medications;
@@ -47,7 +52,11 @@ export async function GET(request?: Request) {
   const scoped = Object.keys(subjFilter).length > 0;
   const repos = tenantRepos(dataOwnerId);
   const medications = await repos.medications
-    .find(scoped ? { $and: [{ userId: dataOwnerId }, subjFilter] } : { userId: dataOwnerId })
+    .find(
+      scoped
+        ? { $and: [{ userId: dataOwnerId }, subjFilter, notQuarantinedFilter()] }
+        : { userId: dataOwnerId },
+    )
     .sort({ status: 1, createdAt: -1 })
     .lean();
   const reportIds = [

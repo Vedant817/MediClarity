@@ -4,6 +4,8 @@ export interface IMedication {
   userId: string;
   /** F01 subject profile; absent/null = account holder self. */
   profileId?: mongoose.Types.ObjectId | null;
+  /** F01 quarantine: manual entry whose subject cannot be proven yet. */
+  subjectQuarantined?: boolean;
   reportId?: mongoose.Types.ObjectId;
   name: string;
   dose?: string;
@@ -45,6 +47,7 @@ const MedicationSchema = new Schema<IMedication>(
     source: { type: String, enum: ["ocr", "manual"], required: true },
     printedText: { type: String, trim: true, maxlength: 200 },
     confirmedAt: Date,
+    subjectQuarantined: { type: Boolean, default: false, index: true },
   },
   { timestamps: true },
 );

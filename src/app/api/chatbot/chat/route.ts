@@ -203,8 +203,12 @@ export async function POST(req: Request) {
       access: subject.access,
     };
     // F01 thread binding: a thread bound to another subject can never
-    // be continued under this subject (opaque, same as missing).
-    if (!profileMatchesSubject(conversation.profileId ?? null, subject)) {
+    // be continued under this subject (opaque, same as missing), and
+    // quarantined legacy threads stay closed until assigned.
+    if (
+      !profileMatchesSubject(conversation.profileId ?? null, subject) ||
+      (subject.vaultEnabled && conversation.subjectQuarantined === true)
+    ) {
       return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
     }
 

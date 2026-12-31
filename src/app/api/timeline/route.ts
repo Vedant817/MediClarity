@@ -11,7 +11,12 @@ import {
   type TimelineEvent,
   type TimelineKind,
 } from "@/lib/timeline";
-import { resolveSubject, subjectMongoFilter, SubjectAccessError } from "@/lib/subject";
+import {
+  notQuarantinedFilter,
+  resolveSubject,
+  subjectMongoFilter,
+  SubjectAccessError,
+} from "@/lib/subject";
 import { tenantRepos } from "@/server/repositories";
 
 export const runtime = "nodejs";
@@ -253,7 +258,11 @@ export async function GET(request: Request) {
   // Medication changes derived from recorded fields only (profileId-scoped).
   const medications = await cappedFetch("medications", 1000, (lim) =>
     repos.medications
-      .find(scoped ? { $and: [{ userId: dataOwnerId }, subjFilter] } : { userId: dataOwnerId })
+      .find(
+        scoped
+          ? { $and: [{ userId: dataOwnerId }, subjFilter, notQuarantinedFilter()] }
+          : { userId: dataOwnerId },
+      )
       .select("_id name dose status source confirmedAt createdAt endDate updatedAt")
       .sort({ createdAt: -1 })
       .limit(lim)

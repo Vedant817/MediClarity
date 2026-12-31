@@ -4,6 +4,12 @@ import connectDB from "@/lib/db";
 import { auth } from "@clerk/nextjs/server";
 import { tenantRepos } from "@/server/repositories";
 import { calendarDay } from "@/lib/report-date";
+import {
+  notQuarantinedFilter,
+  resolveSubject,
+  subjectMongoFilter,
+  SubjectAccessError,
+} from "@/lib/subject";
 
 export const runtime = "nodejs";
 
@@ -19,6 +25,8 @@ const createSchema = z
         message: "day must be a real YYYY-MM-DD date",
       }),
     text: z.string().trim().min(1).max(280),
+    // F01: subject profile this annotation belongs to (write-resolved).
+    profileId: z.string().trim().max(64).optional(),
   })
   .strict();
 
@@ -34,8 +42,30 @@ export async function GET(request: Request) {
     );
   }
   await connectDB();
-  const annotations = await tenantRepos(userId)
-    .trendAnnotations.find({ userId, seriesKey })
+  // F01: annotations are subject-scoped and quarantined rows stay
+  // hidden until the owner assigns them.
+  let subject: Awaited<ReturnType<typeof resolveSubject>>;
+  try {
+    subject = await resolveSubject(userId, new URL(request.url).searchParams.get("profile"));
+  } catch (error) {
+    if (error instanceof SubjectAccessError) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+    throw error;
+  }
+  const subjFilter = subjectMongoFilter(subject);
+  const annotations = await tenantRepos(subject.subjectOwnerUserId)
+    .trendAnnotations.find(
+      subject.vaultEnabled
+        ? {
+            $and: [
+              { userId: subject.subjectOwnerUserId, seriesKey },
+              subjFilter,
+              notQuarantinedFilter(),
+            ],
+          }
+        : { userId, seriesKey },
+    )
     .sort({ day: -1, createdAt: -1 })
     .lean();
   return NextResponse.json({
@@ -60,8 +90,18 @@ export async function POST(request: Request) {
     );
   }
   await connectDB();
-  const created = await tenantRepos(userId).trendAnnotations.create({
-    userId,
+  let subject: Awaited<ReturnType<typeof resolveSubject>>;
+  try {
+    subject = await resolveSubject(userId, parsed.data.profileId ?? null, { forWrite: true });
+  } catch (error) {
+    if (error instanceof SubjectAccessError) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+    throw error;
+  }
+  const created = await tenantRepos(subject.subjectOwnerUserId).trendAnnotations.create({
+    userId: subject.subjectOwnerUserId,
+    profileId: subject.vaultEnabled ? subject.subjectProfileId : null,
     seriesKey: parsed.data.seriesKey,
     day: parsed.data.day,
     text: parsed.data.text,

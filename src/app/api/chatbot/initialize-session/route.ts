@@ -82,7 +82,10 @@ export async function POST(req: Request) {
       },
       { new: true, upsert: true, setDefaultsOnInsert: true },
     );
-    if (!profileMatchesSubject(conversation.profileId ?? null, subject)) {
+    if (
+      !profileMatchesSubject(conversation.profileId ?? null, subject) ||
+      (subject.vaultEnabled && conversation.subjectQuarantined === true)
+    ) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 

@@ -51,7 +51,7 @@ Each comma-separated path inherits the row's controls.
 | consentrecords | ipHash | PII | Digest | Account | userId |
 | consentrecords | __v | Operational | Plain | Account | userId |
 | conversations | userId, profileId | PII | Plain | Account | userId |
-| conversations | kind, sessionId, context.summary, context.ocr, messages, messages.role, messages.content, messages.timestamp, messages.sources, messages.evidence, messages.coverage | PHI | Plain | Account | userId |
+| conversations | kind, sessionId, context.summary, context.ocr, messages, messages.role, messages.content, messages.timestamp, messages.sources, messages.evidence, messages.coverage, subjectQuarantined | PHI | Plain | Account | userId |
 | conversations | messages._id, consumedProposal, createdAt, updatedAt, _id | PHI | Plain | Account | userId |
 | conversations | __v, messages.clientId | Operational | Plain | Account | userId |
 | creditledgers | userId, balance, entries, entries.amount, entries.kind, entries.reason, entries.idempotencyKey, entries.at | PII | Plain | Account | userId |
@@ -75,7 +75,7 @@ Each comma-separated path inherits the row's controls.
 | labcorrections | updatedAt, state | PHI | Plain | Report | userId |
 | labcorrections | userId | PII | Plain | Report | userId |
 | labcorrections | __v | Operational | Plain | Report | userId |
-| trendannotations | userId, seriesKey, day, text, _id, createdAt, updatedAt | PHI | Plain | Report | userId |
+| trendannotations | userId, profileId, seriesKey, day, text, subjectQuarantined, _id, createdAt, updatedAt | PHI | Plain | Report | userId |
 | healthtasks | userId, profileId, dedupeKey, kind, status, safetyCritical, title, reason, sourceType, sourceId, reportId, labId, dueDay, snoozedUntilDay, resolution, completedAt, _id, createdAt, updatedAt | PHI | Plain | Account | userId |
 | subjectgrants | orgId, subjectProfileId, subjectOwnerUserId, granteeUserId, grantedBy, access, status, authorityEvidence, authorityEvidence.kind, authorityEvidence.reference, expiresAt, revokedAt, _id, createdAt, updatedAt | PHI | Plain | Account | subjectOwnerUserId |
 | subjectgrants | __v | Operational | Plain | Account | subjectOwnerUserId |
@@ -105,7 +105,7 @@ Each comma-separated path inherits the row's controls.
 | llmusagerecords | reportId, jobId | PHI | Plain | Report | userId |
 | llmusagerecords | __v | Operational | Plain | Report | userId |
 | medications | userId, profileId | PII | Plain | Report | userId |
-| medications | reportId, name, dose, frequency, startDate, endDate, status, source, printedText, confirmedAt | PHI | Plain | Report | userId |
+| medications | reportId, name, dose, frequency, startDate, endDate, status, source, printedText, confirmedAt, subjectQuarantined | PHI | Plain | Report | userId |
 | medications | _id, createdAt, updatedAt | PHI | Plain | Report | userId |
 | medications | __v | Operational | Plain | Report | userId |
 | memberships | orgId, userId, role, status, invitedEmail, inviteExpiresAt, _id, createdAt, updatedAt | PII | Plain | Account | userId |

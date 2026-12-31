@@ -33,6 +33,7 @@ export const AUDIT_ACTIONS = [
   "subject_invitation_created",
   "subject_invitation_accepted",
   "subject_invitation_revoked",
+  "subject_quarantine_assigned",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

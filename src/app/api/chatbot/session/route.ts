@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import connectDB from "@/lib/db";
-import { resolveSubject, subjectMongoFilter, SubjectAccessError } from "@/lib/subject";
+import {
+  notQuarantinedFilter,
+  resolveSubject,
+  subjectMongoFilter,
+  SubjectAccessError,
+} from "@/lib/subject";
 import { tenantRepos } from "@/server/repositories";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
@@ -56,7 +61,11 @@ export async function GET(request?: Request) {
     };
     const conversation = await tenantRepos(userId)
       .conversations.findOne(
-        Object.keys(subjFilter).length > 0 ? { $and: [baseFilter, subjFilter] } : baseFilter,
+        subject.vaultEnabled
+          ? { $and: [baseFilter, subjFilter, notQuarantinedFilter()] }
+          : Object.keys(subjFilter).length > 0
+            ? { $and: [baseFilter, subjFilter] }
+            : baseFilter,
       )
       .sort({ updatedAt: -1, createdAt: -1 })
       .select({ sessionId: 1 })

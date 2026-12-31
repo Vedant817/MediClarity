@@ -17,7 +17,7 @@ import {
 
 import Profile from "@/models/profile";
 import { compactVoiceContext, type VoiceContextPayload } from "./patient-context-compact.ts";
-import { subjectMongoFilter, type ResolvedSubject } from "./subject.ts";
+import { notQuarantinedFilter, subjectMongoFilter, type ResolvedSubject } from "./subject.ts";
 import { labDisplay, printedReferenceBounds, roundConvertedDisplay } from "./lab-display.ts";
 
 export { compactVoiceContext, type VoiceContextPayload };
@@ -116,7 +116,7 @@ export async function getPatientVoiceContext(
   const subjFilter = subject ? subjectMongoFilter(subject) : {};
   const scopedFilter = (extra: Record<string, unknown>) =>
     subjectScoped
-      ? { $and: [{ userId: { $eq: safeUserId }, ...extra }, subjFilter] }
+      ? { $and: [{ userId: { $eq: safeUserId }, ...extra }, subjFilter, notQuarantinedFilter()] }
       : { userId: { $eq: safeUserId }, ...extra };
 
   const [
