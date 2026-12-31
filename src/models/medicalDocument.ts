@@ -99,6 +99,62 @@ const DischargeSchema = new Schema(
   { _id: false },
 );
 
+const ConsultationFollowUpSchema = new Schema(
+  {
+    /** Follow-up wording exactly as written; selection (approved) is manual. */
+    printedText: { type: String, required: true, trim: true, maxlength: 500 },
+    proposedDay: { type: String, trim: true, maxlength: 10, default: null },
+    approved: { type: Boolean, default: false },
+  },
+  { _id: false },
+);
+
+const ConsultationSchema = new Schema(
+  {
+    version: { type: Number, default: 1 },
+    captureState: {
+      type: String,
+      enum: ["unreviewed", "reviewed"],
+      default: "unreviewed",
+      index: true,
+    },
+    /** Clinician-authored text, kept separate from the patient's own notes. */
+    clinicianText: { type: String, trim: true, maxlength: 10000, default: "" },
+    visitDate: { type: String, trim: true, maxlength: 10, default: null },
+    followUps: { type: [ConsultationFollowUpSchema], default: [] },
+  },
+  { _id: false },
+);
+
+const VaccinationDoseSchema = new Schema(
+  {
+    /** Vaccine name exactly as printed on the certificate. */
+    vaccinePrintedText: { type: String, required: true, trim: true, maxlength: 300 },
+    /** Printed administration date; null when uncertain — never inferred. */
+    administeredDay: { type: String, trim: true, maxlength: 10, default: null },
+    /** Dose label exactly as printed (e.g. "Dose 2"); no schedule math. */
+    doseLabel: { type: String, trim: true, maxlength: 100, default: null },
+    organization: { type: String, trim: true, maxlength: 200, default: null },
+    /** Certificate/registry identifier as printed (private). */
+    identifier: { type: String, trim: true, maxlength: 100, default: null },
+  },
+  { _id: false },
+);
+
+const VaccinationSchema = new Schema(
+  {
+    version: { type: Number, default: 1 },
+    captureState: {
+      type: String,
+      enum: ["unreviewed", "reviewed"],
+      default: "unreviewed",
+      index: true,
+    },
+    doses: { type: [VaccinationDoseSchema], default: [] },
+  },
+  { _id: false },
+);
+
 const MedicalDocumentSchema = new Schema(
   {
     userId: { type: String, required: true, index: true },
@@ -123,6 +179,8 @@ const MedicalDocumentSchema = new Schema(
     consentConfirmedAt: { type: Date, required: true },
     prescription: { type: PrescriptionSchema, default: () => ({}) },
     discharge: { type: DischargeSchema, default: () => ({}) },
+    consultation: { type: ConsultationSchema, default: () => ({}) },
+    vaccination: { type: VaccinationSchema, default: () => ({}) },
     reviewedAt: { type: Date, default: null },
   },
   { timestamps: true },

@@ -378,6 +378,51 @@ export async function collectTaskCandidates(
     });
   }
 
+  // F08: owner-approved consultation follow-ups with an entered day.
+  // Clinician text itself never becomes a task; only the manually
+  // selected follow-up actions do.
+  const consultationDocs = await capped("consultation_followup", 200, truncated, (lim) =>
+    MedicalDocument.find(
+      scoped
+        ? {
+            $and: [
+              {
+                userId,
+                documentType: "consultation_note",
+                "consultation.captureState": "reviewed",
+              },
+              subjFilter,
+            ],
+          }
+        : { userId, documentType: "consultation_note", "consultation.captureState": "reviewed" },
+    )
+      .select("_id consultation.followUps")
+      .sort({ reviewedAt: -1 })
+      .limit(lim)
+      .lean(),
+  );
+  for (const doc of consultationDocs) {
+    const followUps = (doc.consultation?.followUps ?? []) as Array<{
+      printedText: string;
+      proposedDay?: string | null;
+      approved?: boolean;
+    }>;
+    followUps.forEach((followUp, index) => {
+      if (followUp.approved !== true) return;
+      const day = validDay(followUp.proposedDay);
+      if (!day) return;
+      candidates.push({
+        dedupeKey: `consultation-followup:${doc._id}:${index}`,
+        kind: "consultation_followup",
+        title: followUp.printedText,
+        reason: "A follow-up from your consultation note that you approved.",
+        sourceType: "medicalDocument",
+        sourceId: String(doc._id),
+        dueDay: day,
+      });
+    });
+  }
+
   // Shares expiring within 7 days (ids only — never token material).
   const weekOut = new Date(now.getTime() + 7 * 86_400_000);
   const expiringShares = await capped("expiring_share", 500, truncated, (lim) =>

@@ -64,6 +64,18 @@ export function serializeMedicalDocument(doc: {
     instructions?: Array<Record<string, unknown>>;
     followUps?: Array<Record<string, unknown>>;
   } | null;
+  consultation?: {
+    version?: number;
+    captureState?: string;
+    clinicianText?: string;
+    visitDate?: string | null;
+    followUps?: Array<Record<string, unknown>>;
+  } | null;
+  vaccination?: {
+    version?: number;
+    captureState?: string;
+    doses?: Array<Record<string, unknown>>;
+  } | null;
   reviewedAt?: Date | null;
   createdAt?: Date;
   updatedAt?: Date;
@@ -96,6 +108,22 @@ export function serializeMedicalDocument(doc: {
           dischargeDate: doc.discharge.dischargeDate ?? null,
           instructions: doc.discharge.instructions ?? [],
           followUps: doc.discharge.followUps ?? [],
+        }
+      : null,
+    consultation: doc.consultation
+      ? {
+          version: doc.consultation.version ?? 1,
+          captureState: doc.consultation.captureState ?? "unreviewed",
+          clinicianText: doc.consultation.clinicianText ?? "",
+          visitDate: doc.consultation.visitDate ?? null,
+          followUps: doc.consultation.followUps ?? [],
+        }
+      : null,
+    vaccination: doc.vaccination
+      ? {
+          version: doc.vaccination.version ?? 1,
+          captureState: doc.vaccination.captureState ?? "unreviewed",
+          doses: doc.vaccination.doses ?? [],
         }
       : null,
     reviewedAt: doc.reviewedAt ? new Date(doc.reviewedAt).toISOString() : null,
