@@ -1,9 +1,10 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `37a2201` (T01 labs cursor pagination)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `d2c9c51` (T02 two-report comparison)._
 
 ## Current position
 
+- 2026-12-31 (T02/F02 comparison) · **Two-report comparison landed: shared-series matching partitions rows into repeated (numeric change computed), newly present, absent, incompatible (unit/code changed — never compared), and needs-review (unverified kept with counterpart); API resolves chronology server-side and 404s cross-user ids; web trends gained pickers + partition lists. Seeded integration 3/3 — F-SU-122. Next: T03 context disclosures + T04 point-to-source, mobile compare UI.**
 - 2026-12-31 (T01 pagination) · **`/api/labs` now paginates with a stable (date,\_id) keyset cursor — 1250-row seeded enumeration is exact-once, same-date ties are deterministic, tampered cursors 400-restart — and web/mobile trends follow pages instead of truncating at 500. F-SU-121. Next: T02 two-report comparison (F02), T03 context disclosures.**
 - 2026-12-31 (B02/U07/U02 slice) · **One typed provider-error taxonomy now drives LLM retry policy and OCR classification (retry only transient kinds, never silently switch processors); near-identical re-uploads are flagged `possibleDuplicateOf` for review instead of missed or merged; mobile capture offers crop. Tests: provider-errors/duplicate-detection/llm-routing 32/32 — F-SU-120. Next: T01 pagination, U03 page management, U08 amended-report linking.**
 - 2026-12-31 (U04/U01/U05 slice) · **Mobile chunked upload now resumes after termination (SecureStore pointer + server chunk-status skip, cancel releases the session); camera/gallery photos get advisory resolution/compression warnings with retake tips; web surfaces partial extraction outcomes on success. Tests: photo-quality 4/4, mobile typecheck+lint 0 — F-SU-119. Next: B02 typed provider errors, U07 duplicate detection depth, U02 crop.**

@@ -25,6 +25,21 @@ import {
   deltaFor,
   type TrendSeries,
 } from "@/lib/trend-series";
+import { roundConvertedDisplay } from "@/lib/lab-display";
+import type { CompareRow, ReportComparison } from "@/lib/report-compare";
+
+type ReportOption = {
+  _id: string;
+  reportDate?: string | null;
+  createdAt?: string;
+  sourceLab?: string | null;
+};
+
+type ComparisonResponse = ReportComparison & {
+  olderId: string;
+  newerId: string;
+  swapped: boolean;
+};
 
 type Lab = {
   id: string;
@@ -103,6 +118,12 @@ export default function TrendsPage() {
   const [bundle, setBundle] = useState(CHRONIC_BUNDLES[0].id);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [reportOptions, setReportOptions] = useState<ReportOption[]>([]);
+  const [compareFrom, setCompareFrom] = useState("");
+  const [compareTo, setCompareTo] = useState("");
+  const [comparison, setComparison] = useState<ComparisonResponse | null>(null);
+  const [compareError, setCompareError] = useState("");
+  const [compareLoading, setCompareLoading] = useState(false);
   const [upgradeRequired, setUpgradeRequired] = useState(false);
 
   const loadLabs = useCallback(async (signal?: AbortSignal) => {
@@ -162,6 +183,49 @@ export default function TrendsPage() {
     return () => controller.abort();
   }, [loadLabs]);
 
+  // T02: report choices for the two-report comparison. The list is
+  // newest-first; defaults pick the two most recent reports.
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch("/api/reports/getReports", { signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        const list = (data?.reports ?? []) as ReportOption[];
+        setReportOptions(list);
+        if (list[0]) setCompareTo(String(list[0]._id));
+        if (list[1]) setCompareFrom(String(list[1]._id));
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+
+  const runCompare = async () => {
+    if (!compareFrom || !compareTo || compareFrom === compareTo || compareLoading) return;
+    setCompareLoading(true);
+    setCompareError("");
+    try {
+      const response = await fetch(
+        `/api/reports/compare?from=${encodeURIComponent(compareFrom)}&to=${encodeURIComponent(compareTo)}`,
+      );
+      const data = (await response.json().catch(() => ({}))) as ComparisonResponse & {
+        error?: string;
+      };
+      if (!response.ok) {
+        throw new Error(
+          response.status === 402
+            ? "Lab trends are included with Pro and Lab plans."
+            : (data.error ?? "Comparison could not be loaded."),
+        );
+      }
+      setComparison(data);
+    } catch (reason) {
+      setComparison(null);
+      setCompareError(reason instanceof Error ? reason.message : "Comparison could not be loaded.");
+    } finally {
+      setCompareLoading(false);
+    }
+  };
+
   const allSeries = useMemo(() => buildSeries(labs), [labs]);
   const series = useMemo(
     () => allSeries.find((item) => item.key === selected) ?? allSeries[0],
@@ -170,6 +234,11 @@ export default function TrendsPage() {
   const delta = useMemo(() => (series ? deltaFor(series) : null), [series]);
   const rows = useMemo(() => bundleRows(bundle, labs), [bundle, labs]);
   const activeBundle = CHRONIC_BUNDLES.find((item) => item.id === bundle);
+
+  const reportLabel = (option: ReportOption) =>
+    `${option.reportDate ? DAY_FORMAT.format(new Date(option.reportDate)) : "Unknown date"}${option.sourceLab ? ` · ${option.sourceLab}` : ""}`;
+  const fmtCompareRow = (r: CompareRow) =>
+    `${String(roundConvertedDisplay(r.value))}${r.unit ? ` ${r.unit}` : ""}`;
 
   return (
     <main className="min-w-0 flex-1 overflow-y-auto p-4 md:p-8">
@@ -435,6 +504,142 @@ export default function TrendsPage() {
             </Card>
             <AiDisclaimer variant="trends" className="text-xs text-brand-muted" />
           </>
+        )}
+
+        {reportOptions.length >= 2 && (
+          <section
+            aria-label="Compare two reports"
+            className="rounded-2xl border border-brand-line bg-card p-4"
+          >
+            <h2 className="text-lg font-semibold">Compare two reports</h2>
+            <p className="mt-1 text-sm text-brand-muted">
+              Only the same test in the same unit is compared numerically. Anything unverified or in
+              a different unit is listed separately — never merged into a change.
+            </p>
+            <div className="mt-3 flex flex-wrap items-end gap-2">
+              <NativeSelect
+                value={compareFrom}
+                onValueChange={setCompareFrom}
+                ariaLabel="Earlier report"
+                className="w-full sm:w-64"
+                placeholder="Earlier report"
+                options={reportOptions.map((r) => ({
+                  value: String(r._id),
+                  label: reportLabel(r),
+                }))}
+              />
+              <NativeSelect
+                value={compareTo}
+                onValueChange={setCompareTo}
+                ariaLabel="Later report"
+                className="w-full sm:w-64"
+                placeholder="Later report"
+                options={reportOptions.map((r) => ({
+                  value: String(r._id),
+                  label: reportLabel(r),
+                }))}
+              />
+              <Button
+                size="sm"
+                disabled={compareLoading || !compareFrom || !compareTo || compareFrom === compareTo}
+                onClick={() => void runCompare()}
+              >
+                {compareLoading ? "Comparing…" : "Compare"}
+              </Button>
+            </div>
+            {compareError && (
+              <p role="alert" className="mt-3 text-sm text-red-700">
+                {compareError}
+              </p>
+            )}
+            {comparison && (
+              <div className="mt-4 space-y-4 text-sm">
+                {comparison.swapped && (
+                  <p className="text-brand-muted">
+                    Ordered by report date: the earlier report is shown first.
+                  </p>
+                )}
+                {comparison.repeated.length > 0 && (
+                  <div>
+                    <h3 className="font-semibold">Changed between the two reports</h3>
+                    <ul className="mt-1 space-y-1">
+                      {comparison.repeated.map((pair) => (
+                        <li key={pair.key}>
+                          {pair.name}: {fmtCompareRow(pair.before)} → {fmtCompareRow(pair.after)}
+                          {pair.change !== null && (
+                            <span className="text-brand-muted">
+                              {" "}
+                              ({pair.change > 0 ? "+" : pair.change < 0 ? "−" : ""}
+                              {String(roundConvertedDisplay(Math.abs(pair.change)))}
+                              {pair.unit ? ` ${pair.unit}` : ""}, {pair.direction})
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {comparison.newlyPresent.length > 0 && (
+                  <div>
+                    <h3 className="font-semibold">Only in the later report</h3>
+                    <ul className="mt-1 space-y-1">
+                      {comparison.newlyPresent.map((r) => (
+                        <li key={r.id}>
+                          {r.canonicalName || r.test}: {fmtCompareRow(r)}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {comparison.absentFromLatest.length > 0 && (
+                  <div>
+                    <h3 className="font-semibold">Only in the earlier report</h3>
+                    <ul className="mt-1 space-y-1">
+                      {comparison.absentFromLatest.map((r) => (
+                        <li key={r.id}>
+                          {r.canonicalName || r.test}: {fmtCompareRow(r)}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {comparison.incompatible.length > 0 && (
+                  <div>
+                    <h3 className="font-semibold">Reported in different units — not compared</h3>
+                    <ul className="mt-1 space-y-1">
+                      {comparison.incompatible.map((pair) => (
+                        <li key={pair.before.id}>
+                          {pair.name}: {fmtCompareRow(pair.before)} → {fmtCompareRow(pair.after)}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {comparison.needsReview.length > 0 && (
+                  <div>
+                    <h3 className="font-semibold">Needs review (could not be verified)</h3>
+                    <ul className="mt-1 space-y-1">
+                      {comparison.needsReview.map((item) => (
+                        <li key={item.row.id}>
+                          {item.row.canonicalName || item.row.test}: {fmtCompareRow(item.row)}
+                          {item.counterpart
+                            ? ` (other report: ${fmtCompareRow(item.counterpart)})`
+                            : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {comparison.repeated.length === 0 &&
+                  comparison.newlyPresent.length === 0 &&
+                  comparison.absentFromLatest.length === 0 &&
+                  comparison.incompatible.length === 0 &&
+                  comparison.needsReview.length === 0 && (
+                    <p className="text-brand-muted">No comparable results in these two reports.</p>
+                  )}
+              </div>
+            )}
+          </section>
         )}
       </div>
     </main>
