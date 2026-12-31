@@ -17,7 +17,6 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { toPlainExcerpt } from "@/lib/summary-excerpt";
 import InformationOnlyNotice from "@/components/InformationOnlyNotice";
 import FirstRunCard from "@/components/FirstRunCard";
 import LabValue from "@/components/LabValue";
@@ -348,7 +347,7 @@ export default function DashboardView({
                     </Badge>
                   </div>
                   <p className="mt-2 line-clamp-2 text-sm text-brand-ink-soft">
-                    {toPlainExcerpt(report.summary)}
+                    {report.summaryExcerpt}
                   </p>
                 </div>
               ))}

@@ -1,15 +1,9 @@
 import { logger } from "@/lib/logger";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
-import {
-  ENCRYPTED_PHI_FIELDS,
-  encryptPhiUpdate,
-  getEnvelopeCrypto,
-  isFieldEncryptionEnabled,
-  tenantRepos,
-} from "@/server/repositories";
+import { tenantRepos } from "@/server/repositories";
 import { auth } from "@clerk/nextjs/server";
-import { toPlainExcerpt } from "@/lib/summary-excerpt";
+import { deriveLegacySummaryExcerpts } from "@/lib/report-excerpts";
 import { getEntitlements } from "@/lib/entitlements";
 import { resolveSubject, subjectMongoFilter, SubjectAccessError } from "@/lib/subject";
 
@@ -69,56 +63,13 @@ export async function POST(request?: Request) {
         .lean(),
       getEntitlements(userId),
     ]);
-    // Legacy rows written before summaryExcerpt existed: derive the
-    // excerpt from `summary`, but only for those ids and only over a
-    // bounded prefix (8K chars is ample headroom for a 220-char
-    // excerpt and caps the regex CPU an unbounded summary could
-    // otherwise spend on every list load).
+    // Legacy rows written before summaryExcerpt existed: derive
+    // from a bounded summary prefix and backfill once (shared
+    // helper; see report-excerpts.ts).
     const legacyIds = found
       .filter((row) => typeof row.summaryExcerpt !== "string")
       .map((row) => row._id);
-    const legacyExcerpts = new Map<string, string>();
-    if (legacyIds.length > 0) {
-      const legacyRows = await repos.reports
-        .find({ _id: { $in: legacyIds }, deletedAt: null })
-        .select({ summary: 1 })
-        .lean();
-      for (const row of legacyRows) {
-        legacyExcerpts.set(
-          String(row._id),
-          toPlainExcerpt(typeof row.summary === "string" ? row.summary.slice(0, 8192) : ""),
-        );
-      }
-      // One-time self-heal: persist the derived excerpt (envelope-
-      // encrypted exactly like `summary`) so later loads take the
-      // excerpt-only fast path. Best-effort — a failed backfill
-      // leaves the row legacy and the derived excerpt still served.
-      // (Read-repair precedent: report-quota reconciles on read.)
-      const reportPhiFields =
-        ENCRYPTED_PHI_FIELDS.find((spec) => spec.collection === "reports")?.fields ?? [];
-      const encrypt = isFieldEncryptionEnabled();
-      await Promise.all(
-        legacyRows.map(async (row) => {
-          const excerpt = legacyExcerpts.get(String(row._id));
-          if (!excerpt) return;
-          try {
-            const update = encrypt
-              ? await encryptPhiUpdate(
-                  getEnvelopeCrypto(),
-                  dataOwnerId,
-                  "reports",
-                  String(row._id),
-                  { $set: { summaryExcerpt: excerpt } },
-                  reportPhiFields,
-                )
-              : { $set: { summaryExcerpt: excerpt } };
-            await repos.reports.updateOne({ _id: row._id }, update as never);
-          } catch {
-            /* best-effort backfill; derived excerpt already served */
-          }
-        }),
-      );
-    }
+    const legacyExcerpts = await deriveLegacySummaryExcerpts(dataOwnerId, legacyIds);
     const reports = found.map(({ summaryExcerpt, fileUrl, ...rest }) => ({
       ...rest,
       fileUrl:

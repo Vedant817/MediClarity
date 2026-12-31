@@ -177,12 +177,29 @@ chat and trends for the Zod signature — zero hits on all of them. Their
 extra weight over the ~185 kB baseline is their own route JS (reports
 48.5 kB is the large reports page component itself; its biggest unique
 chunk is sonner toasts), not a dragged-in validation library, so no
-bundle surgery was done there. Remaining dashboard-path candidate,
-recorded not yet taken: `getDashboardData` still reads full `summary`
-for the top-5 recentReports while web dashboard/profile only display
-`toPlainExcerpt(summary)` and mobile Home already prefers
-`summaryExcerpt`; switching that projection to excerpt-first (bounded
-legacy derivation, as in F-SU-163) is the next measured slice.
+bundle surgery was done there.
+
+### Dashboard recentReports excerpt-first (2026-12-31, F-SU-166)
+
+`getDashboardData` read the full `summary` for the top-5 recentReports
+while web dashboard/profile only ever displayed
+`toPlainExcerpt(summary)` (line-clamped) and mobile Home already
+prefers `summaryExcerpt`. Now the projection is excerpt-first through
+`tenantRepos` (so envelope-encrypted excerpts decrypt correctly —
+the old direct-model read returned ciphertext for encrypted fields),
+legacy rows derive + backfill via the shared helper extracted from
+getReports (`src/lib/report-excerpts.ts`), derivation runs in parallel
+with the lab-correction aggregate, and the payload carries
+`summaryExcerpt` instead of `summary`. Verified consumers: DashboardView,
+profile page, mobile Home (excerpt-first fallback chain already).
+Matched bench (`npm run bench:reports`, 200 reports x ~2.8KB summaries,
+30 iterations): user-data payload 14,035 -> 1,940 bytes (-86%);
+wall-clock 6025 -> 5706-5902 us/op (within this machine's noise —
+the 10-query fan-out dominates on in-memory Mongo; the structural win
+is bytes + client regex CPU + no full summaries crossing).
+`npm run bench:api` user-data 5248 -> 4421 us/op (single runs).
+Guard: `tests/integration/user-data.test.mjs` (no summary key,
+legacy-derived and persisted excerpts).
 
 ## Redaction floor
 

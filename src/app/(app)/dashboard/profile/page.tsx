@@ -18,13 +18,12 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { toPlainExcerpt } from "@/lib/summary-excerpt";
 import InformationOnlyNotice from "@/components/InformationOnlyNotice";
 import LabValue from "@/components/LabValue";
 
 type RecentReport = {
   _id: string;
-  summary: string;
+  summaryExcerpt: string;
   createdAt: string;
 };
 
@@ -263,7 +262,7 @@ export default function ProfilePage() {
                   <li key={report._id} className="py-3 first:pt-0 last:pb-0">
                     <p className="text-sm font-medium">Report · {formatDate(report.createdAt)}</p>
                     <p className="mt-1 line-clamp-2 text-sm text-brand-muted">
-                      {toPlainExcerpt(report.summary)}
+                      {report.summaryExcerpt}
                     </p>
                   </li>
                 ))}

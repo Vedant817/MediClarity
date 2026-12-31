@@ -8,12 +8,16 @@ import LabResult from "@/models/labResult";
 import LabCorrection from "@/models/labCorrection";
 import Medication from "@/models/medication";
 import { getReportQuota } from "./report-quota.ts";
+import { deriveLegacySummaryExcerpts } from "./report-excerpts.ts";
+import { tenantRepos } from "@/server/repositories";
 import { isFeatureEnabled } from "./features.ts";
 
 export type DashboardPayload = {
   recentReports: Array<{
     _id: string;
-    summary: string;
+    /** Persisted (or legacy-derived) list excerpt — every consumer
+     *  only ever displayed an excerpt of the full summary. */
+    summaryExcerpt: string;
     createdAt: string;
     reportDate?: string | null;
   }>;
@@ -87,8 +91,13 @@ export async function getDashboardData(userId: string): Promise<DashboardPayload
     activeMedicationCount,
     quota,
   ] = await Promise.all([
-    Report.find({ userId })
-      .select({ summary: 1, createdAt: 1, reportDate: 1 })
+    // Excerpt-first (F-SU-166, same pattern as getReports): read
+    // only the persisted summaryExcerpt through tenantRepos so
+    // envelope-encrypted excerpts decrypt on read; legacy rows
+    // derive + backfill below. Full summaries never cross.
+    tenantRepos(userId)
+      .reports.find({ userId })
+      .select({ summaryExcerpt: 1, createdAt: 1, reportDate: 1 })
       .sort({ createdAt: -1 })
       .limit(5)
       .lean(),
@@ -125,15 +134,23 @@ export async function getDashboardData(userId: string): Promise<DashboardPayload
     getReportQuota(userId),
   ]);
 
-  const abnormalCounts = await LabCorrection.aggregate([
-    {
-      $match: {
-        state: { $ne: "pending" },
-        userId,
-        labResultId: { $in: latestAbnormalLabs.map((l) => l._id) },
+  // Correction counts and legacy excerpt derivation are independent
+  // of each other and of the fan-out above — run them together.
+  const [abnormalCounts, legacyExcerpts] = await Promise.all([
+    LabCorrection.aggregate([
+      {
+        $match: {
+          state: { $ne: "pending" },
+          userId,
+          labResultId: { $in: latestAbnormalLabs.map((l) => l._id) },
+        },
       },
-    },
-    { $group: { _id: "$labResultId", count: { $sum: 1 } } },
+      { $group: { _id: "$labResultId", count: { $sum: 1 } } },
+    ]),
+    deriveLegacySummaryExcerpts(
+      userId,
+      recentReports.filter((r) => typeof r.summaryExcerpt !== "string").map((r) => r._id),
+    ),
   ]);
   const abnormalCountByLab = new Map(abnormalCounts.map((c) => [String(c._id), c.count]));
   const latestAbnormalLabsWithCounts = latestAbnormalLabs.map((lab) => ({
@@ -157,7 +174,10 @@ export async function getDashboardData(userId: string): Promise<DashboardPayload
   return {
     recentReports: recentReports.map((r) => ({
       _id: String(r._id),
-      summary: r.summary,
+      summaryExcerpt:
+        typeof r.summaryExcerpt === "string"
+          ? r.summaryExcerpt
+          : (legacyExcerpts.get(String(r._id)) ?? ""),
       createdAt: new Date(r.createdAt).toISOString(),
       reportDate: r.reportDate ? new Date(r.reportDate).toISOString() : null,
     })),
