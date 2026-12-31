@@ -1,7 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
-import { collectUserExport } from "@/lib/data-export";
+import { collectUserExport, decodeExportCursor } from "@/lib/data-export";
 import { rateLimit } from "@/lib/rate-limit";
 import { tenantRepos } from "@/server/repositories";
 
@@ -46,7 +46,17 @@ export async function GET(request: Request) {
       { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
     );
   }
-  const bundle = await collectUserExport(userId);
+  // D04: ?cursor=<nextCursor> resumes the reports section (and its
+  // labs) where the previous bundle stopped.
+  const rawCursor = new URL(request.url).searchParams.get("cursor");
+  const reportCursor = rawCursor ? decodeExportCursor(rawCursor) : null;
+  if (rawCursor && !reportCursor) {
+    return NextResponse.json(
+      { error: "Invalid export cursor — restart from the first page.", code: "INVALID_CURSOR" },
+      { status: 400 },
+    );
+  }
+  const bundle = await collectUserExport(userId, { reportCursor });
   return NextResponse.json(bundle, {
     headers: {
       "Content-Disposition": `attachment; filename="mediclarity-export.json"`,

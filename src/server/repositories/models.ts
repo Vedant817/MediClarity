@@ -20,7 +20,9 @@ export { default as ProcessedWebhookEvent } from "../../models/processedWebhookE
 export { default as ApiKey } from "../../models/apiKey.ts";
 export { default as ApiJob } from "../../models/apiJob.ts";
 export { default as ConsentRecord } from "../../models/consentRecord.ts";
+export { default as DeletionReceipt } from "../../models/deletionReceipt.ts";
 export { default as TrendAnnotation } from "../../models/trendAnnotation.ts";
+export { default as AuditLog } from "../../models/auditLog.ts";
 export { default as UserPreference } from "../../models/userPreference.ts";
 export { default as FeedbackReport } from "../../models/feedbackReport.ts";
 export { default as UploadSession, UploadChunk } from "../../models/uploadSession.ts";

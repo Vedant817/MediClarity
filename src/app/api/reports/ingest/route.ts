@@ -11,6 +11,7 @@ import { extractStructuredLabsTyped } from "@/lib/lab-extraction";
 import { findPossibleDuplicate, type DuplicateRow } from "@/lib/duplicate-detection";
 import { normalizeLabs } from "@/lib/labs";
 import { modalExtractedReportDate } from "@/lib/report-date";
+import { subtractMonths } from "@/lib/retention";
 import {
   ocrSettings,
   OcrUnavailableError,
@@ -471,6 +472,22 @@ export async function POST(request: Request) {
       extractedLabs.map((l) => l.patientAge),
     );
     await renewReportQuota(reservation);
+    // D02: warn at upload time when this report's own date is already
+    // past the user's retention cutoff (the daily sweep will delete it).
+    let retentionWarning: string | null = null;
+    try {
+      const pref = await tenantRepos(userId)
+        .preferences.findOne({ userId })
+        .select("reportRetentionMonths")
+        .lean();
+      const months = pref?.reportRetentionMonths;
+      if (months && reportDate && reportDate < subtractMonths(new Date(), months)) {
+        retentionWarning =
+          "This report's date is older than your retention period, so the daily sweep will delete it. Download anything you need first.";
+      }
+    } catch {
+      /* Warning is advisory only; ingest never fails on it. */
+    }
     const report = await withSpan(
       "ingest.persist",
       { "pipeline.step": "persist", "labs.count": normalizedLabs.length },
@@ -676,6 +693,7 @@ export async function POST(request: Request) {
           summaryDegraded: report.summaryDegraded ?? false,
           summaryDegradationReason: report.summaryDegradationReason ?? null,
           extractionOutcome: report.ingestStages?.extractionOutcome ?? null,
+          retentionWarning,
           possibleDuplicateOf: possibleDuplicateOf ?? null,
           ocr: report.ocr,
         },

@@ -363,10 +363,14 @@ export default function UploadReportPage() {
       setSummary(data.report.summary);
       setUploadStatus("success");
       toast.success("Report processed and saved", {
-        description:
+        description: [
           data.report?.extractionOutcome === "partial"
             ? `${data.labResultCount ?? 0} structured lab results saved. Some rows could not be read cleanly — review them in the report.`
             : `${data.labResultCount ?? 0} structured lab result${data.labResultCount === 1 ? "" : "s"} saved.`,
+          data.report?.retentionWarning ?? "",
+        ]
+          .filter(Boolean)
+          .join(" "),
       });
     } catch (error) {
       if (signal.aborted || (error instanceof Error && error.name === "AbortError")) {

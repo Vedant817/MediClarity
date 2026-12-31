@@ -43,6 +43,7 @@ import ApiJob from "@/models/apiJob";
 import FeedbackReport from "@/models/feedbackReport";
 import VoiceUsage from "@/models/voiceUsage";
 import VoiceConversationSeed from "@/models/voiceConversationSeed";
+import DeletionReceipt from "@/models/deletionReceipt";
 import ChatTurnClaim from "@/models/chatTurnClaim";
 import Organization from "@/models/organization";
 import Membership from "@/models/membership";
@@ -62,6 +63,7 @@ export type DeletionReport = {
   storageFailures: number;
   deleted: Record<string, number>;
   failures: string[];
+  receiptId?: string | null;
 };
 
 async function defaultDeleteClerkUser(userId: string): Promise<void> {
@@ -353,5 +355,24 @@ export async function deleteUserAccount(
     failures.push("tombstone:account_deleted");
   });
 
-  return { clerkDeleted, storageFailures, deleted, failures };
+  // D05: durable closure receipt (also returned to the caller). Written
+  // after all wipes so the receipt itself survives erasure; created
+  // before Clerk deletion completes is impossible here (flow order),
+  // so a partial receipt still names what remains pending.
+  let receiptId: string | null = null;
+  try {
+    const receipt = await DeletionReceipt.create({
+      userId,
+      status: failures.length === 0 && storageFailures === 0 ? "completed" : "partial",
+      failures: [...failures],
+      storageFailures,
+      clerkDeleted,
+      deletedCounts: deleted,
+    });
+    receiptId = String(receipt._id);
+  } catch {
+    failures.push("receipt:create_failed");
+  }
+
+  return { clerkDeleted, storageFailures, deleted, failures, receiptId };
 }

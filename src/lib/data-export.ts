@@ -37,18 +37,60 @@ import Organization from "@/models/organization";
 import Membership from "@/models/membership";
 import Profile from "@/models/profile";
 import { appendAuditEvent } from "./audit-log.ts";
+import { createHash } from "node:crypto";
 
 export const EXPORT_REPORT_LIMIT = 1000;
 
-export async function collectUserExport(userId: string) {
+/** D04 resume cursor over reports ordered by (createdAt, _id). */
+export type ExportCursor = { createdAtMs: number; id: string };
+
+export function encodeExportCursor(createdAt: Date, id: string): string {
+  return Buffer.from(JSON.stringify({ c: createdAt.getTime(), i: id }), "utf8").toString(
+    "base64url",
+  );
+}
+
+export function decodeExportCursor(raw: string): ExportCursor | null {
+  try {
+    const parsed = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as {
+      c?: unknown;
+      i?: unknown;
+    };
+    if (typeof parsed.c !== "number" || !Number.isFinite(parsed.c)) return null;
+    if (typeof parsed.i !== "string" || !/^[0-9a-fA-F]{24}$/.test(parsed.i)) return null;
+    return { createdAtMs: parsed.c, id: parsed.i };
+  } catch {
+    return null;
+  }
+}
+
+export async function collectUserExport(
+  userId: string,
+  options: { reportCursor?: ExportCursor | null } = {},
+) {
   await connectDB();
-  const reports = await Report.find({ userId })
+  const cursor = options.reportCursor ?? null;
+  const reportFilter = cursor
+    ? {
+        userId,
+        $or: [
+          { createdAt: { $gt: new Date(cursor.createdAtMs) } },
+          { createdAt: new Date(cursor.createdAtMs), _id: { $gt: cursor.id } },
+        ],
+      }
+    : { userId };
+  const reports = await Report.find(reportFilter)
     .select({ fileHash: 0 })
-    .sort({ createdAt: 1 })
+    .sort({ createdAt: 1, _id: 1 })
     .limit(EXPORT_REPORT_LIMIT + 1)
     .lean();
   const truncated = reports.length > EXPORT_REPORT_LIMIT;
   const boundedReports = truncated ? reports.slice(0, EXPORT_REPORT_LIMIT) : reports;
+  const lastBounded = boundedReports[boundedReports.length - 1];
+  const nextCursor =
+    truncated && lastBounded
+      ? encodeExportCursor(new Date(lastBounded.createdAt), String(lastBounded._id))
+      : null;
   const reportIds = boundedReports.map((r) => r._id);
 
   // Per-collection caps so one request cannot assemble an unbounded
@@ -184,11 +226,54 @@ export async function collectUserExport(userId: string) {
     metadata: { reports: boundedReports.length, truncated, truncatedSections },
   }).catch(() => {});
 
+  // D04 manifest: per-section counts + sha256 checksums so a resumed
+  // or truncated bundle can be verified section by section, plus the
+  // originals statement (files are downloaded per report, never
+  // silently omitted from a "complete" claim).
+  const sectionRows: Record<string, unknown[]> = {
+    reports: boundedReports,
+    labs,
+    corrections,
+    medications,
+    educationCards,
+    appointments,
+    retestReminders,
+    shares,
+    conversations,
+    consents,
+    auditLog: auditEntries,
+    invoices,
+    apiJobs,
+    feedbackReports,
+  };
+  const manifest = {
+    generatedAt: new Date().toISOString(),
+    sections: Object.fromEntries(
+      Object.entries(sectionRows).map(([name, rows]) => [
+        name,
+        {
+          count: rows.length,
+          sha256: createHash("sha256").update(JSON.stringify(rows)).digest("hex"),
+        },
+      ]),
+    ),
+    truncatedSections,
+    originals: {
+      included: false,
+      reason:
+        "Original files are downloaded per report from your account; this bundle contains structured data and metadata only.",
+      inaccessible: boundedReports.filter((r) => !r.storageId && !r.fileUrl).length,
+    },
+    nextCursor,
+  };
+
   return {
     exportedAt: new Date().toISOString(),
     userId,
     truncated,
     truncatedSections,
+    manifest,
+    nextCursor,
     preferences: preferences ?? null,
     consents,
     reports: boundedReports,

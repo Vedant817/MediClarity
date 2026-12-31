@@ -1,9 +1,10 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `f67f74e` (S01–S03 + D01 sharing/deletion)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `0367566` (D02/D04/D05 + D03 activity)._
 
 ## Current position
 
+- 2026-12-31 (D02/D04/D05/D03-activity) · **Retention is transparent (preview parity with sweep, purge fencing, shorten-confirmation, upload-time warning); exports carry a verifiable manifest + resumable cursor; account closure writes a durable receipt; owners get an activity view. Integration 4/4 — F-SU-132. Next: D03 privacy lock, then Stage 3 (F04 search, F03 visits, F02 value test, F05/F07/F10/F11).**
 - 2026-12-31 (S01–S03/D01) · **Sharing centre landed: owner list with management ids (no token material), selected-results shares, pinned-vs-live revision policies; single-report deletion with preview counts, confirm gate, fence-then-cascade (confirmed medicines kept, retryable resume). Integration 5/5 — F-SU-131. Next: D02–D05, then Stage 3 features (F02 value test, F04 search, F03 visits).**
 - 2026-12-31 (N01–N03) · **Reminders are per-analyte now: own anchors, own sent state, complete/snooze/skip controls, consent rechecked fail-closed before dispatch, provider receipts captured, calendar export. N04 audited existing slot-conflict/proposal machinery. Integration 10/10 — F-SU-130. Next: S01–S03 sharing centre + D01 single-report deletion, D02–D05.**
 - 2026-12-31 (M01–M03) · **Extracted medicine mentions are now pending until confirmed (current/previous/incorrect), excluded from counts/interactions/chat until then; manual duplicates ask first; interaction coverage reports checked/unsupported/unavailable per medicine with label dates. Integration 5/5 — F-SU-129. Next: N01–N04 reminders/appointments, then S/D sharing/privacy (single-report delete D01 first).**

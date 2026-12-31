@@ -48,10 +48,24 @@ export function parseStorageRef(
   }
 }
 
-function subtractMonths(date: Date, months: number): Date {
+export function subtractMonths(date: Date, months: number): Date {
   const d = new Date(date);
   d.setMonth(d.getMonth() - months);
   return d;
+}
+
+/**
+ * D02: the single expired-report definition shared by the purge sweep
+ * and the user-facing preview, so the preview can never disagree
+ * with what the sweep will delete. A report expires when its printed
+ * report date is older than the cutoff; reports without a printed
+ * date fall back to their upload instant (basis disclosed in preview).
+ */
+export function expiredReportsFilter(userId: string, cutoff: Date) {
+  return {
+    userId,
+    $or: [{ reportDate: { $lt: cutoff } }, { reportDate: null, createdAt: { $lt: cutoff } }],
+  };
 }
 
 let purgeChain: Promise<unknown> = Promise.resolve();
@@ -95,14 +109,18 @@ async function purgeExpiredReportsInner(
     const months = pref.reportRetentionMonths;
     if (!months || months < 1) continue;
     const cutoff = subtractMonths(now, months);
-    const expired = await Report.find({
-      userId: pref.userId,
-      $or: [{ reportDate: { $lt: cutoff } }, { reportDate: null, createdAt: { $lt: cutoff } }],
-    })
-      .select({ _id: 1, fileUrl: 1, storageId: 1, storageResourceType: 1 })
+    const expired = await Report.find(expiredReportsFilter(pref.userId, cutoff))
+      .select({ _id: 1, fileUrl: 1, storageId: 1, storageResourceType: 1, deletedAt: 1 })
       .limit(limit - reportsDeleted)
       .lean();
     for (const report of expired) {
+      // D02 fence: reads treat the report as gone from here on, even
+      // if storage destruction fails and the sweep retries next run.
+      if (!report.deletedAt) {
+        await Report.updateOne({ _id: report._id }, { $set: { deletedAt: new Date(now) } }).catch(
+          () => undefined,
+        );
+      }
       const ref = report.storageId
         ? { publicId: report.storageId, resourceType: report.storageResourceType }
         : report.fileUrl
