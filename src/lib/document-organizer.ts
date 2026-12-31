@@ -6,9 +6,13 @@
  * until then the document stays unclassified with interpretation
  * disabled. No OCR/LLM runs on this path in the first slice.
  */
-import { DOCUMENT_TYPES, type DocumentType } from "../models/medicalDocument.ts";
+import {
+  DOCUMENT_TYPES,
+  PATHOLOGY_REPORT_STATES,
+  type DocumentType,
+} from "../models/medicalDocument.ts";
 
-export { DOCUMENT_TYPES };
+export { DOCUMENT_TYPES, PATHOLOGY_REPORT_STATES };
 export type { DocumentType };
 
 const FILENAME_SIGNALS: Array<{ type: DocumentType; pattern: RegExp }> = [
@@ -76,6 +80,20 @@ export function serializeMedicalDocument(doc: {
     captureState?: string;
     doses?: Array<Record<string, unknown>>;
   } | null;
+  radiology?: {
+    version?: number;
+    captureState?: string;
+    studyDate?: string | null;
+    sections?: Array<Record<string, unknown>>;
+  } | null;
+  pathology?: {
+    version?: number;
+    captureState?: string;
+    specimenPrintedText?: string;
+    reportState?: string;
+    addendumOfId?: unknown;
+    sections?: Array<Record<string, unknown>>;
+  } | null;
   reviewedAt?: Date | null;
   createdAt?: Date;
   updatedAt?: Date;
@@ -124,6 +142,24 @@ export function serializeMedicalDocument(doc: {
           version: doc.vaccination.version ?? 1,
           captureState: doc.vaccination.captureState ?? "unreviewed",
           doses: doc.vaccination.doses ?? [],
+        }
+      : null,
+    radiology: doc.radiology
+      ? {
+          version: doc.radiology.version ?? 1,
+          captureState: doc.radiology.captureState ?? "unreviewed",
+          studyDate: doc.radiology.studyDate ?? null,
+          sections: doc.radiology.sections ?? [],
+        }
+      : null,
+    pathology: doc.pathology
+      ? {
+          version: doc.pathology.version ?? 1,
+          captureState: doc.pathology.captureState ?? "unreviewed",
+          specimenPrintedText: doc.pathology.specimenPrintedText ?? "",
+          reportState: doc.pathology.reportState ?? "final",
+          addendumOfId: doc.pathology.addendumOfId ? String(doc.pathology.addendumOfId) : null,
+          sections: doc.pathology.sections ?? [],
         }
       : null,
     reviewedAt: doc.reviewedAt ? new Date(doc.reviewedAt).toISOString() : null,

@@ -155,6 +155,64 @@ const VaccinationSchema = new Schema(
   { _id: false },
 );
 
+const ReportSectionSchema = new Schema(
+  {
+    /** Section heading exactly as printed (e.g. "Impression", "Diagnosis"). */
+    heading: { type: String, trim: true, maxlength: 200 },
+    /**
+     * Verbatim quotation of the printed section. Negation, uncertainty,
+     * laterality, and comparisons are preserved byte-for-byte — this
+     * slice never paraphrases, summarizes, or interprets findings.
+     */
+    verbatimText: { type: String, required: true, trim: true, maxlength: 20000 },
+    page: { type: Number },
+  },
+  { _id: false },
+);
+
+const RadiologySchema = new Schema(
+  {
+    version: { type: Number, default: 1 },
+    captureState: {
+      type: String,
+      enum: ["unreviewed", "reviewed"],
+      default: "unreviewed",
+      index: true,
+    },
+    /** Printed exam/study date (YYYY-MM-DD) as entered by the owner. */
+    studyDate: { type: String, trim: true, maxlength: 10, default: null },
+    sections: { type: [ReportSectionSchema], default: [] },
+  },
+  { _id: false },
+);
+
+export const PATHOLOGY_REPORT_STATES = ["preliminary", "final", "amended"] as const;
+export type PathologyReportState = (typeof PATHOLOGY_REPORT_STATES)[number];
+
+const PathologySchema = new Schema(
+  {
+    version: { type: Number, default: 1 },
+    captureState: {
+      type: String,
+      enum: ["unreviewed", "reviewed"],
+      default: "unreviewed",
+      index: true,
+    },
+    /** Specimen description exactly as printed. */
+    specimenPrintedText: { type: String, trim: true, maxlength: 1000, default: "" },
+    /** Printed report state; an amended report is a separate document, never an edit. */
+    reportState: {
+      type: String,
+      enum: [...PATHOLOGY_REPORT_STATES],
+      default: "final",
+    },
+    /** Optional link to the earlier pathology document this one amends/addends. */
+    addendumOfId: { type: Schema.Types.ObjectId, ref: "MedicalDocument", default: null },
+    sections: { type: [ReportSectionSchema], default: [] },
+  },
+  { _id: false },
+);
+
 const MedicalDocumentSchema = new Schema(
   {
     userId: { type: String, required: true, index: true },
@@ -181,6 +239,8 @@ const MedicalDocumentSchema = new Schema(
     discharge: { type: DischargeSchema, default: () => ({}) },
     consultation: { type: ConsultationSchema, default: () => ({}) },
     vaccination: { type: VaccinationSchema, default: () => ({}) },
+    radiology: { type: RadiologySchema, default: () => ({}) },
+    pathology: { type: PathologySchema, default: () => ({}) },
     reviewedAt: { type: Date, default: null },
   },
   { timestamps: true },
