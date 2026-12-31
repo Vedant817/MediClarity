@@ -94,7 +94,7 @@ Each comma-separated path inherits the row's controls.
 | llmusagerecords | reportId, jobId | PHI | Plain | Report | userId |
 | llmusagerecords | __v | Operational | Plain | Report | userId |
 | medications | userId | PII | Plain | Report | userId |
-| medications | reportId, name, dose, frequency, startDate, endDate, status, source | PHI | Plain | Report | userId |
+| medications | reportId, name, dose, frequency, startDate, endDate, status, source, printedText, confirmedAt | PHI | Plain | Report | userId |
 | medications | _id, createdAt, updatedAt | PHI | Plain | Report | userId |
 | medications | __v | Operational | Plain | Report | userId |
 | memberships | orgId, userId, role, status, invitedEmail, inviteExpiresAt, _id, createdAt, updatedAt | PII | Plain | Account | userId |

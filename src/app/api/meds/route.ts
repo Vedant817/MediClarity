@@ -4,6 +4,7 @@ import connectDB from "@/lib/db";
 import { tenantRepos } from "@/server/repositories";
 import { getEntitlements } from "@/lib/entitlements";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
+import { normalizeDrugName } from "@/lib/medication-interactions";
 
 async function requireMedicationPlan(userId: string) {
   return (await getEntitlements(userId)).medications;
@@ -13,6 +14,8 @@ const medicationSchema = z.object({
   name: z.string().trim().min(1).max(200),
   dose: z.string().trim().max(100).optional(),
   frequency: z.string().trim().max(160).optional(),
+  // M02: explicit override after a POSSIBLE_DUPLICATE prompt.
+  confirmDuplicate: z.boolean().optional(),
 });
 
 export async function GET() {
@@ -68,8 +71,32 @@ export async function POST(request: Request) {
   const parsed = medicationSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "Invalid medication" }, { status: 400 });
   await connectDB();
+  const { confirmDuplicate, ...fields } = parsed.data;
+  // M02 reconciliation guard: never silently add a second active entry
+  // for the same normalized medicine — ask first, record the choice.
+  if (!confirmDuplicate) {
+    const wanted = normalizeDrugName(fields.name);
+    if (wanted) {
+      const existing = await tenantRepos(userId)
+        .medications.find({ userId, status: "active" })
+        .select("name")
+        .limit(100)
+        .lean<Array<{ _id: unknown; name: string }>>();
+      const clash = existing.find((m) => normalizeDrugName(m.name) === wanted);
+      if (clash) {
+        return Response.json(
+          {
+            error: "This medicine is already on your active list.",
+            code: "POSSIBLE_DUPLICATE",
+            existing: { id: String(clash._id), name: clash.name },
+          },
+          { status: 409 },
+        );
+      }
+    }
+  }
   const medication = await tenantRepos(userId).medications.create({
-    ...parsed.data,
+    ...fields,
     userId,
     source: "manual",
     status: "active",
@@ -91,6 +118,21 @@ export async function PATCH(request: Request) {
     .safeParse(await request.json().catch(() => null));
   if (!input.success) return Response.json({ error: "Invalid update" }, { status: 400 });
   await connectDB();
+  // M01: pending mentions resolve only through the explicit confirm
+  // flow (current / previous / incorrect), never the active toggle.
+  const current = await tenantRepos(userId)
+    .medications.findOne({ _id: input.data.id, userId })
+    .select("status")
+    .lean();
+  if (current?.status === "pending") {
+    return Response.json(
+      {
+        error: "Confirm whether you take this medicine first.",
+        code: "PENDING_CONFIRMATION",
+      },
+      { status: 409 },
+    );
+  }
   const medication = await tenantRepos(userId).medications.findOneAndUpdate(
     { _id: input.data.id, userId },
     { $set: { status: input.data.status } },

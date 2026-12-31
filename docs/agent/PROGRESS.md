@@ -1,9 +1,10 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `fb247d4` (V01–V04/B09 voice+camera slice)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `b4322ce` (M01–M03 medicines)._
 
 ## Current position
 
+- 2026-12-31 (M01–M03) · **Extracted medicine mentions are now pending until confirmed (current/previous/incorrect), excluded from counts/interactions/chat until then; manual duplicates ask first; interaction coverage reports checked/unsupported/unavailable per medicine with label dates. Integration 5/5 — F-SU-129. Next: N01–N04 reminders/appointments, then S/D sharing/privacy (single-report delete D01 first).**
 - 2026-12-31 (V01–V04/B09 slice) · **Voice seed expiry enforced on load; live-camera turns bind frame capture time+facing (previous-camera labelled after switch); numeric speech ambiguity pinned as never-guess. Voice suite 67/67 — F-SU-128. Next: M01–M03 medicines confirmation/reconciliation/interactions, N01–N04 reminders/appointments.**
 - 2026-12-31 (AI04 lifecycle) · **Session restore now re-verifies persisted evidence under the caller's identity: deleted/foreign refs drop, corrected rows refresh and mark superseded (web chips show "updated since"); deletion/sign-out semantics audited and recorded. Tests green — F-SU-127. Next: V01–V04 voice/camera provenance + cleanup (B09), then M01–M03.**
 - 2026-12-31 (AI01–AI03) · **Record chat now persists per-result evidence (printed value, correction state, source page) on the assistant message, discloses search coverage/truncation, honors an explicit report-picker scope, and answers latest/compare/count lookups deterministically without a model call; web renders evidence deep-links, coverage notes, and an incorrect-answer flag. Integration 3/3 — F-SU-126. Next: AI04 lifecycle audit, V01–V04 voice/camera, M01–M03 medicines.**

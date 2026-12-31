@@ -19,9 +19,18 @@ type Medication = {
   name: string;
   dose?: string;
   frequency?: string;
-  status: "active" | "stopped";
+  status: "active" | "stopped" | "pending";
   source: "ocr" | "manual";
+  printedText?: string;
   report?: MedicationReport | null;
+};
+
+type CoverageEntry = {
+  id: string;
+  name: string;
+  state: "checked" | "unsupported" | "unavailable";
+  labelSource: string | null;
+  labelAsOf: string | null;
 };
 type Signal = { medicines: string[]; message: string; source: string };
 
@@ -38,6 +47,10 @@ function reportLabel(report: MedicationReport) {
 export default function MedicationsPage() {
   const [medications, setMedications] = useState<Medication[]>([]);
   const [signals, setSignals] = useState<Signal[]>([]);
+  const [coverage, setCoverage] = useState<CoverageEntry[]>([]);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [duplicatePrompt, setDuplicatePrompt] = useState<string | null>(null);
   const [paywalled, setPaywalled] = useState(false);
   const [readOnly, setReadOnly] = useState(false);
   const [planKnown, setPlanKnown] = useState(false);
@@ -83,6 +96,8 @@ export default function MedicationsPage() {
       if (signalsResponse.ok) {
         const data = await signalsResponse.json();
         setSignals(data.signals ?? []);
+        setCoverage(Array.isArray(data.coverage) ? data.coverage : []);
+        setPendingCount(typeof data.pendingCount === "number" ? data.pendingCount : 0);
       } else if (signalsResponse.status === 402) {
         // Gated is not down: say so plainly instead of crying outage.
         setSignalError(
@@ -118,8 +133,10 @@ export default function MedicationsPage() {
       .finally(() => setPlanKnown(true));
   }, []);
   const editingBlocked = paywalled || readOnly;
+  const pendingMedications = medications.filter((m) => m.status === "pending");
+  const visibleMedications = medications.filter((m) => m.status !== "pending");
 
-  async function addMedication(event: FormEvent) {
+  async function addMedication(event: FormEvent, allowDuplicate = false) {
     event.preventDefault();
     if (submitting) return;
     setSubmitting(true);
@@ -128,7 +145,46 @@ export default function MedicationsPage() {
       const response = await fetch("/api/meds", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, confirmDuplicate: allowDuplicate }),
+      });
+      if (response.status === 402) {
+        setPaywalled(true);
+        return;
+      }
+      if (response.status === 409) {
+        const data = await response.json().catch(() => ({}));
+        if (data?.code === "POSSIBLE_DUPLICATE") {
+          setDuplicatePrompt(data.existing?.name ?? "a similar medicine");
+          return;
+        }
+      }
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        setError(data.error || "Could not add medication. Please try again.");
+        return;
+      }
+      setDuplicatePrompt(null);
+      setForm({ name: "", dose: "", frequency: "" });
+      await refresh();
+    } catch {
+      setError("Could not add medication. Check your connection and try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function confirmMedication(
+    medication: Medication,
+    decision: "current" | "previous" | "incorrect",
+  ) {
+    if (confirmingId) return;
+    setConfirmingId(medication._id);
+    setError("");
+    try {
+      const response = await fetch("/api/meds/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: medication._id, decision }),
       });
       if (response.status === 402) {
         setPaywalled(true);
@@ -136,15 +192,14 @@ export default function MedicationsPage() {
       }
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        setError(data.error || "Could not add medication. Please try again.");
+        setError(data.error || "Could not confirm this medicine. Please try again.");
         return;
       }
-      setForm({ name: "", dose: "", frequency: "" });
       await refresh();
     } catch {
-      setError("Could not add medication. Check your connection and try again.");
+      setError("Could not confirm this medicine. Check your connection and try again.");
     } finally {
-      setSubmitting(false);
+      setConfirmingId(null);
     }
   }
 
@@ -246,6 +301,21 @@ export default function MedicationsPage() {
           </Button>
         </form>
       )}
+      {duplicatePrompt && (
+        <p role="alert" className="border border-brand-line bg-muted p-3 text-sm text-brand-pine">
+          {duplicatePrompt} is already on your active list.{" "}
+          <button
+            type="button"
+            disabled={submitting}
+            className="font-semibold text-brand-teal underline disabled:opacity-50"
+            onClick={() =>
+              void addMedication({ preventDefault: () => undefined } as FormEvent, true)
+            }
+          >
+            Add it anyway
+          </button>
+        </p>
+      )}
       {loadingSignals && !paywalled && (
         <p className="text-xs text-brand-muted" aria-live="polite">
           Checking medicine combinations against FDA labels…
@@ -271,6 +341,84 @@ export default function MedicationsPage() {
           ))}
         </section>
       )}
+      {coverage.length > 0 && (
+        <p role="status" className="text-xs text-brand-muted">
+          Checked {coverage.filter((c) => c.state === "checked").length} of {coverage.length} active
+          medicines against FDA labels.
+          {coverage.some((c) => c.state === "unsupported") &&
+            ` No FDA label found for: ${coverage
+              .filter((c) => c.state === "unsupported")
+              .map((c) => c.name)
+              .join(", ")}.`}
+          {coverage.some((c) => c.state === "unavailable") &&
+            ` Label lookup unavailable for: ${coverage
+              .filter((c) => c.state === "unavailable")
+              .map((c) => c.name)
+              .join(", ")}.`}
+          {pendingCount > 0 &&
+            ` ${pendingCount} extracted mention${pendingCount === 1 ? "" : "s"} awaiting your confirmation ${pendingCount === 1 ? "is" : "are"} not checked yet.`}
+        </p>
+      )}
+
+      {pendingMedications.length > 0 && (
+        <section
+          aria-label="Medicines to confirm"
+          className="divide-y border border-amber-300 bg-amber-50 shadow-sm"
+        >
+          <div className="p-5">
+            <h2 className="font-semibold text-amber-950">Found in your reports — please confirm</h2>
+            <p className="mt-1 text-sm text-amber-950">
+              These were read from your reports. Confirm only what you actually take; unconfirmed
+              mentions are not counted as active or checked for interactions.
+            </p>
+          </div>
+          {pendingMedications.map((medication) => (
+            <article key={medication._id} className="flex flex-wrap items-center gap-4 p-5">
+              <Pill className="h-5 w-5 shrink-0 text-brand-teal" aria-hidden />
+              <div className="min-w-0 flex-1">
+                <h3 className="font-semibold">{medication.printedText || medication.name}</h3>
+                <p className="text-sm text-brand-muted">
+                  {[medication.dose, medication.frequency].filter(Boolean).join(" · ") ||
+                    "Dose not recorded"}
+                  {medication.report ? ` · ${reportLabel(medication.report)}` : ""}
+                </p>
+              </div>
+              {!editingBlocked && planKnown ? (
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    disabled={confirmingId === medication._id}
+                    onClick={() => void confirmMedication(medication, "current")}
+                  >
+                    I take this
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={confirmingId === medication._id}
+                    onClick={() => void confirmMedication(medication, "previous")}
+                  >
+                    Took it before
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={confirmingId === medication._id}
+                    onClick={() => void confirmMedication(medication, "incorrect")}
+                  >
+                    Not mine
+                  </Button>
+                </div>
+              ) : (
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-900">
+                  To confirm
+                </span>
+              )}
+            </article>
+          ))}
+        </section>
+      )}
+
       {
         <section
           className="divide-y border border-brand-line bg-card shadow-sm"
@@ -291,7 +439,7 @@ export default function MedicationsPage() {
             </div>
           ) : (
             <>
-              {medications.map((medication) => (
+              {visibleMedications.map((medication) => (
                 <article key={medication._id} className="flex flex-wrap items-center gap-4 p-5">
                   <Pill className="h-5 w-5 shrink-0 text-brand-teal" />
                   <div className="min-w-0 flex-1">
@@ -301,10 +449,16 @@ export default function MedicationsPage() {
                         className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
                           medication.status === "active"
                             ? "bg-brand-mint text-brand-teal-deep"
-                            : "bg-muted text-brand-muted"
+                            : medication.status === "pending"
+                              ? "bg-amber-100 text-amber-900"
+                              : "bg-muted text-brand-muted"
                         }`}
                       >
-                        {medication.status === "active" ? "Active" : "Stopped"}
+                        {medication.status === "active"
+                          ? "Active"
+                          : medication.status === "pending"
+                            ? "To confirm"
+                            : "Stopped"}
                       </span>
                     </div>
                     <p className="text-sm text-brand-muted">
@@ -339,7 +493,7 @@ export default function MedicationsPage() {
                   ) : null}
                 </article>
               ))}
-              {medications.length === 0 && (
+              {visibleMedications.length === 0 && (
                 <p className="p-8 text-center text-brand-muted">
                   {editingBlocked
                     ? "No medicines recorded. Upload a report that lists medicines to build your record."

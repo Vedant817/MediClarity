@@ -8,8 +8,17 @@ export interface IMedication {
   frequency?: string;
   startDate?: Date;
   endDate?: Date;
-  status: "active" | "stopped";
+  /**
+   * M01: extracted mentions start "pending" (unconfirmed) and are
+   * excluded from active counts, interaction scans, chat and visit
+   * lists until the user confirms current/previous/incorrect.
+   * Manual entries are born "active".
+   */
+  status: "active" | "stopped" | "pending";
   source: "ocr" | "manual";
+  /** Exact name as extracted/printed (provenance for pending mentions). */
+  printedText?: string;
+  confirmedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -23,8 +32,15 @@ const MedicationSchema = new Schema<IMedication>(
     frequency: { type: String, trim: true, maxlength: 160 },
     startDate: Date,
     endDate: Date,
-    status: { type: String, enum: ["active", "stopped"], default: "active", index: true },
+    status: {
+      type: String,
+      enum: ["active", "stopped", "pending"],
+      default: "active",
+      index: true,
+    },
     source: { type: String, enum: ["ocr", "manual"], required: true },
+    printedText: { type: String, trim: true, maxlength: 200 },
+    confirmedAt: Date,
   },
   { timestamps: true },
 );

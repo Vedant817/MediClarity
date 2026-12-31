@@ -637,7 +637,10 @@ export async function POST(request: Request) {
                   ...medication,
                   userId,
                   reportId: report._id,
-                  status: "active",
+                  // M01: extracted mentions are unconfirmed until the
+                  // user confirms current/previous/incorrect.
+                  status: "pending",
+                  printedText: medication.name,
                   source: "ocr",
                 })),
               )
