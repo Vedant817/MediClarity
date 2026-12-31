@@ -1128,13 +1128,15 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
     // connectivity returns can hang past the api client's own abort timer,
     // leaving Saving… stuck across Cancel/reopen until relaunch. The PATCH
     // is idempotent (absolute value), so abandoning the wait is safe.
-    const withSaveTimeout = <T,>(pending: Promise<T>): Promise<T> =>
-      Promise.race([
-        pending,
-        new Promise<never>((_, reject) => {
-          setTimeout(() => reject(new Error("correction-save-timeout")), 40_000);
-        }),
-      ]);
+    const withSaveTimeout = <T,>(pending: Promise<T>): Promise<T> => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("correction-save-timeout")), 40_000);
+      });
+      return Promise.race([pending, timeout]).finally(() => {
+        if (timer) clearTimeout(timer);
+      });
+    };
     try {
       try {
         await withSaveTimeout(patchCorrection());
