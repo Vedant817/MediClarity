@@ -261,7 +261,7 @@ describe("subject-scoped search (F01)", () => {
 });
 
 describe("subject-scoped timeline (F01)", () => {
-  test("self scope includes account kinds; child scope excludes them with disclosure", async () => {
+  test("self scope includes account kinds; child scope scopes them by profileId (self-owned rows filtered out)", async () => {
     const self = await timeline(OWNER, "?limit=100");
     const selfKinds = self.body.events.map((e) => e.kind);
     assert.ok(selfKinds.includes("appointment"));
@@ -278,11 +278,9 @@ describe("subject-scoped timeline (F01)", () => {
     assert.ok(!kinds.includes("appointment"));
     assert.ok(!kinds.includes("medication_added"));
     assert.ok(!kinds.includes("reminder_completed"));
-    assert.deepEqual(child.body.coverage.subjectExcludedKinds, [
-      "appointment",
-      "medication",
-      "reminder_completed",
-    ]);
+    // Account kinds are now profile-scoped (seeded rows belong to
+    // self, so the child feed has none) — no kind-level exclusion.
+    assert.deepEqual(child.body.coverage.subjectExcludedKinds, []);
     const reportIds = child.body.events
       .filter((e) => e.kind === "report")
       .map((e) => e.source.reportId);

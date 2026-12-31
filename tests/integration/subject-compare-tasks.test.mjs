@@ -275,10 +275,10 @@ describe("subject-scoped tasks (F01)", () => {
       [...childKeys].some((k) => k.startsWith("share-expiring:")),
       "child share task present",
     );
-    assert.deepEqual(child.body.coverage.excludedKinds, [
-      "unconfirmed_medicine",
-      "reminder_no_anchor",
-    ]);
+    // Medications/reminders are profile-scoped since F01 binding:
+    // the seeded rows belong to self, so no child tasks derive —
+    // via the subject filter, not a kind exclusion.
+    assert.deepEqual(child.body.coverage.excludedKinds, []);
     const childTask = child.body.tasks.find(
       (t) => t.dedupeKey === `uncertain:${childUncertainLabId}`,
     );

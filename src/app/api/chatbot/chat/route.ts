@@ -189,7 +189,8 @@ export async function POST(req: Request) {
     const dataRepos = tenantRepos(dataOwnerId);
     const subjFilter = subjectMongoFilter(subject);
     const subjectScoped = Object.keys(subjFilter).length > 0;
-    const includeAccountKinds = !subject.vaultEnabled || subject.isSelf;
+    // appointments/medications carry profileId since F01 binding and
+    // scope by subjFilter below (no account-kind exclusion).
     const subjectMeta = {
       profileId: subject.subjectProfileId,
       isSelf: subject.isSelf,
@@ -301,17 +302,30 @@ export async function POST(req: Request) {
               }>
             >()
         : Promise.resolve([]),
-      route.attachMeds && isFeatureEnabled("medications") && includeAccountKinds
+      route.attachMeds && isFeatureEnabled("medications")
         ? dataRepos.medications
-            .find({ userId: dataOwnerId, status: "active" })
+            .find(
+              subjectScoped
+                ? { $and: [{ userId: dataOwnerId, status: "active" }, subjFilter] }
+                : { userId: dataOwnerId, status: "active" },
+            )
             .select({ name: 1, dose: 1, frequency: 1 })
             .sort({ createdAt: -1 })
             .limit(20)
             .lean()
         : Promise.resolve([]),
-      route.attachAppointments && includeAccountKinds
+      route.attachAppointments
         ? dataRepos.appointments
-            .find({ patientId: dataOwnerId, status: "scheduled", date: { $gte: today } })
+            .find(
+              subjectScoped
+                ? {
+                    $and: [
+                      { patientId: dataOwnerId, status: "scheduled", date: { $gte: today } },
+                      subjFilter,
+                    ],
+                  }
+                : { patientId: dataOwnerId, status: "scheduled", date: { $gte: today } },
+            )
             .select({ providerId: 1, date: 1, time: 1, reason: 1 })
             .sort({ date: 1 })
             .limit(5)

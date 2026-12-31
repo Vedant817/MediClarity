@@ -61,10 +61,9 @@ export async function GET(request: Request) {
   }
 
   await connectDB();
-  // F01 subject scope: server-resolved, deny-by-default. Kinds with
-  // no subject binding yet (appointments, medications, reminders —
-  // keyed to the account holder) are excluded for non-self subjects
-  // and disclosed in coverage.subjectExcludedKinds, never guessed.
+  // F01 subject scope: server-resolved, deny-by-default. Every kind
+  // is scoped by its subject binding (appointments/medications/
+  // reminders carry profileId since F01 binding landed).
   let subject: Awaited<ReturnType<typeof resolveSubject>>;
   try {
     subject = await resolveSubject(userId, params.get("profile"));
@@ -77,10 +76,7 @@ export async function GET(request: Request) {
   const dataOwnerId = subject.subjectOwnerUserId;
   const subjFilter = subjectMongoFilter(subject);
   const scoped = Object.keys(subjFilter).length > 0;
-  const includeAccountKinds = !subject.vaultEnabled || subject.isSelf;
-  const subjectExcludedKinds: string[] = includeAccountKinds
-    ? []
-    : ["appointment", "medication", "reminder_completed"];
+  const subjectExcludedKinds: string[] = [];
   const repos = tenantRepos(dataOwnerId);
   const truncatedSources: string[] = [];
   const cappedFetch = async <T>(
@@ -193,19 +189,15 @@ export async function GET(request: Request) {
     });
   }
 
-  // Appointments (scoped by patientId in the repo). No subject
-  // binding exists on appointments yet: non-self subjects exclude
-  // them (disclosed in coverage) instead of guessing ownership.
-  const appointments = includeAccountKinds
-    ? await cappedFetch("appointments", 500, (lim) =>
-        repos.appointments
-          .find({})
-          .select("_id date time reason status createdAt")
-          .sort({ date: -1, createdAt: -1 })
-          .limit(lim)
-          .lean(),
-      )
-    : [];
+  // Appointments (scoped by patientId in the repo, profileId since F01).
+  const appointments = await cappedFetch("appointments", 500, (lim) =>
+    repos.appointments
+      .find(scoped ? { $and: [{ patientId: dataOwnerId }, subjFilter] } : {})
+      .select("_id date time reason status createdAt")
+      .sort({ date: -1, createdAt: -1 })
+      .limit(lim)
+      .lean(),
+  );
   for (const appointment of appointments) {
     const day = calendarDay(appointment.date) === appointment.date ? appointment.date : "";
     events.push({
@@ -258,18 +250,15 @@ export async function GET(request: Request) {
     });
   }
 
-  // Medication changes derived from recorded fields only. Medications
-  // carry no subject binding yet — excluded for non-self subjects.
-  const medications = includeAccountKinds
-    ? await cappedFetch("medications", 1000, (lim) =>
-        repos.medications
-          .find({ userId: dataOwnerId })
-          .select("_id name dose status source confirmedAt createdAt endDate updatedAt")
-          .sort({ createdAt: -1 })
-          .limit(lim)
-          .lean(),
-      )
-    : [];
+  // Medication changes derived from recorded fields only (profileId-scoped).
+  const medications = await cappedFetch("medications", 1000, (lim) =>
+    repos.medications
+      .find(scoped ? { $and: [{ userId: dataOwnerId }, subjFilter] } : { userId: dataOwnerId })
+      .select("_id name dose status source confirmedAt createdAt endDate updatedAt")
+      .sort({ createdAt: -1 })
+      .limit(lim)
+      .lean(),
+  );
   for (const med of medications) {
     if (med.confirmedAt && med.status !== "pending") {
       const day = calendarDay(med.confirmedAt);
@@ -312,18 +301,16 @@ export async function GET(request: Request) {
     }
   }
 
-  // Reminder completions: manual retest anchors (N02 complete action).
-  // Reminders carry no subject binding yet — excluded for non-self.
-  const reminders = includeAccountKinds
-    ? await cappedFetch("reminders", 500, (lim) =>
-        repos.reminders
-          .find({ userId: dataOwnerId })
-          .select("_id bundleId analyteState updatedAt")
-          .sort({ updatedAt: -1 })
-          .limit(lim)
-          .lean(),
-      )
-    : [];
+  // Reminder completions: manual retest anchors (N02 complete action),
+  // profileId-scoped since F01 reminder binding.
+  const reminders = await cappedFetch("reminders", 500, (lim) =>
+    repos.reminders
+      .find(scoped ? { $and: [{ userId: dataOwnerId }, subjFilter] } : { userId: dataOwnerId })
+      .select("_id bundleId analyteState updatedAt")
+      .sort({ updatedAt: -1 })
+      .limit(lim)
+      .lean(),
+  );
   for (const reminder of reminders) {
     const state = (reminder.analyteState ?? {}) as Record<
       string,

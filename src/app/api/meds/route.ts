@@ -5,6 +5,7 @@ import { tenantRepos } from "@/server/repositories";
 import { getEntitlements } from "@/lib/entitlements";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 import { normalizeDrugName } from "@/lib/medication-interactions";
+import { resolveSubject, subjectMongoFilter, SubjectAccessError } from "@/lib/subject";
 
 async function requireMedicationPlan(userId: string) {
   return (await getEntitlements(userId)).medications;
@@ -16,9 +17,11 @@ const medicationSchema = z.object({
   frequency: z.string().trim().max(160).optional(),
   // M02: explicit override after a POSSIBLE_DUPLICATE prompt.
   confirmDuplicate: z.boolean().optional(),
+  // F01: subject profile this medicine belongs to (write-resolved).
+  profileId: z.string().trim().max(64).optional(),
 });
 
-export async function GET() {
+export async function GET(request?: Request) {
   if (!isFeatureEnabled("medications")) return featureDisabledResponse("medications");
   const { userId } = await auth();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
@@ -26,8 +29,25 @@ export async function GET() {
   // always LIST their own existing medication record; mutations below
   // stay Pro-gated. Nothing is hidden or deleted on downgrade.
   await connectDB();
-  const medications = await tenantRepos(userId)
-    .medications.find({ userId })
+  // F01 subject scope (deny-by-default, grantee read-only).
+  let subject: Awaited<ReturnType<typeof resolveSubject>>;
+  try {
+    subject = await resolveSubject(
+      userId,
+      request ? new URL(request.url).searchParams.get("profile") : null,
+    );
+  } catch (error) {
+    if (error instanceof SubjectAccessError) {
+      return Response.json({ error: "Not found" }, { status: 404 });
+    }
+    throw error;
+  }
+  const dataOwnerId = subject.subjectOwnerUserId;
+  const subjFilter = subjectMongoFilter(subject);
+  const scoped = Object.keys(subjFilter).length > 0;
+  const repos = tenantRepos(dataOwnerId);
+  const medications = await repos.medications
+    .find(scoped ? { $and: [{ userId: dataOwnerId }, subjFilter] } : { userId: dataOwnerId })
     .sort({ status: 1, createdAt: -1 })
     .lean();
   const reportIds = [
@@ -35,8 +55,8 @@ export async function GET() {
   ];
   const reports =
     reportIds.length > 0
-      ? await tenantRepos(userId)
-          .reports.find({ _id: { $in: reportIds }, userId })
+      ? await repos.reports
+          .find({ _id: { $in: reportIds }, userId: dataOwnerId })
           .select("_id sourceLab reportDate createdAt")
           .lean()
       : [];
@@ -56,6 +76,16 @@ export async function GET() {
       ...medication,
       report: medication.reportId ? (reportById.get(String(medication.reportId)) ?? null) : null,
     })),
+    ...(subject.vaultEnabled
+      ? {
+          subject: {
+            profileId: subject.subjectProfileId,
+            isSelf: subject.isSelf,
+            viaGrant: subject.viaGrant,
+            access: subject.access,
+          },
+        }
+      : {}),
   });
 }
 
@@ -71,14 +101,31 @@ export async function POST(request: Request) {
   const parsed = medicationSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "Invalid medication" }, { status: 400 });
   await connectDB();
-  const { confirmDuplicate, ...fields } = parsed.data;
+  // F01: manual creation is a write — resolve subject deny-by-default.
+  let subject: Awaited<ReturnType<typeof resolveSubject>>;
+  try {
+    subject = await resolveSubject(userId, parsed.data.profileId ?? null, { forWrite: true });
+  } catch (error) {
+    if (error instanceof SubjectAccessError) {
+      return Response.json({ error: "Not found" }, { status: 404 });
+    }
+    throw error;
+  }
+  const dataOwnerId = subject.subjectOwnerUserId;
+  const { confirmDuplicate, profileId: _profileId, ...fields } = parsed.data;
+  void _profileId;
   // M02 reconciliation guard: never silently add a second active entry
   // for the same normalized medicine — ask first, record the choice.
   if (!confirmDuplicate) {
     const wanted = normalizeDrugName(fields.name);
     if (wanted) {
-      const existing = await tenantRepos(userId)
-        .medications.find({ userId, status: "active" })
+      const subjFilter = subjectMongoFilter(subject);
+      const existing = await tenantRepos(dataOwnerId)
+        .medications.find(
+          Object.keys(subjFilter).length > 0
+            ? { $and: [{ userId: dataOwnerId, status: "active" }, subjFilter] }
+            : { userId: dataOwnerId, status: "active" },
+        )
         .select("name")
         .limit(100)
         .lean<Array<{ _id: unknown; name: string }>>();
@@ -95,9 +142,10 @@ export async function POST(request: Request) {
       }
     }
   }
-  const medication = await tenantRepos(userId).medications.create({
+  const medication = await tenantRepos(dataOwnerId).medications.create({
     ...fields,
-    userId,
+    userId: dataOwnerId,
+    profileId: subject.vaultEnabled ? subject.subjectProfileId : null,
     source: "manual",
     status: "active",
   });

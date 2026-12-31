@@ -31,7 +31,7 @@ Each comma-separated path inherits the row's controls.
 | apikeys | __v | Operational | Plain | Account | userId |
 | apiratebuckets | apiKeyId, endpoint, tokens, updatedAt, _id | PII | Plain | Account | apiKeyId via keys |
 | apiratebuckets | __v | Operational | Plain | Account | apiKeyId via keys |
-| appointments | patientId, providerId | PII | Plain | Account | patientId |
+| appointments | patientId, profileId, providerId | PII | Plain | Account | patientId |
 | appointments | appointmentType, date, time, reason, preVisitRequirements, status, reminderSent, reminderSentAt | PHI | Plain | Account | patientId |
 | appointments | followUpSent, followUpSentAt, createdAt, updatedAt, _id | PHI | Plain | Account | patientId |
 | appointments | __v | Operational | Plain | Account | patientId |
@@ -101,7 +101,7 @@ Each comma-separated path inherits the row's controls.
 | llmusagerecords | createdAt, updatedAt | PII | Plain | Report | userId |
 | llmusagerecords | reportId, jobId | PHI | Plain | Report | userId |
 | llmusagerecords | __v | Operational | Plain | Report | userId |
-| medications | userId | PII | Plain | Report | userId |
+| medications | userId, profileId | PII | Plain | Report | userId |
 | medications | reportId, name, dose, frequency, startDate, endDate, status, source, printedText, confirmedAt | PHI | Plain | Report | userId |
 | medications | _id, createdAt, updatedAt | PHI | Plain | Report | userId |
 | medications | __v | Operational | Plain | Report | userId |

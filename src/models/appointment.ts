@@ -10,6 +10,8 @@ import { appointmentTypeIds } from "@/lib/data";
 const AppointmentSchema = new mongoose.Schema(
   {
     patientId: { type: String, required: true },
+    /** F01: subject profile this appointment is for (null = account holder self). */
+    profileId: { type: mongoose.Schema.Types.ObjectId, ref: "Profile", default: null, index: true },
     providerId: { type: String, required: true },
     appointmentType: { type: String, required: true, enum: appointmentTypeIds },
     date: {

@@ -52,8 +52,10 @@ export async function GET(request: Request) {
     const [reports, labResults, medications, appointments, conversations] = await Promise.all([
       repos.reports.countDocuments(countFilter({})),
       repos.labs.countDocuments(countFilter({})),
-      includeAccountKinds ? repos.medications.countDocuments({ userId: dataOwnerId }) : 0,
-      includeAccountKinds ? repos.appointments.countDocuments({ patientId: dataOwnerId }) : 0,
+      repos.medications.countDocuments(countFilter({})),
+      repos.appointments.countDocuments(
+        scoped ? { $and: [{ patientId: dataOwnerId }, subjFilter] } : { patientId: dataOwnerId },
+      ),
       includeAccountKinds ? repos.conversations.countDocuments({ userId: dataOwnerId }) : 0,
     ]);
     return NextResponse.json(

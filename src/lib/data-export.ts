@@ -89,16 +89,7 @@ export async function collectUserExport(
   const includeAccountSections = !scoped || subject?.isSelf === true;
   const excludedSections: string[] = includeAccountSections
     ? []
-    : [
-        "medications",
-        "appointments",
-        "retestReminders",
-        "conversations",
-        "auditLog",
-        "feedbackReports",
-        "invoices",
-        "apiJobs",
-      ];
+    : ["conversations", "auditLog", "feedbackReports", "invoices", "apiJobs"];
   const cursor = options.reportCursor ?? null;
   const baseReportFilter = cursor
     ? {
@@ -192,16 +183,16 @@ export async function collectUserExport(
     )
       .limit(caps.corrections + 1)
       .lean(),
-    Medication.find({ userId })
+    Medication.find(scoped ? { $and: [{ userId }, subjFilter] } : { userId })
       .limit(caps.medications + 1)
       .lean(),
     EducationCard.find(scoped ? { userId, reportId: { $in: reportIds } } : { userId })
       .limit(caps.educationCards + 1)
       .lean(),
-    Appointment.find({ patientId: userId })
+    Appointment.find(scoped ? { $and: [{ patientId: userId }, subjFilter] } : { patientId: userId })
       .limit(caps.appointments + 1)
       .lean(),
-    RetestReminder.find({ userId })
+    RetestReminder.find(scoped ? { $and: [{ userId }, subjFilter] } : { userId })
       .limit(caps.retestReminders + 1)
       .lean(),
     LabBrand.findOne({ userId }).lean(),
@@ -281,9 +272,6 @@ export async function collectUserExport(
   // F01: account-level sections carry no subject binding — excluded
   // wholesale for non-self subject bundles (disclosed below).
   if (!includeAccountSections) {
-    medications.length = 0;
-    appointments.length = 0;
-    retestReminders.length = 0;
     conversations.length = 0;
     auditEntries.length = 0;
     feedbackReports.length = 0;

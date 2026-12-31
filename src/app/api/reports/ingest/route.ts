@@ -681,6 +681,7 @@ export async function POST(request: Request) {
                 enrichment.medications.map((medication) => ({
                   ...medication,
                   userId,
+                  profileId: subjectProfileId,
                   reportId: report._id,
                   // M01: extracted mentions are unconfirmed until the
                   // user confirms current/previous/incorrect.

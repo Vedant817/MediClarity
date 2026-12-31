@@ -15,6 +15,7 @@ import {
   phiAad,
 } from "../server/repositories/encryption-hooks.ts";
 
+import Profile from "@/models/profile";
 import { compactVoiceContext, type VoiceContextPayload } from "./patient-context-compact.ts";
 import { subjectMongoFilter, type ResolvedSubject } from "./subject.ts";
 import { labDisplay, printedReferenceBounds, roundConvertedDisplay } from "./lab-display.ts";
@@ -113,7 +114,6 @@ export async function getPatientVoiceContext(
   // self/legacy scope — never guessed across subjects.
   const subjectScoped = subject?.vaultEnabled === true;
   const subjFilter = subject ? subjectMongoFilter(subject) : {};
-  const includeAccountKinds = !subjectScoped || subject?.isSelf === true;
   const scopedFilter = (extra: Record<string, unknown>) =>
     subjectScoped
       ? { $and: [{ userId: { $eq: safeUserId }, ...extra }, subjFilter] }
@@ -154,50 +154,76 @@ export async function getPatientVoiceContext(
       .sort({ date: -1 })
       .limit(LAB_LIMIT)
       .lean(),
-    medsEnabled && includeAccountKinds
-      ? Medication.find({ userId: { $eq: safeUserId } })
+    medsEnabled
+      ? Medication.find(scopedFilter({}))
           .select({ name: 1, dose: 1, frequency: 1, startDate: 1, endDate: 1, status: 1 })
           .sort({ updatedAt: -1 })
           .limit(MEDICATION_LIMIT)
           .lean()
       : Promise.resolve([]),
-    includeAccountKinds
-      ? Appointment.find({ patientId: { $eq: safeUserId } })
-          .select({ providerId: 1, appointmentType: 1, date: 1, time: 1, status: 1, _id: 0 })
-          .sort({ date: -1, time: -1 })
-          .limit(APPOINTMENT_LIMIT)
-          .lean()
-      : Promise.resolve([]),
+    Appointment.find(
+      subjectScoped
+        ? { $and: [{ patientId: { $eq: safeUserId } }, subjFilter] }
+        : { patientId: { $eq: safeUserId } },
+    )
+      .select({ providerId: 1, appointmentType: 1, date: 1, time: 1, status: 1, _id: 0 })
+      .sort({ date: -1, time: -1 })
+      .limit(APPOINTMENT_LIMIT)
+      .lean(),
     UserPreference.findOne({ userId: { $eq: safeUserId } })
       .select({ locale: 1, regionProfile: 1, dateFormat: 1, _id: 0 })
       .lean<VoicePreferences | null>(),
-    includeAccountKinds ? fetchClerkDisplayName(safeUserId) : Promise.resolve(null),
+    // F01: non-self subjects are addressed by their profile name, not
+    // the account holder's Clerk display name.
+    subjectScoped && subject && !subject.isSelf && subject.subjectProfileId
+      ? Profile.findById(subject.subjectProfileId)
+          .select("displayName")
+          .lean()
+          .then((p) => p?.displayName ?? null)
+      : fetchClerkDisplayName(safeUserId),
     Report.countDocuments(scopedFilter({})),
     LabResult.countDocuments(scopedFilter({})),
-    medsEnabled && includeAccountKinds
-      ? Medication.countDocuments({ userId: { $eq: safeUserId } })
-      : Promise.resolve(0),
-    includeAccountKinds
-      ? Appointment.countDocuments({ patientId: { $eq: safeUserId } })
-      : Promise.resolve(0),
+    medsEnabled ? Medication.countDocuments(scopedFilter({})) : Promise.resolve(0),
+    Appointment.countDocuments(
+      subjectScoped
+        ? { $and: [{ patientId: { $eq: safeUserId } }, subjFilter] }
+        : { patientId: { $eq: safeUserId } },
+    ),
   ]);
 
   // Only issue separate filtered queries when history exceeded the cap, cutting
   // 2 redundant MongoDB round-trips for typical patients.
   const [extraActiveMeds, extraUpcomingAppts] = await Promise.all([
     medsEnabled && medicationCount > MEDICATION_LIMIT
-      ? Medication.find({ userId: { $eq: safeUserId }, status: { $eq: "active" } })
+      ? Medication.find(
+          subjectScoped
+            ? { $and: [{ userId: { $eq: safeUserId }, status: { $eq: "active" } }, subjFilter] }
+            : { userId: { $eq: safeUserId }, status: { $eq: "active" } },
+        )
           .select({ name: 1, dose: 1, frequency: 1, startDate: 1 })
           .sort({ updatedAt: -1 })
           .limit(MEDICATION_LIMIT)
           .lean()
       : Promise.resolve(null),
     appointmentCount > APPOINTMENT_LIMIT
-      ? Appointment.find({
-          patientId: { $eq: safeUserId },
-          status: { $eq: "scheduled" },
-          date: { $gte: today },
-        })
+      ? Appointment.find(
+          subjectScoped
+            ? {
+                $and: [
+                  {
+                    patientId: { $eq: safeUserId },
+                    status: { $eq: "scheduled" },
+                    date: { $gte: today },
+                  },
+                  subjFilter,
+                ],
+              }
+            : {
+                patientId: { $eq: safeUserId },
+                status: { $eq: "scheduled" },
+                date: { $gte: today },
+              },
+        )
           .select({ providerId: 1, appointmentType: 1, date: 1, time: 1, status: 1, _id: 0 })
           .sort({ date: 1, time: 1 })
           .limit(APPOINTMENT_LIMIT)

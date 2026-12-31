@@ -122,10 +122,6 @@ export async function collectTaskCandidates(
   const candidates: TaskCandidate[] = [];
   const scoped = subject?.vaultEnabled === true;
   const subjFilter = subject ? subjectMongoFilter(subject) : {};
-  const includeAccountKinds = !scoped || subject?.isSelf === true;
-  if (!includeAccountKinds) {
-    excludedKinds.push("unconfirmed_medicine", "reminder_no_anchor");
-  }
   const labFilter = (extra: Record<string, unknown>) =>
     scoped ? { $and: [{ userId, ...extra }, subjFilter] } : { userId, ...extra };
 
@@ -195,17 +191,18 @@ export async function collectTaskCandidates(
     });
   }
 
-  // Unconfirmed extracted medicines (M01 pending mentions).
-  // Medications carry no subject binding yet: non-self excluded.
-  const pendingMeds = includeAccountKinds
-    ? await capped("unconfirmed_medicine", 1000, truncated, (lim) =>
-        Medication.find({ userId, status: "pending" })
-          .select("_id name printedText")
-          .sort({ createdAt: -1 })
-          .limit(lim)
-          .lean(),
-      )
-    : [];
+  // Unconfirmed extracted medicines (M01 pending mentions), profileId-scoped.
+  const pendingMeds = await capped("unconfirmed_medicine", 1000, truncated, (lim) =>
+    Medication.find(
+      scoped
+        ? { $and: [{ userId, status: "pending" }, subjFilter] }
+        : { userId, status: "pending" },
+    )
+      .select("_id name printedText")
+      .sort({ createdAt: -1 })
+      .limit(lim)
+      .lean(),
+  );
   for (const med of pendingMeds) {
     const name = med.printedText || med.name;
     candidates.push({
@@ -292,23 +289,26 @@ export async function collectTaskCandidates(
     }
   }
 
-  // Enabled reminders with no anchor can never fire. Reminders
-  // carry no subject binding yet: non-self excluded.
-  const reminders = includeAccountKinds
-    ? await capped("reminder_no_anchor", 500, truncated, (lim) =>
-        RetestReminder.find({ userId, enabled: true })
-          .select("_id analytes analyteState")
-          .sort({ updatedAt: -1 })
-          .limit(lim)
-          .lean(),
-      )
-    : [];
+  // Enabled reminders with no anchor can never fire (profileId-scoped).
+  const reminders = await capped("reminder_no_anchor", 500, truncated, (lim) =>
+    RetestReminder.find(
+      scoped ? { $and: [{ userId, enabled: true }, subjFilter] } : { userId, enabled: true },
+    )
+      .select("_id analytes analyteState")
+      .sort({ updatedAt: -1 })
+      .limit(lim)
+      .lean(),
+  );
   if (reminders.length > 0) {
     const allAnalytes = [...new Set(reminders.flatMap((r) => r.analytes ?? []))];
     const anchoredAnalytes = new Set(
       allAnalytes.length
         ? (
-            await LabResult.find({ userId, canonicalName: { $in: allAnalytes } })
+            await LabResult.find(
+              scoped
+                ? { $and: [{ userId, canonicalName: { $in: allAnalytes } }, subjFilter] }
+                : { userId, canonicalName: { $in: allAnalytes } },
+            )
               .select("canonicalName")
               .lean()
           ).map((l) => l.canonicalName)

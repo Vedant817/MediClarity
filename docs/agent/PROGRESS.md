@@ -1,7 +1,8 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `13dfc31` (F01 sweep/voice)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `96130ae` (F01 account kinds)._
 
+- 2026-12-31 (F01 account kinds) · **Appointments + medications carry profileId behind FEATURE_FAMILY_VAULT (creation-bound, confirm-inherited, list-scoped); timeline/tasks/chat/voice/export now scope them per subject instead of excluding. Integration 6/6 — F-SU-146. Next: draft CRUD surfaces + conversation thread binding, then invitations/switcher.**
 - 2026-12-31 (F01 sweep/voice) · **Reminders + voice are subject-bound behind FEATURE_FAMILY_VAULT: sweep anchors per (user, subject, analyte) with legacy/vault self normalization, reminder APIs scoped, voice capability carries a signed profileId claim, seeds + patient context bind per subject, grantee mints denied. Integration 6/6 — F-SU-145. Next: appointments/medications subject fields, draft CRUD, then Stage 5.**
 - 2026-12-31 (F01 chat/export) · **Records-chat evidence + account export are subject-scoped behind FEATURE_FAMILY_VAULT: chat reads bind to the resolved subject (picker/history/search-tool), restore recheck follows the same rules, subject bundles exclude account sections with manifest disclosure, grantee export denied owner-only. Integration 5/5 — F-SU-144. Next: sweep/voice subject binding, then Stage 5.**
 - 2026-12-31 (F01 compare/tasks) · **Compare + F10 task derivation are subject-scoped behind FEATURE_FAMILY_VAULT: mixed-subject pairs 404, tasks stored per (owner, subject) with unbound kinds excluded/disclosed for non-self, grantee task views read-only. Integration 5/5 — F-SU-143. Next: chat evidence + export joins, then sweep/voice binding fields.**

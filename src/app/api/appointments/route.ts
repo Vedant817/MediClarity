@@ -12,6 +12,7 @@ import { getAvailability } from "@/lib/availability";
 import { PATIENT_SETTABLE_STATUSES } from "@/lib/appointments";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 import { appointmentTypeIds } from "@/lib/data";
+import { resolveSubject, subjectMongoFilter, SubjectAccessError } from "@/lib/subject";
 
 // REST twin of the server actions in src/actions/appointment.ts for
 // native clients (mobile app, ADR-0047): server actions require RSC
@@ -29,6 +30,8 @@ const createSchema = z.object({
     .refine(isCanonicalAppointmentTime, "Time must be one of the available appointment slots"),
   reason: z.string().trim().min(10).max(500),
   preVisitRequirements: z.array(z.string().max(200)).max(20).optional(),
+  // F01: subject profile this appointment is for (write-resolved).
+  profileId: z.string().trim().max(64).optional(),
 });
 
 const patchSchema = z.object({
@@ -49,14 +52,32 @@ function zodMessage(error: z.ZodError): string {
   return error.issues.map((issue) => issue.message).join(", ");
 }
 
-export async function GET() {
+export async function GET(request?: Request) {
   if (!isFeatureEnabled("appointments")) return featureDisabledResponse("appointments");
   const { userId } = await auth();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
   await connectDB();
+  // F01 subject scope (deny-by-default; grantee read-only).
+  let subject: Awaited<ReturnType<typeof resolveSubject>>;
+  try {
+    subject = await resolveSubject(
+      userId,
+      request ? new URL(request.url).searchParams.get("profile") : null,
+    );
+  } catch (error) {
+    if (error instanceof SubjectAccessError) {
+      return Response.json({ error: "Not found" }, { status: 404 });
+    }
+    throw error;
+  }
+  const subjFilter = subjectMongoFilter(subject);
   // Scoped repo keys appointments by patientId (see actions/appointment.ts).
-  const appointments = await tenantRepos(userId)
-    .appointments.find({})
+  const appointments = await tenantRepos(subject.subjectOwnerUserId)
+    .appointments.find(
+      Object.keys(subjFilter).length > 0
+        ? { $and: [{ patientId: subject.subjectOwnerUserId }, subjFilter] }
+        : {},
+    )
     .sort({ date: -1, time: -1 })
     .limit(100)
     .lean();
@@ -73,6 +94,16 @@ export async function POST(request: Request) {
   }
   try {
     await connectDB();
+    // F01: creation is a write — grantees denied before slot checks.
+    let subject: Awaited<ReturnType<typeof resolveSubject>>;
+    try {
+      subject = await resolveSubject(userId, parsed.data.profileId ?? null, { forWrite: true });
+    } catch (error) {
+      if (error instanceof SubjectAccessError) {
+        return Response.json({ error: "Not found" }, { status: 404 });
+      }
+      throw error;
+    }
     const availability = await getAvailability(parsed.data.providerId, parsed.data.date);
     const selectedSlot = availability[parsed.data.date]?.timeSlots.find(
       (slot) => slot.time === parsed.data.time,
@@ -83,9 +114,12 @@ export async function POST(request: Request) {
         { status: 409 },
       );
     }
-    const appointment = await tenantRepos(userId).appointments.create({
-      ...parsed.data,
-      patientId: userId,
+    const { profileId: _profileId, ...appointmentFields } = parsed.data;
+    void _profileId;
+    const appointment = await tenantRepos(subject.subjectOwnerUserId).appointments.create({
+      ...appointmentFields,
+      patientId: subject.subjectOwnerUserId,
+      profileId: subject.vaultEnabled ? subject.subjectProfileId : null,
       status: "scheduled",
     });
     return Response.json({ appointment }, { status: 201 });

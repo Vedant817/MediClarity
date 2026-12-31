@@ -35,7 +35,7 @@ export async function POST(request: Request) {
   await connectDB();
   const existing = await tenantRepos(userId)
     .medications.findOne({ _id: parsed.data.id, userId })
-    .select("status")
+    .select("status profileId reportId")
     .lean();
   if (!existing) return Response.json({ error: "Medication not found" }, { status: 404 });
   if (existing.status !== "pending") {
@@ -48,12 +48,23 @@ export async function POST(request: Request) {
     await tenantRepos(userId).medications.deleteOne({ _id: parsed.data.id, userId });
     return Response.json({ deleted: true });
   }
+  // F01: a confirmed mention inherits its source report's subject
+  // when it has none stored (legacy pending rows).
+  let inheritedProfileId = existing.profileId ?? null;
+  if (!inheritedProfileId && existing.reportId) {
+    const sourceReport = await tenantRepos(userId)
+      .reports.findOne({ _id: existing.reportId, userId })
+      .select("profileId")
+      .lean();
+    inheritedProfileId = sourceReport?.profileId ?? null;
+  }
   const medication = await tenantRepos(userId).medications.findOneAndUpdate(
     { _id: parsed.data.id, userId, status: "pending" },
     {
       $set: {
         status: parsed.data.decision === "current" ? "active" : "stopped",
         confirmedAt: new Date(),
+        profileId: inheritedProfileId,
       },
     },
     { new: true },
