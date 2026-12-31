@@ -213,6 +213,83 @@ const PathologySchema = new Schema(
   { _id: false },
 );
 
+const BillingEntrySchema = new Schema(
+  {
+    /** Line description exactly as printed. */
+    printedText: { type: String, required: true, trim: true, maxlength: 500 },
+    /**
+     * Amount exactly as printed (e.g. "₹1,250.00") — never parsed into
+     * a number, summed, or converted. Mixed currencies stay per-entry.
+     */
+    amountPrintedText: { type: String, trim: true, maxlength: 100 },
+    /** Currency exactly as printed ("INR", "₹", "USD", …). */
+    currencyPrintedText: { type: String, trim: true, maxlength: 20 },
+    /** "unreadable" amounts stay explicit — never guessed or zero-filled. */
+    certainty: { type: String, enum: [...PRESCRIPTION_ITEM_CERTAINTIES], default: "clear" },
+    page: { type: Number },
+  },
+  { _id: false },
+);
+
+const BillingSchema = new Schema(
+  {
+    version: { type: Number, default: 1 },
+    captureState: {
+      type: String,
+      enum: ["unreviewed", "reviewed"],
+      default: "unreviewed",
+      index: true,
+    },
+    /** Bill/receipt date as entered by the owner (YYYY-MM-DD). */
+    documentDate: { type: String, trim: true, maxlength: 10, default: null },
+    /** Bill/receipt number exactly as printed (duplicate detection key). */
+    receiptRefPrintedText: { type: String, trim: true, maxlength: 100, default: null },
+    /** Payment wording exactly as printed (e.g. part-payment notes). */
+    paymentNotePrintedText: { type: String, trim: true, maxlength: 500, default: null },
+    entries: { type: [BillingEntrySchema], default: [] },
+  },
+  { _id: false },
+);
+
+const DentalEyeEntrySchema = new Schema(
+  {
+    /** Finding/procedure wording exactly as printed. */
+    printedText: { type: String, required: true, trim: true, maxlength: 1000 },
+    /** Side exactly as printed ("left", "right", "bilateral", …) — never normalized. */
+    sidePrintedText: { type: String, trim: true, maxlength: 100, default: null },
+    /** Tooth notation exactly as printed (e.g. FDI "46") — never mapped to a code. */
+    toothNotationPrintedText: { type: String, trim: true, maxlength: 100, default: null },
+    /** "ambiguous" codes/findings stay verbatim — never resolved or confirmed. */
+    certainty: { type: String, enum: ["clear", "ambiguous"], default: "clear" },
+    page: { type: Number },
+  },
+  { _id: false },
+);
+
+export const DENTAL_EYE_SPECIALTIES = ["dental", "eye", "unknown"] as const;
+export type DentalEyeSpecialty = (typeof DENTAL_EYE_SPECIALTIES)[number];
+
+const DentalEyeSchema = new Schema(
+  {
+    version: { type: Number, default: 1 },
+    captureState: {
+      type: String,
+      enum: ["unreviewed", "reviewed"],
+      default: "unreviewed",
+      index: true,
+    },
+    specialty: {
+      type: String,
+      enum: [...DENTAL_EYE_SPECIALTIES],
+      default: "unknown",
+    },
+    /** Record date as entered by the owner (YYYY-MM-DD). */
+    recordDate: { type: String, trim: true, maxlength: 10, default: null },
+    entries: { type: [DentalEyeEntrySchema], default: [] },
+  },
+  { _id: false },
+);
+
 const MedicalDocumentSchema = new Schema(
   {
     userId: { type: String, required: true, index: true },
@@ -241,6 +318,8 @@ const MedicalDocumentSchema = new Schema(
     vaccination: { type: VaccinationSchema, default: () => ({}) },
     radiology: { type: RadiologySchema, default: () => ({}) },
     pathology: { type: PathologySchema, default: () => ({}) },
+    billing: { type: BillingSchema, default: () => ({}) },
+    dentalEye: { type: DentalEyeSchema, default: () => ({}) },
     reviewedAt: { type: Date, default: null },
   },
   { timestamps: true },

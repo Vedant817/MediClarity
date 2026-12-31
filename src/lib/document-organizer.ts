@@ -9,10 +9,11 @@
 import {
   DOCUMENT_TYPES,
   PATHOLOGY_REPORT_STATES,
+  DENTAL_EYE_SPECIALTIES,
   type DocumentType,
 } from "../models/medicalDocument.ts";
 
-export { DOCUMENT_TYPES, PATHOLOGY_REPORT_STATES };
+export { DOCUMENT_TYPES, PATHOLOGY_REPORT_STATES, DENTAL_EYE_SPECIALTIES };
 export type { DocumentType };
 
 const FILENAME_SIGNALS: Array<{ type: DocumentType; pattern: RegExp }> = [
@@ -94,6 +95,21 @@ export function serializeMedicalDocument(doc: {
     addendumOfId?: unknown;
     sections?: Array<Record<string, unknown>>;
   } | null;
+  billing?: {
+    version?: number;
+    captureState?: string;
+    documentDate?: string | null;
+    receiptRefPrintedText?: string | null;
+    paymentNotePrintedText?: string | null;
+    entries?: Array<Record<string, unknown>>;
+  } | null;
+  dentalEye?: {
+    version?: number;
+    captureState?: string;
+    specialty?: string;
+    recordDate?: string | null;
+    entries?: Array<Record<string, unknown>>;
+  } | null;
   reviewedAt?: Date | null;
   createdAt?: Date;
   updatedAt?: Date;
@@ -160,6 +176,25 @@ export function serializeMedicalDocument(doc: {
           reportState: doc.pathology.reportState ?? "final",
           addendumOfId: doc.pathology.addendumOfId ? String(doc.pathology.addendumOfId) : null,
           sections: doc.pathology.sections ?? [],
+        }
+      : null,
+    billing: doc.billing
+      ? {
+          version: doc.billing.version ?? 1,
+          captureState: doc.billing.captureState ?? "unreviewed",
+          documentDate: doc.billing.documentDate ?? null,
+          receiptRefPrintedText: doc.billing.receiptRefPrintedText ?? null,
+          paymentNotePrintedText: doc.billing.paymentNotePrintedText ?? null,
+          entries: doc.billing.entries ?? [],
+        }
+      : null,
+    dentalEye: doc.dentalEye
+      ? {
+          version: doc.dentalEye.version ?? 1,
+          captureState: doc.dentalEye.captureState ?? "unreviewed",
+          specialty: doc.dentalEye.specialty ?? "unknown",
+          recordDate: doc.dentalEye.recordDate ?? null,
+          entries: doc.dentalEye.entries ?? [],
         }
       : null,
     reviewedAt: doc.reviewedAt ? new Date(doc.reviewedAt).toISOString() : null,
