@@ -640,7 +640,11 @@ export default function ReportsPage() {
                     <CardFooter className="text-xs text-muted-foreground pt-0 flex items-center">
                       <CalendarIcon className="mr-1 h-3 w-3" />
                       {report.reportDate
-                        ? `Report date ${new Date(report.reportDate).toLocaleDateString()}`
+                        ? // Calendar date, not an instant: pin UTC so west-of-UTC
+                          // locales don't shift the printed day back one (Codex P2).
+                          `Report date ${new Date(report.reportDate).toLocaleDateString(undefined, {
+                            timeZone: "UTC",
+                          })}`
                         : `Uploaded ${new Date(report.createdAt).toLocaleString()}`}
                     </CardFooter>
                   </Card>

@@ -1044,6 +1044,10 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
   const [editLabId, setEditLabId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
   const [editUnit, setEditUnit] = useState("");
+  // Unit the editor opened with (the DISPLAYED unit). A cleared unit field
+  // falls back to this — never to omission, which the server reads as the
+  // stored canonical unit and would convert the typed value (Codex P1).
+  const [editBaseUnit, setEditBaseUnit] = useState("");
   const [correctionError, setCorrectionError] = useState("");
   const [notice, setNotice] = useState("");
   const [shareUrl, setShareUrl] = useState("");
@@ -1100,7 +1104,7 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
     // correcting "95 mg/dL" to 96 without a unit stored 96 mmol/L with a
     // false HIGH flag. Prefilled from the printed form; editable if the
     // correction is in a different unit.
-    const unit = editUnit.trim();
+    const unit = editUnit.trim() || editBaseUnit.trim();
     const patchCorrection = () =>
       api.patch(
         `/api/reports/${encodeURIComponent(reportId)}/labs/${encodeURIComponent(lab._id)}`,
@@ -1646,6 +1650,7 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
                       setEditLabId(lab._id);
                       setEditValue(shown.value);
                       setEditUnit(shown.unit);
+                      setEditBaseUnit(shown.unit);
                       setCorrectionError("");
                     }}
                   >
