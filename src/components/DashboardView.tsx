@@ -339,7 +339,7 @@ export default function DashboardView({
                   <div className="flex items-center justify-between">
                     <p className="font-medium">Report {index + 1}</p>
                     <Badge variant="outline">
-                      {new Date(report.createdAt).toLocaleDateString("en-US", {
+                      {new Date(report.reportDate ?? report.createdAt).toLocaleDateString("en-US", {
                         year: "numeric",
                         month: "short",
                         day: "numeric",

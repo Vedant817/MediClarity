@@ -300,7 +300,10 @@ export default function ReportsPage() {
             unit:
               editDraft.unit.trim() ||
               ((lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected"
-                ? lab.unit
+                ? // Displayed (entered) unit for corrected rows — the raw
+                  // canonical unit here re-introduces the B5 conversion bug
+                  // when the field is cleared (wave-3 web hazard).
+                  (correctedPrintedForm(lab)?.unit ?? lab.unit)
                 : (lab.original?.unit ?? lab.unit)) ||
               undefined,
           }),
@@ -936,16 +939,22 @@ export default function ReportsPage() {
                                         onClick={() => {
                                           setEditingLabId(lab._id);
                                           // Prefill with the DISPLAYED form:
-                                          // corrected rows edit the current
-                                          // value; untouched rows edit the
-                                          // printed form they are shown.
+                                          // corrected rows edit the entered-unit
+                                          // form they are shown (inverse-converted);
+                                          // untouched rows edit the printed form.
+                                          const correctedForm = correctedPrintedForm(lab);
                                           setEditDraft(
                                             (lab.correctionCount ?? 0) > 0 ||
                                               lab.confidence === "corrected"
-                                              ? {
-                                                  value: String(lab.value),
-                                                  unit: lab.unit ?? "",
-                                                }
+                                              ? correctedForm
+                                                ? {
+                                                    value: String(correctedForm.value),
+                                                    unit: correctedForm.unit,
+                                                  }
+                                                : {
+                                                    value: String(lab.value),
+                                                    unit: lab.unit ?? "",
+                                                  }
                                               : {
                                                   value: String(lab.original?.value ?? lab.value),
                                                   unit: lab.original?.unit ?? lab.unit ?? "",

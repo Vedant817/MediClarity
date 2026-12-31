@@ -680,8 +680,14 @@ function ReportCard({
   index: number;
   onOpen: () => void;
 }) {
-  const date = report.createdAt ? new Date(report.createdAt) : null;
+  const date =
+    report.reportDate || report.createdAt
+      ? new Date(report.reportDate ?? (report.createdAt as string))
+      : null;
   const valid = date && !Number.isNaN(date.getTime()) ? date : null;
+  // Printed report dates are calendar days stored at UTC midnight: read
+  // them in UTC so the badge day never shifts west of UTC.
+  const fromReportDate = Boolean(report.reportDate);
   return (
     <PressScale
       onPress={onOpen}
@@ -720,7 +726,7 @@ function ReportCard({
                 lineHeight: 21,
               }}
             >
-              {valid.getDate()}
+              {fromReportDate ? valid.getUTCDate() : valid.getDate()}
             </Text>
             <Text
               style={{
@@ -731,7 +737,10 @@ function ReportCard({
                 textTransform: "uppercase",
               }}
             >
-              {valid.toLocaleDateString(undefined, { month: "short" })}
+              {valid.toLocaleDateString(undefined, {
+                month: "short",
+                ...(fromReportDate ? { timeZone: "UTC" } : {}),
+              })}
             </Text>
           </View>
         ) : (
@@ -1208,6 +1217,7 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
   const hasCritical =
     criticalItems.length > 0 || labs.some((l) => l.labMarkedCritical || l.flag === "critical");
   const createdAt = typeof report?.createdAt === "string" ? report.createdAt : undefined;
+  const reportDate = typeof report?.reportDate === "string" ? report.reportDate : undefined;
   const bodySize = Math.round(15 * scale);
   const bodyLine = Math.round(23 * scale);
 
@@ -1260,13 +1270,21 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
         <ScreenHeader
           title="Report Details"
           subtitle={
-            createdAt
-              ? new Date(createdAt).toLocaleDateString(undefined, {
+            reportDate
+              ? // Calendar day (printed report date): pin UTC to avoid TZ shift.
+                new Date(reportDate).toLocaleDateString(undefined, {
                   day: "numeric",
                   month: "long",
                   year: "numeric",
+                  timeZone: "UTC",
                 })
-              : undefined
+              : createdAt
+                ? new Date(createdAt).toLocaleDateString(undefined, {
+                    day: "numeric",
+                    month: "long",
+                    year: "numeric",
+                  })
+                : undefined
           }
         />
 

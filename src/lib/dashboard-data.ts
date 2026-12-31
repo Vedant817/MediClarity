@@ -11,7 +11,12 @@ import { getReportQuota } from "./report-quota.ts";
 import { isFeatureEnabled } from "./features.ts";
 
 export type DashboardPayload = {
-  recentReports: Array<{ _id: string; summary: string; createdAt: string }>;
+  recentReports: Array<{
+    _id: string;
+    summary: string;
+    createdAt: string;
+    reportDate?: string | null;
+  }>;
   upcomingAppointments: Array<{
     _id: string;
     providerId: string;
@@ -83,7 +88,7 @@ export async function getDashboardData(userId: string): Promise<DashboardPayload
     quota,
   ] = await Promise.all([
     Report.find({ userId })
-      .select({ summary: 1, createdAt: 1 })
+      .select({ summary: 1, createdAt: 1, reportDate: 1 })
       .sort({ createdAt: -1 })
       .limit(5)
       .lean(),
@@ -154,6 +159,7 @@ export async function getDashboardData(userId: string): Promise<DashboardPayload
       _id: String(r._id),
       summary: r.summary,
       createdAt: new Date(r.createdAt).toISOString(),
+      reportDate: r.reportDate ? new Date(r.reportDate).toISOString() : null,
     })),
     upcomingAppointments: upcomingAppointments.map((a) => ({
       _id: String(a._id),
