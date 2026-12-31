@@ -249,7 +249,9 @@ export async function POST(request: Request) {
   let subjectProfileId: string | null = null;
   try {
     await connectDB();
-    const subject = await resolveSubject(userId, metadata.data.profileId ?? null);
+    const subject = await resolveSubject(userId, metadata.data.profileId ?? null, {
+      forWrite: true,
+    });
     subjectProfileId = subject.vaultEnabled ? subject.subjectProfileId : null;
   } catch (error) {
     await cleanupSession();

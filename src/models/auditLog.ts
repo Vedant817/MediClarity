@@ -28,6 +28,8 @@ export const AUDIT_ACTIONS = [
   "consent_granted",
   "consent_withdrawn",
   "admin_access",
+  "subject_grant_created",
+  "subject_grant_revoked",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

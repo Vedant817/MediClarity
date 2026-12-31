@@ -77,6 +77,8 @@ Each comma-separated path inherits the row's controls.
 | labcorrections | __v | Operational | Plain | Report | userId |
 | trendannotations | userId, seriesKey, day, text, _id, createdAt, updatedAt | PHI | Plain | Report | userId |
 | healthtasks | userId, dedupeKey, kind, status, safetyCritical, title, reason, sourceType, sourceId, reportId, labId, dueDay, snoozedUntilDay, resolution, completedAt, _id, createdAt, updatedAt | PHI | Plain | Account | userId |
+| subjectgrants | orgId, subjectProfileId, subjectOwnerUserId, granteeUserId, grantedBy, access, status, authorityEvidence, authorityEvidence.kind, authorityEvidence.reference, expiresAt, revokedAt, _id, createdAt, updatedAt | PHI | Plain | Account | subjectOwnerUserId |
+| subjectgrants | __v | Operational | Plain | Account | subjectOwnerUserId |
 | healthtasks | __v | Operational | Plain | Account | userId |
 | visitpreparations | userId, appointmentId, title, visitDate, reportIds, concerns, notes, consultationNotes, questions, questions.id, questions.text, questions.discussed, questions.sourceEvidence, followUp, followUp.text, followUp.day, followUp.approved, packetVersions, status, _id, createdAt, updatedAt | PHI | Plain | Account | userId |
 | visitpreparations | __v | Operational | Plain | Account | userId |

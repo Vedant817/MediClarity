@@ -62,9 +62,14 @@ export async function GET(request: NextRequest) {
       profileId: subject.subjectProfileId,
       isSelf: subject.isSelf,
       vaultEnabled: subject.vaultEnabled,
+      viaGrant: subject.viaGrant,
+      access: subject.access,
     };
+    // Reads bind to the SUBJECT OWNER's tenant scope (== caller unless
+    // access came from an active grant, verified just above).
+    const dataOwnerId = subject.subjectOwnerUserId;
     const conditions: Array<Record<string, unknown>> = [
-      canonicalName ? { userId, canonicalName } : { userId },
+      canonicalName ? { userId: dataOwnerId, canonicalName } : { userId: dataOwnerId },
     ];
     if (cursor) {
       const cursorDate = new Date(cursor.dateMs);
@@ -79,7 +84,7 @@ export async function GET(request: NextRequest) {
     // DB-side projection (Goal 7 perf): output mapping below is unchanged;
     // this only stops hauling unused stored fields (sourceSpan, refBands,
     // unitConflict, userId, updatedAt) from Mongo on every trends load.
-    const documents = await tenantRepos(userId)
+    const documents = await tenantRepos(dataOwnerId)
       .labs.find(query)
       .select({
         reportId: 1,
@@ -119,13 +124,13 @@ export async function GET(request: NextRequest) {
     const lastRow = pageDocuments[pageDocuments.length - 1];
     const nextCursor =
       hasMore && lastRow ? encodeLabsCursor(new Date(lastRow.date), String(lastRow._id)) : null;
-    const correctionCounts = await tenantRepos(userId).labCorrections.aggregate<{
+    const correctionCounts = await tenantRepos(dataOwnerId).labCorrections.aggregate<{
       _id: unknown;
       count: number;
     }>([
       {
         $match: {
-          userId,
+          userId: dataOwnerId,
           state: { $ne: "pending" },
           labResultId: { $in: pageDocuments.map((d) => d._id) },
         },

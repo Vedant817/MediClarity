@@ -38,6 +38,7 @@ import Membership from "@/models/membership";
 import Profile from "@/models/profile";
 import VisitPreparation from "@/models/visitPreparation";
 import HealthTask from "@/models/healthTask";
+import SubjectGrant from "@/models/subjectGrant";
 import { appendAuditEvent } from "./audit-log.ts";
 import { createHash } from "node:crypto";
 
@@ -113,6 +114,7 @@ export async function collectUserExport(
     feedbackReports: 500,
     visitPreparations: 200,
     healthTasks: 500,
+    subjectGrants: 200,
   } as const;
   const truncatedSections: string[] = truncated ? ["reports", "labs"] : [];
   const capped = <T>(label: keyof typeof caps, rows: T[]): T[] => {
@@ -150,6 +152,7 @@ export async function collectUserExport(
     auditEntriesRaw,
     visitPreparationsRaw,
     healthTasksRaw,
+    subjectGrantsRaw,
   ] = await Promise.all([
     LabResult.find({ userId, reportId: { $in: reportIds } })
       .limit(caps.labs + 1)
@@ -216,6 +219,13 @@ export async function collectUserExport(
       .sort({ createdAt: 1 })
       .limit(caps.healthTasks + 1)
       .lean(),
+    // F01: grants where the caller is grantor (they granted access to an
+    // alter ego's records). Grants made TO the caller are the grantor's
+    // records about their subjects and export with the grantor instead.
+    SubjectGrant.find({ subjectOwnerUserId: userId })
+      .sort({ createdAt: 1 })
+      .limit(caps.subjectGrants + 1)
+      .lean(),
   ]);
   const labs = capped("labs", labsRaw);
   const corrections = capped("corrections", correctionsRaw);
@@ -232,6 +242,7 @@ export async function collectUserExport(
   const feedbackReports = capped("feedbackReports", feedbackReportsRaw);
   const visitPreparations = capped("visitPreparations", visitPreparationsRaw);
   const healthTasks = capped("healthTasks", healthTasksRaw);
+  const subjectGrants = capped("subjectGrants", subjectGrantsRaw);
 
   await appendAuditEvent({
     scope: userId,
@@ -263,6 +274,7 @@ export async function collectUserExport(
     feedbackReports,
     visitPreparations,
     healthTasks,
+    subjectGrants,
   };
   const manifest = {
     generatedAt: new Date().toISOString(),
@@ -327,5 +339,6 @@ export async function collectUserExport(
     profiles,
     visitPreparations,
     healthTasks,
+    subjectGrants,
   };
 }

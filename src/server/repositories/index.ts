@@ -36,6 +36,8 @@ import {
   TrendAnnotation,
   VisitPreparation,
   HealthTask,
+  Profile,
+  SubjectGrant,
   UploadChunk,
   UploadSession,
   UserPreference,
@@ -122,6 +124,11 @@ export function tenantRepos(ctxOrUserId: TenantContext | string, options?: Tenan
     trendAnnotations: createScopedCollection(TrendAnnotation, ctx, "userId"),
     visitPreparations: createScopedCollection(VisitPreparation, ctx, "userId"),
     healthTasks: createScopedCollection(HealthTask, ctx, "userId"),
+    profiles: createScopedCollection(Profile, ctx, "ownerUserId"),
+    // F01 grants: owner-scoped for grantor operations; the grantee-scoped
+    // twin serves accessible-subject lookups. Both wrap the same model.
+    subjectGrants: createScopedCollection(SubjectGrant, ctx, "subjectOwnerUserId"),
+    subjectGrantsByGrantee: createScopedCollection(SubjectGrant, ctx, "granteeUserId"),
     auditLogs: createScopedCollection(AuditLog, ctx, "scope"),
     deletionReceipts: createScopedCollection(DeletionReceipt, ctx, "userId"),
     feedback: createScopedCollection(FeedbackReport, ctx, "userId", txFor("feedbackreports")),
@@ -175,6 +182,15 @@ export const systemRepos = {
         { $set: { enabled: false } },
         { new: true },
       ),
+  },
+  /**
+   * F01: display lookup for profiles a verified grant points at.
+   * Callers MUST have already authorized via SubjectGrant resolution
+   * (active grant for the caller) — never expose this by raw id input.
+   */
+  profilesById: {
+    find: (ids: unknown[]) => Profile.find({ _id: { $in: ids } } as never),
+    findOne: (id: unknown) => Profile.findOne({ _id: id } as never),
   },
   /** Admin-only cross-tenant read helpers. Always call requireAdmin() / isAdminUser() before invoking. */
   admin: {

@@ -48,6 +48,7 @@ import ChatTurnClaim from "@/models/chatTurnClaim";
 import Organization from "@/models/organization";
 import VisitPreparation from "@/models/visitPreparation";
 import HealthTask from "@/models/healthTask";
+import SubjectGrant from "@/models/subjectGrant";
 import Membership from "@/models/membership";
 import Profile from "@/models/profile";
 import KeyRing from "@/models/keyRing";
@@ -265,6 +266,11 @@ export async function deleteUserAccount(
     wipe("appointments", () => Appointment.deleteMany({ patientId: userId }).exec()),
     wipe("visitPreparations", () => VisitPreparation.deleteMany({ userId }).exec()),
     wipe("healthTasks", () => HealthTask.deleteMany({ userId }).exec()),
+    wipe("subjectGrants", () =>
+      SubjectGrant.deleteMany({
+        $or: [{ subjectOwnerUserId: userId }, { granteeUserId: userId }],
+      }).exec(),
+    ),
     wipe("retestReminders", () => RetestReminder.deleteMany({ userId }).exec()),
     wipe("shares", () => VaultShare.deleteMany({ ownerId: userId }).exec()),
     wipe("conversations", () => Conversation.deleteMany({ userId }).exec()),

@@ -24,6 +24,8 @@ export { default as DeletionReceipt } from "../../models/deletionReceipt.ts";
 export { default as TrendAnnotation } from "../../models/trendAnnotation.ts";
 export { default as VisitPreparation } from "../../models/visitPreparation.ts";
 export { default as HealthTask } from "../../models/healthTask.ts";
+export { default as Profile } from "../../models/profile.ts";
+export { default as SubjectGrant } from "../../models/subjectGrant.ts";
 export { default as AuditLog } from "../../models/auditLog.ts";
 export { default as UserPreference } from "../../models/userPreference.ts";
 export { default as FeedbackReport } from "../../models/feedbackReport.ts";

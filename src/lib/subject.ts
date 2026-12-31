@@ -18,16 +18,19 @@
  *   resolves through an idempotent personal-org + self-profile
  *   ensure, per ADR-0037.
  *
- * Grants/invitations (caregiver, manager, guardian, clinician) are
- * deliberately NOT modelled here yet: until they exist with
- * authority evidence, deny-by-default means only the owner ever
- * resolves a non-self subject. See docs/security/SUBJECT_INVENTORY.md.
+ * Grants (caregiver read access with expiry/revocation and recorded
+ * authority evidence) are modelled in SubjectGrant: a grantee
+ * resolves a subject read-only, never for writes, and can never
+ * delegate (grant creation requires profile ownership). Manager,
+ * guardian-enforcement and clinician-expansion semantics beyond
+ * read grants remain future work. See docs/security/SUBJECT_INVENTORY.md.
  */
 import mongoose from "mongoose";
 import { isFeatureEnabled } from "./features.ts";
 import Membership from "@/models/membership";
 import Organization from "@/models/organization";
 import Profile from "@/models/profile";
+import SubjectGrant from "@/models/subjectGrant";
 
 export class SubjectAccessError extends Error {
   readonly code = "SUBJECT_NOT_FOUND";
@@ -45,6 +48,12 @@ export type ResolvedSubject = {
   subjectProfileId: string | null;
   isSelf: boolean;
   vaultEnabled: boolean;
+  /** Account that owns the subject's records (== userId unless accessed via grant). */
+  subjectOwnerUserId: string;
+  /** True when access comes from an active SubjectGrant rather than ownership. */
+  viaGrant: boolean;
+  /** "owner" full access; "read" for grantees (write paths must reject). */
+  access: "owner" | "read";
 };
 
 const OBJECT_ID_RE = /^[0-9a-fA-F]{24}$/;
@@ -99,25 +108,112 @@ export async function ensureSelfSubject(userId: string) {
 export async function resolveSubject(
   userId: string,
   requestedProfileId?: string | null,
+  options: { forWrite?: boolean } = {},
 ): Promise<ResolvedSubject> {
   if (!isFeatureEnabled("familyVault")) {
-    return { userId, subjectProfileId: null, isSelf: true, vaultEnabled: false };
+    return {
+      userId,
+      subjectProfileId: null,
+      isSelf: true,
+      vaultEnabled: false,
+      subjectOwnerUserId: userId,
+      viaGrant: false,
+      access: "owner",
+    };
   }
   const requested = requestedProfileId?.trim() ?? "";
   if (!requested || requested === "self") {
     const { selfProfile } = await ensureSelfSubject(userId);
-    return { userId, subjectProfileId: String(selfProfile._id), isSelf: true, vaultEnabled: true };
+    return {
+      userId,
+      subjectProfileId: String(selfProfile._id),
+      isSelf: true,
+      vaultEnabled: true,
+      subjectOwnerUserId: userId,
+      viaGrant: false,
+      access: "owner",
+    };
   }
   if (!OBJECT_ID_RE.test(requested)) throw new SubjectAccessError();
   const profile = await Profile.findOne({ _id: requested, ownerUserId: userId }).select(
     "_id relation",
   );
-  if (!profile) throw new SubjectAccessError();
+  if (profile) {
+    return {
+      userId,
+      subjectProfileId: String(profile._id),
+      isSelf: profile.relation === "self",
+      vaultEnabled: true,
+      subjectOwnerUserId: userId,
+      viaGrant: false,
+      access: "owner",
+    };
+  }
+  // Grantee path: an active, unexpired read grant is the ONLY way a
+  // non-owner resolves a subject, and never for writes. Every other
+  // case collapses to the same opaque error.
+  if (!options.forWrite) {
+    const grantedProfile = await Profile.findOne({ _id: requested }).select("_id ownerUserId");
+    if (grantedProfile) {
+      const grant = await SubjectGrant.findOne({
+        subjectProfileId: grantedProfile._id,
+        subjectOwnerUserId: grantedProfile.ownerUserId,
+        granteeUserId: userId,
+        status: "active",
+        expiresAt: { $gt: new Date() },
+      }).select("_id access");
+      if (grant && grant.access === "read") {
+        return {
+          userId,
+          subjectProfileId: String(grantedProfile._id),
+          isSelf: false,
+          vaultEnabled: true,
+          subjectOwnerUserId: grantedProfile.ownerUserId,
+          viaGrant: true,
+          access: "read",
+        };
+      }
+    }
+  }
+  throw new SubjectAccessError();
+}
+
+/** Effective status for serialization (expired is derived, never stored). */
+export function effectiveGrantStatus(grant: {
+  status: string;
+  expiresAt: Date;
+}): "active" | "revoked" | "expired" {
+  if (grant.status === "revoked") return "revoked";
+  return grant.expiresAt.getTime() <= Date.now() ? "expired" : "active";
+}
+
+export function serializeSubjectGrant(grant: {
+  _id: unknown;
+  subjectProfileId: unknown;
+  subjectOwnerUserId: string;
+  granteeUserId: string;
+  grantedBy: string;
+  access: string;
+  status: string;
+  authorityEvidence: { kind: string; reference?: string } | undefined;
+  expiresAt: Date;
+  revokedAt?: Date | null;
+  createdAt?: Date;
+  updatedAt?: Date;
+}) {
   return {
-    userId,
-    subjectProfileId: String(profile._id),
-    isSelf: profile.relation === "self",
-    vaultEnabled: true,
+    id: String(grant._id),
+    subjectProfileId: String(grant.subjectProfileId),
+    subjectOwnerUserId: grant.subjectOwnerUserId,
+    granteeUserId: grant.granteeUserId,
+    grantedBy: grant.grantedBy,
+    access: grant.access,
+    status: effectiveGrantStatus(grant),
+    authorityEvidence: grant.authorityEvidence ?? null,
+    expiresAt: new Date(grant.expiresAt).toISOString(),
+    revokedAt: grant.revokedAt ? new Date(grant.revokedAt).toISOString() : null,
+    createdAt: grant.createdAt ? new Date(grant.createdAt).toISOString() : null,
+    updatedAt: grant.updatedAt ? new Date(grant.updatedAt).toISOString() : null,
   };
 }
 
