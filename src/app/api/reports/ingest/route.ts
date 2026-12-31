@@ -295,6 +295,16 @@ export async function POST(request: Request) {
     if (isAiTaskKilled("extract")) throw new AiProviderKilledError("extract");
     await consumeAiBudget(userId, 2);
 
+    // Start the Clerk profile fetch now so it overlaps storage upload,
+    // OCR and extraction instead of serializing right before persist
+    // (latency tranche 2; the name is only read far below). Failures are
+    // logged at creation so an unawaited early-return path (NOT_A_LAB_REPORT)
+    // never swallows them silently.
+    const profileUserPromise = currentUser().catch((err) => {
+      logger.warn({ err }, "profile fetch failed; patient-name check skipped");
+      return null;
+    });
+
     upload = await uploadReport(file, bytes);
 
     // A born-digital PDF already carries its text: read it in-house and skip
@@ -407,7 +417,7 @@ export async function POST(request: Request) {
     const persistedFileUrl = upload.public_id ? undefined : upload.secure_url;
     // Trust signals (Goal 5/7): wrong-person warning + sensitivity flags.
     const printedName = extractPrintedPatientName(fullText);
-    const profileUser = await currentUser().catch(() => null);
+    const profileUser = await profileUserPromise;
     const profileName =
       [profileUser?.firstName, profileUser?.lastName].filter(Boolean).join(" ") || null;
     const mismatch = patientNameMismatch(printedName, profileName);
@@ -488,15 +498,24 @@ export async function POST(request: Request) {
     committed = true;
     // The saved report is evidence for reconciliation if cleanup fails.
     await commitReportQuota(reservation).catch(() => logger.warn("Quota finalization deferred"));
-    if (sessionId) {
-      await Promise.allSettled([
-        tenantRepos(userId).uploadChunks.deleteMany({ sessionId, userId }),
-        tenantRepos(userId).uploadSessions.deleteOne({ _id: sessionId, userId }),
-        discardS3SessionChunks(chunkSession),
-      ]);
+    // S3 staged bytes are deleted SYNCHRONOUSLY before responding (PHI
+    // bytes must not depend on after() flushing; there is no S3 TTL).
+    // Failures are logged, not silently settled away.
+    if (chunkSession) {
+      await discardS3SessionChunks(chunkSession).catch((err) =>
+        logger.warn({ err }, "S3 session chunk discard failed"),
+      );
     }
     const enrichmentEntitlements = reservation.entitlements;
     after(async () => {
+      // Mongo chunk/session rows off the response path (latency tranche 2):
+      // both collections carry TTL expiry as backstop if this never runs.
+      if (sessionId) {
+        await Promise.allSettled([
+          tenantRepos(userId).uploadChunks.deleteMany({ sessionId, userId }),
+          tenantRepos(userId).uploadSessions.deleteOne({ _id: sessionId, userId }),
+        ]);
+      }
       if (!shouldRunEnrichment(enrichmentEntitlements)) return;
       try {
         const enrichment = await extractReportEnrichment(analysisText);
