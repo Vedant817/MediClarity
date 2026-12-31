@@ -11,6 +11,7 @@
 import HealthTask from "@/models/healthTask";
 import LabResult from "@/models/labResult";
 import Medication from "@/models/medication";
+import MedicalDocument from "@/models/medicalDocument";
 import Report from "@/models/report";
 import RetestReminder from "@/models/retestReminder";
 import VaultShare from "@/models/vaultShare";
@@ -334,6 +335,47 @@ export async function collectTaskCandidates(
         });
       }
     }
+  }
+
+  // F08: owner-approved discharge follow-ups with an entered day.
+  // Unreviewed captures and unapproved follow-ups never become tasks;
+  // the printed text is carried verbatim as the task title.
+  const dischargeDocs = await capped("discharge_followup", 200, truncated, (lim) =>
+    MedicalDocument.find(
+      scoped
+        ? {
+            $and: [
+              { userId, documentType: "discharge_summary", "discharge.captureState": "reviewed" },
+              subjFilter,
+            ],
+          }
+        : { userId, documentType: "discharge_summary", "discharge.captureState": "reviewed" },
+    )
+      .select("_id discharge.followUps")
+      .sort({ reviewedAt: -1 })
+      .limit(lim)
+      .lean(),
+  );
+  for (const doc of dischargeDocs) {
+    const followUps = (doc.discharge?.followUps ?? []) as Array<{
+      printedText: string;
+      proposedDay?: string | null;
+      approved?: boolean;
+    }>;
+    followUps.forEach((followUp, index) => {
+      if (followUp.approved !== true) return;
+      const day = validDay(followUp.proposedDay);
+      if (!day) return;
+      candidates.push({
+        dedupeKey: `discharge-followup:${doc._id}:${index}`,
+        kind: "discharge_followup",
+        title: followUp.printedText,
+        reason: "A follow-up from your discharge summary that you approved.",
+        sourceType: "medicalDocument",
+        sourceId: String(doc._id),
+        dueDay: day,
+      });
+    });
   }
 
   // Shares expiring within 7 days (ids only — never token material).

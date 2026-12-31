@@ -56,6 +56,14 @@ export function serializeMedicalDocument(doc: {
     captureState?: string;
     items?: Array<Record<string, unknown>>;
   } | null;
+  discharge?: {
+    version?: number;
+    captureState?: string;
+    admissionDate?: string | null;
+    dischargeDate?: string | null;
+    instructions?: Array<Record<string, unknown>>;
+    followUps?: Array<Record<string, unknown>>;
+  } | null;
   reviewedAt?: Date | null;
   createdAt?: Date;
   updatedAt?: Date;
@@ -78,6 +86,16 @@ export function serializeMedicalDocument(doc: {
           version: doc.prescription.version ?? 1,
           captureState: doc.prescription.captureState ?? "unreviewed",
           items: doc.prescription.items ?? [],
+        }
+      : null,
+    discharge: doc.discharge
+      ? {
+          version: doc.discharge.version ?? 1,
+          captureState: doc.discharge.captureState ?? "unreviewed",
+          admissionDate: doc.discharge.admissionDate ?? null,
+          dischargeDate: doc.discharge.dischargeDate ?? null,
+          instructions: doc.discharge.instructions ?? [],
+          followUps: doc.discharge.followUps ?? [],
         }
       : null,
     reviewedAt: doc.reviewedAt ? new Date(doc.reviewedAt).toISOString() : null,

@@ -60,6 +60,45 @@ const PrescriptionSchema = new Schema(
   { _id: false },
 );
 
+const DischargeInstructionSchema = new Schema(
+  {
+    /** Clinician instruction exactly as written — never paraphrased into advice. */
+    printedText: { type: String, required: true, trim: true, maxlength: 1000 },
+    certainty: { type: String, enum: [...PRESCRIPTION_ITEM_CERTAINTIES], default: "clear" },
+    page: { type: Number },
+  },
+  { _id: false },
+);
+
+const DischargeFollowUpSchema = new Schema(
+  {
+    /** Follow-up text exactly as written on the discharge summary. */
+    printedText: { type: String, required: true, trim: true, maxlength: 500 },
+    /** Owner-entered proposed day (YYYY-MM-DD); never inferred from relative wording. */
+    proposedDay: { type: String, trim: true, maxlength: 10, default: null },
+    /** Only owner-approved follow-ups may become tasks (F10). */
+    approved: { type: Boolean, default: false },
+  },
+  { _id: false },
+);
+
+const DischargeSchema = new Schema(
+  {
+    version: { type: Number, default: 1 },
+    captureState: {
+      type: String,
+      enum: ["unreviewed", "reviewed"],
+      default: "unreviewed",
+      index: true,
+    },
+    admissionDate: { type: String, trim: true, maxlength: 10, default: null },
+    dischargeDate: { type: String, trim: true, maxlength: 10, default: null },
+    instructions: { type: [DischargeInstructionSchema], default: [] },
+    followUps: { type: [DischargeFollowUpSchema], default: [] },
+  },
+  { _id: false },
+);
+
 const MedicalDocumentSchema = new Schema(
   {
     userId: { type: String, required: true, index: true },
@@ -83,6 +122,7 @@ const MedicalDocumentSchema = new Schema(
     classificationConfirmed: { type: Boolean, default: false },
     consentConfirmedAt: { type: Date, required: true },
     prescription: { type: PrescriptionSchema, default: () => ({}) },
+    discharge: { type: DischargeSchema, default: () => ({}) },
     reviewedAt: { type: Date, default: null },
   },
   { timestamps: true },

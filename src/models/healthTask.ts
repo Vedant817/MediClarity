@@ -17,6 +17,7 @@ export const HEALTH_TASK_KINDS = [
   "incomplete_report",
   "visit_question",
   "visit_followup",
+  "discharge_followup",
   "reminder_no_anchor",
   "expiring_share",
 ] as const;
