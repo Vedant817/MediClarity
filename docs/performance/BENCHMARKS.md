@@ -365,6 +365,24 @@ Caveats, measured not guessed:
   why the static run is the client-render measurement and the server run is
   kept only as a TTFB note.
 
+**2026-12-31 re-run (F-SU-170).** Same harness, production build from the
+current tree, system Chrome via the new `--chrome` channel flag
+(Playwright-managed Chromium was not installed on this box; the earlier
+`npx playwright install chromium` attempt died with its shell). Two
+full runs (median of 3 each): desktop LCP 168-180 ms, TBT 0 ms, longest
+task 0-58 ms; low-end (390px, 4x CPU) LCP 1,208-1,428 ms, FCP 404-488 ms,
+TBT 387-403 ms, longest task 437-510 ms, hydration-ready ~3.1-3.2 s.
+JS payload 434 kB raw across 13 files (largest chunk 183 kB shared
+framework). Against the 2026-12-10 recorded run: low-end TBT improved
+1,436 -> ~400 ms and FCP 768 -> ~450 ms, while low-end LCP nominally
+regressed 768 -> ~1,300 ms (browser/chunking changed since; treat the
+cross-run LCP delta as inconclusive, the TBT/FCP deltas as directional
+only). Budget read: low-end lab LCP ~1.2-1.4 s is inside the 2.5 s
+target; INP and CLS are NOT measured by this harness (no CLS row, lab
+TBT is a proxy only), and TTFB 3 ms is the local static server, not
+production. Raw evidence refreshed in
+`docs/performance/landing-render.json`.
+
 **After scoping Clerk to the authenticated groups.** `ClerkProvider` moved
 from the root layout into `(app)/layout.tsx` and a new `(auth)/layout.tsx`;
 the marketing, pricing and share pages no longer ship Clerk at all (verified

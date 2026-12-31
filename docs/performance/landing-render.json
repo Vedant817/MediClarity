@@ -1,55 +1,55 @@
 {
-  "url": "http://127.0.0.1:58468/",
-  "at": "2026-12-10T13:43:54.974Z",
+  "url": "http://127.0.0.1:56816/",
+  "at": "2026-12-31T20:03:10.439Z",
   "report": [
     {
       "profile": "desktop",
       "cpuThrottle": 1,
       "runs": 3,
       "summary": {
-        "lcp": 200,
-        "fcp": 172,
+        "lcp": 180,
+        "fcp": 180,
         "tbt": 0,
-        "longestTask": 145,
-        "longTaskCount": 2,
-        "ttfb": 3.7000000001862645,
-        "domContentLoaded": 151.79999999981374,
-        "load": 241.70000000018626,
-        "idleAfterLoad": 1248.6000000005588,
-        "jsBytes": 434249,
-        "jsFiles": 9,
+        "longestTask": 0,
+        "longTaskCount": 0,
+        "ttfb": 2.8999999910593033,
+        "domContentLoaded": 52.599999994039536,
+        "load": 156.30000001192093,
+        "idleAfterLoad": 1161.5,
+        "jsBytes": 444464,
+        "jsFiles": 13,
         "resources": [
           {
-            "name": "1255-8dc91b756d944555.js",
-            "bytes": 174744
+            "name": "87a4158f631799cd.js",
+            "bytes": 187888
           },
           {
-            "name": "4bd1b696-100b9d70ed4e49c1.js",
-            "bytes": 173325
+            "name": "a5de239d411311c2.js",
+            "bytes": 66564
           },
           {
-            "name": "8720-84a9ef373a7f70f3.js",
-            "bytes": 34165
+            "name": "8971219477f7f3b8.js",
+            "bytes": 42844
           },
           {
-            "name": "4909-3ebc16bfcb5d73eb.js",
-            "bytes": 25071
+            "name": "33d3659ffc03c90f.js",
+            "bytes": 37229
           },
           {
-            "name": "2619-04bc32f026a0d946.js",
-            "bytes": 8864
+            "name": "6f9a3be59d65016c.js",
+            "bytes": 32855
           },
           {
-            "name": "page-15f2ed34cb076b08.js",
-            "bytes": 7683
+            "name": "ec73257ff11005be.js",
+            "bytes": 32692
           },
           {
-            "name": "layout-1337e0022928e22f.js",
-            "bytes": 4896
+            "name": "a6da843e1ec920e5.js",
+            "bytes": 22354
           },
           {
-            "name": "webpack-724784ad18ef91a9.js",
-            "bytes": 4629
+            "name": "turbopack-10b11896c2f75491.js",
+            "bytes": 10233
           }
         ]
       }
@@ -59,49 +59,49 @@
       "cpuThrottle": 4,
       "runs": 3,
       "summary": {
-        "lcp": 768,
-        "fcp": 768,
-        "tbt": 1436,
-        "longestTask": 668,
-        "longTaskCount": 6,
-        "ttfb": 3.2999999998137355,
-        "domContentLoaded": 2120.100000000559,
-        "load": 2121.600000000559,
-        "idleAfterLoad": 3158.2999999998137,
-        "jsBytes": 434249,
-        "jsFiles": 9,
+        "lcp": 1208,
+        "fcp": 404,
+        "tbt": 387,
+        "longestTask": 437,
+        "longTaskCount": 1,
+        "ttfb": 2.5999999940395355,
+        "domContentLoaded": 2074,
+        "load": 2077.2000000029802,
+        "idleAfterLoad": 3100.7000000029802,
+        "jsBytes": 444464,
+        "jsFiles": 13,
         "resources": [
           {
-            "name": "1255-8dc91b756d944555.js",
-            "bytes": 174744
+            "name": "87a4158f631799cd.js",
+            "bytes": 187888
           },
           {
-            "name": "4bd1b696-100b9d70ed4e49c1.js",
-            "bytes": 173325
+            "name": "a5de239d411311c2.js",
+            "bytes": 66564
           },
           {
-            "name": "8720-84a9ef373a7f70f3.js",
-            "bytes": 34165
+            "name": "8971219477f7f3b8.js",
+            "bytes": 42844
           },
           {
-            "name": "4909-3ebc16bfcb5d73eb.js",
-            "bytes": 25071
+            "name": "33d3659ffc03c90f.js",
+            "bytes": 37229
           },
           {
-            "name": "2619-04bc32f026a0d946.js",
-            "bytes": 8864
+            "name": "6f9a3be59d65016c.js",
+            "bytes": 32855
           },
           {
-            "name": "page-15f2ed34cb076b08.js",
-            "bytes": 7683
+            "name": "ec73257ff11005be.js",
+            "bytes": 32692
           },
           {
-            "name": "layout-1337e0022928e22f.js",
-            "bytes": 4896
+            "name": "a6da843e1ec920e5.js",
+            "bytes": 22354
           },
           {
-            "name": "webpack-724784ad18ef91a9.js",
-            "bytes": 4629
+            "name": "turbopack-10b11896c2f75491.js",
+            "bytes": 10233
           }
         ]
       }

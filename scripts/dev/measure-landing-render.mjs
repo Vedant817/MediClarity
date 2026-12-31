@@ -124,7 +124,12 @@ async function measureOnce(browser, profile) {
   return metrics;
 }
 
-const browser = await chromium.launch();
+// --chrome launches the locally installed Google Chrome instead of a
+// Playwright-managed Chromium (useful where `playwright install` has
+// not run — e.g. a fresh dev box with a system Chrome).
+const browser = await chromium.launch(
+  process.argv.includes("--chrome") ? { channel: "chrome" } : undefined,
+);
 const report = [];
 for (const profile of profiles) {
   const runsForProfile = [];

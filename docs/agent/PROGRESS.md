@@ -1,6 +1,8 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `c2744892` (remaining-flows audit)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `a74738d2` (landing measurement)._
+
+- 2026-12-31 (PERF landing render) · **Landing measured against production build (system Chrome via new --chrome harness flag; Playwright Chromium install had died with its shell): desktop LCP 168-180ms/TBT 0, low-end LCP 1.21-1.43s/TBT ~0.4s, JS 434kB raw. INP/CLS still not measured by this harness; TTFB is local-static — F-SU-170.**
 
 - 2026-12-31 (PERF remaining flows) · **Static audit recorded: Expo refetches on every focus (no data cache — staleness-window slice identified, needs device + invalidation proof), exports hard-capped, family switch full-reloads safely, PDF/3D already lazy (zero three.js bytes in reports initial chunks verified). Landing-render run attempted: Playwright Chromium missing, install started in background — LCP/CLS still UNVERIFIED pending its completion — F-SU-169.**
 
