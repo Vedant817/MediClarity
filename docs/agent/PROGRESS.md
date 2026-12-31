@@ -1,6 +1,8 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `302cb6fb` (dashboard excerpt-first)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `4bd78639` (upload audit)._
+
+- 2026-12-31 (PERF upload audit) · **Ingest local stages measured negligible (mapper 7us/lookup, guard ~100us, trust scans <0.1ms); external OCR/LLM/storage legs dominate and are UNVERIFIED without credentials. Duplicate-detection deferral evaluated and rejected (sub-noise vs prompt race). Chat/voice context bounded; trends/scheduling/billing benches at kept designs. Flow audit + blockers recorded in BENCHMARKS.md — F-SU-167. Rendered CWV/device/live remain UNVERIFIED behind HA-006/session/device/prod blockers.**
 
 - 2026-12-31 (PERF dashboard recentReports) · **getDashboardData excerpt-first: top-5 recentReports project persisted summaryExcerpt via tenantRepos (decrypts correctly), legacy derive+backfill via shared report-excerpts helper also now used by getReports, payload drops full summary. Bench user-data payload 14035->1940 bytes (-86%), time noise-adjacent; integration 9/9 — F-SU-166. Next: upload-pipeline stage timing (ingest trace before editing).**
 

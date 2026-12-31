@@ -201,6 +201,47 @@ is bytes + client regex CPU + no full summaries crossing).
 Guard: `tests/integration/user-data.test.mjs` (no summary key,
 legacy-derived and persisted excerpts).
 
+### Upload pipeline local-stage audit (2026-12-31, F-SU-167)
+
+Ingest stage map (src/app/api/reports/ingest/route.ts): the expensive
+legs already overlap — summary LLM promise starts before extraction,
+storage PUT starts near the top and is joined after the guard, profile
+fetch overlaps, enrichment runs post-response via `after()`. Local CPU
+stages measured on this machine (synthetic 57.6K-char report text,
+50-1000 iterations): analyte mapper 7.1 us/lookup (`bench:extraction`,
+~0.7ms per 100-lab report), summary faithfulness guard ~100
+us/summary (`bench:summary`, 0/323 defective accepted), printed-name
+scan ~1 us, sensitivity flags ~67 us, modal report date ~4 us/100 labs.
+Total local CPU is well under 1% of ingest wall time; the rest is
+external OCR/extraction/summary/storage round trips, which need live
+credentials to time (UNVERIFIED here — no keys on this box, and a
+fixture model would measure the fixture). The one sequential local
+addition before the response, possible-duplicate detection (two
+indexed reads over <=5 candidate reports), was evaluated for deferral
+to `after()`: expected saving is sub-millisecond-to-few-ms against a
+user-visible race on the duplicate-review prompt, so it was kept
+as-is. Chat/voice context assembly (`patient-context.ts`) is already
+bounded and parallel: 8 reports capped at 1800 chars, 100 labs, 50
+medications, 20 appointments. Trends series builder (2.09 ms/1000
+rows, `bench:trends`), scheduling formatters (cached, `bench:scheduling`
+21.5x vs per-call) and the billing event guard (`bench:billing`) were
+re-run and remain at their kept designs.
+
+### Flow audit status (2026-12-31)
+
+Audited with local evidence this program: reports list, dashboard/
+profile payload, meds + settings plan embedding, tasks/reports/
+appointments/reminders/upload/chat/trends bundles, ingest local
+stages, chat/voice context bounds, trends/scheduling/billing pure
+benches. UNVERIFIED (blockers documented, not simulated): rendered
+mobile-web CWV p75 (LCP/INP/CLS budgets <=2.5s/<=200ms/<=0.1) and
+signed-in interaction timing — needs a signed-in browser session
+(HA-006 Clerk credentials); Android/Expo startup, scrolling, camera
+and battery — needs a device/emulator run this session did not have;
+production p50/p95/p99, pool pressure and live egress — needs prod
+access (HA-gated deploys); external OCR/LLM leg latency — needs
+provider keys. No budgets are claimed met for those surfaces.
+
 ## Redaction floor
 
 Profile of a 95-leaf, 1.3 KB telemetry payload: `redact` 92-124 us, of which
