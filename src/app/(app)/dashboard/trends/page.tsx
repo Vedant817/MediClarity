@@ -125,7 +125,24 @@ export default function TrendsPage() {
   const [comparison, setComparison] = useState<ComparisonResponse | null>(null);
   const [compareError, setCompareError] = useState("");
   const [compareLoading, setCompareLoading] = useState(false);
+  const [sourceInfo, setSourceInfo] = useState<{
+    labId: string;
+    reportId: string;
+    located: boolean;
+    page: number | null;
+    quote: string | null;
+    corrected: boolean;
+  } | null>(null);
+  const [sourceLoading, setSourceLoading] = useState(false);
+  const [sourceGone, setSourceGone] = useState(false);
   const [upgradeRequired, setUpgradeRequired] = useState(false);
+
+  const selectSeries = (key: string) => {
+    setSelected(key);
+    const url = new URL(window.location.href);
+    url.searchParams.set("series", key);
+    window.history.replaceState(null, "", url);
+  };
 
   const loadLabs = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -169,7 +186,14 @@ export default function TrendsPage() {
       setLabs(result);
       const series = buildSeries(result);
       const busiest = [...series].sort((a, b) => b.points.length - a.points.length)[0];
-      setSelected(busiest?.key ?? "");
+      // T04: restore the series filter from the URL when returning
+      // from a source deep link.
+      const paramSeries = new URLSearchParams(window.location.search).get("series");
+      setSelected(
+        paramSeries && series.some((s) => s.key === paramSeries)
+          ? paramSeries
+          : (busiest?.key ?? ""),
+      );
     } catch (reason) {
       if ((reason as { name?: string })?.name === "AbortError") return;
       setError(reason instanceof Error ? reason.message : "Lab results could not be loaded.");
@@ -226,6 +250,37 @@ export default function TrendsPage() {
       setCompareLoading(false);
     }
   };
+
+  // T04: resolve a chart point to its exact source report/page.
+  const handlePointActivate = async (point: { id: string }) => {
+    setSourceLoading(true);
+    setSourceGone(false);
+    setSourceInfo(null);
+    try {
+      const response = await fetch(`/api/labs/${encodeURIComponent(point.id)}/source`);
+      if (response.status === 404) {
+        setSourceGone(true);
+        return;
+      }
+      if (!response.ok) throw new Error("Source could not be loaded");
+      setSourceInfo(await response.json());
+    } catch {
+      setSourceGone(true);
+    } finally {
+      setSourceLoading(false);
+    }
+  };
+
+  // T04: returning from a source deep link restores scroll position
+  // (the series filter rides in the URL via selectSeries).
+  useEffect(() => {
+    if (loading || labs.length === 0) return;
+    const saved = window.sessionStorage.getItem("mediclarity-trends-scroll");
+    if (saved) {
+      window.sessionStorage.removeItem("mediclarity-trends-scroll");
+      requestAnimationFrame(() => window.scrollTo(0, Number(saved)));
+    }
+  }, [loading, labs.length]);
 
   const allSeries = useMemo(() => buildSeries(labs), [labs]);
   const series = useMemo(
@@ -310,7 +365,7 @@ export default function TrendsPage() {
                 </div>
                 <NativeSelect
                   value={series.key}
-                  onValueChange={setSelected}
+                  onValueChange={selectSeries}
                   ariaLabel="Lab test"
                   className="w-full md:w-80"
                   placeholder="Choose a test"
@@ -331,6 +386,7 @@ export default function TrendsPage() {
                       point.referenceRangeSource === "not_provided" ? null : (point.refMax ?? null),
                   }))}
                   unit={series.unit}
+                  onPointActivate={(point) => void handlePointActivate(point)}
                 />
                 {delta && (
                   <div className="mt-4 rounded-lg border bg-brand-paper p-4">
@@ -345,6 +401,55 @@ export default function TrendsPage() {
                       {delta.headline}
                     </p>
                     <p className="mt-1 text-xs text-brand-muted">{delta.rangeCopy}</p>
+                  </div>
+                )}
+                {(sourceLoading || sourceInfo || sourceGone) && (
+                  <div
+                    className="mt-3 rounded-lg border border-brand-line bg-brand-paper p-4 text-sm"
+                    role="status"
+                  >
+                    {sourceLoading && (
+                      <p className="text-brand-muted">
+                        Finding this result in the original report…
+                      </p>
+                    )}
+                    {sourceGone && (
+                      <p className="text-brand-muted">
+                        This result is no longer available in your reports.
+                      </p>
+                    )}
+                    {sourceInfo && (
+                      <>
+                        {sourceInfo.located ? (
+                          <p>
+                            From page {sourceInfo.page} of the original report
+                            {sourceInfo.quote ? (
+                              <>
+                                : <q className="font-medium">{sourceInfo.quote}</q>
+                              </>
+                            ) : null}
+                            {sourceInfo.corrected ? " · Corrected by you" : ""}
+                          </p>
+                        ) : (
+                          <p className="text-brand-muted">
+                            We could not locate this value in the original report image — it was
+                            read from a scan or photo.
+                          </p>
+                        )}
+                        <Link
+                          href={`/dashboard/reports?report=${sourceInfo.reportId}&lab=${sourceInfo.labId}`}
+                          className="mt-1 inline-block font-semibold text-brand-teal underline"
+                          onClick={() => {
+                            window.sessionStorage.setItem(
+                              "mediclarity-trends-scroll",
+                              String(window.scrollY),
+                            );
+                          }}
+                        >
+                          Open in Reports
+                        </Link>
+                      </>
+                    )}
                   </div>
                 )}
                 <p className="mt-3 text-xs text-brand-muted">
@@ -390,7 +495,7 @@ export default function TrendsPage() {
                         <button
                           type="button"
                           disabled={!row.series}
-                          onClick={() => row.series && setSelected(row.series.key)}
+                          onClick={() => row.series && selectSeries(row.series.key)}
                           className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 py-3 text-left text-sm enabled:hover:text-brand-teal-deep disabled:text-brand-muted"
                         >
                           <span className="w-40 font-medium">{row.label}</span>

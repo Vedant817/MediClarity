@@ -1,9 +1,10 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `cf338ba` (T03 context disclosures)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `2f0a8d7` (T04 point-to-source)._
 
 ## Current position
 
+- 2026-12-31 (T04 point-to-source) · **Chart points now resolve to their exact source (report, page/quote when born-digital, corrected state) via `/api/labs/[id]/source`, with deleted/foreign sources as safe opaque 404s; trends source panel deep-links into Reports with the row located, series filter in URL and scroll restored. Integration 4/4 — F-SU-124. Next: T05 same-day ordering, T06 per-point intervals, T07 annotations, T08 pins.**
 - 2026-12-31 (T03 disclosures) · **Series and compare pairs now disclose laboratory and printed-range changes; deltas refuse to compute across unverified values and caveat cross-lab changes. Method/specimen capture recorded as 1B remainder — F-SU-123. Next: T04 point-to-source navigation.**
 - 2026-12-31 (T02/F02 comparison) · **Two-report comparison landed: shared-series matching partitions rows into repeated (numeric change computed), newly present, absent, incompatible (unit/code changed — never compared), and needs-review (unverified kept with counterpart); API resolves chronology server-side and 404s cross-user ids; web trends gained pickers + partition lists. Seeded integration 3/3 — F-SU-122. Next: T03 context disclosures + T04 point-to-source, mobile compare UI.**
 - 2026-12-31 (T01 pagination) · **`/api/labs` now paginates with a stable (date,\_id) keyset cursor — 1250-row seeded enumeration is exact-once, same-date ties are deterministic, tampered cursors 400-restart — and web/mobile trends follow pages instead of truncating at 500. F-SU-121. Next: T02 two-report comparison (F02), T03 context disclosures.**

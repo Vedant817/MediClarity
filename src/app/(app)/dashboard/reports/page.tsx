@@ -484,6 +484,36 @@ export default function ReportsPage() {
     }
   };
 
+  // T04 deep link: /dashboard/reports?report=<id>&lab=<id> opens the
+  // report on the Labs tab with the source row located (trends point
+  // → source navigation lands here).
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const reportId = params.get("report") ?? "";
+    const labId = params.get("lab") ?? "";
+    if (!/^[0-9a-fA-F]{24}$/.test(reportId)) return;
+    let cancelled = false;
+    void (async () => {
+      const detail = await fetch(`/api/reports/${encodeURIComponent(reportId)}`)
+        .then((response) => (response.ok ? response.json() : null))
+        .catch(() => null);
+      if (cancelled || !detail?.report) return;
+      await openReport(detail.report as Report);
+      if (cancelled) return;
+      setDialogTab("labs");
+      if (/^[0-9a-fA-F]{24}$/.test(labId)) {
+        setSourceLabId(labId);
+        requestAnimationFrame(() => {
+          document.getElementById(`lab-row-${labId}`)?.scrollIntoView({ block: "center" });
+        });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // Runs once on mount; openReport identity is stable enough here.
+  }, []);
+
   const createShare = async () => {
     if (!selectedReport || actionBusy) return;
     setActionBusy("share");
@@ -934,7 +964,11 @@ export default function ReportsPage() {
                               (a.canonicalName || a.test).localeCompare(b.canonicalName || b.test),
                             )
                             .map((lab) => (
-                              <tr key={lab._id} className="border-t border-muted">
+                              <tr
+                                key={lab._id}
+                                id={`lab-row-${lab._id}`}
+                                className="border-t border-muted"
+                              >
                                 <td className="break-words px-2 py-2 font-medium sm:px-4">
                                   {lab.canonicalName || lab.test}
                                 </td>

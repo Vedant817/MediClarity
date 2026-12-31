@@ -46,9 +46,12 @@ function monthLabel(iso: string): string {
 export default function TrendChart({
   points,
   unit,
+  onPointActivate,
 }: {
   points: TrendPoint[];
   unit: string | null;
+  /** T04: fired when a point is clicked or keyboard-activated. */
+  onPointActivate?: (point: TrendPoint) => void;
 }) {
   const ordered = [...points].sort(
     (a, b) => new Date(a.date).valueOf() - new Date(b.date).valueOf(),
@@ -136,12 +139,16 @@ export default function TrendChart({
               role="button"
               tabIndex={0}
               aria-label={label}
-              onClick={() => setSelectedId(point.id)}
+              onClick={() => {
+                setSelectedId(point.id);
+                onPointActivate?.(point);
+              }}
               onFocus={() => setSelectedId(point.id)}
               onKeyDown={(event) => {
                 if (event.key === "Enter" || event.key === " ") {
                   event.preventDefault();
                   setSelectedId(point.id);
+                  onPointActivate?.(point);
                 }
               }}
               className="cursor-pointer focus:outline-none"
