@@ -272,6 +272,37 @@ counts + executionStats). Findings:
   exceed the 50/20 caps), and the 4 countDocuments feed context facts
   and those decisions. No change.
 
+### Remaining-flows static audit (2026-12-31, F-SU-169)
+
+Code-level audit of the flows not covered by the benches above
+(no device/browser run this slice — see UNVERIFIED above):
+
+- **Expo refetch**: `mobile/src/api.ts` has an auth-token cache but no
+  data cache. Home and the mobile reports list `load()` on mount AND
+  on every `useFocusEffect` (tab switch back = full
+  `/api/user-data` or reports refetch); other Care screens load on
+  mount/actions. A staleness-window focus cache is the obvious next
+  mobile slice, but it needs device verification plus invalidation
+  proof on upload/edit/logout/profile-switch (the existing
+  `consumeDashboardStale` flag covers upload only) — recorded, not
+  shipped blind.
+- **Exports**: `collectUserExport` is hard-capped per collection
+  (1000 reports, per-kind caps for labs/corrections/meds/etc. with
+  `limit(cap+1)` truncation flags) — bounded, no change.
+- **Family switching (web)**: `SubjectSwitcher.switchTo` clears
+  sessionStorage and does a full `window.location.reload()` — the
+  safe invalidation choice (no cross-profile stale cache possible),
+  at full-reload cost. Soft-refetch would require subject-keyed fetch
+  deps on every page; larger refactor, needs browser verification.
+- **PDF/3D lazy loading**: jsPDF + doctor-packet are dynamic-imported
+  on demand in the reports page; `ReportVisualize` and `OrganCompare`
+  are `next/dynamic` `ssr:false`. Verified against the build
+  manifest: zero Three.js/GLTFLoader bytes in the reports page
+  initial chunks.
+- **Corrections**: read-side correction-count aggregates are IXSCAN
+  (see F-SU-168); write path is one aggregate-free update + version
+  bump. No change.
+
 ## Redaction floor
 
 Profile of a 95-leaf, 1.3 KB telemetry payload: `redact` 92-124 us, of which

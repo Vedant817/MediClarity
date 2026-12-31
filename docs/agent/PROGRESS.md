@@ -1,6 +1,8 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `8210b0a9` (query profile)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `c2744892` (remaining-flows audit)._
+
+- 2026-12-31 (PERF remaining flows) · **Static audit recorded: Expo refetches on every focus (no data cache — staleness-window slice identified, needs device + invalidation proof), exports hard-capped, family switch full-reloads safely, PDF/3D already lazy (zero three.js bytes in reports initial chunks verified). Landing-render run attempted: Playwright Chromium missing, install started in background — LCP/CLS still UNVERIFIED pending its completion — F-SU-169.**
 
 - 2026-12-31 (PERF query profile) · **Explain-plan + op-count profile for hot flows (npm run bench:profile): getDashboardData 10 ops/all IXSCAN docsExamined==nReturned; reminders N+1 batched to one aggregate (ops 6->2, suite 10/10); labs payload-bound (414KB/500 rows, no trim taken); voice duplicates are deliberate cap-overflow queries; covered appointments index evaluated and rejected. Audit in BENCHMARKS.md — F-SU-168. Rendered CWV/device/live still UNVERIFIED behind documented blockers.**
 
