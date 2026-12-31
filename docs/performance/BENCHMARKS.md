@@ -155,6 +155,22 @@ delta is smaller. Profile page still legitimately consumes the full
 dashboard payload; mobile Home/Care likewise. Guard:
 `tests/integration/plan-embedded-responses.test.mjs`.
 
+### Client bundle: Zod out of /dashboard/tasks (2026-12-31, F-SU-165)
+
+`/dashboard/tasks` First Load was 295 kB against a ~190 kB dashboard
+baseline. Bisecting its build-manifest chunks found a 431,933-byte raw
+chunk containing all of Zod, pulled in by a three-hop import chain:
+tasks page -> `formatDisplayDay` in language-access.ts ->
+`normalizeAnalyteName` in analyte-table.ts (the Zod-validated,
+JSON-backed curated table module) solely for search synonyms the page
+never calls. `normalizeAnalyteName` is a pure string function, so it
+moved to dependency-free `src/lib/normalize-analyte-name.ts`
+(analyte-table re-exports it; language-access imports the light
+module). After: tasks First Load 295 -> 187 kB, route JS 13.5 -> 2.25
+kB (production build, `npm run build` route table). Server-side
+consumers of the table are unaffected (same module, same behavior;
+analyte-table/language-access/labs suites 43/43).
+
 ## Redaction floor
 
 Profile of a 95-leaf, 1.3 KB telemetry payload: `redact` 92-124 us, of which

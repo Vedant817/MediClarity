@@ -16,7 +16,7 @@
  * 3. Regional display formatting for numbers/dates. Display-only —
  *    stored quantities are never altered by formatting.
  */
-import { normalizeAnalyteName } from "./analyte-table.ts";
+import { normalizeAnalyteName } from "./normalize-analyte-name.ts";
 
 // ---------------------------------------------------------------------------
 // 1. Meaning markers
