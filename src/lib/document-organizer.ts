@@ -1,0 +1,88 @@
+/**
+ * F08 document organizer helpers (Stage 5, plan §8): a deliberately
+ * weak filename/mime classifier whose only honest output besides a
+ * suggestion is "unknown". Suggestions never confirm a type — the
+ * owner confirms (or corrects) classification explicitly, and
+ * until then the document stays unclassified with interpretation
+ * disabled. No OCR/LLM runs on this path in the first slice.
+ */
+import { DOCUMENT_TYPES, type DocumentType } from "../models/medicalDocument.ts";
+
+export { DOCUMENT_TYPES };
+export type { DocumentType };
+
+const FILENAME_SIGNALS: Array<{ type: DocumentType; pattern: RegExp }> = [
+  { type: "prescription", pattern: /prescription|(^|[^a-zA-Z])rx([^a-zA-Z]|$)/i },
+  { type: "discharge_summary", pattern: /discharge/i },
+  { type: "consultation_note", pattern: /consult/i },
+  { type: "vaccination_certificate", pattern: /vaccin/i },
+  { type: "radiology_text", pattern: /radiolog|x[\s-]?ray|mri|ct[\s-]?scan/i },
+  { type: "pathology", pattern: /patholog|biopsy|histopath/i },
+  { type: "bill_insurance", pattern: /\bbill\b|invoice|insurance|claim/i },
+  { type: "dental_eye", pattern: /dental|ophthalm|\beye\b/i },
+];
+
+export function classifyDocumentHeuristic(input: {
+  filename?: string | null;
+  mimeType?: string | null;
+}): { suggestedType: DocumentType | null; signals: string[] } {
+  const filename = (input.filename ?? "").trim();
+  for (const { type, pattern } of FILENAME_SIGNALS) {
+    if (pattern.test(filename)) {
+      return { suggestedType: type, signals: ["filename"] };
+    }
+  }
+  void input.mimeType;
+  return { suggestedType: null, signals: [] };
+}
+
+export function serializeMedicalDocument(doc: {
+  _id: unknown;
+  userId: string;
+  profileId?: unknown;
+  documentType: string;
+  status: string;
+  sourceKind: string;
+  fileUrl?: string | null;
+  storageId?: string | null;
+  storageResourceType?: string | null;
+  originalFilename?: string | null;
+  mimeType?: string | null;
+  suggestedType?: string | null;
+  classificationConfirmed?: boolean;
+  consentConfirmedAt?: Date | null;
+  prescription?: {
+    version?: number;
+    captureState?: string;
+    items?: Array<Record<string, unknown>>;
+  } | null;
+  reviewedAt?: Date | null;
+  createdAt?: Date;
+  updatedAt?: Date;
+}) {
+  return {
+    id: String(doc._id),
+    profileId: doc.profileId ? String(doc.profileId) : null,
+    documentType: doc.documentType,
+    status: doc.status,
+    sourceKind: doc.sourceKind,
+    originalFilename: doc.originalFilename ?? null,
+    mimeType: doc.mimeType ?? null,
+    suggestedType: doc.suggestedType ?? null,
+    classificationConfirmed: doc.classificationConfirmed === true,
+    consentConfirmedAt: doc.consentConfirmedAt
+      ? new Date(doc.consentConfirmedAt).toISOString()
+      : null,
+    prescription: doc.prescription
+      ? {
+          version: doc.prescription.version ?? 1,
+          captureState: doc.prescription.captureState ?? "unreviewed",
+          items: doc.prescription.items ?? [],
+        }
+      : null,
+    reviewedAt: doc.reviewedAt ? new Date(doc.reviewedAt).toISOString() : null,
+    hasOriginal: Boolean(doc.storageId || doc.fileUrl),
+    createdAt: doc.createdAt ? new Date(doc.createdAt).toISOString() : null,
+    updatedAt: doc.updatedAt ? new Date(doc.updatedAt).toISOString() : null,
+  };
+}

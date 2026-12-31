@@ -76,6 +76,10 @@ Each comma-separated path inherits the row's controls.
 | labcorrections | userId | PII | Plain | Report | userId |
 | labcorrections | __v | Operational | Plain | Report | userId |
 | trendannotations | userId, profileId, seriesKey, day, text, subjectQuarantined, _id, createdAt, updatedAt | PHI | Plain | Report | userId |
+| medicaldocuments | userId, profileId | PII | Plain | Account | userId |
+| medicaldocuments | documentType, status, sourceKind, suggestedType, classificationConfirmed, consentConfirmedAt, prescription, prescription.version, prescription.captureState, prescription.items, prescription.items.printedText, prescription.items.name, prescription.items.strength, prescription.items.frequency, prescription.items.instructions, prescription.items.certainty, prescription.items.page, reviewedAt | PHI | Plain | Account | userId |
+| medicaldocuments | fileUrl, storageId, storageResourceType, originalFilename, mimeType, _id, createdAt, updatedAt | PHI | Plain | Account | userId |
+| medicaldocuments | __v | Operational | Plain | Account | userId |
 | healthtasks | userId, profileId, dedupeKey, kind, status, safetyCritical, title, reason, sourceType, sourceId, reportId, labId, dueDay, snoozedUntilDay, resolution, completedAt, _id, createdAt, updatedAt | PHI | Plain | Account | userId |
 | subjectgrants | orgId, subjectProfileId, subjectOwnerUserId, granteeUserId, grantedBy, access, status, authorityEvidence, authorityEvidence.kind, authorityEvidence.reference, expiresAt, revokedAt, _id, createdAt, updatedAt | PHI | Plain | Account | subjectOwnerUserId |
 | subjectgrants | __v | Operational | Plain | Account | subjectOwnerUserId |

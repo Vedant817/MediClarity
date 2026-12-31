@@ -224,6 +224,10 @@ const serverSchema = z
       .enum(["true", "false"])
       .optional()
       .transform((value) => value === "true"),
+    FEATURE_DOCUMENT_ORGANIZER: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((value) => value === "true"),
 
     // Clerk.
     CLERK_SECRET_KEY: optionalString,

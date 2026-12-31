@@ -65,12 +65,12 @@ F01 + sequence steps 1–7 — IN-PROGRESS (groundwork landed): step 1 inventory
 
 ## Stage 5 — Documents, interop, anatomy (plan §8)
 
-| Group              | IDs                                              | Status                                                                  |
-| ------------------ | ------------------------------------------------ | ----------------------------------------------------------------------- |
-| Document organizer | F08 (8 types, ordered)                           | OPEN                                                                    |
-| Interop            | F12 (FHIR local, import, ABDM, clinician collab) | OPEN; ABDM live = BLOCKED-HA (HA-019)                                   |
-| Emergency card     | F09                                              | OPEN (default-off; ADR + clinical/privacy review required)              |
-| Anatomy            | A01–A06                                          | OPEN; asset redistribution/clinical review = BLOCKED-HA (HA-023/HA-024) |
+| Group              | IDs                                              | Status                                                                                                                                                                                                                                                                                      |
+| ------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Document organizer | F08 (8 types, ordered)                           | IN-PROGRESS: slice 1 prescription path landed behind default-off FEATURE_DOCUMENT_ORGANIZER (document-only storage distinct from labs, heuristic+confirm classification, verbatim items, review->pending meds, subject-scoped — F-SU-152). Remaining types 2–8, page-split, OCR extraction. |
+| Interop            | F12 (FHIR local, import, ABDM, clinician collab) | OPEN; ABDM live = BLOCKED-HA (HA-019)                                                                                                                                                                                                                                                       |
+| Emergency card     | F09                                              | OPEN (default-off; ADR + clinical/privacy review required)                                                                                                                                                                                                                                  |
+| Anatomy            | A01–A06                                          | OPEN; asset redistribution/clinical review = BLOCKED-HA (HA-023/HA-024)                                                                                                                                                                                                                     |
 
 ## Cross-cutting registers
 

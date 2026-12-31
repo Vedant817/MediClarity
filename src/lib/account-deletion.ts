@@ -50,6 +50,7 @@ import VisitPreparation from "@/models/visitPreparation";
 import HealthTask from "@/models/healthTask";
 import SubjectGrant from "@/models/subjectGrant";
 import SubjectInvitation from "@/models/subjectInvitation";
+import MedicalDocument from "@/models/medicalDocument";
 import Membership from "@/models/membership";
 import Profile from "@/models/profile";
 import KeyRing from "@/models/keyRing";
@@ -277,6 +278,28 @@ export async function deleteUserAccount(
         $or: [{ subjectOwnerUserId: userId }, { acceptedByUserId: userId }],
       }).exec(),
     ),
+    // F08 documents: destroy stored originals first (best effort,
+    // counted), then remove the rows.
+    wipe("medicalDocuments", async () => {
+      const docs = await MedicalDocument.find({ userId })
+        .select("storageId storageResourceType")
+        .lean();
+      for (const doc of docs) {
+        if (!doc.storageId) continue;
+        try {
+          const outcome = await storage.destroy(
+            doc.storageId,
+            doc.storageResourceType ? { resource_type: doc.storageResourceType } : undefined,
+          );
+          if (outcome.result && outcome.result !== "ok") {
+            failures.push("storage:medical-document");
+          }
+        } catch {
+          failures.push("storage:medical-document");
+        }
+      }
+      return MedicalDocument.deleteMany({ userId }).exec();
+    }),
     wipe("retestReminders", () => RetestReminder.deleteMany({ userId }).exec()),
     wipe("shares", () => VaultShare.deleteMany({ ownerId: userId }).exec()),
     wipe("conversations", () => Conversation.deleteMany({ userId }).exec()),
