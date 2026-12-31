@@ -147,6 +147,10 @@ export default function SettingsPage() {
         setPreferences({ ...defaults, ...data.preferences });
         setSavedRetentionMonths(data.preferences.reportRetentionMonths ?? null);
       }
+      // Plan + quota ride the settings response now (was a separate
+      // /api/user-data fetch for just these two fields).
+      if (data?.plan) setPlan(String(data.plan));
+      if (data?.reportQuota) setQuota(data.reportQuota);
       setSettingsLoadFailed(false);
     } catch {
       // Never present unsaved defaults as the user's saved choices (QA2 M1).
@@ -191,15 +195,6 @@ export default function SettingsPage() {
   useEffect(() => {
     void loadConsents();
   }, [loadConsents]);
-  useEffect(() => {
-    fetch("/api/user-data")
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data) => {
-        if (data?.plan) setPlan(String(data.plan));
-        if (data?.reportQuota) setQuota(data.reportQuota);
-      })
-      .catch(() => null);
-  }, []);
 
   const router = useRouter();
   const deleteTimerRef = useRef<number | null>(null);

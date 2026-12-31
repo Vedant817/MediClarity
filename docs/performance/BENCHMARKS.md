@@ -131,6 +131,30 @@ or OCR on the wire). First legacy load before backfill measured 23 ms/op
 (fallback query + still-unbackfilled rows) - the backfill is what makes the
 legacy path a one-time cost instead of a permanent tax.
 
+### Plan-only user-data fetches removed from meds + settings (2026-12-31, F-SU-164)
+
+The meds page fetched all of `/api/user-data` only for `plan` (free =
+downgrade read-only) and the settings page only for `plan` +
+`reportQuota`. Both now ride responses those pages already fetch:
+`GET /api/meds` embeds the viewer's `plan` (one entitlements lookup in
+parallel with the medication list) and `GET /api/settings` embeds
+`plan` + `reportQuota` (quota lookup in parallel with preferences).
+Measured with `npm run bench:api` (100 iterations for these rows;
+single runs, ±noise applies to the small deltas):
+
+| Page data cost (endpoint us/op)      | Before             | After                       |
+| ------------------------------------ | ------------------ | --------------------------- |
+| Settings page (settings + user-data) | 1158 + 4773 = 5931 | 1686 (settings incl. quota) |
+| Meds page (meds + user-data)         | 1711 + 4773 = 6484 | 2005 (meds incl. plan)      |
+
+The endpoint deltas (+528us settings, +294us meds) are the partially
+overlapped entitlements/quota lookups; the page-level win is ~3.5x on
+these numbers plus one HTTP round trip fewer per page load. In
+production the entitlements leg is mostly the 15s cache, so the true
+delta is smaller. Profile page still legitimately consumes the full
+dashboard payload; mobile Home/Care likewise. Guard:
+`tests/integration/plan-embedded-responses.test.mjs`.
+
 ## Redaction floor
 
 Profile of a 95-leaf, 1.3 KB telemetry payload: `redact` 92-124 us, of which

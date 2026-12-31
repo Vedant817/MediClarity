@@ -51,14 +51,22 @@ export async function GET(request?: Request) {
   const subjFilter = subjectMongoFilter(subject);
   const scoped = Object.keys(subjFilter).length > 0;
   const repos = tenantRepos(dataOwnerId);
-  const medications = await repos.medications
-    .find(
-      scoped
-        ? { $and: [{ userId: dataOwnerId }, subjFilter, notQuarantinedFilter()] }
-        : { userId: dataOwnerId },
-    )
-    .sort({ status: 1, createdAt: -1 })
-    .lean();
+  // Perf: the viewer's plan rides this response (one entitlements
+  // lookup, parallel with the list) so the meds page no longer
+  // fetches all of /api/user-data just to learn free vs paid for
+  // its read-only downgrade state. Viewer plan, not subject-owner:
+  // downgrade read-only is about the signed-in user's own controls.
+  const [medications, entitlements] = await Promise.all([
+    repos.medications
+      .find(
+        scoped
+          ? { $and: [{ userId: dataOwnerId }, subjFilter, notQuarantinedFilter()] }
+          : { userId: dataOwnerId },
+      )
+      .sort({ status: 1, createdAt: -1 })
+      .lean(),
+    getEntitlements(userId),
+  ]);
   const reportIds = [
     ...new Set(medications.map((medication) => String(medication.reportId ?? "")).filter(Boolean)),
   ];
@@ -81,6 +89,7 @@ export async function GET(request?: Request) {
     ]),
   );
   return Response.json({
+    plan: entitlements.plan,
     medications: medications.map((medication) => ({
       ...medication,
       report: medication.reportId ? (reportById.get(String(medication.reportId)) ?? null) : null,

@@ -83,6 +83,9 @@ export default function MedicationsPage() {
         const data = await medsResponse.json();
         medsList = data.medications ?? [];
         setMedications(medsList);
+        // Plan rides the meds response now (was a separate
+        // /api/user-data fetch): free = downgrade read-only.
+        if (typeof data.plan === "string") setReadOnly(data.plan === "free");
       } else {
         setError("We couldn't load your medications. Please try again.");
       }
@@ -114,25 +117,17 @@ export default function MedicationsPage() {
     } finally {
       setLoadingMeds(false);
       setLoadingSignals(false);
+      // Plan-known settles with the meds load itself (success, empty,
+      // paywalled, or failed) so edit controls never wait on a
+      // second request: downgrade read-only comes from the plan
+      // embedded in the meds response above.
+      setPlanKnown(true);
     }
   }, []);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
-
-  useEffect(() => {
-    // Downgrade read-only from the start (Clinical delta minor): free
-    // users see their record without editable controls or a failed
-    // mutation first.
-    fetch("/api/user-data")
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data) => {
-        if (data?.plan === "free") setReadOnly(true);
-      })
-      .catch(() => null)
-      .finally(() => setPlanKnown(true));
-  }, []);
   const editingBlocked = paywalled || readOnly;
   const pendingMedications = medications.filter((m) => m.status === "pending");
   const visibleMedications = medications.filter((m) => m.status !== "pending");

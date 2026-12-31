@@ -2,6 +2,7 @@ import { auth } from "@clerk/nextjs/server";
 import { z } from "zod";
 import connectDB from "@/lib/db";
 import { tenantRepos, REGION_PROFILES, SUPPORTED_LOCALES } from "@/server/repositories";
+import { getReportQuota } from "@/lib/report-quota";
 
 const preferenceSchema = z.object({
   locale: z.enum(SUPPORTED_LOCALES),
@@ -17,7 +18,13 @@ export async function GET() {
   const { userId } = await auth();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
   await connectDB();
-  const stored = await tenantRepos(userId).preferences.findOne({ userId }).lean();
+  // Perf: plan + reportQuota ride this response (the settings page
+  // previously fetched all of /api/user-data to read just these two);
+  // quota lookup runs in parallel with the preferences read.
+  const [stored, quota] = await Promise.all([
+    tenantRepos(userId).preferences.findOne({ userId }).lean(),
+    getReportQuota(userId),
+  ]);
   // Merge over defaults so legacy docs missing newer fields (e.g.
   // reportRetentionMonths) still produce complete preferences.
   const preferences = stored
@@ -33,6 +40,8 @@ export async function GET() {
       }
     : null;
   return Response.json({
+    plan: quota.entitlements.plan,
+    reportQuota: { used: quota.used, limit: quota.limit },
     preferences: preferences ?? {
       locale: "en",
       regionProfile: "GLOBAL",
