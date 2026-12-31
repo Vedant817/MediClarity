@@ -290,6 +290,14 @@ const DentalEyeSchema = new Schema(
   { _id: false },
 );
 
+const PageRangeSchema = new Schema(
+  {
+    fromPage: { type: Number, required: true, min: 1 },
+    toPage: { type: Number, required: true, min: 1 },
+  },
+  { _id: false },
+);
+
 const MedicalDocumentSchema = new Schema(
   {
     userId: { type: String, required: true, index: true },
@@ -312,6 +320,18 @@ const MedicalDocumentSchema = new Schema(
     suggestedType: { type: String, enum: [...DOCUMENT_TYPES], default: null },
     classificationConfirmed: { type: Boolean, default: false },
     consentConfirmedAt: { type: Date, required: true },
+    /**
+     * F08 bundle splitting: child documents created by splitting a
+     * stored bundle reference the parent original (shared storage,
+     * never copied) plus the owner-declared page range.
+     */
+    sourceDocumentId: {
+      type: Schema.Types.ObjectId,
+      ref: "MedicalDocument",
+      default: null,
+      index: true,
+    },
+    pageRange: { type: PageRangeSchema, default: null },
     prescription: { type: PrescriptionSchema, default: () => ({}) },
     discharge: { type: DischargeSchema, default: () => ({}) },
     consultation: { type: ConsultationSchema, default: () => ({}) },

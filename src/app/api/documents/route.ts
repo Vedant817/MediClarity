@@ -45,6 +45,10 @@ export async function GET(request: Request) {
   if (typeParam && !(DOCUMENT_TYPES as readonly string[]).includes(typeParam)) {
     return NextResponse.json({ error: "Unknown document type" }, { status: 400 });
   }
+  const sourceParam = new URL(request.url).searchParams.get("sourceDocumentId")?.trim() ?? "";
+  if (sourceParam && !/^[0-9a-fA-F]{24}$/.test(sourceParam)) {
+    return NextResponse.json({ error: "Invalid sourceDocumentId" }, { status: 400 });
+  }
   await connectDB();
   const subject = await resolveDocSubject(request, userId, false);
   if (!subject) return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -52,6 +56,7 @@ export async function GET(request: Request) {
   const filter: Record<string, unknown> = typeParam
     ? { userId: subject.subjectOwnerUserId, documentType: typeParam }
     : { userId: subject.subjectOwnerUserId };
+  if (sourceParam) filter.sourceDocumentId = sourceParam;
   const documents = await tenantRepos(subject.subjectOwnerUserId)
     .medicalDocuments.find(
       Object.keys(subjFilter).length > 0 ? { $and: [filter, subjFilter] } : filter,

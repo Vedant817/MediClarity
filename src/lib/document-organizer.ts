@@ -111,6 +111,8 @@ export function serializeMedicalDocument(doc: {
     entries?: Array<Record<string, unknown>>;
   } | null;
   reviewedAt?: Date | null;
+  sourceDocumentId?: unknown;
+  pageRange?: { fromPage?: number; toPage?: number } | null;
   createdAt?: Date;
   updatedAt?: Date;
 }) {
@@ -198,6 +200,10 @@ export function serializeMedicalDocument(doc: {
         }
       : null,
     reviewedAt: doc.reviewedAt ? new Date(doc.reviewedAt).toISOString() : null,
+    sourceDocumentId: doc.sourceDocumentId ? String(doc.sourceDocumentId) : null,
+    pageRange: doc.pageRange
+      ? { fromPage: doc.pageRange.fromPage, toPage: doc.pageRange.toPage }
+      : null,
     hasOriginal: Boolean(doc.storageId || doc.fileUrl),
     createdAt: doc.createdAt ? new Date(doc.createdAt).toISOString() : null,
     updatedAt: doc.updatedAt ? new Date(doc.updatedAt).toISOString() : null,

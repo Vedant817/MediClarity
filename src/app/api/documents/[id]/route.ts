@@ -102,8 +102,25 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
   const loaded = await loadDocument(request, userId, id, true);
   if (!loaded) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const doc = loaded.doc as { storageId?: string | null; storageResourceType?: string | null };
+  const repos = tenantRepos(loaded.subject.subjectOwnerUserId);
+  // F08 split guard: a parent with live split children cannot be
+  // deleted (children share its stored object by page range).
+  const childCount = await repos.medicalDocuments.countDocuments({ sourceDocumentId: id });
+  if (childCount > 0) {
+    return NextResponse.json(
+      { error: "Delete its split children first.", code: "HAS_CHILDREN" },
+      { status: 409 },
+    );
+  }
   let storageDestroyed = false;
-  if (doc.storageId) {
+  // Shared object: destroy only with the last referencing document.
+  const sharedRefs = doc.storageId
+    ? await repos.medicalDocuments.countDocuments({
+        storageId: doc.storageId,
+        _id: { $ne: id },
+      })
+    : 0;
+  if (doc.storageId && sharedRefs === 0) {
     try {
       await uploader.destroy(doc.storageId, {
         resource_type: doc.storageResourceType ?? undefined,
