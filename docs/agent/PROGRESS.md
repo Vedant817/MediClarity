@@ -1,9 +1,10 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `08250e8` (B02 typed errors + U07 duplicates + U02 crop)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `37a2201` (T01 labs cursor pagination)._
 
 ## Current position
 
+- 2026-12-31 (T01 pagination) · **`/api/labs` now paginates with a stable (date,\_id) keyset cursor — 1250-row seeded enumeration is exact-once, same-date ties are deterministic, tampered cursors 400-restart — and web/mobile trends follow pages instead of truncating at 500. F-SU-121. Next: T02 two-report comparison (F02), T03 context disclosures.**
 - 2026-12-31 (B02/U07/U02 slice) · **One typed provider-error taxonomy now drives LLM retry policy and OCR classification (retry only transient kinds, never silently switch processors); near-identical re-uploads are flagged `possibleDuplicateOf` for review instead of missed or merged; mobile capture offers crop. Tests: provider-errors/duplicate-detection/llm-routing 32/32 — F-SU-120. Next: T01 pagination, U03 page management, U08 amended-report linking.**
 - 2026-12-31 (U04/U01/U05 slice) · **Mobile chunked upload now resumes after termination (SecureStore pointer + server chunk-status skip, cancel releases the session); camera/gallery photos get advisory resolution/compression warnings with retake tips; web surfaces partial extraction outcomes on success. Tests: photo-quality 4/4, mobile typecheck+lint 0 — F-SU-119. Next: B02 typed provider errors, U07 duplicate detection depth, U02 crop.**
 - 2026-12-31 (Stage-2 foundations U06/B04/B01-slice) · **Typed extraction outcomes end the catch-all `[]` (ingest distinguishes retryable EXTRACTION_FAILED from NOT_A_LAB_REPORT); generic B04 operation receipts adopted in the reminder sweep (crash-after-send no longer duplicates email); durable per-report ingest stage receipts landed. Tests: typed outcomes 5/5, receipts 4/4, reminders incl. B04 scenario green — F-SU-118. Next: U05 progress UI on stage receipts + R02 dispositions; U01–U04 capture/upload recovery; B02 typed provider errors.**

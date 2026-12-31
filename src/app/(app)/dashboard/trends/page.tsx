@@ -110,21 +110,40 @@ export default function TrendsPage() {
     setError("");
     setUpgradeRequired(false);
     try {
-      const response = await fetch("/api/labs", { signal });
-      if (!response.ok) {
-        if (response.status === 402) setUpgradeRequired(true);
-        const body = (await response.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(
-          response.status === 401
-            ? "Sign in to view lab trends."
-            : response.status === 402
-              ? "Lab trends are included with Pro and Lab plans."
-              : response.status === 403
-                ? (body?.error ?? "Access to lab trends is restricted by your privacy settings.")
-                : "Lab results could not be loaded.",
+      // T01: follow stable cursor pages until the server reports no
+      // more rows (bounded at 20 pages = 10k rows). The previous
+      // single 500-row fetch silently truncated long histories.
+      const result: Lab[] = [];
+      let cursor: string | null = null;
+      for (let page = 0; page < 20; page += 1) {
+        const response = await fetch(
+          cursor ? `/api/labs?cursor=${encodeURIComponent(cursor)}` : "/api/labs",
+          {
+            signal,
+          },
         );
+        if (!response.ok) {
+          if (response.status === 402) setUpgradeRequired(true);
+          const body = (await response.json().catch(() => null)) as { error?: string } | null;
+          throw new Error(
+            response.status === 401
+              ? "Sign in to view lab trends."
+              : response.status === 402
+                ? "Lab trends are included with Pro and Lab plans."
+                : response.status === 403
+                  ? (body?.error ?? "Access to lab trends is restricted by your privacy settings.")
+                  : "Lab results could not be loaded.",
+          );
+        }
+        const data = (await response.json()) as {
+          labs: Lab[];
+          nextCursor: string | null;
+          hasMore: boolean;
+        };
+        result.push(...data.labs);
+        if (!data.hasMore || !data.nextCursor) break;
+        cursor = data.nextCursor;
       }
-      const { labs: result } = (await response.json()) as { labs: Lab[] };
       setLabs(result);
       const series = buildSeries(result);
       const busiest = [...series].sort((a, b) => b.points.length - a.points.length)[0];

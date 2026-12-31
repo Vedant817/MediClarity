@@ -286,6 +286,28 @@ export type UploadFields = {
   reportDate?: string;
 };
 
+/**
+ * T01: follow stable cursor pages of GET /api/labs until the server
+ * reports no more rows (bounded at 20 pages = 10k rows). Replaces the
+ * single 500-row fetch that silently truncated long histories.
+ */
+export async function fetchAllLabs<T>(path = "/api/labs"): Promise<T[]> {
+  const all: T[] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < 20; page += 1) {
+    const suffix = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+    const data: { labs: T[]; nextCursor: string | null; hasMore: boolean } = await api.get<{
+      labs: T[];
+      nextCursor: string | null;
+      hasMore: boolean;
+    }>(`${path}${suffix}`);
+    all.push(...(data.labs ?? []));
+    if (!data.hasMore || !data.nextCursor) break;
+    cursor = data.nextCursor;
+  }
+  return all;
+}
+
 export type UploadReportResult = {
   duplicate?: boolean;
   id?: string;
