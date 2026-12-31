@@ -1,7 +1,8 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `6ae1da2a` (F09 groundwork)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `f7872fa8` (F12 import)._
 
+- 2026-12-31 (F12 import) · **FHIR import subject resolution landed behind FEATURE_FAMILY_VAULT: source identity+revision dedupe within bundles and against stored rows (higher revision imports as a distinct row, distinct visits never merge), subject-bound import route persisting one imported report per bundle. Unit 4/4 + integration 4/4 — F-SU-160. Next: A01 anatomy evidence-selection slice.**
 - 2026-12-31 (F09 groundwork) · **Emergency-card ADR-0051 + default-off data contract landed: owner-confirmed allergies/contacts, live-derived confirmed meds (pending never populates), stale warning + explicit unknowns, subject-scoped. No rendering/QR exists until clinical + privacy review. Integration 3/3 — F-SU-159. Next: F12 import subject resolution, then A01 anatomy evidence-selection slice.**
 - 2026-12-31 (F08 splitting) · **Mixed-bundle splitting landed on the document-only path: owner-declared typed page ranges become child documents sharing the parent's stored object (sourceDocumentId + pageRange), parent delete blocked while children live, shared object destroyed only with its last reference. Integration 3/3 — F-SU-158. Next: F09 emergency-card ADR + gated slice, or F12 import subject resolution.**
 - 2026-12-31 (F08 slice 5) · **Bills/insurance + dental/eye capture landed, completing the 8-type matrix on the document-only path: verbatim amounts/currencies per entry (mixed stay mixed, unreadable explicit, no totals/coverage decisions), duplicate receipts reported, side/tooth preserved verbatim with conflicts surfaced unresolved. Integration 3/3 — F-SU-157. Next: F08 splitting + OCR slice, then F09.**

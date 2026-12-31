@@ -8,6 +8,10 @@ export interface ILabResult extends Document {
   userId: string;
   /** F01 subject profile, denormalized from the parent report. */
   profileId?: mongoose.Types.ObjectId | null;
+  /** F12 import source identity (res:<id> or computed key); absent for local reports. */
+  fhirSourceIdentity?: string;
+  /** F12 import source revision (meta.versionId) for dedupe. */
+  fhirSourceRevision?: string;
   reportId: mongoose.Types.ObjectId;
   /** From `{ timestamps: true }`: when the row was written. */
   createdAt?: Date;
@@ -79,6 +83,10 @@ const LabResultSchema = new Schema<ILabResult>(
     userId: { type: String, required: true, index: true },
     /** F01: denormalized from the parent report at ingest (subject filter without a join). */
     profileId: { type: Schema.Types.ObjectId, ref: "Profile", default: null, index: true },
+    /** F12: FHIR import source identity (res:<id> or computed key); absent for local reports. */
+    fhirSourceIdentity: { type: String, index: true },
+    /** F12: source revision (meta.versionId) for identity dedupe across imports. */
+    fhirSourceRevision: { type: String },
     reportId: { type: Schema.Types.ObjectId, ref: "Report", required: true, index: true },
     test: { type: String, required: true },
     canonicalName: { type: String, required: true, index: true },

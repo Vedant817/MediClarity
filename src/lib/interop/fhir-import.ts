@@ -62,7 +62,30 @@ export type ImportedFhirLab = NormalizedLab & {
   unmappedExternalLoinc?: string;
   /** Original FHIR Observation id / fullUrl when provided. */
   sourceResourceId?: string;
+  /**
+   * F12 dedupe identity: the source resource id when present, else a
+   * computed key (code + effective instant + value + unit). Distinct
+   * visits (different instants) never share an identity.
+   */
+  sourceIdentity: string;
+  /** Source revision (`meta.versionId`), default "1". Higher wins within a bundle. */
+  sourceRevision: string;
 };
+
+/** Compare source revisions: numeric when both parse as integers, else lexicographic. */
+export function compareSourceRevision(a: string, b: string): number {
+  const na = Number.parseInt(a, 10);
+  const nb = Number.parseInt(b, 10);
+  if (
+    Number.isFinite(na) &&
+    Number.isFinite(nb) &&
+    String(na) === a.trim() &&
+    String(nb) === b.trim()
+  ) {
+    return na - nb;
+  }
+  return a < b ? -1 : a > b ? 1 : 0;
+}
 
 export type FhirSkippedEntry = {
   index: number;
@@ -340,6 +363,7 @@ export function importFhirBundle(
     ? organizations.get(reportPerformerRef)
     : undefined;
   const labs: ImportedFhirLab[] = [];
+  const labEntryIndexes: number[] = [];
   const skipped: FhirSkippedEntry[] = [];
 
   for (let i = 0; i < payload.entry.length; i += 1) {
@@ -530,6 +554,20 @@ export function importFhirBundle(
           ? resource.id.trim()
           : undefined;
 
+    const meta = isPlainObject(resource.meta) ? resource.meta : {};
+    const rawRevision = meta.versionId;
+    const sourceRevision =
+      typeof rawRevision === "string" && rawRevision.trim()
+        ? rawRevision.trim()
+        : typeof rawRevision === "number" && Number.isFinite(rawRevision)
+          ? String(rawRevision)
+          : "1";
+    const identityCode =
+      codeMapping.loinc ?? codeMapping.localCode ?? printedName.trim().toLowerCase();
+    const sourceIdentity = sourceResourceId
+      ? `res:${sourceResourceId}`
+      : `key:${identityCode}|${date.toISOString()}|${rawVal}|${unit ?? ""}`;
+
     const labRecord: ImportedFhirLab = {
       test: printedName,
       canonicalName: analyte?.canonicalName ?? printedName,
@@ -569,14 +607,50 @@ export function importFhirBundle(
         ? { unmappedExternalLoinc: codeMapping.unmappedExternalLoinc }
         : {}),
       ...(sourceResourceId ? { sourceResourceId } : {}),
+      sourceIdentity,
+      sourceRevision,
     };
 
     labs.push(labRecord);
+    labEntryIndexes.push(i);
   }
+
+  // F12 dedupe by source identity + revision: within one bundle, the
+  // highest revision of each identity wins; identical revisions keep
+  // the first occurrence. Distinct identities (incl. computed keys
+  // with different instants) are never merged.
+  const bestByIdentity = new Map<string, number>();
+  labs.forEach((lab, idx) => {
+    const current = bestByIdentity.get(lab.sourceIdentity);
+    if (current === undefined) {
+      bestByIdentity.set(lab.sourceIdentity, idx);
+      return;
+    }
+    if (compareSourceRevision(lab.sourceRevision, labs[current].sourceRevision) > 0) {
+      bestByIdentity.set(lab.sourceIdentity, idx);
+    }
+  });
+  const dedupedLabs: ImportedFhirLab[] = [];
+  labs.forEach((lab, idx) => {
+    if (bestByIdentity.get(lab.sourceIdentity) === idx) {
+      dedupedLabs.push(lab);
+      return;
+    }
+    const winner = labs[bestByIdentity.get(lab.sourceIdentity) as number];
+    skipped.push({
+      index: labEntryIndexes[idx],
+      resourceType: "Observation",
+      reason:
+        winner.sourceRevision === lab.sourceRevision
+          ? "duplicate_source_identity"
+          : "superseded_revision",
+    });
+  });
+  skipped.sort((a, b) => a.index - b.index);
 
   return {
     bundleType: payload.type,
-    labs,
+    labs: dedupedLabs,
     skipped,
     totalEntries: payload.entry.length,
   };
