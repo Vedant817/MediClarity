@@ -178,11 +178,13 @@ function localValueNumbersForLab(
 
 function localGroundedNumbersForLab(lab: ExtractedLab, ctx: GroundingContext): ReadonlySet<number> {
   const lines = ctx.lines;
-  if (lines.length <= 2) return ctx.globalGroundedSet;
+  // Fallbacks return a copy: the context set is shared across labs
+  // and must never be mutated through a returned reference.
+  if (lines.length <= 2) return new Set(ctx.globalGroundedSet);
   const needle = normalizeOcrTextForGrounding(lab.test ?? "")
     .toLowerCase()
     .trim();
-  if (!needle) return ctx.globalGroundedSet;
+  if (!needle) return new Set(ctx.globalGroundedSet);
   const matched: string[] = [];
   for (let i = 0; i < lines.length; i += 1) {
     if (ctx.lowerLines[i].includes(needle)) {
@@ -191,7 +193,7 @@ function localGroundedNumbersForLab(lab: ExtractedLab, ctx: GroundingContext): R
       }
     }
   }
-  if (matched.length === 0) return ctx.globalGroundedSet;
+  if (matched.length === 0) return new Set(ctx.globalGroundedSet);
   return new Set(extractGroundedNumbersFromNormalized(matched.join("\n")));
 }
 
