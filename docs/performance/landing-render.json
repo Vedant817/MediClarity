@@ -1,22 +1,23 @@
 {
-  "url": "http://127.0.0.1:53549/",
-  "at": "2026-12-31T20:07:21.546Z",
+  "url": "http://127.0.0.1:52812/",
+  "at": "2027-01-01T13:19:16.880Z",
   "report": [
     {
       "profile": "desktop",
       "cpuThrottle": 1,
       "runs": 3,
       "summary": {
-        "lcp": 280,
-        "fcp": 280,
+        "lcp": 248,
+        "fcp": 248,
         "cls": 0.0009776135767782486,
+        "inp": 64,
         "tbt": 0,
-        "longestTask": 60,
+        "longestTask": 53,
         "longTaskCount": 1,
-        "ttfb": 3.2000000029802322,
-        "domContentLoaded": 238.79999999701977,
-        "load": 314.29999999701977,
-        "idleAfterLoad": 1331.7000000029802,
+        "ttfb": 3.800000000046566,
+        "domContentLoaded": 200.10000000009313,
+        "load": 260.69999999995343,
+        "idleAfterLoad": 16927.800000000047,
         "jsBytes": 444464,
         "jsFiles": 13,
         "resources": [
@@ -52,7 +53,8 @@
             "name": "turbopack-10b11896c2f75491.js",
             "bytes": 10233
           }
-        ]
+        ],
+        "inpSamples": 4
       }
     },
     {
@@ -60,16 +62,17 @@
       "cpuThrottle": 4,
       "runs": 3,
       "summary": {
-        "lcp": 1156,
-        "fcp": 472,
+        "lcp": 1256,
+        "fcp": 464,
         "cls": 0.002191795095688062,
-        "tbt": 464,
-        "longestTask": 503,
-        "longTaskCount": 3,
-        "ttfb": 3.2999999970197678,
-        "domContentLoaded": 2444,
-        "load": 2446.9000000059605,
-        "idleAfterLoad": 3475.0999999940395,
+        "inp": 464,
+        "tbt": 868,
+        "longestTask": 519,
+        "longTaskCount": 4,
+        "ttfb": 3.300000000046566,
+        "domContentLoaded": 2533.5,
+        "load": 2537.3000000000466,
+        "idleAfterLoad": 38217.40000000014,
         "jsBytes": 444464,
         "jsFiles": 13,
         "resources": [
@@ -105,7 +108,8 @@
             "name": "turbopack-10b11896c2f75491.js",
             "bytes": 10233
           }
-        ]
+        ],
+        "inpSamples": 2
       }
     }
   ]

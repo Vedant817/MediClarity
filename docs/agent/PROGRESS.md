@@ -1,6 +1,8 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `99797b8c` (CLS + mobile focus window)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `1b158a43` (landing INP)._
+
+- 2026-12-31 (PERF landing INP) · **Harness now measures lab INP (Event Timing + scripted clicks after idle wait): desktop 64ms inside ≤200ms budget; low-end 464ms exceeds budget in lab (2 samples/run, anchor-jump render suspected, cause not isolated) — recorded open, not a pass. Same run LCP 248/1256ms, CLS 0.001/0.002. node_modules/.next vanished mid-session (unknown cause); restored via npm ci + build, both exit 0 — F-SU-172.**
 
 - 2026-12-31 (PERF CLS + Expo focus) · **Landing CLS now measured by harness (layout-shift observer): 0.001 desktop / 0.002 low-end vs 0.1 budget. Mobile focus-refetch window shipped: 30s per-resource freshness in dashboard-cache (upload/correction/sign-out invalidation authoritative); emulator A/B via logging proxy — before 1 req/switch, after 0 in-window, refetch at expiry and on pull-refresh; Home/Reports screenshots verified — F-SU-171. INP, release-build startup, field CWV still UNVERIFIED.**
 

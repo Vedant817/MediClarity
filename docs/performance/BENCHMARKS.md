@@ -385,8 +385,24 @@ evidence refreshed in `docs/performance/landing-render.json`.
 layout-shift via PerformanceObserver (web-vitals definition:
 `hadRecentInput` excluded). Two further full runs: CLS desktop 0.001,
 low-end 0.002 in both — two orders of magnitude inside the 0.1 budget
-on the landing page (lab, static-served). INP remains unmeasured by
-this harness; TBT is its stated proxy only.
+on the landing page (lab, static-served).
+
+**INP follow-up (F-SU-172).** The harness now also records Event
+Timing entries and drives scripted clicks after an idle wait
+(hydration-ready, so clicks measure steady-state responsiveness):
+mobile-menu summary toggle, in-page anchors, header button. Lab INP
+proxy = worst interaction duration per run, median of 3 runs:
+desktop **64 ms** (4 click samples/run) — inside the 200 ms budget;
+low-end (4x CPU) **464 ms** (2 samples/run; remaining anchor clicks
+time out under throttling) — **exceeds** the 200 ms budget in this
+lab profile. Debug durations on low-end were [192, 472] ms (menu
+toggle, then first anchor), suggesting the anchor jump's render under
+throttle dominates; cause not isolated further this slice. This is a
+scripted-click lab proxy on a fast host with CDP throttling, not
+field INP (p75 of real interactions); the low-end exceedance is
+recorded as an open finding, not a pass. Full record run: LCP
+248/1256 ms, CLS 0.001/0.002, TBT 0/868 ms (desktop/low-end),
+`docs/performance/landing-render.json`.
 
 **Mobile focus-refetch A/B (emulator, F-SU-171).** Expo Home and the
 mobile reports list refetched on every focus. Measured on the

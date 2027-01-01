@@ -68,7 +68,7 @@ async function measureOnce(browser, profile) {
 
   // Installed before any page script runs, so no long task or paint is missed.
   await page.addInitScript(() => {
-    window.__renderMetrics = { lcp: null, fcp: null, longTasks: [], cls: 0 };
+    window.__renderMetrics = { lcp: null, fcp: null, longTasks: [], cls: 0, clickEvents: [] };
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) window.__renderMetrics.lcp = entry.startTime;
     }).observe({ type: "largest-contentful-paint", buffered: true });
@@ -86,10 +86,61 @@ async function measureOnce(browser, profile) {
       for (const entry of list.getEntries())
         if (!entry.hadRecentInput) window.__renderMetrics.cls += entry.value;
     }).observe({ type: "layout-shift", buffered: true });
+    // INP substrate: every click's processing duration. The harness
+    // drives scripted clicks below (menu toggle + in-page anchors);
+    // INP is reported as the worst interaction group's duration.
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries())
+        if (entry.name === "click")
+          window.__renderMetrics.clickEvents.push({
+            startTime: entry.startTime,
+            duration: entry.duration,
+            interactionId: entry.interactionId ?? 0,
+          });
+    }).observe({ type: "event", buffered: true, durationThreshold: 0 });
   });
 
   await page.goto(url, { waitUntil: "load", timeout: 60_000 });
   await page.waitForTimeout(1000); // let the LCP candidate settle
+
+  // Scripted interactions for INP: first wait for an idle moment so
+  // clicks measure steady-state responsiveness, not clicks racing
+  // hydration long tasks (field INP is dominated by post-load input).
+  await page
+    .evaluate(
+      () =>
+        new Promise((resolve) => requestIdleCallback(() => resolve(undefined), { timeout: 8000 })),
+    )
+    .catch(() => {});
+
+  // Open the mobile menu when present (low-end viewport), then click
+  // in-page anchors (no navigation). Each attempt is timeout-guarded;
+  // hidden elements are skipped.
+  for (const selector of [
+    // Mobile menu toggle is a <summary> inside <details>, not a button.
+    '[aria-label="Open menu"]',
+    'a[href="#features"]',
+    'a[href="#pricing"]',
+    'a[href="#product"]',
+    "header button",
+  ]) {
+    try {
+      // Generous timeout: under 4x CPU throttling Playwright's
+      // actionability polls can exceed a couple of seconds.
+      await page.locator(selector).first().click({ timeout: 9000 });
+    } catch {
+      // not visible/actionable in this profile — skip
+    }
+    await page.waitForTimeout(600);
+  }
+  await page.waitForTimeout(500); // let the last interaction finish
+  if (process.argv.includes("--debug")) {
+    const dbg = await page.evaluate(() => ({
+      clicks: window.__renderMetrics.clickEvents.length,
+      durations: window.__renderMetrics.clickEvents.map((e) => Math.round(e.duration)),
+    }));
+    console.log(`[debug ${profile.id}]`, JSON.stringify(dbg));
+  }
 
   const metrics = await page.evaluate(async () => {
     const nav = performance.getEntriesByType("navigation")[0];
@@ -101,7 +152,15 @@ async function measureOnce(browser, profile) {
     const scripts = performance
       .getEntriesByType("resource")
       .filter((entry) => /\.js(\?|$)/.test(entry.name));
-    const { lcp, fcp, longTasks, cls } = window.__renderMetrics;
+    const { lcp, fcp, longTasks, cls, clickEvents } = window.__renderMetrics;
+    // Lab INP proxy: worst interaction duration (grouped by
+    // interactionId; ungrouped clicks each count on their own).
+    const byInteraction = new Map();
+    for (const e of clickEvents) {
+      const key = e.interactionId || `${e.startTime}`;
+      byInteraction.set(key, Math.max(byInteraction.get(key) ?? 0, e.duration));
+    }
+    const inp = byInteraction.size ? Math.max(...byInteraction.values()) : null;
     // Total blocking time: the standard FCP-to-interactive sum. The idle
     // moment above stands in for interactive (there is no TTI entry).
     const tbt = longTasks
@@ -111,6 +170,8 @@ async function measureOnce(browser, profile) {
       lcp,
       fcp,
       cls,
+      inp,
+      inpSamples: clickEvents.length,
       tbt,
       longTaskCount: longTasks.length,
       longestTask: longTasks.reduce((max, task) => Math.max(max, task.duration), 0),
@@ -146,6 +207,7 @@ for (const profile of profiles) {
     "lcp",
     "fcp",
     "cls",
+    "inp",
     "tbt",
     "longestTask",
     "longTaskCount",
@@ -159,6 +221,7 @@ for (const profile of profiles) {
     summary[key] = median(runsForProfile.map((item) => item[key]));
   }
   summary.resources = runsForProfile[0].resources;
+  summary.inpSamples = runsForProfile[0].inpSamples;
   report.push({
     profile: profile.id,
     cpuThrottle: profile.cpu,
@@ -177,6 +240,7 @@ console.table(
     "LCP ms": Math.round(item.summary.lcp),
     "FCP ms": Math.round(item.summary.fcp),
     CLS: Number(item.summary.cls?.toFixed(3) ?? 0),
+    "INP ms": item.summary.inp == null ? null : Math.round(item.summary.inp),
     "TBT ms": Math.round(item.summary.tbt),
     "longest task ms": Math.round(item.summary.longestTask),
     "long tasks": item.summary.longTaskCount,
