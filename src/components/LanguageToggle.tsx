@@ -34,6 +34,12 @@ export default function LanguageToggle() {
   return (
     <button
       type="button"
+      // The Devanagari label glyphs otherwise trigger the 120KB
+      // Noto subset download on every English landing load via
+      // unicode-range. The 5-glyph label renders fine in the OS
+      // Devanagari fallback (latin-only stack token); hero copy
+      // still uses Noto when Hindi is active.
+      style={{ fontFamily: "var(--font-sans-latin)" }}
       onClick={() => {
         const next = hindi ? "en" : "hi";
         try {

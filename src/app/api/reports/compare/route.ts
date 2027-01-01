@@ -57,10 +57,22 @@ export async function GET(request: NextRequest) {
       throw error;
     }
     const dataOwnerId = subject.subjectOwnerUserId;
-    const reports = await tenantRepos(dataOwnerId)
-      .reports.find({ _id: { $in: [from, to] }, userId: dataOwnerId })
-      .select("_id reportDate createdAt profileId")
-      .lean();
+    // Labs for the pair fetch in the same round as the reports
+    // (tenant-scoped by userId either way); the subject/ownership
+    // validation below still gates the response (10WH tail-wave).
+    const [reports, docs] = await Promise.all([
+      tenantRepos(dataOwnerId)
+        .reports.find({ _id: { $in: [from, to] }, userId: dataOwnerId })
+        .select("_id reportDate createdAt profileId")
+        .lean(),
+      tenantRepos(dataOwnerId)
+        .labs.find({ userId: dataOwnerId, reportId: { $in: [from, to] } })
+        .select(
+          "reportId canonicalName test value unit ucumUnit loinc localCode flag date valueGrounded sourceLab refMin refMax refText referenceRangeSource",
+        )
+        .sort({ date: 1, _id: 1 })
+        .lean(),
+    ]);
     if (
       reports.length !== 2 ||
       reports.some((r) => !profileMatchesSubject(r.profileId ?? null, subject))
@@ -72,13 +84,6 @@ export async function GET(request: NextRequest) {
     const [older, newer] = [...reports].sort((a, b) => (orderKey(a) < orderKey(b) ? -1 : 1));
     const swapped = String(older._id) !== from;
 
-    const docs = await tenantRepos(dataOwnerId)
-      .labs.find({ userId: dataOwnerId, reportId: { $in: [older._id, newer._id] } })
-      .select(
-        "reportId canonicalName test value unit ucumUnit loinc localCode flag date valueGrounded sourceLab refMin refMax refText referenceRangeSource",
-      )
-      .sort({ date: 1, _id: 1 })
-      .lean();
     const toRow = (doc: (typeof docs)[number]): CompareRow => ({
       id: String(doc._id),
       reportId: String(doc.reportId),

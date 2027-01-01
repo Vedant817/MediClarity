@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { logger } from "@/lib/logger";
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
@@ -126,33 +127,40 @@ export async function POST(req: Request) {
     let liveById = new Map<string, Record<string, unknown>>();
     const correctedIds = new Set<string>();
     if (evidenceLabIds.length > 0) {
-      const labs = await dataRepos.labs
-        .find(
-          subjectScoped
-            ? { $and: [{ _id: { $in: evidenceLabIds }, userId: dataOwnerId }, subjFilter] }
-            : { _id: { $in: evidenceLabIds }, userId: dataOwnerId },
-        )
-        .select("value unit confidence original normalization sourceSpan")
-        .lean();
+      // Labs and their correction counts are independent reads (the
+      // aggregate keys off evidenceLabIds directly; ids for labs
+      // that did not survive the subject-scoped find are never
+      // consulted when messages are rebuilt from liveById).
+      const [labs, counts] = await Promise.all([
+        dataRepos.labs
+          .find(
+            subjectScoped
+              ? { $and: [{ _id: { $in: evidenceLabIds }, userId: dataOwnerId }, subjFilter] }
+              : { _id: { $in: evidenceLabIds }, userId: dataOwnerId },
+          )
+          .select("value unit confidence original normalization sourceSpan")
+          .lean(),
+        dataRepos.labCorrections.aggregate<{ _id: unknown; count: number }>([
+          {
+            $match: {
+              // Aggregation pipelines do not cast strings — evidenceLabIds
+              // are validated hex strings, labResultId is stored ObjectId.
+              labResultId: {
+                $in: evidenceLabIds.map((id) => new mongoose.Types.ObjectId(id)),
+              },
+              userId: dataOwnerId,
+              state: { $ne: "pending" },
+            },
+          },
+          { $group: { _id: "$labResultId", count: { $sum: 1 } } },
+        ]),
+      ]);
       liveById = new Map(
         labs.map((l) => [
           String((l as { _id: unknown })._id),
           l as unknown as Record<string, unknown>,
         ]),
       );
-      const counts = await dataRepos.labCorrections.aggregate<{
-        _id: unknown;
-        count: number;
-      }>([
-        {
-          $match: {
-            labResultId: { $in: labs.map((l) => (l as { _id: unknown })._id) },
-            userId: dataOwnerId,
-            state: { $ne: "pending" },
-          },
-        },
-        { $group: { _id: "$labResultId", count: { $sum: 1 } } },
-      ]);
       for (const row of counts) correctedIds.add(String(row._id));
     }
     const messages = rawMessages.map((message) => {

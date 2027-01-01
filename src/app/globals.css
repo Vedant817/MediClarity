@@ -105,6 +105,9 @@
 
 :root {
   --font-geist-sans: "Geist", "Noto Sans Devanagari", ui-sans-serif, system-ui, sans-serif;
+  /* Latin-only stack for controls whose Devanagari glyphs must not
+     trigger the Noto subset download (language toggle label). */
+  --font-sans-latin: "Geist", ui-sans-serif, system-ui, sans-serif;
   --brand-cream: #f3f5fa;
   --brand-surface: #ffffff;
   --brand-paper: #f3f5fa;

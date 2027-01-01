@@ -502,18 +502,31 @@ export default function ReportsPage() {
     }
   }
 
-  const openReport = async (report: Report) => {
+  const openReport = async (report: Report, prefetched?: Report) => {
     openAbortRef.current?.abort();
     const controller = new AbortController();
     openAbortRef.current = controller;
     const reqId = ++openReqIdRef.current;
-    setSelectedReport(report);
+    // Deep-link path already fetched the full detail (10WH): reuse
+    // it instead of issuing the identical GET a second time. The
+    // fast path requires a full detail (labs array present — list
+    // rows omit it) and passes the same staleness guard as the
+    // fetch path below.
+    const usePrefetched =
+      !!prefetched &&
+      String(prefetched._id) === String(report._id) &&
+      Array.isArray(prefetched.labs);
+    setSelectedReport(usePrefetched ? prefetched : report);
     setShareUrl("");
     setActionError("");
     setDialogTab("summary");
     setEditingLabId(null);
     setSourceLabId(null);
     setEditDraft({ value: "", unit: "", testName: "" });
+    if (usePrefetched) {
+      if (reqId === openReqIdRef.current) setSelectedReport(prefetched);
+      return;
+    }
     try {
       const response = await fetch(`/api/reports/${encodeURIComponent(report._id)}`, {
         signal: controller.signal,
@@ -549,7 +562,7 @@ export default function ReportsPage() {
         .then((response) => (response.ok ? response.json() : null))
         .catch(() => null);
       if (cancelled || !detail?.report) return;
-      await openReport(detail.report as Report);
+      await openReport(detail.report as Report, detail.report as Report);
       if (cancelled) return;
       setDialogTab("labs");
       if (/^[0-9a-fA-F]{24}$/.test(labId)) {
