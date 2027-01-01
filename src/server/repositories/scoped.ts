@@ -191,6 +191,27 @@ function wrapQueryWithAfterRead<Q>(
           return applyAfterReadResult(ctx, afterRead, result);
         };
       }
+      if (prop === "cursor") {
+        // Cursor iteration bypasses exec()/await, so wrap it here:
+        // every yielded document still passes the afterRead
+        // transform (e.g. envelope decryption for PHI fields).
+        const origCursor = Reflect.get(obj, prop, obj);
+        if (typeof origCursor !== "function") return origCursor;
+        return (...args: unknown[]) => {
+          const cur = origCursor.apply(obj, args) as AsyncIterable<unknown> & {
+            close?: () => Promise<void>;
+          };
+          const gen = (async function* () {
+            for await (const doc of cur) {
+              yield await applyAfterReadResult(ctx, afterRead, doc);
+            }
+          })();
+          if (cur && typeof cur.close === "function") {
+            (gen as unknown as { close: () => Promise<void> }).close = () => cur.close!();
+          }
+          return gen;
+        };
+      }
       if (prop === "then") {
         const origExec = Reflect.get(obj, "exec", obj);
         const origThen = Reflect.get(obj, "then", obj);

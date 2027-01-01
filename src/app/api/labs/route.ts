@@ -256,7 +256,9 @@ export async function GET(request: NextRequest) {
         label: b.name,
         unit: b.unit,
         units: [...b.units].sort(),
-        unitConflict: false,
+        // Mirror buildSeries: within-series printed-unit variety is
+        // itself a conflict (cross-series pass below can only add).
+        unitConflict: b.units.size > 1,
         count: b.count,
         sourceLabs: [...b.sourceLabs],
         rangeChanged: b.intervalSigs.size > 1,

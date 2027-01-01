@@ -191,6 +191,21 @@ beforeEach(async () => {
       },
     }),
   );
+  // Within-series printed-unit variety (same stored unit): the
+  // client flags this as a unit conflict too (buildSeries parity).
+  creatMg.push(
+    lab(OWNER, null, {
+      test: "Creatinine",
+      canonicalName: "Creatinine",
+      unit: "mg/dL",
+      ucumUnit: "mg/dL",
+      value: 1.3,
+      refMin: 0.7,
+      refMax: 1.3,
+      date: new Date(Date.UTC(2026, 2, 3)),
+      original: { test: "Creatinine", value: 1.3, unit: "mg/dl", refMin: 0.7, refMax: 1.3 },
+    }),
+  );
   const creatUmol = [0, 1].map((i) =>
     lab(OWNER, null, {
       test: "Creatinine",
@@ -311,6 +326,12 @@ describe("GET /api/labs?view=trends (F-SU-182)", () => {
     assert.ok(
       creatinines.every((s) => s.unitConflict === true),
       "unit conflict across unit-split series",
+    );
+    const creatMgSeries = creatinines.find((s) => s.unit === "mg/dL");
+    assert.deepEqual(
+      [...creatMgSeries.units].sort(),
+      ["mg/dL", "mg/dl"],
+      "within-series printed units preserved",
     );
     const glucoses = body.series.filter((s) => s.name === "Glucose");
     assert.ok(
