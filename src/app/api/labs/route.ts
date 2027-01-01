@@ -7,7 +7,12 @@ import connectDB from "@/lib/db";
 import { tenantRepos } from "@/server/repositories";
 import { getEntitlements } from "@/lib/entitlements";
 import { mappingProvenance } from "@/lib/loinc";
-import { seriesKeyOf } from "@/lib/trend-series";
+import {
+  analyteCode,
+  isUnorderedSameDayPair,
+  seriesKeyOf,
+  type TrendLab,
+} from "@/lib/trend-series";
 import { decodeLabsCursor, encodeLabsCursor } from "@/lib/labs-cursor";
 import { resolveSubject, subjectMongoFilter, SubjectAccessError } from "@/lib/subject";
 
@@ -79,6 +84,214 @@ export async function GET(request: NextRequest) {
     }
     const subjFilter = subjectMongoFilter(subject);
     if (Object.keys(subjFilter).length > 0) conditions.push(subjFilter);
+
+    // Trends view (F-SU-182 / 10WH): latest-K points per series plus
+    // full-history context flags, computed in one streaming scan.
+    // Replaces the client's all-rows cursor loop (6-20 requests,
+    // every lab transferred) for chart/delta/bundle surfaces; the
+    // default paginated endpoint above/below is unchanged for the
+    // unified table and legacy clients. Subject scoping is identical
+    // to the default path (same resolveSubject + subjFilter above).
+    if (searchParams.get("view") === "trends") {
+      const rawK = Number(searchParams.get("k") ?? 12);
+      const k = Number.isFinite(rawK) ? Math.min(Math.max(Math.trunc(rawK), 1), 50) : 12;
+      const baseFilter =
+        Object.keys(subjFilter).length > 0
+          ? { $and: [{ userId: dataOwnerId }, subjFilter] }
+          : { userId: dataOwnerId };
+      type SlimPoint = {
+        id: string;
+        date: string;
+        uploadedAt: string | null;
+        canonicalName: string;
+        test: string;
+        value: number;
+        unit: string | null;
+        ucumUnit: string | null;
+        canonicalValue: number | null;
+        refMin: number | null;
+        refMax: number | null;
+        refText: string | null;
+        referenceRangeSource: string | null;
+        flag: string;
+        valueGrounded: boolean | null;
+        confidence: string | null;
+        localCode: string | null;
+        loinc: string | null;
+        sourceLab: string | null;
+        original: { value: number; unit?: string | null; refMin?: number; refMax?: number } | null;
+      };
+      type Bucket = {
+        key: string;
+        name: string;
+        unit: string | null;
+        latestTest: string;
+        latestLocalCode: string | null;
+        latestLoinc: string | null;
+        count: number;
+        pointsDesc: SlimPoint[];
+        sourceLabs: Set<string>;
+        intervalSigs: Set<string>;
+        anyUngrounded: boolean;
+        hasUnordered: boolean;
+        prevDateIso: string | null;
+        units: Set<string>;
+      };
+      const buckets = new Map<string, Bucket>();
+      const cursor = tenantRepos(dataOwnerId)
+        .labs.find(baseFilter)
+        .select({
+          canonicalName: 1,
+          test: 1,
+          value: 1,
+          unit: 1,
+          ucumUnit: 1,
+          canonicalValue: 1,
+          refMin: 1,
+          refMax: 1,
+          refText: 1,
+          referenceRangeSource: 1,
+          flag: 1,
+          valueGrounded: 1,
+          confidence: 1,
+          localCode: 1,
+          loinc: 1,
+          sourceLab: 1,
+          date: 1,
+          createdAt: 1,
+          original: 1,
+        })
+        .sort({ date: -1, createdAt: -1, _id: -1 })
+        .cursor();
+      for await (const raw of cursor) {
+        const doc = raw as unknown as Record<string, unknown> & {
+          canonicalName: string;
+          test: string;
+          value: number;
+          date: Date;
+          createdAt?: Date;
+        };
+        const key = seriesKeyOf({
+          canonicalName: doc.canonicalName,
+          test: doc.test,
+          unit: (doc.unit as string | null) ?? null,
+          ucumUnit: (doc.ucumUnit as string | null) ?? null,
+          localCode: (doc.localCode as string | null) ?? null,
+          loinc: (doc.loinc as string | null) ?? null,
+        });
+        let bucket = buckets.get(key);
+        if (!bucket) {
+          bucket = {
+            key,
+            name: doc.canonicalName,
+            unit: (doc.ucumUnit as string | null) ?? (doc.unit as string | null) ?? null,
+            latestTest: doc.test,
+            latestLocalCode: (doc.localCode as string | null) ?? null,
+            latestLoinc: (doc.loinc as string | null) ?? null,
+            count: 0,
+            pointsDesc: [],
+            sourceLabs: new Set(),
+            intervalSigs: new Set(),
+            anyUngrounded: false,
+            hasUnordered: false,
+            prevDateIso: null,
+            units: new Set(),
+          };
+          buckets.set(key, bucket);
+        }
+        bucket.count += 1;
+        const dateIso = new Date(doc.date).toISOString();
+        if (bucket.pointsDesc.length < k) {
+          bucket.pointsDesc.push({
+            id: String(doc._id),
+            date: dateIso,
+            uploadedAt: doc.createdAt ? new Date(doc.createdAt).toISOString() : null,
+            canonicalName: doc.canonicalName,
+            test: doc.test,
+            value: doc.value,
+            unit: (doc.unit as string | null) ?? null,
+            ucumUnit: (doc.ucumUnit as string | null) ?? null,
+            canonicalValue: (doc.canonicalValue as number | null) ?? null,
+            refMin: (doc.refMin as number | null) ?? null,
+            refMax: (doc.refMax as number | null) ?? null,
+            refText: (doc.refText as string | null) ?? null,
+            referenceRangeSource: (doc.referenceRangeSource as string | null) ?? null,
+            flag: doc.flag as string,
+            valueGrounded: (doc.valueGrounded as boolean | null) ?? null,
+            confidence: (doc.confidence as string | null) ?? null,
+            localCode: (doc.localCode as string | null) ?? null,
+            loinc: (doc.loinc as string | null) ?? null,
+            sourceLab: (doc.sourceLab as string | null) ?? null,
+            original: (doc.original as SlimPoint["original"]) ?? null,
+          });
+        }
+        const sl = (doc.sourceLab as string | undefined)?.trim();
+        if (sl) bucket.sourceLabs.add(sl);
+        bucket.intervalSigs.add(
+          doc.referenceRangeSource === "not_provided"
+            ? "none"
+            : `${(doc.refMin as number | null) ?? "?"}-${(doc.refMax as number | null) ?? "?"}`,
+        );
+        if (doc.valueGrounded === false) bucket.anyUngrounded = true;
+        const originalUnit = (
+          ((doc.original as SlimPoint["original"])?.unit ?? doc.unit ?? "") as string
+        ).trim();
+        if (originalUnit) bucket.units.add(originalUnit);
+        if (
+          !bucket.hasUnordered &&
+          bucket.prevDateIso &&
+          isUnorderedSameDayPair(
+            { date: dateIso } as TrendLab,
+            { date: bucket.prevDateIso } as TrendLab,
+          )
+        ) {
+          bucket.hasUnordered = true;
+        }
+        bucket.prevDateIso = dateIso;
+      }
+
+      const series = [...buckets.values()].map((b) => ({
+        key: b.key,
+        name: b.name,
+        label: b.name,
+        unit: b.unit,
+        units: [...b.units].sort(),
+        unitConflict: false,
+        count: b.count,
+        sourceLabs: [...b.sourceLabs],
+        rangeChanged: b.intervalSigs.size > 1,
+        anyUngrounded: b.anyUngrounded,
+        hasUnorderedSameDay: b.hasUnordered,
+        latestTest: b.latestTest,
+        latestLocalCode: b.latestLocalCode,
+        latestLoinc: b.latestLoinc,
+        points: [...b.pointsDesc].reverse(),
+      }));
+      const byName = new Map<string, typeof series>();
+      for (const item of series) {
+        const group = byName.get(item.name) ?? [];
+        group.push(item);
+        byName.set(item.name, group);
+      }
+      for (const group of byName.values()) {
+        const distinctUnits = new Set(group.map((item) => item.unit ?? "unitless"));
+        if (group.length > 1 && distinctUnits.size > 1) {
+          for (const item of group) item.unitConflict = true;
+        }
+      }
+      const labelCounts = new Map<string, number>();
+      for (const item of series) labelCounts.set(item.name, (labelCounts.get(item.name) ?? 0) + 1);
+      for (const item of series) {
+        if ((labelCounts.get(item.name) ?? 0) < 2) continue;
+        const qualifier =
+          item.latestTest !== item.name
+            ? item.latestTest
+            : analyteCode({ localCode: item.latestLocalCode, loinc: item.latestLoinc }) || item.key;
+        item.label = `${item.name} (${qualifier})`;
+      }
+      series.sort((a, b) => a.label.localeCompare(b.label));
+      return NextResponse.json({ series, subject: subjectMeta });
+    }
     const query: Record<string, unknown> =
       conditions.length === 1 ? conditions[0] : { $and: conditions };
     // DB-side projection (Goal 7 perf): output mapping below is unchanged;

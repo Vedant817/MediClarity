@@ -101,7 +101,7 @@ export function dayInTimeZone(value: string | Date, timeZone = TREND_TIME_ZONE):
   return `${year}-${month}-${day}`;
 }
 
-function analyteCode(lab: Pick<TrendLab, "localCode" | "loinc">): string {
+export function analyteCode(lab: Pick<TrendLab, "localCode" | "loinc">): string {
   return lab.localCode ?? lab.loinc ?? "";
 }
 
