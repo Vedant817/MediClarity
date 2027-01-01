@@ -230,12 +230,27 @@ re-run and remain at their kept designs.
 ### Large-history percentiles + Slow-4G (2026-12-31, F-SU-181)
 
 `npm run bench:percentiles` (1000 reports / 5000 labs, in-memory
-Mongo, real handlers): sequential getReports p50 18 ms / p95 25 ms,
-getDashboardData p50 6 ms. At 30-way concurrency getReports degrades
-to p50 313 ms / p95 501 ms (single-thread JSON serialization of
-~1000-row payloads) and dashboard to p50 111 ms. The reports list
-remains unbounded by design (cursor pagination is the structural
-follow-up if histories grow far beyond ~1000 reports).
+Mongo, real handlers): sequential getReports p50 18-22 ms / p95
+25-26 ms, getDashboardData p50 6 ms. At 30-way concurrency
+unbounded getReports degrades to p50 309-313 ms / p95 501-503 ms
+(single-thread serialization of ~1000-row payloads) and dashboard
+to p50 77-111 ms.
+
+**Bounded cursor pagination (F-SU-182).**
+`POST /api/reports/getReports?limit=100&cursor=...` now pages by
+(createdAt, _id) keyset with `nextCursor`/`hasMore`/`totalCount`
+(opt-in; absent limit keeps the legacy unbounded response for
+compat). Web reports page loads page 1 + "Load older reports"
+(badge/paywall use totalCount), mobile reports FlatList appends
+via onEndReached, and trends/visit-prep pickers follow cursors to
+completion (bounded 100/page requests, same full lists). Measured
+(`bench:percentiles`): paginated sequential p50 9 ms; paginated
+30-way concurrent p50 **113 ms** vs 309 ms unbounded (~2.7x under
+load, 10x smaller payloads per request). Guard checks limit=50
+payload <= 40,000 B plus pagination metadata at 200 reports.
+Regression coverage: `reports-list-payload` integration (disjoint
+complete pages, totals, INVALID_CURSOR 400) and subject-list
+suite (legacy path unchanged).
 
 Slow-4G landing profile added to the harness (1.6 Mbps down /
 750 Kbps up / 150 ms RTT + 4x CPU): LCP **3700 ms** (434 KB JS is

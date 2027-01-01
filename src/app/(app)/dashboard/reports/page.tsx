@@ -305,6 +305,12 @@ export default function ReportsPage() {
   const [dialogTab, setDialogTab] = useState("summary");
   const [paywall, setPaywall] = useState<GatedFeature | null>(null);
   const [plan, setPlan] = useState<string | null>(null);
+  // Bounded list paging (F-SU-182): first page is 100 reports; the
+  // badge/paywall use the server totalCount, not the loaded subset.
+  const [totalCount, setTotalCount] = useState<number | null>(null);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [editingLabId, setEditingLabId] = useState<string | null>(null);
   const [sourceLabId, setSourceLabId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<{ value: string; unit: string; testName: string }>({
@@ -726,7 +732,7 @@ export default function ReportsPage() {
     if (!selectedReport || actionBusy) return;
     setActionError("");
     setActionNotice("");
-    if (plan === "free" && reports.length >= 2) {
+    if (plan === "free" && (totalCount ?? reports.length) >= 2) {
       // Same hidden-feedback flaw as Share (F-SU-54): the paywall card
       // renders behind this dialog, so mirror the message in-dialog.
       const feedback = paywallDialogFeedback("packet");
@@ -828,12 +834,17 @@ export default function ReportsPage() {
     setLoading(true);
     setLoadError(false);
     try {
-      const res = await fetch(withSubjectParam("/api/reports/getReports"), {
+      const res = await fetch(withSubjectParam("/api/reports/getReports?limit=100"), {
         method: "POST",
       });
       if (!res.ok) throw new Error(`getReports failed: ${res.status}`);
       const data = await res.json();
       setReports(data.reports || []);
+      setTotalCount(
+        typeof data.totalCount === "number" ? data.totalCount : (data.reports?.length ?? 0),
+      );
+      setNextCursor(data.nextCursor ?? null);
+      setHasMore(!!data.hasMore);
       // Plan rides on the list response (one entitlements lookup);
       // this page previously fetched all of /api/user-data just for it.
       setPlan(data.plan ?? null);
@@ -843,6 +854,31 @@ export default function ReportsPage() {
       setLoading(false);
     }
   }, [userId]);
+
+  const loadMoreReports = useCallback(async () => {
+    if (!hasMore || !nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const res = await fetch(
+        withSubjectParam(
+          `/api/reports/getReports?limit=100&cursor=${encodeURIComponent(nextCursor)}`,
+        ),
+        { method: "POST" },
+      );
+      if (!res.ok) throw new Error(`getReports failed: ${res.status}`);
+      const data = await res.json();
+      setReports((prev) => {
+        const seen = new Set(prev.map((r) => r._id));
+        return [...prev, ...(data.reports || []).filter((r: Report) => !seen.has(r._id))];
+      });
+      setNextCursor(data.nextCursor ?? null);
+      setHasMore(!!data.hasMore);
+    } catch {
+      // Keep the loaded pages; the button stays for a retry.
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [hasMore, nextCursor, loadingMore]);
 
   useEffect(() => {
     void fetchReports();
@@ -858,7 +894,9 @@ export default function ReportsPage() {
           <div className="flex items-center justify-between mb-8">
             <h1 className="text-3xl font-bold tracking-tight">Previous Reports</h1>
             <Badge variant="outline" className="px-3 py-1">
-              {loading ? "…" : `${reports.length} ${reports.length === 1 ? "Report" : "Reports"}`}
+              {loading
+                ? "…"
+                : `${totalCount ?? reports.length} ${(totalCount ?? reports.length) === 1 ? "Report" : "Reports"}`}
             </Badge>
           </div>
 
@@ -1028,6 +1066,19 @@ export default function ReportsPage() {
                     <Link href="/dashboard/upload">Upload a report</Link>
                   </Button>
                 </Card>
+              )}
+              {hasMore && (
+                <div className="mt-6 text-center">
+                  <Button
+                    variant="outline"
+                    onClick={() => void loadMoreReports()}
+                    disabled={loadingMore}
+                  >
+                    {loadingMore
+                      ? "Loading…"
+                      : `Load older reports (${reports.length} of ${totalCount ?? reports.length} loaded)`}
+                  </Button>
+                </div>
               )}
             </div>
           )}

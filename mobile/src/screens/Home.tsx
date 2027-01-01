@@ -801,14 +801,53 @@ export function ReportsScreen() {
   const [query, setQuery] = useState("");
   const [refreshing, setRefreshing] = useState(false);
 
+  // Bounded paging (F-SU-182): first page 100, onEndReached appends
+  // following the keyset cursor; pull-to-refresh/focus restart page 1.
+  const reportsCursorRef = useRef<string | null>(null);
+  const reportsHasMoreRef = useRef(false);
+  const loadingMoreRef = useRef(false);
+
   const load = useCallback(async () => {
     setError("");
     try {
-      const data = await api.post<{ reports: ReportSummaryRow[] }>("/api/reports/getReports", {});
+      const data = await api.post<{
+        reports: ReportSummaryRow[];
+        nextCursor?: string | null;
+        hasMore?: boolean;
+      }>("/api/reports/getReports?limit=100", {});
       setReports(data.reports ?? []);
+      reportsCursorRef.current = data.nextCursor ?? null;
+      reportsHasMoreRef.current = !!data.hasMore;
       markLoaded("reports");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not load reports. Please try again.");
+    }
+  }, []);
+
+  const loadMoreReports = useCallback(async () => {
+    if (!reportsHasMoreRef.current || !reportsCursorRef.current || loadingMoreRef.current) return;
+    loadingMoreRef.current = true;
+    try {
+      const data = await api.post<{
+        reports: ReportSummaryRow[];
+        nextCursor?: string | null;
+        hasMore?: boolean;
+      }>(
+        `/api/reports/getReports?limit=100&cursor=${encodeURIComponent(reportsCursorRef.current)}`,
+        {},
+      );
+      const incoming = data.reports ?? [];
+      setReports((prev) => {
+        const seen = new Set((prev ?? []).map((r) => r._id));
+        return [...(prev ?? []), ...incoming.filter((r) => !seen.has(r._id))];
+      });
+      reportsCursorRef.current = data.nextCursor ?? null;
+      reportsHasMoreRef.current = !!data.hasMore;
+      markLoaded("reports");
+    } catch {
+      // Keep loaded pages; onEndReached can retry on next scroll.
+    } finally {
+      loadingMoreRef.current = false;
     }
   }, []);
 
@@ -845,6 +884,8 @@ export function ReportsScreen() {
         keyExtractor={(item) => item.report._id}
         contentContainerStyle={{ padding: 18, paddingBottom: 36 }}
         keyboardShouldPersistTaps="handled"
+        onEndReached={() => void loadMoreReports()}
+        onEndReachedThreshold={0.4}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

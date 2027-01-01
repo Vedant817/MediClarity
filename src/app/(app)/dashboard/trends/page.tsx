@@ -225,15 +225,30 @@ export default function TrendsPage() {
   // newest-first; defaults pick the two most recent reports.
   useEffect(() => {
     const controller = new AbortController();
-    void fetch(withSubjectParam("/api/reports/getReports"), { signal: controller.signal })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data) => {
-        const list = (data?.reports ?? []) as ReportOption[];
+    void (async () => {
+      try {
+        // Bounded pages (100/page), followed to completion so older
+        // reports stay selectable for comparison (F-SU-182).
+        const list: ReportOption[] = [];
+        let cursor: string | null = null;
+        for (let page = 0; page < 20; page += 1) {
+          const url = withSubjectParam(
+            `/api/reports/getReports?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+          );
+          const response = await fetch(url, { signal: controller.signal });
+          if (!response.ok) break;
+          const data = await response.json();
+          list.push(...((data?.reports ?? []) as ReportOption[]));
+          cursor = data?.nextCursor ?? null;
+          if (!data?.hasMore || !cursor) break;
+        }
         setReportOptions(list);
         if (list[0]) setCompareTo(String(list[0]._id));
         if (list[1]) setCompareFrom(String(list[1]._id));
-      })
-      .catch(() => undefined);
+      } catch {
+        // options are best-effort (comparison picker only)
+      }
+    })();
     return () => controller.abort();
   }, []);
 

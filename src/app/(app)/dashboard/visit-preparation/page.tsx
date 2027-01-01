@@ -95,14 +95,31 @@ export default function VisitPreparationPage() {
     void loadDrafts();
     void (async () => {
       try {
-        const [reportsRes, appointmentsRes] = await Promise.all([
-          fetch("/api/reports/getReports", { method: "POST" }),
+        // Bounded pages (100/page) followed to completion so older
+        // reports stay selectable for the packet (F-SU-182).
+        const fetchAllReports = async (): Promise<ReportOption[]> => {
+          const all: ReportOption[] = [];
+          let cursor: string | null = null;
+          for (let page = 0; page < 20; page += 1) {
+            const url = `/api/reports/getReports?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
+            const res = await fetch(url, { method: "POST" });
+            if (!res.ok) break;
+            const data = (await res.json()) as {
+              reports: ReportOption[];
+              nextCursor?: string | null;
+              hasMore?: boolean;
+            };
+            all.push(...(data.reports ?? []));
+            cursor = data.nextCursor ?? null;
+            if (!data.hasMore || !cursor) break;
+          }
+          return all;
+        };
+        const [allReports, appointmentsRes] = await Promise.all([
+          fetchAllReports(),
           fetch("/api/appointments"),
         ]);
-        if (reportsRes.ok) {
-          const data = (await reportsRes.json()) as { reports: ReportOption[] };
-          setReports(data.reports ?? []);
-        }
+        setReports(allReports);
         if (appointmentsRes.ok) {
           const data = (await appointmentsRes.json()) as { appointments: AppointmentOption[] };
           setAppointments(data.appointments ?? []);

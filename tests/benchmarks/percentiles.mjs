@@ -137,6 +137,17 @@ async function concurrent(label, fn, n = 30) {
   summarize(label, samples);
 }
 await concurrent("getReports concurrent x30", getReports);
+
+const getReportsPaged = async () => {
+  const res = await reportsPost(
+    new Request("http://localhost/api/reports/getReports?limit=100", { method: "POST" }),
+  );
+  await res.json();
+};
+const pagedSeq = [];
+for (let i = 0; i < 30; i += 1) pagedSeq.push(await timed(getReportsPaged));
+summarize("getReports paginated sequential (limit=100 of 1000)", pagedSeq);
+await concurrent("getReports paginated concurrent x30 (limit=100)", getReportsPaged);
 await concurrent("getDashboardData concurrent x30", getDashboard);
 
 // Mixed: dashboard + reports interleaved (dashboard page + reports tab).

@@ -160,6 +160,26 @@ if (!onlyLanding) {
     `${lastBody?.reports?.length} rows excerpt-only`,
   );
 
+  // Bounded first page (F-SU-182): limit=50 must stay small and
+  // report pagination metadata even on a 200-report history.
+  const pagedRes = await reportsPost(
+    new Request("http://localhost/api/reports/getReports?limit=50", { method: "POST" }),
+  );
+  const pagedBody = await pagedRes.json();
+  const pagedBytes = JSON.stringify(pagedBody).length;
+  check(
+    "getReports paginated payload",
+    pagedBytes <= 40000,
+    `${pagedBytes} bytes for limit=50 (ceiling 40000)`,
+  );
+  check(
+    "getReports paginated metadata",
+    pagedBody?.reports?.length === 50 &&
+      pagedBody?.hasMore === true &&
+      pagedBody?.totalCount === 200,
+    `rows=${pagedBody?.reports?.length} total=${pagedBody?.totalCount} hasMore=${pagedBody?.hasMore}`,
+  );
+
   // --- op counts ---------------------------------------------------------
   let counts = null;
   mongoose.set("debug", (collection, method) => {

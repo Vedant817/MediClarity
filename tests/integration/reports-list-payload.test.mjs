@@ -75,3 +75,33 @@ test("persisted summaryExcerpt is served as-is and plan rides the list response"
   // reports page needs no separate /api/user-data fetch.
   assert.equal(body.plan, "free");
 });
+
+test("cursor pagination pages without overlap and reports totals (F-SU-182)", async () => {
+  const { POST } = await import("../../src/app/api/reports/getReports/route.ts");
+  const page = async (qs) => {
+    const res = await POST(
+      new Request(`http://localhost/api/reports/getReports${qs}`, { method: "POST" }),
+    );
+    return { status: res.status, body: await res.json() };
+  };
+
+  const first = await page("?limit=2");
+  assert.equal(first.status, 200);
+  assert.equal(first.body.reports.length, 2);
+  assert.equal(first.body.hasMore, true);
+  assert.equal(typeof first.body.nextCursor, "string");
+  assert.equal(first.body.totalCount, 4, "3 seeded + 1 from previous test");
+
+  const second = await page(`?limit=2&cursor=${encodeURIComponent(first.body.nextCursor)}`);
+  assert.equal(second.status, 200);
+  assert.equal(second.body.reports.length, 2);
+  assert.equal(second.body.hasMore, false);
+  assert.equal(second.body.nextCursor, null);
+
+  const ids = [...first.body.reports, ...second.body.reports].map((r) => String(r._id));
+  assert.equal(new Set(ids).size, 4, "pages disjoint and complete");
+
+  const bad = await page("?limit=2&cursor=not-a-cursor");
+  assert.equal(bad.status, 400);
+  assert.equal(bad.body.code, "INVALID_CURSOR");
+});
