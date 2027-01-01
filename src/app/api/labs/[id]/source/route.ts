@@ -55,18 +55,22 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ id
     if (!lab) {
       return NextResponse.json({ error: "Not found", code: "SOURCE_NOT_FOUND" }, { status: 404 });
     }
-    const report = await dataRepos.reports
-      .findOne({ _id: lab.reportId, userId: dataOwnerId })
-      .select("reportDate createdAt labsVersion profileId")
-      .lean();
+    // Report lookup and correction count are independent (both key
+    // off the lab just loaded) — one round instead of two (10WH).
+    const [report, correctionCount] = await Promise.all([
+      dataRepos.reports
+        .findOne({ _id: lab.reportId, userId: dataOwnerId })
+        .select("reportDate createdAt labsVersion profileId")
+        .lean(),
+      dataRepos.labCorrections.countDocuments({
+        labResultId: lab._id,
+        userId: dataOwnerId,
+        state: { $ne: "pending" },
+      }),
+    ]);
     if (!report || !profileMatchesSubject(report.profileId ?? null, subject)) {
       return NextResponse.json({ error: "Not found", code: "SOURCE_NOT_FOUND" }, { status: 404 });
     }
-    const correctionCount = await dataRepos.labCorrections.countDocuments({
-      labResultId: lab._id,
-      userId: dataOwnerId,
-      state: { $ne: "pending" },
-    });
     return NextResponse.json({
       labId: String(lab._id),
       reportId: String(report._id),

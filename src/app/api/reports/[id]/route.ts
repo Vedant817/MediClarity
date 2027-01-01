@@ -62,7 +62,10 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
-    const [labs, education] = await Promise.all([
+    // Correction counts depend only on the report id (known above),
+    // so the aggregate joins the same round as labs + education
+    // instead of trailing as a sequential tail wave (10WH).
+    const [labs, education, correctionCounts] = await Promise.all([
       repos.labs
         .find({ reportId: report._id, userId: dataOwnerId })
         .select({
@@ -99,13 +102,10 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
         .find({ reportId: report._id, userId: dataOwnerId })
         .sort({ createdAt: 1 })
         .lean(),
-    ]);
-    const correctionCounts = await repos.labCorrections.aggregate<{
-      _id: unknown;
-      count: number;
-    }>([
-      { $match: { reportId: report._id, userId: dataOwnerId, state: { $ne: "pending" } } },
-      { $group: { _id: "$labResultId", count: { $sum: 1 } } },
+      repos.labCorrections.aggregate<{ _id: unknown; count: number }>([
+        { $match: { reportId: report._id, userId: dataOwnerId, state: { $ne: "pending" } } },
+        { $group: { _id: "$labResultId", count: { $sum: 1 } } },
+      ]),
     ]);
     const countByLab = new Map(correctionCounts.map((c) => [String(c._id), c.count]));
     const labsWithCounts = labs.map((lab) => ({
