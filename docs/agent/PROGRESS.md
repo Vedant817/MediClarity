@@ -1,6 +1,8 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `5c8b2853` (release focus counts)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `ae90c471` (Devanagari font + camera)._
+
+- 2026-12-31 (PERF toggle font + camera) · **Toggle outlier isolated: en->hi 464-512ms vs hi->en 40ms = first Devanagari fallback shaping. Self-hosted Noto Devanagari subset (unicode-range gated, OFL) added: low-end lab INP 480-512 -> 408ms median, still >200ms budget for this interaction (open). Release camera opens + previews live on emulator within ~3s; battery drain unmeasurable on AC-powered emulator — F-SU-177.**
 
 - 2026-12-31 (PERF release focus) · **Release focus-refetch counts measured via measurement-only WSL variant (cleartext guard disabled in disposable copy only; repo untouched): launch 1x user-data, first Reports 1x getReports, in-window switches 0, expiry refetch 90ms — matches dev build. Scroll framestats p50 17ms/p99 48ms, janky 8.05%. Stock release still refuses cleartext by design — F-SU-176.**
 

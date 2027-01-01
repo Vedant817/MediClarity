@@ -123,6 +123,9 @@ async function measureOnce(browser, profile) {
     'a[href="#pricing"]',
     'a[href="#product"]',
     "header button",
+    // Second toggle (hi->en): separates Devanagari-shaping cost from
+    // generic re-render/backlog cost in the per-attempt debug output.
+    "header button",
   ]) {
     try {
       // :visible matters on mobile: the same href exists in the hidden

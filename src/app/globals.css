@@ -29,6 +29,22 @@
     u+a720-a7ff;
 }
 
+/* Self-hosted Noto Sans Devanagari subset (F-SU-177): Hindi landing
+   copy previously shaped via OS fallback fonts on first toggle
+   (~465-512ms lab long task under 4x CPU). unicode-range gated, so
+   the 120KB variable subset downloads only when Devanagari glyphs
+   actually render. OFL 1.1, see public/fonts/NOTO-DEVANAGARI-OFL.txt. */
+@font-face {
+  font-family: "Noto Sans Devanagari";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(/fonts/noto-sans-devanagari.woff2) format("woff2");
+  unicode-range:
+    u+0900-097f, u+1cd0-1cf4, u+1cf7-1cf9, u+200c-200d, u+20a8, u+20b9, u+20f0, u+25cc, u+a830-a839,
+    u+a8e0-a8ff, u+11b00-11b0a;
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -88,7 +104,7 @@
 }
 
 :root {
-  --font-geist-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-geist-sans: "Geist", "Noto Sans Devanagari", ui-sans-serif, system-ui, sans-serif;
   --brand-cream: #f3f5fa;
   --brand-surface: #ffffff;
   --brand-paper: #f3f5fa;

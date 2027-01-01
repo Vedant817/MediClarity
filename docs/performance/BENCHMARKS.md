@@ -411,6 +411,27 @@ throttling, not field INP (p75 of real interactions). Record run:
 LCP 244/1184 ms, CLS 0.001/0.002, INP 56/480 ms, TBT 0/888 ms
 (desktop/low-end), `docs/performance/landing-render.json`.
 
+**Isolation + font fix (F-SU-177).** Bidirectional toggle clicks
+separated the cause: en->hi 464-512 ms vs hi->en **40 ms** on
+low-end — first Devanagari render via OS fallback fonts is the cost
+(long task starts ~11-31 ms after the click), not backlog. Added a
+self-hosted Noto Sans Devanagari subset (120 KB variable woff2,
+unicode-range gated so it downloads only for Hindi renders; OFL in
+public/fonts) to the Geist stack. Re-measured: en->hi long task
+335 ms / duration 376 ms single-run; 3-run record INP desktop
+56 ms / low-end **408 ms** (was 480-512), LCP 188/1240 ms,
+CLS 0.001/0.000. Improved ~15-20% plus consistent Hindi typography,
+but still above the 200 ms lab budget for this one interaction
+under 4x throttling — heading shaping/layout itself dominates.
+Kept, recorded open.
+
+**Release camera (F-SU-177).** On `aureka_pixel` with the release
+build: Upload -> "Photograph the report" opens the camera
+(indicator lit, virtual-scene preview rendering with capture
+control) within ~3 s of tap. Idle battery drain is not measurable
+on the emulator (virtual battery on AC per `dumpsys battery`);
+physical-device camera/battery evidence remains UNVERIFIED.
+
 **Release Android build: BLOCKED on this host (F-SU-174).** Attempted a
 local release APK (`gradlew assembleRelease`, debug-signed per template)
 to measure release startup/scrolling/focus on the emulator. The build

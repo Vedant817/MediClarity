@@ -1,23 +1,23 @@
 {
-  "url": "http://127.0.0.1:51637/",
-  "at": "2027-01-01T14:06:23.688Z",
+  "url": "http://127.0.0.1:61646/",
+  "at": "2027-01-01T15:47:16.641Z",
   "report": [
     {
       "profile": "desktop",
       "cpuThrottle": 1,
       "runs": 3,
       "summary": {
-        "lcp": 196,
-        "fcp": 196,
+        "lcp": 188,
+        "fcp": 188,
         "cls": 0.0009776135767782486,
-        "inp": 64,
+        "inp": 56,
         "tbt": 0,
-        "longestTask": 50,
-        "longTaskCount": 1,
-        "ttfb": 3.3999999994412065,
-        "domContentLoaded": 151.70000000018626,
-        "load": 182.80000000074506,
-        "idleAfterLoad": 7916,
+        "longestTask": 0,
+        "longTaskCount": 0,
+        "ttfb": 3.300000000745058,
+        "domContentLoaded": 151.80000000074506,
+        "load": 197.7000000011176,
+        "idleAfterLoad": 8565.099999999627,
         "jsBytes": 444464,
         "jsFiles": 13,
         "resources": [
@@ -62,17 +62,17 @@
       "cpuThrottle": 4,
       "runs": 3,
       "summary": {
-        "lcp": 1216,
-        "fcp": 492,
-        "cls": 0.002191795095688062,
-        "inp": 512,
-        "tbt": 833,
-        "longestTask": 497,
-        "longTaskCount": 5,
-        "ttfb": 3.2000000001862645,
-        "domContentLoaded": 2538.7999999998137,
-        "load": 2542.2999999998137,
-        "idleAfterLoad": 14748.700000000186,
+        "lcp": 1240,
+        "fcp": 908,
+        "cls": 0,
+        "inp": 408,
+        "tbt": 772,
+        "longestTask": 472,
+        "longTaskCount": 3,
+        "ttfb": 2.599999999627471,
+        "domContentLoaded": 2258.2000000011176,
+        "load": 2263.2000000011176,
+        "idleAfterLoad": 12153.89999999851,
         "jsBytes": 444464,
         "jsFiles": 13,
         "resources": [
@@ -109,7 +109,7 @@
             "bytes": 10233
           }
         ],
-        "inpSamples": 5
+        "inpSamples": 6
       }
     }
   ]
