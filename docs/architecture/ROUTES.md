@@ -1,6 +1,6 @@
 # Routes inventory (T0.10)
 
-Auto-generated skeleton from `src/app/api/**/route.ts` (72 routes). Edit carefully: this file's row count must equal the route count, verified by `scripts/agent/check-routes-coverage.mjs`.
+Auto-generated skeleton from `src/app/api/**/route.ts` (121 routes). Edit carefully: this file's row count must equal the route count, verified by `scripts/agent/check-routes-coverage.mjs`.
 
 | #   | URL                                                        | Methods         | In-route auth | Models imported                                                                                                                                                                                                                                                                       | Zod | Rate limit | Tenant filter | LLM | Try/Catch |
 | --- | ---------------------------------------------------------- | --------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- | ---------- | ------------- | --- | --------- |
@@ -69,7 +69,7 @@ Auto-generated skeleton from `src/app/api/**/route.ts` (72 routes). Edit careful
 | 60 | /src\app\api\admin\feedback\route.ts | GET | admin | models/feedbackReport | no | no | field | no | no |
 
 | 61 | /src\app\api\v1\jobs\route.ts | POST | api-key | models/apiJob | yes | yes | field | no | yes |
-| 62 | /src\app\api\v1\jobs\[id\]\route.ts | GET | api-key | models/apiJob | no | yes | field | no | no |
+| 62 | /src\app\api\v1\jobs\[id]\route.ts | GET | api-key | models/apiJob | no | yes | field | no | no |
 | 63 | /src\app\api\v1\openapi.json\route.ts | GET | public | — | no | no | — | no | no |
 | 64 | /api/account/profile-snapshot | POST | yes | — | no | no | — | no | yes |
 | 65 | /src\app\api\share\verify\route.ts | POST | token+passcode | models/vaultShare | yes | yes | field | no | yes |
@@ -80,6 +80,55 @@ Auto-generated skeleton from `src/app/api/**/route.ts` (72 routes). Edit careful
 | 70 | /src\app\api\voice\transcribe\route.ts | POST | yes | models/consentRecord, models/aiUsageCounter (via lib; audio bytes ephemeral RAM-only) | no | yes | yes | yes (STT) | yes |
 | 71 | /src\app\api\lab-brand\logo\route.ts | GET | yes | models/labBrand (via repositories) | no | yes | field | no | yes |
 | 72 | /src\app\api\share\[token]\logo\route.ts | GET | token+cookie | models/labBrand, models/vaultShare (via readPublicShare) | no | yes | token-scoped | no | yes |
+| 73 | /src\app\api\account\activity\route.ts | GET | yes | — | no | no | field | no | no |
+| 74 | /src\app\api\account\deletion-receipt\route.ts | GET | yes | — | no | no | field | no | no |
+| 75 | /src\app\api\documents\[id]\billing\route.ts | POST | yes | — | yes | no | field | no | yes |
+| 76 | /src\app\api\documents\[id]\consultation\route.ts | POST | yes | — | yes | no | field | no | yes |
+| 77 | /src\app\api\documents\[id]\dental-eye\route.ts | POST | yes | — | yes | no | field | no | yes |
+| 78 | /src\app\api\documents\[id]\discharge\route.ts | POST | yes | — | yes | no | field | no | yes |
+| 79 | /src\app\api\documents\[id]\pathology\route.ts | POST | yes | — | yes | no | field | no | yes |
+| 80 | /src\app\api\documents\[id]\prescription-items\route.ts | POST | yes | — | yes | no | field | no | yes |
+| 81 | /src\app\api\documents\[id]\radiology\route.ts | POST | yes | — | yes | no | field | no | yes |
+| 82 | /src\app\api\documents\[id]\review-billing\route.ts | POST | yes | — | yes | no | field | no | yes |
+| 83 | /src\app\api\documents\[id]\review-consultation\route.ts | POST | yes | — | yes | no | field | no | yes |
+| 84 | /src\app\api\documents\[id]\review-dental-eye\route.ts | POST | yes | — | yes | no | field | no | yes |
+| 85 | /src\app\api\documents\[id]\review-discharge\route.ts | POST | yes | — | yes | no | field | no | yes |
+| 86 | /src\app\api\documents\[id]\review-pathology\route.ts | POST | yes | — | yes | no | field | no | yes |
+| 87 | /src\app\api\documents\[id]\review-prescription\route.ts | POST | yes | — | yes | no | field | no | yes |
+| 88 | /src\app\api\documents\[id]\review-radiology\route.ts | POST | yes | — | yes | no | field | no | yes |
+| 89 | /src\app\api\documents\[id]\review-vaccination\route.ts | POST | yes | — | yes | no | field | no | yes |
+| 90 | /src\app\api\documents\[id]\route.ts | DELETE,GET,PATCH | yes | — | yes | no | field | no | yes |
+| 91 | /src\app\api\documents\[id]\split\route.ts | POST | yes | — | yes | no | field | no | yes |
+| 92 | /src\app\api\documents\[id]\vaccination\route.ts | POST | yes | — | yes | no | field | no | yes |
+| 93 | /src\app\api\documents\route.ts | GET,POST | yes | — | no | no | field | no | yes |
+| 94 | /src\app\api\emergency-card\route.ts | GET,PUT | yes | — | yes | no | field | no | yes |
+| 95 | /src\app\api\glossary\route.ts | GET | yes | — | no | no | field | no | no |
+| 96 | /src\app\api\imports\fhir\route.ts | POST | yes | — | no | no | field | no | yes |
+| 97 | /src\app\api\labs\[id]\source\route.ts | GET | yes | — | no | no | field | no | yes |
+| 98 | /src\app\api\meds\confirm\route.ts | POST | yes | — | yes | no | field | no | no |
+| 99 | /src\app\api\reminders\actions\route.ts | POST | yes | — | yes | no | field | no | no |
+| 100 | /src\app\api\reminders\calendar.ics\route.ts | GET | yes | — | no | no | field | no | no |
+| 101 | /src\app\api\reports\[id]\delete-preview\route.ts | GET | yes | — | no | no | field | no | no |
+| 102 | /src\app\api\reports\[id]\labs\[labId]\revert\route.ts | POST | yes | — | yes | no | field | no | yes |
+| 103 | /src\app\api\reports\compare\route.ts | GET | yes | — | no | no | field | no | yes |
+| 104 | /src\app\api\reports\retention-preview\route.ts | GET | yes | — | no | no | field | no | no |
+| 105 | /src\app\api\search\route.ts | GET | yes | — | no | no | field | no | yes |
+| 106 | /src\app\api\subjects\[profileId]\grants\[grantId]\revoke\route.ts | POST | yes | — | no | no | field | no | no |
+| 107 | /src\app\api\subjects\[profileId]\grants\route.ts | GET,POST | yes | — | yes | no | field | no | no |
+| 108 | /src\app\api\subjects\[profileId]\invitations\[invitationId]\revoke\route.ts | POST | yes | — | no | no | field | no | no |
+| 109 | /src\app\api\subjects\[profileId]\invitations\route.ts | GET,POST | yes | — | yes | no | field | no | no |
+| 110 | /src\app\api\subjects\accessible\route.ts | GET | yes | — | no | no | field | no | no |
+| 111 | /src\app\api\subjects\invitations\accept\route.ts | POST | yes | — | yes | no | field | no | no |
+| 112 | /src\app\api\subjects\quarantine\assign\route.ts | POST | yes | — | yes | no | field | no | no |
+| 113 | /src\app\api\subjects\quarantine\route.ts | GET,POST | yes | — | no | no | field | no | no |
+| 114 | /src\app\api\tasks\[id]\actions\route.ts | POST | yes | — | yes | no | field | no | no |
+| 115 | /src\app\api\tasks\route.ts | GET | yes | — | no | no | field | no | yes |
+| 116 | /src\app\api\timeline\route.ts | GET | yes | — | no | no | field | no | yes |
+| 117 | /src\app\api\trends\annotations\route.ts | DELETE,GET,POST | yes | — | yes | no | field | no | yes |
+| 118 | /src\app\api\trends\pins\route.ts | DELETE,GET,POST | yes | — | yes | no | field | no | no |
+| 119 | /src\app\api\visit-preparations\[id]\packet-data\route.ts | GET | yes | — | no | no | field | no | yes |
+| 120 | /src\app\api\visit-preparations\[id]\route.ts | DELETE,GET,PATCH | yes | — | yes | no | field | no | yes |
+| 121 | /src\app\api\visit-preparations\route.ts | GET,POST | yes | — | yes | no | field | no | yes |
 
 ## Legend
 
