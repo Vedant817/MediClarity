@@ -227,6 +227,30 @@ rows, `bench:trends`), scheduling formatters (cached, `bench:scheduling`
 21.5x vs per-call) and the billing event guard (`bench:billing`) were
 re-run and remain at their kept designs.
 
+### Large-history percentiles + Slow-4G (2026-12-31, F-SU-181)
+
+`npm run bench:percentiles` (1000 reports / 5000 labs, in-memory
+Mongo, real handlers): sequential getReports p50 18 ms / p95 25 ms,
+getDashboardData p50 6 ms. At 30-way concurrency getReports degrades
+to p50 313 ms / p95 501 ms (single-thread JSON serialization of
+~1000-row payloads) and dashboard to p50 111 ms. The reports list
+remains unbounded by design (cursor pagination is the structural
+follow-up if histories grow far beyond ~1000 reports).
+
+Slow-4G landing profile added to the harness (1.6 Mbps down /
+750 Kbps up / 150 ms RTT + 4x CPU): LCP **3700 ms** (434 KB JS is
+transfer-dominated; exceeds the 2500 ms budget — guard treats
+Slow-4G LCP as warn >2500, fail >4500 regression ceiling), CLS
+0.002, INP 368 ms, TBT 343 ms. Record regenerated on the kept
+variable-font build: desktop INP 56 ms, low-end 424 ms.
+
+Static-weights Devanagari variant A/B: fonttools-instanced static
+400/500/600/700 subsets (49-53 KB each) measured en->hi 416 ms —
+inside the variable-font band (376-512 ms), no improvement, so the
+statics were reverted; shaping/layout cost is inherent to the
+first complex-script render at display size in this lab. The
+variable subset (F-SU-177) remains.
+
 ### CI performance guard (2026-12-31, F-SU-179)
 
 `npm run bench:guard` (`tests/benchmarks/perf-guard.mjs`) is wired

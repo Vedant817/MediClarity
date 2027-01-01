@@ -53,6 +53,21 @@ if (process.argv.includes("--static")) {
 const profiles = [
   { id: "desktop", viewport: { width: 1366, height: 768 }, cpu: 1 },
   { id: "low-end", viewport: { width: 390, height: 844 }, cpu: 4 },
+  // Slow 4G (Lighthouse convention: 1.6 Mbps down, 750 Kbps up,
+  // 150 ms RTT) on the mobile viewport with 4x CPU — measures how
+  // the 434 KB JS payload behaves on a throttled connection. The
+  // static loopback server makes TTFB meaningless here; transfer
+  // time is the signal.
+  {
+    id: "slow4g",
+    viewport: { width: 390, height: 844 },
+    cpu: 4,
+    network: {
+      latency: 150,
+      downloadThroughput: (1.6 * 1024 * 1024) / 8,
+      uploadThroughput: (750 * 1024) / 8,
+    },
+  },
 ];
 
 const median = (values) => {
@@ -65,6 +80,15 @@ async function measureOnce(browser, profile) {
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
   if (profile.cpu > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: profile.cpu });
+  if (profile.network) {
+    await cdp.send("Network.enable");
+    await cdp.send("Network.emulateNetworkConditions", {
+      offline: false,
+      latency: profile.network.latency,
+      downloadThroughput: profile.network.downloadThroughput,
+      uploadThroughput: profile.network.uploadThroughput,
+    });
+  }
 
   // Installed before any page script runs, so no long task or paint is missed.
   await page.addInitScript(() => {

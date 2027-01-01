@@ -1,23 +1,23 @@
 {
-  "url": "http://127.0.0.1:60910/",
-  "at": "2027-01-01T15:54:15.937Z",
+  "url": "http://127.0.0.1:57813/",
+  "at": "2027-01-01T16:15:56.875Z",
   "report": [
     {
       "profile": "desktop",
       "cpuThrottle": 1,
       "runs": 3,
       "summary": {
-        "lcp": 176,
-        "fcp": 176,
+        "lcp": 192,
+        "fcp": 192,
         "cls": 0.0009776135767782486,
         "inp": 56,
         "tbt": 0,
         "longestTask": 0,
         "longTaskCount": 0,
-        "ttfb": 3,
-        "domContentLoaded": 153,
-        "load": 222.2999999988824,
-        "idleAfterLoad": 8607.199999999255,
+        "ttfb": 3.099999999627471,
+        "domContentLoaded": 156.7999999988824,
+        "load": 220.2000000011176,
+        "idleAfterLoad": 8594.200000001118,
         "jsBytes": 444464,
         "jsFiles": 13,
         "resources": [
@@ -62,17 +62,72 @@
       "cpuThrottle": 4,
       "runs": 3,
       "summary": {
-        "lcp": 1284,
-        "fcp": 412,
+        "lcp": 1088,
+        "fcp": 396,
         "cls": 0.002191795095688062,
-        "inp": 432,
-        "tbt": 773,
-        "longestTask": 460,
+        "inp": 424,
+        "tbt": 742,
+        "longestTask": 453,
         "longTaskCount": 4,
-        "ttfb": 2.900000000372529,
-        "domContentLoaded": 2263.5999999996275,
-        "load": 2266.2999999988824,
-        "idleAfterLoad": 12798.099999999627,
+        "ttfb": 3,
+        "domContentLoaded": 2324.5999999996275,
+        "load": 2330.0999999996275,
+        "idleAfterLoad": 12744.599999999627,
+        "jsBytes": 444464,
+        "jsFiles": 13,
+        "resources": [
+          {
+            "name": "87a4158f631799cd.js",
+            "bytes": 187888
+          },
+          {
+            "name": "a5de239d411311c2.js",
+            "bytes": 66564
+          },
+          {
+            "name": "8971219477f7f3b8.js",
+            "bytes": 42844
+          },
+          {
+            "name": "33d3659ffc03c90f.js",
+            "bytes": 37229
+          },
+          {
+            "name": "6f9a3be59d65016c.js",
+            "bytes": 32855
+          },
+          {
+            "name": "ec73257ff11005be.js",
+            "bytes": 32692
+          },
+          {
+            "name": "a6da843e1ec920e5.js",
+            "bytes": 22354
+          },
+          {
+            "name": "turbopack-10b11896c2f75491.js",
+            "bytes": 10233
+          }
+        ],
+        "inpSamples": 6
+      }
+    },
+    {
+      "profile": "slow4g",
+      "cpuThrottle": 4,
+      "runs": 3,
+      "summary": {
+        "lcp": 3700,
+        "fcp": 3072,
+        "cls": 0.002191795095688062,
+        "inp": 368,
+        "tbt": 664,
+        "longestTask": 342,
+        "longTaskCount": 4,
+        "ttfb": 151.80000000074506,
+        "domContentLoaded": 4735,
+        "load": 4735.799999998882,
+        "idleAfterLoad": 18536.400000000373,
         "jsBytes": 444464,
         "jsFiles": 13,
         "resources": [
