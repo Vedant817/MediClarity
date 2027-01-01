@@ -195,14 +195,36 @@ export async function buildVisitPacketPayload(
     .filter((r) => snapshot[String(r._id)] !== (r.labsVersion ?? 0))
     .map((r) => String(r._id));
 
+  // One batched labs find for every selected report (was one query
+  // per report, awaited serially — 10WH hunt measured ~3.5-4.2x),
+  // regrouped per report below. The global date/canonical sort
+  // preserves each bucket's order. Medications are independent and
+  // fetch in the same round.
+  const [allLabRows, medications] = await Promise.all([
+    reports.length
+      ? LabResult.find({ reportId: { $in: reports.map((r) => r._id) }, userId })
+          .select(
+            "reportId test canonicalName value unit ucumUnit loinc localCode refMin refMax flag labMarkedCritical date sourceLab source",
+          )
+          .sort({ date: -1, canonicalName: 1 })
+          .lean()
+      : Promise.resolve([]),
+    Medication.find({ userId, status: "active" })
+      .select("name dose frequency")
+      .sort({ name: 1 })
+      .lean(),
+  ]);
+  const rowsByReport = new Map<string, typeof allLabRows>();
+  for (const row of allLabRows) {
+    const key = String(row.reportId);
+    const bucket = rowsByReport.get(key) ?? [];
+    bucket.push(row);
+    rowsByReport.set(key, bucket);
+  }
+
   const labs: Array<Record<string, unknown>> = [];
   for (const report of reports) {
-    const rows = await LabResult.find({ reportId: report._id, userId })
-      .select(
-        "test canonicalName value unit ucumUnit loinc localCode refMin refMax flag labMarkedCritical date sourceLab source",
-      )
-      .sort({ date: -1, canonicalName: 1 })
-      .lean();
+    const rows = rowsByReport.get(String(report._id)) ?? [];
     for (const row of rows) {
       labs.push({
         test: row.test,
@@ -222,11 +244,6 @@ export async function buildVisitPacketPayload(
       });
     }
   }
-
-  const medications = await Medication.find({ userId, status: "active" })
-    .select("name dose frequency")
-    .sort({ name: 1 })
-    .lean();
 
   const summary = reports
     .map((r) => {
