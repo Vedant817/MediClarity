@@ -107,13 +107,16 @@ export async function POST(req: Request) {
       serverEnv.FEATURE_ANATOMY_GUIDANCE,
     ).map((suggestion) => {
       const selection = resolveEvidenceSelection(suggestion.organId, evidenceItems);
+      // Guidance kill-switch (F-SU-185): with FEATURE_ANATOMY_GUIDANCE
+      // off, suggestOrgans already nulls subRegions; evidence
+      // selection must not resurrect them.
+      const guidanceOn = serverEnv.FEATURE_ANATOMY_GUIDANCE;
+      const effectiveMode = guidanceOn ? selection.mode : "organ";
       const effectiveOrganId =
-        selection.mode === "subregion" && selection.organId
-          ? selection.organId
-          : suggestion.organId;
+        effectiveMode === "subregion" && selection.organId ? selection.organId : suggestion.organId;
       const meshAllowed = getOrganModel(effectiveOrganId).meshStatus === "local" || allowReview;
       const base =
-        selection.mode === "subregion"
+        effectiveMode === "subregion"
           ? {
               ...suggestion,
               organId: effectiveOrganId,
@@ -126,7 +129,7 @@ export async function POST(req: Request) {
               laterality:
                 selection.side !== "unknown" ? mapSide(selection.side) : suggestion.laterality,
             };
-      return { ...base, selectionMode: selection.mode, selectionReasons: selection.reasons };
+      return { ...base, selectionMode: effectiveMode, selectionReasons: selection.reasons };
     });
     const usedLlm = false;
 
