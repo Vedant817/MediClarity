@@ -439,13 +439,19 @@ assembleRelease` — BUILD SUCCESSFUL in 22m44s; debug-signed release APK
 session; cold startup `am start -W` TotalTime 3785 ms (first launch
 after install) then 958/978 ms on forced-stop relaunches; Home and
 Reports render signed-in data and scroll flings work (screenshots).
-Focus-refetch counts could NOT be measured on the release build by the
-logging-proxy method: the release bundle calls the production API
-(empirically confirmed — data loads with the local proxy dead; the
-local `.env` API override was not applied by the WSL Gradle/Metro
-bundle), so proxy logs stayed empty across switches. Dev-build counts
-(F-SU-171) stand; release focus counts remain UNVERIFIED pending a
-build with the API env forced (e.g. EAS profile env).
+Focus-refetch counts were then measured on a **measurement-only
+release variant** (F-SU-176): the stock bundle calls the production
+API because release builds refuse cleartext env URLs by design
+(`api.ts` guard) and Android blocks cleartext at OS level. In the
+disposable WSL copy only (repo source untouched), the guard was
+disabled, `usesCleartextTraffic` enabled, and
+`EXPO_PUBLIC_API_URL=http://10.0.2.2:3101` forced into the Gradle
+bundle env. Result matches dev-build behavior: launch = 1x
+`/api/user-data`, first Reports focus = 1x `getReports`, rapid
+switches inside 30s = 0 requests, first switch after expiry = 1
+refetch (90 ms). Scroll frame stats (`dumpsys gfxinfo framestats`,
+5 flings, 174 frames): p50 17 ms, p90 38 ms, p95 44 ms, p99 48 ms;
+janky (modern def) 14 frames (8.05%).
 
 **Mobile focus-refetch A/B (emulator, F-SU-171).** Expo Home and the
 mobile reports list refetched on every focus. Measured on the
