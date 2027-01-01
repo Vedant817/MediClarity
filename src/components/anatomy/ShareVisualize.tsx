@@ -4,7 +4,7 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getOrganModel } from "@/lib/anatomy/registry";
-import { ORGAN_DISPLAY_NAMES } from "@/lib/anatomy/types";
+import { ORGAN_DISPLAY_NAMES } from "@/lib/anatomy/organ-taxonomy";
 import type { VisualizationSuggestion } from "@/lib/anatomy/types";
 
 const OrganCompare = dynamic(() => import("@/components/anatomy/OrganCompare"), {

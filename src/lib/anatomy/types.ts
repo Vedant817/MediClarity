@@ -1,45 +1,10 @@
 import { z } from "zod";
+import { ORGAN_DISPLAY_NAMES, ORGAN_IDS, type OrganId } from "./organ-taxonomy.ts";
 
-/**
- * Closed organ taxonomy for educational 3D visualization.
- * The intelligence layer may ONLY output these ids — never free text —
- * so an ambiguous report degrades to `unknown` instead of a hallucinated
- * organ. Display names use "often discussed with" framing; nothing here
- * is a diagnosis.
- */
-export const ORGAN_IDS = [
-  "heart",
-  "lung",
-  "kidney",
-  "right-kidney",
-  "liver",
-  "stomach",
-  "intestine",
-  "pancreas",
-  "brain",
-  "thyroid",
-  "nose-sinus",
-  "bladder",
-  "spleen",
-] as const;
-
-export type OrganId = (typeof ORGAN_IDS)[number];
-
-export const ORGAN_DISPLAY_NAMES: Record<OrganId, string> = {
-  heart: "Heart & circulation",
-  lung: "Lungs",
-  kidney: "Kidneys",
-  "right-kidney": "Right kidney",
-  liver: "Liver",
-  stomach: "Stomach",
-  intestine: "Intestines",
-  pancreas: "Pancreas",
-  brain: "Brain & head",
-  thyroid: "Thyroid",
-  "nose-sinus": "Nose & sinuses",
-  bladder: "Bladder",
-  spleen: "Spleen",
-};
+// Taxonomy lives in dependency-free organ-taxonomy.ts so client
+// components do not drag this zod schema module into their bundles
+// (F-SU-165 pattern). Re-exported here for existing importers.
+export { ORGAN_DISPLAY_NAMES, ORGAN_IDS, type OrganId };
 
 export type OrganHotspot = {
   /** Human label for the pin, e.g. "Antrum". */
