@@ -561,13 +561,20 @@ export async function POST(request: Request) {
         unit: lab.original?.unit ?? lab.unit,
       })),
     );
+    const labIngestAt = new Date();
     const savedLabs = normalizedLabs.length
       ? await tenantRepos(userId).labs.insertMany(
           normalizedLabs.map((lab, idx) => ({
             ...lab,
             pipeline,
             userId,
-            profileId: subjectProfileId,
+            // Lean inserts skip Mongoose casting + timestamps (review
+            // on #66): cast the subject id explicitly and stamp rows
+            // here so subject queries (ObjectId-typed) and uploadedAt
+            // derivations behave exactly as the hydrated path.
+            profileId: subjectProfileId ? new Types.ObjectId(subjectProfileId) : null,
+            createdAt: labIngestAt,
+            updatedAt: labIngestAt,
             reportId: report._id,
             // Per-value provenance (Goal 5/7): born-digital text layer is
             // exact text; OCR-path values are model-read and labeled so.
