@@ -1,6 +1,8 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `1b158a43` (landing INP)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `5334bef6` (INP isolation)._
+
+- 2026-12-31 (PERF INP isolation) · **Low-end lab INP outlier isolated: anchors 40-72ms and menu toggle ~200ms are fine; the header language toggle measures ~480-512ms under 4x throttle in every run, but its handler is trivial (localStorage+event) — duration most plausibly reflects main-thread backlog (same-run TBT ~880ms), not toggle cost. Harness fixed to :visible selectors (anchors previously timed out on hidden desktop-nav copies; menu toggle is a <summary>). Desktop INP 56ms, low-end 480ms median — exceedance stays open, no page fix taken on lab proxy alone — F-SU-173.**
 
 - 2026-12-31 (PERF landing INP) · **Harness now measures lab INP (Event Timing + scripted clicks after idle wait): desktop 64ms inside ≤200ms budget; low-end 464ms exceeds budget in lab (2 samples/run, anchor-jump render suspected, cause not isolated) — recorded open, not a pass. Same run LCP 248/1256ms, CLS 0.001/0.002. node_modules/.next vanished mid-session (unknown cause); restored via npm ci + build, both exit 0 — F-SU-172.**
 

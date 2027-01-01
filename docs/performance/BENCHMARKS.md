@@ -387,22 +387,29 @@ layout-shift via PerformanceObserver (web-vitals definition:
 low-end 0.002 in both — two orders of magnitude inside the 0.1 budget
 on the landing page (lab, static-served).
 
-**INP follow-up (F-SU-172).** The harness now also records Event
-Timing entries and drives scripted clicks after an idle wait
-(hydration-ready, so clicks measure steady-state responsiveness):
-mobile-menu summary toggle, in-page anchors, header button. Lab INP
-proxy = worst interaction duration per run, median of 3 runs:
-desktop **64 ms** (4 click samples/run) — inside the 200 ms budget;
-low-end (4x CPU) **464 ms** (2 samples/run; remaining anchor clicks
-time out under throttling) — **exceeds** the 200 ms budget in this
-lab profile. Debug durations on low-end were [192, 472] ms (menu
-toggle, then first anchor), suggesting the anchor jump's render under
-throttle dominates; cause not isolated further this slice. This is a
-scripted-click lab proxy on a fast host with CDP throttling, not
-field INP (p75 of real interactions); the low-end exceedance is
-recorded as an open finding, not a pass. Full record run: LCP
-248/1256 ms, CLS 0.001/0.002, TBT 0/868 ms (desktop/low-end),
-`docs/performance/landing-render.json`.
+**INP follow-up (F-SU-172, isolated in F-SU-173).** The harness now
+also records Event Timing entries and drives scripted clicks after
+an idle wait (hydration-ready, so clicks measure steady-state
+responsiveness): mobile-menu summary toggle, in-page anchors, header
+button. Lab INP proxy = worst interaction duration per run, median
+of 3 runs: desktop **56-64 ms** (4 click samples/run) — inside the
+200 ms budget; low-end (4x CPU) **464-480 ms** — **exceeds** the
+200 ms budget in this lab profile. Per-attempt isolation (F-SU-173)
+corrected the initial attribution: the first low-end runs never
+actually clicked the anchors (Playwright `first()` matched the
+hidden desktop-nav copies and timed out; the menu toggle is a
+`<summary>`, not a `<button>`). With `:visible` selectors all five
+interactions fire on low-end: anchors **40-72 ms**, menu toggle
+**184-216 ms**, and the header language toggle **~480-512 ms** in
+every run — the outlier. The toggle's own work is trivial
+(localStorage write + event dispatch; HeroCopy re-render), so the
+~500 ms most likely reflects main-thread backlog under throttling at
+click time (same runs: TBT 868-888 ms), not toggle cost. No page fix
+is justified from this lab proxy alone; it stays an open finding.
+This is a scripted-click lab proxy on a fast host with CDP
+throttling, not field INP (p75 of real interactions). Record run:
+LCP 244/1184 ms, CLS 0.001/0.002, INP 56/480 ms, TBT 0/888 ms
+(desktop/low-end), `docs/performance/landing-render.json`.
 
 **Mobile focus-refetch A/B (emulator, F-SU-171).** Expo Home and the
 mobile reports list refetched on every focus. Measured on the

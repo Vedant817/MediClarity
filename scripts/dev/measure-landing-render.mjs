@@ -125,13 +125,24 @@ async function measureOnce(browser, profile) {
     "header button",
   ]) {
     try {
-      // Generous timeout: under 4x CPU throttling Playwright's
-      // actionability polls can exceed a couple of seconds.
-      await page.locator(selector).first().click({ timeout: 9000 });
+      // :visible matters on mobile: the same href exists in the hidden
+      // desktop nav (first in DOM) and in the open mobile menu.
+      const locator = page.locator(`${selector}:visible`).first();
+      if (await locator.isVisible()) {
+        // Generous timeout: under 4x CPU throttling Playwright's
+        // actionability polls can exceed a couple of seconds.
+        await locator.click({ timeout: 9000 });
+      }
     } catch {
       // not visible/actionable in this profile — skip
     }
     await page.waitForTimeout(600);
+    if (process.argv.includes("--debug")) {
+      const seen = await page.evaluate(() =>
+        window.__renderMetrics.clickEvents.map((e) => Math.round(e.duration)),
+      );
+      console.log(`[debug ${profile.id}] after ${selector}:`, JSON.stringify(seen));
+    }
   }
   await page.waitForTimeout(500); // let the last interaction finish
   if (process.argv.includes("--debug")) {
