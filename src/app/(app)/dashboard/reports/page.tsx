@@ -507,17 +507,24 @@ export default function ReportsPage() {
     const controller = new AbortController();
     openAbortRef.current = controller;
     const reqId = ++openReqIdRef.current;
-    setSelectedReport(report);
+    // Deep-link path already fetched the full detail (10WH): reuse
+    // it instead of issuing the identical GET a second time. The
+    // fast path requires a full detail (labs array present — list
+    // rows omit it) and passes the same staleness guard as the
+    // fetch path below.
+    const usePrefetched =
+      !!prefetched &&
+      String(prefetched._id) === String(report._id) &&
+      Array.isArray(prefetched.labs);
+    setSelectedReport(usePrefetched ? prefetched : report);
     setShareUrl("");
     setActionError("");
     setDialogTab("summary");
     setEditingLabId(null);
     setSourceLabId(null);
     setEditDraft({ value: "", unit: "", testName: "" });
-    // Deep-link path already fetched the full detail (10WH): reuse
-    // it instead of issuing the identical GET a second time.
-    if (prefetched && String(prefetched._id) === String(report._id)) {
-      setSelectedReport(prefetched);
+    if (usePrefetched) {
+      if (reqId === openReqIdRef.current) setSelectedReport(prefetched);
       return;
     }
     try {
