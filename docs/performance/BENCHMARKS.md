@@ -266,6 +266,17 @@ statics were reverted; shaping/layout cost is inherent to the
 first complex-script render at display size in this lab. The
 variable subset (F-SU-177) remains.
 
+**Slow-4G gzip correction (F-SU-184).** The harness static server
+sent uncompressed assets, overstating Slow-4G transfer costs vs
+production (Next serves gzip). With gzip enabled in the harness:
+Slow-4G LCP **1460 ms** (inside the 2500 ms budget), FCP 1400 ms,
+CLS 0, INP 408 ms (warn), JS wire 132 KB; low-end LCP 992 ms /
+INP 352 ms; desktop LCP 180 ms / INP 48 ms. The earlier
+3700 ms figure is retained in history as the uncompressed-static
+artifact, superseded by these production-representative numbers.
+Guard: Slow-4G LCP now passes outright; warnings remain only for
+low-end/slow4g INP (known exceedance ceilings).
+
 ### Landing JS composition audit (2026-12-31, F-SU-183)
 
 Chunk inventory of the landing route (`/page` manifest): 449,489 B

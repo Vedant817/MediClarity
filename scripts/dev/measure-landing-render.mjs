@@ -11,6 +11,7 @@
 import { chromium } from "@playwright/test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { gzipSync } from "node:zlib";
 
 const arg = (name, fallback) => {
   const index = process.argv.indexOf(name);
@@ -22,6 +23,9 @@ const runs = Number(arg("--runs", "3"));
 // --static serves the built landing HTML and its JS from .next, without the
 // Next server or its middleware. Use it to measure the client render alone:
 // with placeholder Clerk keys the middleware's handshake adds seconds to TTFB.
+// Responses are gzip-compressed when the client accepts it, matching what
+// the production Next server sends (the uncompressed variant overstated
+// Slow-4G transfer costs; F-SU-182 measured both).
 let staticServer = null;
 if (process.argv.includes("--static")) {
   staticServer = createServer((request, response) => {
@@ -37,14 +41,22 @@ if (process.argv.includes("--static")) {
       response.end();
       return;
     }
-    response.writeHead(200, {
+    const body = readFileSync(file);
+    const headers = {
       "content-type": file.endsWith(".js")
         ? "text/javascript"
         : file.endsWith(".css")
           ? "text/css"
           : "text/html",
-    });
-    response.end(readFileSync(file));
+    };
+    if ((request.headers["accept-encoding"] ?? "").includes("gzip")) {
+      headers["content-encoding"] = "gzip";
+      response.writeHead(200, headers);
+      response.end(gzipSync(body));
+      return;
+    }
+    response.writeHead(200, headers);
+    response.end(body);
   });
   await new Promise((resolve) => staticServer.listen(0, "127.0.0.1", resolve));
   url = `http://127.0.0.1:${staticServer.address().port}/`;

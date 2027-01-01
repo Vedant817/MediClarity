@@ -1,60 +1,60 @@
 {
-  "url": "http://127.0.0.1:57813/",
-  "at": "2027-01-01T16:15:56.875Z",
+  "url": "http://127.0.0.1:57994/",
+  "at": "2027-01-01T16:28:06.961Z",
   "report": [
     {
       "profile": "desktop",
       "cpuThrottle": 1,
       "runs": 3,
       "summary": {
-        "lcp": 192,
-        "fcp": 192,
+        "lcp": 180,
+        "fcp": 180,
         "cls": 0.0009776135767782486,
-        "inp": 56,
+        "inp": 48,
         "tbt": 0,
         "longestTask": 0,
         "longTaskCount": 0,
-        "ttfb": 3.099999999627471,
-        "domContentLoaded": 156.7999999988824,
-        "load": 220.2000000011176,
-        "idleAfterLoad": 8594.200000001118,
-        "jsBytes": 444464,
+        "ttfb": 6.5,
+        "domContentLoaded": 139.5,
+        "load": 204.30000000074506,
+        "idleAfterLoad": 8539.200000001118,
+        "jsBytes": 135264,
         "jsFiles": 13,
         "resources": [
           {
             "name": "87a4158f631799cd.js",
-            "bytes": 187888
+            "bytes": 59386
           },
           {
             "name": "a5de239d411311c2.js",
-            "bytes": 66564
+            "bytes": 18157
           },
           {
             "name": "8971219477f7f3b8.js",
-            "bytes": 42844
-          },
-          {
-            "name": "33d3659ffc03c90f.js",
-            "bytes": 37229
-          },
-          {
-            "name": "6f9a3be59d65016c.js",
-            "bytes": 32855
+            "bytes": 13646
           },
           {
             "name": "ec73257ff11005be.js",
-            "bytes": 32692
+            "bytes": 11576
+          },
+          {
+            "name": "33d3659ffc03c90f.js",
+            "bytes": 8441
+          },
+          {
+            "name": "6f9a3be59d65016c.js",
+            "bytes": 7696
           },
           {
             "name": "a6da843e1ec920e5.js",
-            "bytes": 22354
+            "bytes": 6193
           },
           {
             "name": "turbopack-10b11896c2f75491.js",
-            "bytes": 10233
+            "bytes": 4198
           }
         ],
-        "inpSamples": 4
+        "inpSamples": 2
       }
     },
     {
@@ -62,51 +62,51 @@
       "cpuThrottle": 4,
       "runs": 3,
       "summary": {
-        "lcp": 1088,
-        "fcp": 396,
-        "cls": 0.002191795095688062,
-        "inp": 424,
-        "tbt": 742,
-        "longestTask": 453,
-        "longTaskCount": 4,
-        "ttfb": 3,
-        "domContentLoaded": 2324.5999999996275,
-        "load": 2330.0999999996275,
-        "idleAfterLoad": 12744.599999999627,
-        "jsBytes": 444464,
+        "lcp": 992,
+        "fcp": 404,
+        "cls": 0,
+        "inp": 352,
+        "tbt": 675,
+        "longestTask": 412,
+        "longTaskCount": 3,
+        "ttfb": 5.400000000372529,
+        "domContentLoaded": 1343.5,
+        "load": 1352.8999999985099,
+        "idleAfterLoad": 10445.599999999627,
+        "jsBytes": 135264,
         "jsFiles": 13,
         "resources": [
           {
             "name": "87a4158f631799cd.js",
-            "bytes": 187888
+            "bytes": 59386
           },
           {
             "name": "a5de239d411311c2.js",
-            "bytes": 66564
+            "bytes": 18157
           },
           {
             "name": "8971219477f7f3b8.js",
-            "bytes": 42844
-          },
-          {
-            "name": "33d3659ffc03c90f.js",
-            "bytes": 37229
-          },
-          {
-            "name": "6f9a3be59d65016c.js",
-            "bytes": 32855
+            "bytes": 13646
           },
           {
             "name": "ec73257ff11005be.js",
-            "bytes": 32692
+            "bytes": 11576
+          },
+          {
+            "name": "33d3659ffc03c90f.js",
+            "bytes": 8441
+          },
+          {
+            "name": "6f9a3be59d65016c.js",
+            "bytes": 7696
           },
           {
             "name": "a6da843e1ec920e5.js",
-            "bytes": 22354
+            "bytes": 6193
           },
           {
             "name": "turbopack-10b11896c2f75491.js",
-            "bytes": 10233
+            "bytes": 4198
           }
         ],
         "inpSamples": 6
@@ -117,51 +117,51 @@
       "cpuThrottle": 4,
       "runs": 3,
       "summary": {
-        "lcp": 3700,
-        "fcp": 3072,
-        "cls": 0.002191795095688062,
-        "inp": 368,
-        "tbt": 664,
-        "longestTask": 342,
+        "lcp": 1460,
+        "fcp": 1400,
+        "cls": 0,
+        "inp": 408,
+        "tbt": 711,
+        "longestTask": 414,
         "longTaskCount": 4,
-        "ttfb": 151.80000000074506,
-        "domContentLoaded": 4735,
-        "load": 4735.799999998882,
-        "idleAfterLoad": 18536.400000000373,
-        "jsBytes": 444464,
+        "ttfb": 151.30000000074506,
+        "domContentLoaded": 2251.9000000003725,
+        "load": 2254.5,
+        "idleAfterLoad": 12621,
+        "jsBytes": 135264,
         "jsFiles": 13,
         "resources": [
           {
             "name": "87a4158f631799cd.js",
-            "bytes": 187888
+            "bytes": 59386
           },
           {
             "name": "a5de239d411311c2.js",
-            "bytes": 66564
+            "bytes": 18157
           },
           {
             "name": "8971219477f7f3b8.js",
-            "bytes": 42844
-          },
-          {
-            "name": "33d3659ffc03c90f.js",
-            "bytes": 37229
-          },
-          {
-            "name": "6f9a3be59d65016c.js",
-            "bytes": 32855
+            "bytes": 13646
           },
           {
             "name": "ec73257ff11005be.js",
-            "bytes": 32692
+            "bytes": 11576
+          },
+          {
+            "name": "33d3659ffc03c90f.js",
+            "bytes": 8441
+          },
+          {
+            "name": "6f9a3be59d65016c.js",
+            "bytes": 7696
           },
           {
             "name": "a6da843e1ec920e5.js",
-            "bytes": 22354
+            "bytes": 6193
           },
           {
             "name": "turbopack-10b11896c2f75491.js",
-            "bytes": 10233
+            "bytes": 4198
           }
         ],
         "inpSamples": 6
