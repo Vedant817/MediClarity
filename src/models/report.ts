@@ -15,15 +15,54 @@ export interface IReport extends Document {
   _id: mongoose.Types.ObjectId;
   pipeline?: ExtractionPipeline;
   userId: string;
+  /** F01 subject profile; absent/null = account holder's own profile. */
+  profileId?: mongoose.Types.ObjectId | null;
   fileUrl?: string;
   /** Storage object id (Cloudinary public_id / S3 key) for purge + signed reads. Absent on legacy rows (parsed from fileUrl). */
   storageId?: string;
   storageResourceType?: string;
   summary: string;
+  /**
+   * Perf: list-view excerpt persisted at write time (toPlainExcerpt,
+   * <=220 chars) so list routes never read the full summary just to
+   * cut it down. Absent on pre-field rows; list routes fall back to
+   * deriving from `summary` for those. Envelope-encrypted with
+   * `summary` (ENCRYPTED_PHI_FIELDS) — hence no maxlength here:
+   * Mongoose would validate the ciphertext length, not the plaintext.
+   */
+  summaryExcerpt?: string;
   // Absent on pre-flag documents means "not flagged" (older template
   // fallbacks are indistinguishable) - not "confirmed model summary".
   summaryDegraded?: boolean;
   summaryDegradationReason?: string;
+  /**
+   * C02 artifact revisions: `labsVersion` increments on every committed
+   * lab correction; `summaryLabsVersion` is the labsVersion the stored
+   * summary was generated from. summaryLabsVersion !== labsVersion
+   * means the summary prose predates the latest correction (stale).
+   * Legacy rows without either field read as 0/0 (unknown, not stale).
+   */
+  labsVersion?: number;
+  summaryLabsVersion?: number;
+  /** U07: an existing report this upload strongly overlaps (review prompt only, never merged). */
+  possibleDuplicateOf?: mongoose.Types.ObjectId;
+  /** D01 deletion fence: set the moment single-report deletion starts; reads treat the report as gone. */
+  deletedAt?: Date | null;
+  /**
+   * B01 durable ingest stage receipts: when each stage completed for
+   * this report, plus the typed extraction outcome (U06). Timestamps
+   * are backfilled at persist from the in-request checkpoints; a
+   * crash before persist leaves no report (quota reservation expiry
+   * reconciles), never a silently-partial one.
+   */
+  ingestStages?: {
+    receivedAt?: Date;
+    textReadyAt?: Date;
+    extractedAt?: Date;
+    summarizedAt?: Date;
+    persistedAt?: Date;
+    extractionOutcome?: string;
+  };
   ocr: string;
   labResults: mongoose.Types.ObjectId[];
   sourceLab?: string;
@@ -44,12 +83,41 @@ const ReportSchema = new Schema<IReport>(
   {
     pipeline: { type: extractionPipelineSchema, immutable: true },
     userId: { type: String, required: true, index: true },
+    /**
+     * F01 subject contract: the family Profile this report belongs
+     * to. Null/absent = the account holder's own ("self") profile —
+     * every legacy report. Set only via server-validated subject
+     * resolution at ingest; never trusted from the client as-is.
+     */
+    profileId: { type: Schema.Types.ObjectId, ref: "Profile", default: null, index: true },
     fileUrl: { type: String },
     storageId: String,
     storageResourceType: String,
     summary: { type: String, required: true },
+    summaryExcerpt: { type: String },
     summaryDegraded: { type: Boolean, default: false },
     summaryDegradationReason: { type: String, trim: true, maxlength: 80 },
+    labsVersion: { type: Number, default: 0 },
+    summaryLabsVersion: { type: Number, default: 0 },
+    possibleDuplicateOf: { type: Schema.Types.ObjectId, ref: "Report" },
+    deletedAt: { type: Date, default: null, index: true },
+    ingestStages: {
+      type: new Schema(
+        {
+          receivedAt: Date,
+          textReadyAt: Date,
+          extractedAt: Date,
+          summarizedAt: Date,
+          persistedAt: Date,
+          extractionOutcome: {
+            type: String,
+            enum: ["ok", "partial", "no-results", "malformed", "unparseable"],
+          },
+        },
+        { _id: false },
+      ),
+      required: false,
+    },
     ocr: { type: String, required: true },
     labResults: [{ type: Schema.Types.ObjectId, ref: "LabResult" }],
     sourceLab: { type: String, trim: true, maxlength: 160 },

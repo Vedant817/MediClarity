@@ -15,6 +15,14 @@ const KEYS = [
   "FEATURE_MEDICATIONS",
   "FEATURE_RECORD_CHAT",
   "FEATURE_LAB_API",
+  "FEATURE_VISIT_PREPARATION",
+  "FEATURE_HEALTH_TIMELINE",
+  "FEATURE_GLOSSARY",
+  "FEATURE_HEALTH_TASKS",
+  "FEATURE_LANGUAGE_ACCESS",
+  "FEATURE_FAMILY_VAULT",
+  "FEATURE_DOCUMENT_ORGANIZER",
+  "FEATURE_EMERGENCY_CARD",
 ];
 
 function withEnv(vars, fn) {
@@ -32,7 +40,93 @@ function withEnv(vars, fn) {
 
 test("all secondary features default on (current behavior preserved)", () => {
   withEnv({}, () => {
-    for (const name of FEATURE_NAMES) assert.equal(isFeatureEnabled(name), true, name);
+    for (const name of FEATURE_NAMES) {
+      // Stage-3 flags are default-OFF (reliability plan): explicit
+      // FEATURE_<NAME>=true is required to enable them.
+      const stage3 =
+        name === "visitPreparation" ||
+        name === "healthTimeline" ||
+        name === "glossary" ||
+        name === "healthTasks" ||
+        name === "languageAccess" ||
+        name === "familyVault" ||
+        name === "documentOrganizer" ||
+        name === "emergencyCard";
+      const expected = stage3 ? false : true;
+      assert.equal(isFeatureEnabled(name), expected, name);
+    }
+  });
+});
+
+test("visitPreparation is default-off and requires an explicit true", () => {
+  withEnv({ FEATURE_VISIT_PREPARATION: "true" }, () => {
+    assert.equal(isFeatureEnabled("visitPreparation"), true);
+  });
+  withEnv({ FEATURE_VISIT_PREPARATION: "false" }, () => {
+    assert.equal(isFeatureEnabled("visitPreparation"), false);
+  });
+});
+
+test("emergencyCard is default-off and requires an explicit true", () => {
+  withEnv({ FEATURE_EMERGENCY_CARD: "true" }, () => {
+    assert.equal(isFeatureEnabled("emergencyCard"), true);
+  });
+  withEnv({ FEATURE_EMERGENCY_CARD: "false" }, () => {
+    assert.equal(isFeatureEnabled("emergencyCard"), false);
+  });
+});
+
+test("documentOrganizer is default-off and requires an explicit true", () => {
+  withEnv({ FEATURE_DOCUMENT_ORGANIZER: "true" }, () => {
+    assert.equal(isFeatureEnabled("documentOrganizer"), true);
+  });
+  withEnv({ FEATURE_DOCUMENT_ORGANIZER: "false" }, () => {
+    assert.equal(isFeatureEnabled("documentOrganizer"), false);
+  });
+});
+
+test("familyVault is default-off and requires an explicit true", () => {
+  withEnv({ FEATURE_FAMILY_VAULT: "true" }, () => {
+    assert.equal(isFeatureEnabled("familyVault"), true);
+  });
+  withEnv({ FEATURE_FAMILY_VAULT: "false" }, () => {
+    assert.equal(isFeatureEnabled("familyVault"), false);
+  });
+});
+
+test("languageAccess is default-off and requires an explicit true", () => {
+  withEnv({ FEATURE_LANGUAGE_ACCESS: "true" }, () => {
+    assert.equal(isFeatureEnabled("languageAccess"), true);
+  });
+  withEnv({ FEATURE_LANGUAGE_ACCESS: "false" }, () => {
+    assert.equal(isFeatureEnabled("languageAccess"), false);
+  });
+});
+
+test("healthTasks is default-off and requires an explicit true", () => {
+  withEnv({ FEATURE_HEALTH_TASKS: "true" }, () => {
+    assert.equal(isFeatureEnabled("healthTasks"), true);
+  });
+  withEnv({ FEATURE_HEALTH_TASKS: "false" }, () => {
+    assert.equal(isFeatureEnabled("healthTasks"), false);
+  });
+});
+
+test("glossary is default-off and requires an explicit true", () => {
+  withEnv({ FEATURE_GLOSSARY: "true" }, () => {
+    assert.equal(isFeatureEnabled("glossary"), true);
+  });
+  withEnv({ FEATURE_GLOSSARY: "false" }, () => {
+    assert.equal(isFeatureEnabled("glossary"), false);
+  });
+});
+
+test("healthTimeline is default-off and requires an explicit true", () => {
+  withEnv({ FEATURE_HEALTH_TIMELINE: "true" }, () => {
+    assert.equal(isFeatureEnabled("healthTimeline"), true);
+  });
+  withEnv({ FEATURE_HEALTH_TIMELINE: "false" }, () => {
+    assert.equal(isFeatureEnabled("healthTimeline"), false);
   });
 });
 

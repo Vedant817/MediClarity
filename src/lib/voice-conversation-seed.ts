@@ -92,6 +92,8 @@ export async function storeVoiceConversationSeed(input: {
   sessionId: string;
   userId: string;
   turns: VoiceConversationTurn[];
+  /** F01 subject profile (null = self/legacy). */
+  profileId?: string | null;
 }): Promise<void> {
   // Session ids are server-minted UUIDs (session route randomUUID); anything
   // else is not a value this process issued, so never query/store under it.
@@ -102,6 +104,7 @@ export async function storeVoiceConversationSeed(input: {
     {
       $set: {
         userId: input.userId,
+        profileId: input.profileId ?? null,
         turns: input.turns,
         expiresAt: new Date(Date.now() + SEED_TTL_MS),
       },
@@ -117,10 +120,20 @@ export async function storeVoiceConversationSeed(input: {
 export async function loadVoiceConversationSeed(
   sessionId: string,
   userId: string,
+  profileId?: string | null,
 ): Promise<VoiceConversationTurn[] | undefined> {
   if (!SEED_SESSION_ID_RE.test(sessionId)) return undefined;
   await connectDB();
-  const doc = await VoiceConversationSeed.findOne({ _id: sessionId, userId })
+  // B09: expiry is enforced on read, not only by the TTL sweeper — an
+  // expired seed must never prime a later session. F01: when a
+  // subject profile is bound (capability claim), the seed must match
+  // it exactly (null matches legacy/self seeds stored without one).
+  const doc = await VoiceConversationSeed.findOne({
+    _id: sessionId,
+    userId,
+    expiresAt: { $gt: new Date() },
+    ...(profileId === undefined ? {} : { profileId: profileId ?? null }),
+  })
     .select({ turns: 1 })
     .lean<{ turns?: unknown }>();
   return sanitizeRecentTurns(doc?.turns);

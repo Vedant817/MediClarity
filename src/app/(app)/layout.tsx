@@ -28,6 +28,7 @@ import type { ReactNode } from "react";
 import { ClerkProvider } from "@clerk/nextjs";
 import { requireUser, getServerIdentity } from "@/lib/page-auth";
 import AppToaster from "@/components/AppToaster";
+import PrivacyLock from "@/components/PrivacyLock";
 import { SessionIdentityProvider, ProfileSnapshotRefresher } from "@/components/SessionIdentity";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
@@ -41,6 +42,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         {children}
         <ProfileSnapshotRefresher needed={!identity.profileSnapshotPresent} />
         <AppToaster />
+        <PrivacyLock />
       </SessionIdentityProvider>
     </ClerkProvider>
   );

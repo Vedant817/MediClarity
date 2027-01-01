@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import connectDB from "@/lib/db";
+import {
+  notQuarantinedFilter,
+  resolveSubject,
+  subjectMongoFilter,
+  SubjectAccessError,
+} from "@/lib/subject";
 import { tenantRepos } from "@/server/repositories";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 
@@ -19,7 +25,7 @@ export const runtime = "nodejs";
  * client-side, so this resolve never resurrects a deliberately new chat
  * while the stored id survives.
  */
-export async function GET() {
+export async function GET(request?: Request) {
   if (!isFeatureEnabled("recordChat")) return featureDisabledResponse("recordChat");
   const { userId } = await auth();
 
@@ -29,13 +35,38 @@ export async function GET() {
 
   try {
     await connectDB();
-    const conversation = await tenantRepos(userId)
-      .conversations.findOne({
+    // F01: recovery only ever surfaces threads bound to the resolved
+    // subject (deny-by-default for foreign profiles).
+    let subject: Awaited<ReturnType<typeof resolveSubject>>;
+    try {
+      subject = await resolveSubject(
         userId,
-        kind: "records-chat",
-        sessionId: { $type: "string" },
-        "messages.0": { $exists: true },
-      })
+        request ? new URL(request.url).searchParams.get("profile") : null,
+      );
+    } catch (error) {
+      if (error instanceof SubjectAccessError) {
+        return NextResponse.json(
+          { sessionId: null },
+          { headers: { "Cache-Control": "private, no-store" } },
+        );
+      }
+      throw error;
+    }
+    const subjFilter = subjectMongoFilter(subject);
+    const baseFilter = {
+      userId,
+      kind: "records-chat",
+      sessionId: { $type: "string" },
+      "messages.0": { $exists: true },
+    };
+    const conversation = await tenantRepos(userId)
+      .conversations.findOne(
+        subject.vaultEnabled
+          ? { $and: [baseFilter, subjFilter, notQuarantinedFilter()] }
+          : Object.keys(subjFilter).length > 0
+            ? { $and: [baseFilter, subjFilter] }
+            : baseFilter,
+      )
       .sort({ updatedAt: -1, createdAt: -1 })
       .select({ sessionId: 1 })
       .lean();

@@ -11,6 +11,7 @@
 import { chromium } from "@playwright/test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { gzipSync } from "node:zlib";
 
 const arg = (name, fallback) => {
   const index = process.argv.indexOf(name);
@@ -22,6 +23,9 @@ const runs = Number(arg("--runs", "3"));
 // --static serves the built landing HTML and its JS from .next, without the
 // Next server or its middleware. Use it to measure the client render alone:
 // with placeholder Clerk keys the middleware's handshake adds seconds to TTFB.
+// Responses are gzip-compressed when the client accepts it, matching what
+// the production Next server sends (the uncompressed variant overstated
+// Slow-4G transfer costs; F-SU-182 measured both).
 let staticServer = null;
 if (process.argv.includes("--static")) {
   staticServer = createServer((request, response) => {
@@ -37,14 +41,22 @@ if (process.argv.includes("--static")) {
       response.end();
       return;
     }
-    response.writeHead(200, {
+    const body = readFileSync(file);
+    const headers = {
       "content-type": file.endsWith(".js")
         ? "text/javascript"
         : file.endsWith(".css")
           ? "text/css"
           : "text/html",
-    });
-    response.end(readFileSync(file));
+    };
+    if ((request.headers["accept-encoding"] ?? "").includes("gzip")) {
+      headers["content-encoding"] = "gzip";
+      response.writeHead(200, headers);
+      response.end(gzipSync(body));
+      return;
+    }
+    response.writeHead(200, headers);
+    response.end(body);
   });
   await new Promise((resolve) => staticServer.listen(0, "127.0.0.1", resolve));
   url = `http://127.0.0.1:${staticServer.address().port}/`;
@@ -53,6 +65,21 @@ if (process.argv.includes("--static")) {
 const profiles = [
   { id: "desktop", viewport: { width: 1366, height: 768 }, cpu: 1 },
   { id: "low-end", viewport: { width: 390, height: 844 }, cpu: 4 },
+  // Slow 4G (Lighthouse convention: 1.6 Mbps down, 750 Kbps up,
+  // 150 ms RTT) on the mobile viewport with 4x CPU — measures how
+  // the 434 KB JS payload behaves on a throttled connection. The
+  // static loopback server makes TTFB meaningless here; transfer
+  // time is the signal.
+  {
+    id: "slow4g",
+    viewport: { width: 390, height: 844 },
+    cpu: 4,
+    network: {
+      latency: 150,
+      downloadThroughput: (1.6 * 1024 * 1024) / 8,
+      uploadThroughput: (750 * 1024) / 8,
+    },
+  },
 ];
 
 const median = (values) => {
@@ -65,10 +92,19 @@ async function measureOnce(browser, profile) {
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
   if (profile.cpu > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: profile.cpu });
+  if (profile.network) {
+    await cdp.send("Network.enable");
+    await cdp.send("Network.emulateNetworkConditions", {
+      offline: false,
+      latency: profile.network.latency,
+      downloadThroughput: profile.network.downloadThroughput,
+      uploadThroughput: profile.network.uploadThroughput,
+    });
+  }
 
   // Installed before any page script runs, so no long task or paint is missed.
   await page.addInitScript(() => {
-    window.__renderMetrics = { lcp: null, fcp: null, longTasks: [] };
+    window.__renderMetrics = { lcp: null, fcp: null, longTasks: [], cls: 0, clickEvents: [] };
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) window.__renderMetrics.lcp = entry.startTime;
     }).observe({ type: "largest-contentful-paint", buffered: true });
@@ -80,10 +116,86 @@ async function measureOnce(browser, profile) {
       for (const entry of list.getEntries())
         if (entry.name === "first-contentful-paint") window.__renderMetrics.fcp = entry.startTime;
     }).observe({ type: "paint", buffered: true });
+    // CLS per web-vitals definition: sum of layout-shift values,
+    // excluding shifts within 500ms of user input (hadRecentInput).
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries())
+        if (!entry.hadRecentInput) window.__renderMetrics.cls += entry.value;
+    }).observe({ type: "layout-shift", buffered: true });
+    // INP substrate: every click's processing duration. The harness
+    // drives scripted clicks below (menu toggle + in-page anchors);
+    // INP is reported as the worst interaction group's duration.
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries())
+        if (entry.name === "click")
+          window.__renderMetrics.clickEvents.push({
+            startTime: entry.startTime,
+            duration: entry.duration,
+            interactionId: entry.interactionId ?? 0,
+          });
+    }).observe({ type: "event", buffered: true, durationThreshold: 0 });
   });
 
   await page.goto(url, { waitUntil: "load", timeout: 60_000 });
   await page.waitForTimeout(1000); // let the LCP candidate settle
+
+  // Scripted interactions for INP: first wait for an idle moment so
+  // clicks measure steady-state responsiveness, not clicks racing
+  // hydration long tasks (field INP is dominated by post-load input).
+  await page
+    .evaluate(
+      () =>
+        new Promise((resolve) => requestIdleCallback(() => resolve(undefined), { timeout: 8000 })),
+    )
+    .catch(() => {});
+
+  // Open the mobile menu when present (low-end viewport), then click
+  // in-page anchors (no navigation). Each attempt is timeout-guarded;
+  // hidden elements are skipped.
+  for (const selector of [
+    // Mobile menu toggle is a <summary> inside <details>, not a button.
+    '[aria-label="Open menu"]',
+    'a[href="#features"]',
+    'a[href="#pricing"]',
+    'a[href="#product"]',
+    "header button",
+    // Second toggle (hi->en): separates Devanagari-shaping cost from
+    // generic re-render/backlog cost in the per-attempt debug output.
+    "header button",
+  ]) {
+    try {
+      // :visible matters on mobile: the same href exists in the hidden
+      // desktop nav (first in DOM) and in the open mobile menu.
+      const locator = page.locator(`${selector}:visible`).first();
+      if (await locator.isVisible()) {
+        // Generous timeout: under 4x CPU throttling Playwright's
+        // actionability polls can exceed a couple of seconds.
+        await locator.click({ timeout: 9000 });
+      }
+    } catch {
+      // not visible/actionable in this profile — skip
+    }
+    await page.waitForTimeout(600);
+    if (process.argv.includes("--debug")) {
+      const seen = await page.evaluate(() =>
+        window.__renderMetrics.clickEvents.map((e) => Math.round(e.duration)),
+      );
+      console.log(`[debug ${profile.id}] after ${selector}:`, JSON.stringify(seen));
+    }
+  }
+  await page.waitForTimeout(500); // let the last interaction finish
+  if (process.argv.includes("--debug")) {
+    const dbg = await page.evaluate(() => ({
+      clicks: window.__renderMetrics.clickEvents.length,
+      durations: window.__renderMetrics.clickEvents.map((e) => Math.round(e.duration)),
+      clickStarts: window.__renderMetrics.clickEvents.map((e) => Math.round(e.startTime)),
+      longTasks: window.__renderMetrics.longTasks.map((t) => ({
+        start: Math.round(t.start),
+        duration: Math.round(t.duration),
+      })),
+    }));
+    console.log(`[debug ${profile.id}]`, JSON.stringify(dbg));
+  }
 
   const metrics = await page.evaluate(async () => {
     const nav = performance.getEntriesByType("navigation")[0];
@@ -95,7 +207,15 @@ async function measureOnce(browser, profile) {
     const scripts = performance
       .getEntriesByType("resource")
       .filter((entry) => /\.js(\?|$)/.test(entry.name));
-    const { lcp, fcp, longTasks } = window.__renderMetrics;
+    const { lcp, fcp, longTasks, cls, clickEvents } = window.__renderMetrics;
+    // Lab INP proxy: worst interaction duration (grouped by
+    // interactionId; ungrouped clicks each count on their own).
+    const byInteraction = new Map();
+    for (const e of clickEvents) {
+      const key = e.interactionId || `${e.startTime}`;
+      byInteraction.set(key, Math.max(byInteraction.get(key) ?? 0, e.duration));
+    }
+    const inp = byInteraction.size ? Math.max(...byInteraction.values()) : null;
     // Total blocking time: the standard FCP-to-interactive sum. The idle
     // moment above stands in for interactive (there is no TTI entry).
     const tbt = longTasks
@@ -104,6 +224,9 @@ async function measureOnce(browser, profile) {
     return {
       lcp,
       fcp,
+      cls,
+      inp,
+      inpSamples: clickEvents.length,
       tbt,
       longTaskCount: longTasks.length,
       longestTask: longTasks.reduce((max, task) => Math.max(max, task.duration), 0),
@@ -124,7 +247,12 @@ async function measureOnce(browser, profile) {
   return metrics;
 }
 
-const browser = await chromium.launch();
+// --chrome launches the locally installed Google Chrome instead of a
+// Playwright-managed Chromium (useful where `playwright install` has
+// not run — e.g. a fresh dev box with a system Chrome).
+const browser = await chromium.launch(
+  process.argv.includes("--chrome") ? { channel: "chrome" } : undefined,
+);
 const report = [];
 for (const profile of profiles) {
   const runsForProfile = [];
@@ -133,6 +261,8 @@ for (const profile of profiles) {
   for (const key of [
     "lcp",
     "fcp",
+    "cls",
+    "inp",
     "tbt",
     "longestTask",
     "longTaskCount",
@@ -146,6 +276,7 @@ for (const profile of profiles) {
     summary[key] = median(runsForProfile.map((item) => item[key]));
   }
   summary.resources = runsForProfile[0].resources;
+  summary.inpSamples = runsForProfile[0].inpSamples;
   report.push({
     profile: profile.id,
     cpuThrottle: profile.cpu,
@@ -163,6 +294,8 @@ console.table(
     runs: item.runs,
     "LCP ms": Math.round(item.summary.lcp),
     "FCP ms": Math.round(item.summary.fcp),
+    CLS: Number(item.summary.cls?.toFixed(3) ?? 0),
+    "INP ms": item.summary.inp == null ? null : Math.round(item.summary.inp),
     "TBT ms": Math.round(item.summary.tbt),
     "longest task ms": Math.round(item.summary.longestTask),
     "long tasks": item.summary.longTaskCount,

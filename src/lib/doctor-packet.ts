@@ -8,6 +8,8 @@
 import { aiDisclaimer } from "./disclaimers.ts";
 import { criticalValueDecision, toFiniteNumber, type CriticalLevel } from "./critical-values.ts";
 import { NO_RANGE_COPY } from "./range-display.ts";
+import { calendarDay } from "./report-date.ts";
+import { seriesKeyOf } from "./trend-series.ts";
 
 export type PacketBlock =
   | { kind: "heading"; text: string }
@@ -32,21 +34,32 @@ function stripEmphasis(text: string): string {
  */
 export function cleanPacketText(value: unknown): string {
   if (typeof value !== "string") return "";
-  return value
-    .replace(/\r\n?/g, "\n")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/[\u201C\u201D]/g, '"')
-    .replace(/[\u2018\u2019]/g, "'")
-    .replace(/[\u2014\u2013]/g, "-")
-    .replace(/\u2022/g, "-")
-    .replace(/\u00A0/g, " ")
-    .replace(/\t/g, " ")
-    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "")
-    .split("\n")
-    .map((line) => stripEmphasis(line).replace(/ {2,}/g, " ").trimEnd())
-    .join("\n")
-    .trim();
+  return (
+    value
+      .replace(/\r\n?/g, "\n")
+      .replace(/<br\s*\/?>/gi, "\n")
+      // Only letter-led tags count as markup. A blanket strip eats
+      // measurement comparators: "A <5 mg/L, B >12 mg/L" lost
+      // "<5 mg/L, B >" and printed "A 12 mg/L" (R03).
+      .replace(/<\/?[a-zA-Z][^>]*>/g, " ")
+      .replace(/[\u201C\u201D]/g, '"')
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/[\u2014\u2013]/g, "-")
+      .replace(/\u2022/g, "-")
+      // ≤/≥ and the Unicode minus are outside WinAnsi; map them to the
+      // ASCII forms that preserve the printed meaning. <, >, ±, µ, ×
+      // are WinAnsi-safe and pass through untouched.
+      .replace(/\u2264/g, "<=")
+      .replace(/\u2265/g, ">=")
+      .replace(/\u2212/g, "-")
+      .replace(/\u00A0/g, " ")
+      .replace(/\t/g, " ")
+      .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "")
+      .split("\n")
+      .map((line) => stripEmphasis(line).replace(/ {2,}/g, " ").trimEnd())
+      .join("\n")
+      .trim()
+  );
 }
 
 function splitPipeRow(line: string): string[] {
@@ -173,6 +186,9 @@ export type PacketLabRow = {
   test: string;
   value: number | string;
   unit?: string | null;
+  ucumUnit?: string | null;
+  loinc?: string | null;
+  localCode?: string | null;
   refMin?: number | null;
   refMax?: number | null;
   flag: string;
@@ -185,13 +201,26 @@ export type PacketLabRow = {
 
 export type PacketReport = {
   createdAt: string | number | Date;
+  /** The report's own printed/collected day, when known. Never the upload instant. */
+  reportDay?: string | number | Date | null;
   summary: string;
   summaryDegraded?: boolean;
+  /** C02: true when the summary predates the latest lab correction. */
+  summaryStale?: boolean;
   labs?: PacketLabRow[] | null;
   /** Earlier results for the same analytes (from the lab history API). */
   history?: PacketLabRow[] | null;
   /** Optional patient-provided name for the cover page. */
   patientName?: string | null;
+  /**
+   * F03: the patient's own selected questions for this visit, in
+   * order. When provided (even empty), they replace the fixed-only
+   * list as the primary questions; the reviewed prompts follow.
+   * Private notes/concerns are never passed here.
+   */
+  visitQuestions?: string[] | null;
+  /** F03: confirmed medicines only (pending mentions never reach a packet). */
+  medications?: Array<{ name: string; dose?: string | null; frequency?: string | null }> | null;
   /** Optional subtle watermark stamped on share-originated packets. */
   watermark?: string | null;
 };
@@ -216,13 +245,13 @@ export type PacketDoc = {
 };
 
 /**
- * `YYYY-MM-DD` for a stored instant, or "" when unreadable. Date-only so a
- * report date never shifts with the reader's timezone.
+ * `YYYY-MM-DD` calendar day for a stored value, or "" when unreadable.
+ * Delegates to the shared R07 rule (strict real calendar days;
+ * instants resolve in Asia/Kolkata) so the packet can never disagree
+ * with web surfaces about which day a result belongs to.
  */
 export function packetDay(value: string | number | Date | null | undefined): string {
-  if (value == null) return "";
-  const date = new Date(value);
-  return Number.isNaN(date.valueOf()) ? "" : date.toISOString().slice(0, 10);
+  return calendarDay(value);
 }
 
 export type PacketTrend = { name: string; unit: string | null; points: PacketLabRow[] };
@@ -232,16 +261,27 @@ export type PacketTrend = { name: string; unit: string | null; points: PacketLab
  * fewer than two dated results are not a trend and are left out.
  */
 export function recentTrends(rows: PacketLabRow[], limit = 3): PacketTrend[] {
-  const groups = new Map<string, PacketLabRow[]>();
+  // R05: group by the shared series identity (name + unit + analyte
+  // code/printed-test qualifier), never by name alone — fasting and
+  // post-meal glucose must not collapse into one packet trend line
+  // just because web charts keep them apart.
+  const groups = new Map<string, { name: string; points: PacketLabRow[] }>();
   for (const row of rows) {
     if (!packetDay(row.date)) continue;
-    const key = row.canonicalName || row.test;
+    const key = seriesKeyOf({
+      canonicalName: row.canonicalName || row.test,
+      test: row.test,
+      unit: row.unit ?? null,
+      ucumUnit: row.ucumUnit ?? null,
+      loinc: row.loinc ?? null,
+      localCode: row.localCode ?? null,
+    });
     const group = groups.get(key);
-    if (group) group.push(row);
-    else groups.set(key, [row]);
+    if (group) group.points.push(row);
+    else groups.set(key, { name: row.canonicalName || row.test, points: [row] });
   }
   const trends: PacketTrend[] = [];
-  for (const [name, points] of groups) {
+  for (const { name, points } of groups.values()) {
     const ordered = [...points].sort(
       (a, b) => Date.parse(String(a.date)) - Date.parse(String(b.date)),
     );
@@ -397,10 +437,12 @@ export function buildDoctorPacket(pdf: PacketDoc, report: PacketReport): void {
     y += 12;
   };
 
-  // History is the user's earlier results for these analytes; it already
-  // contains this report, so it is the only source for trends and sources.
+  // Scope (R04): trends, the source list and the cover period derive
+  // from this packet's own rows plus any explicitly selected extra
+  // rows in `history` — never from automatic account-wide history.
+  // Callers pass history: [] for a report-only packet.
   const history = report.history ?? [];
-  const allRows = history;
+  const allRows = [...(report.labs ?? []).filter((row) => packetDay(row.date)), ...history];
   const days = allRows
     .map((row) => packetDay(row.date))
     .filter(Boolean)
@@ -442,7 +484,7 @@ export function buildDoctorPacket(pdf: PacketDoc, report: PacketReport): void {
       ? firstDay === lastDay
         ? `Report date: ${firstDay}`
         : `Reports from ${firstDay} to ${lastDay}`
-      : `Report date: ${packetDay(report.createdAt) || "unknown"}`,
+      : `Report date: ${packetDay(report.reportDay) || "unknown"}`,
   );
   coverLine(`Generated: ${packetDay(new Date())}`);
   coverY += 14;
@@ -560,6 +602,12 @@ export function buildDoctorPacket(pdf: PacketDoc, report: PacketReport): void {
   if (report.summaryDegraded) {
     paragraph(
       "Note: this summary was generated automatically from the results because the summary service was unavailable.",
+      MARGIN,
+    );
+  }
+  if (report.summaryStale) {
+    paragraph(
+      "Note: this summary was written before the latest correction. The tables in this packet show current values.",
       MARGIN,
     );
   }
@@ -681,13 +729,49 @@ export function buildDoctorPacket(pdf: PacketDoc, report: PacketReport): void {
     }
   }
 
+  const selectedQuestions = (report.visitQuestions ?? [])
+    .map((q) => cleanPacketText(q))
+    .filter(Boolean);
+  const medications = (report.medications ?? []).filter((m) => cleanPacketText(m.name));
+  if (medications.length > 0) {
+    sectionHeading("Confirmed medicines");
+    paragraph(
+      "Medicines confirmed by the patient. Doses are as recorded; confirm before acting.",
+      MARGIN,
+      8.5,
+    );
+    for (const med of medications) {
+      const parts = [cleanPacketText(med.name)];
+      if (cleanPacketText(med.dose)) parts.push(cleanPacketText(med.dose));
+      if (cleanPacketText(med.frequency)) parts.push(cleanPacketText(med.frequency));
+      paragraph(`-  ${parts.join(", ")}`, MARGIN + 6);
+    }
+  }
+
   sectionHeading("Questions to ask");
-  for (const question of [
+  const reviewedPrompts = [
     "Which results need follow-up?",
     "Should any test be repeated, and when?",
     "Do medicines or recent illness affect these results?",
-  ]) {
-    paragraph(`-  ${question}`, MARGIN + 6);
+  ];
+  if (Array.isArray(report.visitQuestions)) {
+    // F03: the patient's selected questions lead; reviewed prompts
+    // remain available below them, never instead of them.
+    if (selectedQuestions.length === 0) {
+      paragraph("No personal questions were selected for this visit.");
+    } else {
+      for (const question of selectedQuestions) {
+        paragraph(`-  ${question}`, MARGIN + 6);
+      }
+    }
+    paragraph("Reviewed prompts:", MARGIN, 9, 13.5, true);
+    for (const question of reviewedPrompts) {
+      paragraph(`-  ${question}`, MARGIN + 6);
+    }
+  } else {
+    for (const question of reviewedPrompts) {
+      paragraph(`-  ${question}`, MARGIN + 6);
+    }
   }
   y += 12;
   ensureSpace(24);

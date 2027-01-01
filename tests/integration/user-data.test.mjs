@@ -100,6 +100,28 @@ test("the payload stays bounded while the counters stay correct", async () => {
   }
   const dates = large.upcomingAppointments.map((appointment) => appointment.date);
   assert.deepEqual(dates, [...dates].sort());
+  // recentReports is excerpt-first (F-SU-166): legacy rows without a
+  // persisted excerpt derive from summary; full summary never crosses.
+  assert.ok(large.recentReports.length > 0);
+  for (const report of large.recentReports) {
+    assert.equal("summary" in report, false, "full summary must not cross in dashboard payload");
+    assert.equal(report.summaryExcerpt, "summary");
+  }
+});
+
+test("persisted summaryExcerpt is served as-is in recentReports", async () => {
+  const { GET } = await import("../../src/app/api/user-data/route.ts");
+  await Report.collection.insertOne({
+    userId: USER,
+    fileUrl: "https://example.invalid/newest.pdf",
+    summary: "**Different** summary text that must not be re-read for the excerpt.",
+    summaryExcerpt: "Stored excerpt text",
+    ocr: "x",
+    createdAt: new Date(Date.UTC(2027, 0, 1)),
+  });
+  const body = await (await GET()).json();
+  assert.equal(body.recentReports[0].summaryExcerpt, "Stored excerpt text");
+  assert.equal("summary" in body.recentReports[0], false);
 });
 
 test("an unauthenticated call is refused", async () => {

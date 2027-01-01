@@ -11,11 +11,19 @@
 
 import { randomUUID } from "node:crypto";
 import LabResult from "@/models/labResult";
+import Profile from "@/models/profile";
 import RetestReminder from "@/models/retestReminder";
 import type { EmailTransport } from "./email";
 import { signUnsubscribe } from "./reminder-token";
+import { consentWithdrawn } from "./consent";
 import { addMonthsClamped, istDay, sendWindow } from "./retest-schedule";
 import { retestEmail } from "./retest-email";
+import {
+  claimOperation,
+  completeOperation,
+  failOperation,
+  operationFingerprint,
+} from "./operation-receipt";
 
 const LEASE_MS = 60 * 60 * 1000;
 
@@ -28,6 +36,8 @@ export type SweepDeps = {
   /** Signs unsubscribe links. Without it nothing is sent. */
   secret?: string | null;
   appUrl?: string;
+  /** N03: consent rechecked immediately before dispatch (default: real consent store, fail-closed). */
+  consentWithdrawn?: (userId: string) => Promise<boolean>;
 };
 
 export type SweepResult = {
@@ -41,32 +51,66 @@ export type SweepResult = {
 type ReminderRow = {
   _id: unknown;
   userId: string;
+  /** F01 subject profile (absent/null = account holder self). */
+  profileId?: unknown;
   analytes: string[];
   intervalMonths: number;
   lastSentFor?: string | null;
+  analyteState?: Record<
+    string,
+    { sentFor?: string; anchorOverride?: string; snoozedUntil?: string }
+  > | null;
 };
 
-/** The newest report date per (user, analyte) for every reminder in one read. */
+type DueAnalyte = { analyte: string; dueDay: string };
+
+/**
+ * The newest report date per (user, subject, analyte) in one read.
+ * F01: subject key normalizes legacy self labs (profileId null) and
+ * vault-era self labs (profileId = self profile) into one "self"
+ * bucket, so a reminder's clock only ever runs from its own
+ * subject's reports.
+ */
 async function newestReportByAnalyte(reminders: ReminderRow[]): Promise<Map<string, number>> {
   const userIds = [...new Set(reminders.map((reminder) => reminder.userId))];
   const analytes = [...new Set(reminders.flatMap((reminder) => reminder.analytes ?? []))];
   const result = new Map<string, number>();
   if (userIds.length === 0 || analytes.length === 0) return result;
 
+  const selfProfiles = await Profile.find({
+    ownerUserId: { $in: userIds },
+    relation: "self",
+  })
+    .select("_id ownerUserId")
+    .lean();
+  const selfIdByUser = new Map(selfProfiles.map((p) => [p.ownerUserId, String(p._id)]));
+  const subjectKey = (userId: string, profileId: unknown): string => {
+    if (profileId == null) return "self";
+    const pid = String(profileId);
+    return pid === selfIdByUser.get(userId) ? "self" : pid;
+  };
+
   const rows = await LabResult.aggregate<{
-    _id: { userId: string; canonicalName: string };
+    _id: { userId: string; profileKey: unknown; canonicalName: string };
     newest: Date;
   }>([
     { $match: { userId: { $in: userIds }, canonicalName: { $in: analytes } } },
     {
       $group: {
-        _id: { userId: "$userId", canonicalName: "$canonicalName" },
+        _id: {
+          userId: "$userId",
+          profileKey: { $ifNull: ["$profileId", "self"] },
+          canonicalName: "$canonicalName",
+        },
         newest: { $max: "$date" },
       },
     },
   ]);
   for (const row of rows) {
-    result.set(`${row._id.userId}::${row._id.canonicalName}`, new Date(row.newest).valueOf());
+    const key = `${row._id.userId}::${subjectKey(row._id.userId, row._id.profileKey)}::${row._id.canonicalName}`;
+    const ms = new Date(row.newest).valueOf();
+    const existing = result.get(key);
+    if (existing === undefined || ms > existing) result.set(key, ms);
   }
   return result;
 }
@@ -86,32 +130,60 @@ export async function sweepRetestReminders(deps: SweepDeps = {}): Promise<SweepR
   };
 
   const reminders = await RetestReminder.find({ enabled: true })
-    .select({ userId: 1, analytes: 1, intervalMonths: 1, lastSentFor: 1 })
+    .select({
+      userId: 1,
+      profileId: 1,
+      analytes: 1,
+      intervalMonths: 1,
+      lastSentFor: 1,
+      analyteState: 1,
+    })
     .lean<ReminderRow[]>();
   result.scanned = reminders.length;
   const newest = await newestReportByAnalyte(reminders);
 
-  const candidates: Array<{ reminder: ReminderRow; dueDay: string }> = [];
+  // N01: each analyte anchors on its OWN newest report (or the user's
+  // manual-completion override). A Vitamin D report must never reset
+  // the HbA1c clock — the old bundle-max anchor did exactly that.
+  const candidates: Array<{ reminder: ReminderRow; dueAnalytes: DueAnalyte[] }> = [];
   for (const reminder of reminders) {
-    const newestMs = Math.max(
-      ...(reminder.analytes ?? [])
-        .map((analyte) => newest.get(`${reminder.userId}::${analyte}`))
-        .filter((value): value is number => value != null),
-    );
-    if (!Number.isFinite(newestMs)) {
+    const dueAnalytes: DueAnalyte[] = [];
+    let anyAnchor = false;
+    let anySettled = false;
+    const subjectKey = reminder.profileId ? String(reminder.profileId) : "self";
+    for (const analyte of reminder.analytes ?? []) {
+      const newestMs = newest.get(`${reminder.userId}::${subjectKey}::${analyte}`);
+      const state = reminder.analyteState?.[analyte] ?? {};
+      const newestDay = newestMs != null ? istDay(new Date(newestMs)) : null;
+      const anchorDay = [newestDay, state.anchorOverride].filter(Boolean).sort().at(-1) ?? null;
+      if (!anchorDay) continue;
+      anyAnchor = true;
+      const dueDay = addMonthsClamped(anchorDay, reminder.intervalMonths);
+      if (dueDay > today) continue;
+      // Legacy bundle-level lastSentFor maps onto per-analyte sentFor
+      // on read: anything due on/before it was already notified.
+      const sentFor =
+        state.sentFor ??
+        (reminder.lastSentFor && dueDay <= reminder.lastSentFor ? dueDay : undefined);
+      if (sentFor === dueDay) {
+        anySettled = true;
+        continue;
+      }
+      if (state.snoozedUntil && today < state.snoozedUntil) {
+        anySettled = true;
+        continue;
+      }
+      dueAnalytes.push({ analyte, dueDay });
+    }
+    if (!anyAnchor) {
       skip("no_report");
       continue;
     }
-    const dueDay = addMonthsClamped(istDay(new Date(newestMs)), reminder.intervalMonths);
-    if (dueDay > today) {
-      skip("not_due");
+    if (dueAnalytes.length === 0) {
+      skip(anySettled ? "already_sent" : "not_due");
       continue;
     }
     result.due += 1;
-    if (reminder.lastSentFor === dueDay) {
-      skip("already_sent");
-      continue;
-    }
     if (!window.allowed) {
       skip("quiet_hours");
       continue;
@@ -125,7 +197,7 @@ export async function sweepRetestReminders(deps: SweepDeps = {}): Promise<SweepR
       skip("no_secret");
       continue;
     }
-    candidates.push({ reminder, dueDay });
+    candidates.push({ reminder, dueAnalytes });
   }
   if (candidates.length === 0) return result;
   // Every candidate already passed these checks; this narrows the types.
@@ -135,15 +207,26 @@ export async function sweepRetestReminders(deps: SweepDeps = {}): Promise<SweepR
   // and a unique claim id tells us which claims actually won.
   const claimId = randomUUID();
   const staleBefore = new Date(now.valueOf() - LEASE_MS);
-  const claims = candidates.map(({ reminder, dueDay }) => ({
+  const claims = candidates.map(({ reminder, dueAnalytes }) => ({
     updateOne: {
       filter: {
         _id: reminder._id,
         enabled: true,
-        lastSentFor: { $ne: dueDay },
         $or: [{ pendingSend: null }, { "pendingSend.claimedAt": { $lt: staleBefore } }],
       },
-      update: { $set: { pendingSend: { dueDay, claimedAt: now, claimId } } },
+      update: {
+        $set: {
+          pendingSend: {
+            dueDay:
+              dueAnalytes
+                .map((a) => a.dueDay)
+                .sort()
+                .at(-1) ?? today,
+            claimedAt: now,
+            claimId,
+          },
+        },
+      },
     },
   }));
   await RetestReminder.bulkWrite(claims, { ordered: false });
@@ -158,9 +241,9 @@ export async function sweepRetestReminders(deps: SweepDeps = {}): Promise<SweepR
     ).map((row) => String(row._id)),
   );
 
-  const successes: Array<{ id: unknown; dueDay: string }> = [];
+  const successes: Array<{ id: unknown; dueAnalytes: DueAnalyte[] }> = [];
   const failures: Array<unknown> = [];
-  for (const { reminder, dueDay } of candidates) {
+  for (const { reminder, dueAnalytes } of candidates) {
     const id = String(reminder._id);
     if (!claimedIds.has(id)) {
       skip("in_flight");
@@ -172,12 +255,46 @@ export async function sweepRetestReminders(deps: SweepDeps = {}): Promise<SweepR
       skip("no_email");
       continue;
     }
+    // N03: consent is rechecked immediately before dispatch
+    // (fail-closed), after the DB claim but before any send.
+    const withdrawn = deps.consentWithdrawn
+      ? await deps.consentWithdrawn(reminder.userId)
+      : await consentWithdrawn(reminder.userId, "ai_processing").catch(() => true);
+    if (withdrawn) {
+      failures.push(reminder._id);
+      skip("consent_off");
+      continue;
+    }
+    // B04: durable receipt before the send. If a previous sweep crashed
+    // after sending but before finalizing, the completed receipt makes
+    // this occurrence retire without a duplicate email.
+    const dueKey = dueAnalytes
+      .map((a) => `${a.analyte}@${a.dueDay}`)
+      .sort()
+      .join(",");
+    const claim = await claimOperation({
+      userId: reminder.userId,
+      scope: "reminder-send",
+      operationKey: `${id}:${dueKey}`,
+      fingerprint: operationFingerprint({ email, due: dueAnalytes }),
+      leaseMs: LEASE_MS,
+    });
+    if (claim.status === "completed") {
+      successes.push({ id: reminder._id, dueAnalytes });
+      skip("already_dispatched");
+      continue;
+    }
+    if (claim.status !== "claimed") {
+      failures.push(reminder._id);
+      skip(claim.status === "conflict" ? "receipt_conflict" : "in_flight");
+      continue;
+    }
     const unsubscribeUrl = `${appUrl}/api/reminders/unsubscribe?token=${encodeURIComponent(
       signUnsubscribe(id, secret),
     )}`;
     const content = retestEmail({ appUrl, unsubscribeUrl });
     try {
-      await transport.send({
+      const sentResult = await transport.send({
         to: email,
         ...content,
         headers: {
@@ -185,27 +302,56 @@ export async function sweepRetestReminders(deps: SweepDeps = {}): Promise<SweepR
           "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
         },
       });
-      successes.push({ id: reminder._id, dueDay });
+      await completeOperation(
+        reminder.userId,
+        claim.receiptId,
+        (sentResult as { id?: string } | undefined)?.id,
+      );
+      successes.push({ id: reminder._id, dueAnalytes });
       result.sent += 1;
     } catch {
+      await failOperation(reminder.userId, claim.receiptId);
       failures.push(reminder._id);
       result.failed += 1;
     }
   }
 
-  // One bulk finalize: successes retire the due day, failures release the lease.
-  const finalize = [
-    ...successes.map(({ id, dueDay }) => ({
-      updateOne: {
-        filter: { _id: id },
-        update: { $set: { lastSentFor: dueDay, lastSentAt: now, pendingSend: null } },
+  // Finalize: successes retire each notified analyte (per-analyte
+  // sentFor + legacy bundle lastSentFor), failures release the lease.
+  for (const success of successes) {
+    const doc = await RetestReminder.findById(success.id)
+      .select({ analyteState: 1 })
+      .lean<ReminderRow>();
+    const analyteState: NonNullable<ReminderRow["analyteState"]> = {
+      ...(doc?.analyteState ?? {}),
+    };
+    for (const due of success.dueAnalytes) {
+      analyteState[due.analyte] = { ...analyteState[due.analyte], sentFor: due.dueDay };
+    }
+    await RetestReminder.updateOne(
+      { _id: success.id },
+      {
+        $set: {
+          analyteState,
+          lastSentFor:
+            success.dueAnalytes
+              .map((a) => a.dueDay)
+              .sort()
+              .at(-1) ?? today,
+          lastSentAt: now,
+          pendingSend: null,
+        },
       },
-    })),
-    ...failures.map((id) => ({
-      updateOne: { filter: { _id: id }, update: { $set: { pendingSend: null } } },
-    })),
-  ];
-  if (finalize.length > 0) await RetestReminder.bulkWrite(finalize, { ordered: false });
+    );
+  }
+  if (failures.length > 0) {
+    await RetestReminder.bulkWrite(
+      failures.map((id) => ({
+        updateOne: { filter: { _id: id }, update: { $set: { pendingSend: null } } },
+      })),
+      { ordered: false },
+    );
+  }
 
   return result;
 }

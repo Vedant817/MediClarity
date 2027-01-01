@@ -1,4 +1,5 @@
 import { serverEnv } from "./env.ts";
+import { classifyProviderError } from "./provider-errors.ts";
 import { Mistral } from "@mistralai/mistralai";
 import { fixtureOcrResult, fixturesEnabled } from "./fixtures.ts";
 
@@ -95,18 +96,21 @@ export class OcrUnavailableError extends Error {
 }
 
 function rethrowIfUnreadableOcrError(error: unknown): never {
-  const status =
-    typeof error === "object" && error !== null
-      ? ((error as { statusCode?: unknown; status?: unknown }).statusCode ??
-        (error as { status?: unknown }).status)
-      : undefined;
-  if (status === 400 || status === 415 || status === 422) {
+  // B02: one typed taxonomy for provider failures. The exported
+  // classes stay the ingest-facing contract; unclassified failures
+  // surface as typed ProviderErrors instead of raw SDK errors.
+  const classified = classifyProviderError(error, "ocr");
+  if (classified.kind === "unsupported-content" || classified.kind === "invalid-payload") {
     throw new OcrUnreadableDocumentError();
   }
-  if (status === 402 || status === 429 || status === 503) {
+  if (
+    classified.kind === "rate-limited" ||
+    classified.kind === "unavailable" ||
+    classified.kind === "timeout"
+  ) {
     throw new OcrUnavailableError();
   }
-  throw error;
+  throw classified;
 }
 
 export async function runOcrFromBytes(

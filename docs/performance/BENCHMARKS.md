@@ -1,6 +1,6 @@
 # Performance benchmarks
 
-_Last updated: 2026-12-10. Harnesses: `scripts/benchmarks/benchmark.mjs` (pure paths),
+_Last updated: 2026-12-31. Harnesses: `scripts/benchmarks/benchmark.mjs` (pure paths),
 `tests/benchmarks/api.mjs` (API handlers against in-memory MongoDB). Raw
 baseline/final JSON: `docs/performance/benchmark-baseline.json`,
 `docs/performance/benchmark-final.json`._
@@ -103,6 +103,315 @@ the payload grew by less than 512 bytes while the counters stayed exact.
 the rest is two indexed reads and the serialized medication list. No redundant
 work was found to remove.
 
+### Reports list path (2026-12-31, F-SU-163)
+
+`POST /api/reports/getReports` used to select the full `summary` of every
+report and strip it to a 220-char excerpt per list load, and the reports page
+then fetched all of `GET /api/user-data` (nine-query fan-out) just to read
+`plan`. Now: `summaryExcerpt` is persisted at write time (ingest + FHIR
+import, envelope-encrypted with `summary`), the list projects only the
+excerpt, legacy rows derive from a bounded 8K-char prefix and self-heal via
+one-time encrypted backfill on read, and `plan` rides the list response from
+one `getEntitlements` lookup run in parallel. Harness:
+`npm run bench:reports` (200 reports x ~2.8KB summaries, in-memory Mongo,
+30 iterations after warmup; machine noise applies - treat <2x as noise).
+
+| Path                                             | Before     | After (3 runs) | Delta              |
+| ------------------------------------------------ | ---------- | -------------- | ------------------ |
+| getReports, excerpt rows (200)                   | 22.2 ms/op | 9.6-10.8 ms/op | ~2.2x              |
+| getReports, legacy rows (200, steady state)      | 17.1 ms/op | 9.0-9.3 ms/op  | ~1.9x              |
+| GET /api/user-data (reports page no longer pays) | 5.4 ms/op  | — (removed)    | -1 request, -14 KB |
+
+Wire payload is unchanged (~99 KB for 200 rows: excerpts either way), but
+DB-to-server transfer drops from ~560 KB of summaries to ~44 KB of excerpts
+per list load, and the reports page loses one HTTP round trip plus the
+9-query fan-out. Regression tests: `tests/integration/reports-list-payload
+.test.mjs` (persisted excerpt served as-is, `plan` embedded, no full summary
+or OCR on the wire). First legacy load before backfill measured 23 ms/op
+(fallback query + still-unbackfilled rows) - the backfill is what makes the
+legacy path a one-time cost instead of a permanent tax.
+
+### Plan-only user-data fetches removed from meds + settings (2026-12-31, F-SU-164)
+
+The meds page fetched all of `/api/user-data` only for `plan` (free =
+downgrade read-only) and the settings page only for `plan` +
+`reportQuota`. Both now ride responses those pages already fetch:
+`GET /api/meds` embeds the viewer's `plan` (one entitlements lookup in
+parallel with the medication list) and `GET /api/settings` embeds
+`plan` + `reportQuota` (quota lookup in parallel with preferences).
+Measured with `npm run bench:api` (100 iterations for these rows;
+single runs, ±noise applies to the small deltas):
+
+| Page data cost (endpoint us/op)      | Before             | After                       |
+| ------------------------------------ | ------------------ | --------------------------- |
+| Settings page (settings + user-data) | 1158 + 4773 = 5931 | 1686 (settings incl. quota) |
+| Meds page (meds + user-data)         | 1711 + 4773 = 6484 | 2005 (meds incl. plan)      |
+
+The endpoint deltas (+528us settings, +294us meds) are the partially
+overlapped entitlements/quota lookups; the page-level win is ~3.5x on
+these numbers plus one HTTP round trip fewer per page load. In
+production the entitlements leg is mostly the 15s cache, so the true
+delta is smaller. Profile page still legitimately consumes the full
+dashboard payload; mobile Home/Care likewise. Guard:
+`tests/integration/plan-embedded-responses.test.mjs`.
+
+### Client bundle: Zod out of /dashboard/tasks (2026-12-31, F-SU-165)
+
+`/dashboard/tasks` First Load was 295 kB against a ~190 kB dashboard
+baseline. Bisecting its build-manifest chunks found a 431,933-byte raw
+chunk containing all of Zod, pulled in by a three-hop import chain:
+tasks page -> `formatDisplayDay` in language-access.ts ->
+`normalizeAnalyteName` in analyte-table.ts (the Zod-validated,
+JSON-backed curated table module) solely for search synonyms the page
+never calls. `normalizeAnalyteName` is a pure string function, so it
+moved to dependency-free `src/lib/normalize-analyte-name.ts`
+(analyte-table re-exports it; language-access imports the light
+module). After: tasks First Load 295 -> 187 kB, route JS 13.5 -> 2.25
+kB (production build, `npm run build` route table). Server-side
+consumers of the table are unaffected (same module, same behavior;
+analyte-table/language-access/labs suites 43/43).
+
+Follow-up chunk audit (same build): scanned the page manifests of
+reports (233 kB First Load), appointments (223 kB), reminders, upload,
+chat and trends for the Zod signature — zero hits on all of them. Their
+extra weight over the ~185 kB baseline is their own route JS (reports
+48.5 kB is the large reports page component itself; its biggest unique
+chunk is sonner toasts), not a dragged-in validation library, so no
+bundle surgery was done there.
+
+### Dashboard recentReports excerpt-first (2026-12-31, F-SU-166)
+
+`getDashboardData` read the full `summary` for the top-5 recentReports
+while web dashboard/profile only ever displayed
+`toPlainExcerpt(summary)` (line-clamped) and mobile Home already
+prefers `summaryExcerpt`. Now the projection is excerpt-first through
+`tenantRepos` (so envelope-encrypted excerpts decrypt correctly —
+the old direct-model read returned ciphertext for encrypted fields),
+legacy rows derive + backfill via the shared helper extracted from
+getReports (`src/lib/report-excerpts.ts`), derivation runs in parallel
+with the lab-correction aggregate, and the payload carries
+`summaryExcerpt` instead of `summary`. Verified consumers: DashboardView,
+profile page, mobile Home (excerpt-first fallback chain already).
+Matched bench (`npm run bench:reports`, 200 reports x ~2.8KB summaries,
+30 iterations): user-data payload 14,035 -> 1,940 bytes (-86%);
+wall-clock 6025 -> 5706-5902 us/op (within this machine's noise —
+the 10-query fan-out dominates on in-memory Mongo; the structural win
+is bytes + client regex CPU + no full summaries crossing).
+`npm run bench:api` user-data 5248 -> 4421 us/op (single runs).
+Guard: `tests/integration/user-data.test.mjs` (no summary key,
+legacy-derived and persisted excerpts).
+
+### Upload pipeline local-stage audit (2026-12-31, F-SU-167)
+
+Ingest stage map (src/app/api/reports/ingest/route.ts): the expensive
+legs already overlap — summary LLM promise starts before extraction,
+storage PUT starts near the top and is joined after the guard, profile
+fetch overlaps, enrichment runs post-response via `after()`. Local CPU
+stages measured on this machine (synthetic 57.6K-char report text,
+50-1000 iterations): analyte mapper 7.1 us/lookup (`bench:extraction`,
+~0.7ms per 100-lab report), summary faithfulness guard ~100
+us/summary (`bench:summary`, 0/323 defective accepted), printed-name
+scan ~1 us, sensitivity flags ~67 us, modal report date ~4 us/100 labs.
+Total local CPU is well under 1% of ingest wall time; the rest is
+external OCR/extraction/summary/storage round trips, which need live
+credentials to time (UNVERIFIED here — no keys on this box, and a
+fixture model would measure the fixture). The one sequential local
+addition before the response, possible-duplicate detection (two
+indexed reads over <=5 candidate reports), was evaluated for deferral
+to `after()`: expected saving is sub-millisecond-to-few-ms against a
+user-visible race on the duplicate-review prompt, so it was kept
+as-is. Chat/voice context assembly (`patient-context.ts`) is already
+bounded and parallel: 8 reports capped at 1800 chars, 100 labs, 50
+medications, 20 appointments. Trends series builder (2.09 ms/1000
+rows, `bench:trends`), scheduling formatters (cached, `bench:scheduling`
+21.5x vs per-call) and the billing event guard (`bench:billing`) were
+re-run and remain at their kept designs.
+
+### Large-history percentiles + Slow-4G (2026-12-31, F-SU-181)
+
+`npm run bench:percentiles` (1000 reports / 5000 labs, in-memory
+Mongo, real handlers): sequential getReports p50 18-22 ms / p95
+25-26 ms, getDashboardData p50 6 ms. At 30-way concurrency
+unbounded getReports degrades to p50 309-313 ms / p95 501-503 ms
+(single-thread serialization of ~1000-row payloads) and dashboard
+to p50 77-111 ms.
+
+**Bounded cursor pagination (F-SU-182).**
+`POST /api/reports/getReports?limit=100&cursor=...` now pages by
+(createdAt, _id) keyset with `nextCursor`/`hasMore`/`totalCount`
+(opt-in; absent limit keeps the legacy unbounded response for
+compat). Web reports page loads page 1 + "Load older reports"
+(badge/paywall use totalCount), mobile reports FlatList appends
+via onEndReached, and trends/visit-prep pickers follow cursors to
+completion (bounded 100/page requests, same full lists). Measured
+(`bench:percentiles`): paginated sequential p50 9 ms; paginated
+30-way concurrent p50 **113 ms** vs 309 ms unbounded (~2.7x under
+load, 10x smaller payloads per request). Guard checks limit=50
+payload <= 40,000 B plus pagination metadata at 200 reports.
+Regression coverage: `reports-list-payload` integration (disjoint
+complete pages, totals, INVALID_CURSOR 400) and subject-list
+suite (legacy path unchanged).
+
+Slow-4G landing profile added to the harness (1.6 Mbps down /
+750 Kbps up / 150 ms RTT + 4x CPU): LCP **3700 ms** (434 KB JS is
+transfer-dominated; exceeds the 2500 ms budget — guard treats
+Slow-4G LCP as warn >2500, fail >4500 regression ceiling), CLS
+0.002, INP 368 ms, TBT 343 ms. Record regenerated on the kept
+variable-font build: desktop INP 56 ms, low-end 424 ms.
+
+Static-weights Devanagari variant A/B: fonttools-instanced static
+400/500/600/700 subsets (49-53 KB each) measured en->hi 416 ms —
+inside the variable-font band (376-512 ms), no improvement, so the
+statics were reverted; shaping/layout cost is inherent to the
+first complex-script render at display size in this lab. The
+variable subset (F-SU-177) remains.
+
+**Slow-4G gzip correction (F-SU-184).** The harness static server
+sent uncompressed assets, overstating Slow-4G transfer costs vs
+production (Next serves gzip). With gzip enabled in the harness:
+Slow-4G LCP **1460 ms** (inside the 2500 ms budget), FCP 1400 ms,
+CLS 0, INP 408 ms (warn), JS wire 132 KB; low-end LCP 992 ms /
+INP 352 ms; desktop LCP 180 ms / INP 48 ms. The earlier
+3700 ms figure is retained in history as the uncompressed-static
+artifact, superseded by these production-representative numbers.
+Guard: Slow-4G LCP now passes outright; warnings remain only for
+low-end/slow4g INP (known exceedance ceilings).
+
+### Landing JS composition audit (2026-12-31, F-SU-183)
+
+Chunk inventory of the landing route (`/page` manifest): 449,489 B
+raw JS / 134,804 B gzip across 13 files. The largest chunk
+(187,588 B) is ReactDOM + Next runtime; the next are shared
+framework/app chunks. Marker scans found **no** heavy libraries on
+landing (no zod/clerk/sonner/framer/date-fns). Client islands are
+small (LanguageToggle, HeroCopy, HeroDisclaimer, one BillingButton
+in pricing); deferring the single below-fold BillingButton would
+save only a few KB — under Slow-4G transfer noise, so no code-split
+was taken. The 97.3 KB middleware bundle is Clerk's (51-line
+middleware; matcher already excludes static assets). Slow-4G LCP
+(~3.7 s) is therefore framework-transfer + throttled-parse bound;
+the remaining lever is structural (less framework JS), not island
+deferral. Record stands: Slow-4G LCP 3700 ms / CLS 0.002 /
+INP 368 ms in `landing-render.json`.
+
+### CI performance guard (2026-12-31, F-SU-179)
+
+`npm run bench:guard` (`tests/benchmarks/perf-guard.mjs`) is wired
+into the `web-perf` CI job after the Lighthouse ratchet, plus a
+fresh landing measurement (`--static`) checked by
+`bench:guard -- --landing-only`. Thresholds are regression ceilings
+with ~3-4x headroom over local baselines (CI runners are slower and
+noisier; op counts and payload shapes are exact):
+
+| Check                       | Local baseline            | CI ceiling                      |
+| --------------------------- | ------------------------- | ------------------------------- |
+| getReports (200 reports)    | ~7-10 ms/op, 103,516 B    | 30,000 us/op, 130,000 B         |
+| getDashboardData            | 10 mongo ops              | <= 12 ops                       |
+| Reminders GET               | 2 mongo ops               | <= 3 ops                        |
+| Landing desktop LCP/CLS/INP | 176 ms / 0.001 / 56 ms    | <= 2500 ms / <= 0.1 / <= 200 ms |
+| Landing low-end LCP/CLS     | 1284 ms / 0.002           | <= 2500 ms / <= 0.1             |
+| Landing low-end INP         | 432 ms (known exceedance) | warn > 200 ms, fail > 700 ms    |
+
+Verified locally: guard exits 0 (12 PASS, 1 WARN for the known
+low-end INP exceedance); forced breach
+(`PERF_GUARD_REPORTS_MAX_US=1`) exits 1. **Verified in CI**
+(run 53162423797, workflow_dispatch on feat/reliability-plan):
+`web perf` job success with both guard steps green — getReports
+6248 us/op on the runner, payload 103516 B, ops 10/2; fresh landing
+measurement in CI: desktop LCP 108 ms / CLS 0.007 / INP 96 ms,
+low-end LCP 368 ms / CLS 0.001 / INP 208 ms (WARN, above the 200 ms
+budget by 8 ms on that runner — the warn-not-fail design exercised
+as intended). Note the CI runner's throttled low-end INP (208 ms)
+vs this dev box (408-512 ms) — lab INP is host-sensitive; neither
+is field data.
+
+### Flow audit status (2026-12-31)
+
+Audited with local evidence this program: reports list, dashboard/
+profile payload, meds + settings plan embedding, tasks/reports/
+appointments/reminders/upload/chat/trends bundles, ingest local
+stages, chat/voice context bounds, trends/scheduling/billing pure
+benches. Android startup/scrolling/camera/focus were subsequently
+measured on the emulator + release build (F-SU-171/175/176/177).
+Final UNVERIFIED list with owners (2026-12-31, F-SU-180):
+
+- Field p75 CWV (LCP/INP/CLS budgets <=2.5s/<=200ms/<=0.1): needs a
+  production deploy + RUM/CrUX collection. Owner: prod deploy
+  decision (HA-gated). Lab proxies measured; no budget claimed met.
+- Signed-in web interaction timing: needs HA-006 Clerk credentials
+  in a browser session. Owner: user-provided test credentials.
+- Production p50/p95/p99, pool pressure, live egress: needs prod
+  access. Owner: prod deploy decision (HA-gated).
+- External OCR/LLM leg latency: needs provider keys. Owner:
+  real-money credential decision.
+- Physical-device camera/battery: emulator evidence only (virtual
+  camera scene, AC-powered virtual battery). Owner: physical
+  device availability.
+- Low-end lab INP 408-512 ms (local) / 208 ms (CI runner) vs 200 ms
+  budget: open finding, superseded only by field data. Owner:
+  future field INP; CI regression ceiling (700 ms) active now.
+
+### Query-count + explain-plan profile (2026-12-31, F-SU-168)
+
+New harness `npm run bench:profile` (seeded in-memory Mongo: 500
+reports, 3000 labs, 400 appointments, 100 meds; mongoose-debug op
+counts + executionStats). Findings:
+
+- `getDashboardData`: 10 ops/call, ~6.5-7.2 ms/op. Every shape is
+  IXSCAN with docsExamined == nReturned (recent5: 5/5, month count:
+  31/31, abnormal latest-3: 3/3, corrections aggregate: 3/3). The
+  appointments-by-status aggregate scans all of the user's
+  appointments (400/400 at seed scale) — a covered
+  `{patientId:1,status:1}` index would zero the FETCH, but at
+  realistic appointment counts the saving is sub-noise against a
+  permanent write/storage tax, so it was evaluated and NOT added.
+- Reminders GET had an N+1: one `labresults.findOne` per analyte per
+  reminder (parallel, but up to ~25 round trips). Batched into a
+  single `$group $max(date)` aggregate shared with bundle previews:
+  ops/call 6 -> 2 (find + aggregate). Wall-clock in-memory within
+  noise (4106 -> 5030 us/op single runs); the win is round trips and
+  connection pressure on real Mongo. Guard: reminders integration
+  suite 10/10.
+- Trends labs GET: 3 ops, IXSCAN, but 22.5-29.9 ms/op consuming the
+  body — it is payload-bound (414,826 bytes / 500 rows ≈ 829B/row;
+  both web trends and mobile Care consume most projected fields via
+  `original`/`normalization`, so no field trim was taken).
+- Voice context: 13 ops/call; the apparent duplicate meds/appointment
+  finds are deliberate cap-overflow queries (fire only when counts
+  exceed the 50/20 caps), and the 4 countDocuments feed context facts
+  and those decisions. No change.
+
+### Remaining-flows static audit (2026-12-31, F-SU-169)
+
+Code-level audit of the flows not covered by the benches above
+(no device/browser run this slice — see UNVERIFIED above):
+
+- **Expo refetch**: `mobile/src/api.ts` has an auth-token cache but no
+  data cache. Home and the mobile reports list `load()` on mount AND
+  on every `useFocusEffect` (tab switch back = full
+  `/api/user-data` or reports refetch); other Care screens load on
+  mount/actions. A staleness-window focus cache is the obvious next
+  mobile slice, but it needs device verification plus invalidation
+  proof on upload/edit/logout/profile-switch (the existing
+  `consumeDashboardStale` flag covers upload only) — recorded, not
+  shipped blind.
+- **Exports**: `collectUserExport` is hard-capped per collection
+  (1000 reports, per-kind caps for labs/corrections/meds/etc. with
+  `limit(cap+1)` truncation flags) — bounded, no change.
+- **Family switching (web)**: `SubjectSwitcher.switchTo` clears
+  sessionStorage and does a full `window.location.reload()` — the
+  safe invalidation choice (no cross-profile stale cache possible),
+  at full-reload cost. Soft-refetch would require subject-keyed fetch
+  deps on every page; larger refactor, needs browser verification.
+- **PDF/3D lazy loading**: jsPDF + doctor-packet are dynamic-imported
+  on demand in the reports page; `ReportVisualize` and `OrganCompare`
+  are `next/dynamic` `ssr:false`. Verified against the build
+  manifest: zero Three.js/GLTFLoader bytes in the reports page
+  initial chunks.
+- **Corrections**: read-side correction-count aggregates are IXSCAN
+  (see F-SU-168); write path is one aggregate-free update + version
+  bump. No change.
+
 ## Redaction floor
 
 Profile of a 95-leaf, 1.3 KB telemetry payload: `redact` 92-124 us, of which
@@ -164,6 +473,143 @@ Caveats, measured not guessed:
   handshake. That is an artifact of missing credentials, not app work; it is
   why the static run is the client-render measurement and the server run is
   kept only as a TTFB note.
+
+**2026-12-31 re-run (F-SU-170).** Same harness, production build from the
+current tree, system Chrome via the new `--chrome` channel flag
+(Playwright-managed Chromium was not installed on this box; the earlier
+`npx playwright install chromium` attempt died with its shell). Two
+full runs (median of 3 each): desktop LCP 168-180 ms, TBT 0 ms, longest
+task 0-58 ms; low-end (390px, 4x CPU) LCP 1,208-1,428 ms, FCP 404-488 ms,
+TBT 387-403 ms, longest task 437-510 ms, hydration-ready ~3.1-3.2 s.
+JS payload 434 kB raw across 13 files (largest chunk 183 kB shared
+framework). Against the 2026-12-10 recorded run: low-end TBT improved
+1,436 -> ~400 ms and FCP 768 -> ~450 ms, while low-end LCP nominally
+regressed 768 -> ~1,300 ms (browser/chunking changed since; treat the
+cross-run LCP delta as inconclusive, the TBT/FCP deltas as directional
+only). Budget read: low-end lab LCP ~1.2-1.4 s is inside the 2.5 s
+target; TTFB 3 ms is the local static server, not production. Raw
+evidence refreshed in `docs/performance/landing-render.json`.
+
+**CLS follow-up (same day, F-SU-171).** The harness now accumulates
+layout-shift via PerformanceObserver (web-vitals definition:
+`hadRecentInput` excluded). Two further full runs: CLS desktop 0.001,
+low-end 0.002 in both — two orders of magnitude inside the 0.1 budget
+on the landing page (lab, static-served).
+
+**INP follow-up (F-SU-172, isolated in F-SU-173).** The harness now
+also records Event Timing entries and drives scripted clicks after
+an idle wait (hydration-ready, so clicks measure steady-state
+responsiveness): mobile-menu summary toggle, in-page anchors, header
+button. Lab INP proxy = worst interaction duration per run, median
+of 3 runs: desktop **56-64 ms** (4 click samples/run) — inside the
+200 ms budget; low-end (4x CPU) **464-480 ms** — **exceeds** the
+200 ms budget in this lab profile. Per-attempt isolation (F-SU-173)
+corrected the initial attribution: the first low-end runs never
+actually clicked the anchors (Playwright `first()` matched the
+hidden desktop-nav copies and timed out; the menu toggle is a
+`<summary>`, not a `<button>`). With `:visible` selectors all five
+interactions fire on low-end: anchors **40-72 ms**, menu toggle
+**184-216 ms**, and the header language toggle **~480-512 ms** in
+every run — the outlier. The toggle's own work is trivial
+(localStorage write + event dispatch; HeroCopy re-render), so the
+~500 ms most likely reflects main-thread backlog under throttling at
+click time (same runs: TBT 868-888 ms), not toggle cost. No page fix
+is justified from this lab proxy alone; it stays an open finding.
+This is a scripted-click lab proxy on a fast host with CDP
+throttling, not field INP (p75 of real interactions). Record run:
+LCP 244/1184 ms, CLS 0.001/0.002, INP 56/480 ms, TBT 0/888 ms
+(desktop/low-end), `docs/performance/landing-render.json`.
+
+**Isolation + font fix (F-SU-177).** Bidirectional toggle clicks
+separated the cause: en->hi 464-512 ms vs hi->en **40 ms** on
+low-end — first Devanagari render via OS fallback fonts is the cost
+(long task starts ~11-31 ms after the click), not backlog. Added a
+self-hosted Noto Sans Devanagari subset (120 KB variable woff2,
+unicode-range gated so it downloads only for Hindi renders; OFL in
+public/fonts) to the Geist stack. Re-measured: en->hi long task
+335 ms / duration 376 ms single-run; 3-run record INP desktop
+56 ms / low-end **408 ms** (was 480-512), LCP 188/1240 ms,
+CLS 0.001/0.000. Improved ~15-20% plus consistent Hindi typography,
+but still above the 200 ms lab budget for this one interaction
+under 4x throttling — heading shaping/layout itself dominates.
+Kept, recorded open.
+
+**Preload A/B (F-SU-178, reverted).** Preloading the Devanagari
+subset on landing (`<link rel=preload as=font>`) was tested and did
+not help: en->hi 472 ms (long task 443 ms at click start), inside
+the pre-existing 408-512 ms band — the font download/decode was
+never the bottleneck; shaping + layout/paint of the display-size
+Devanagari heading is. Preload reverted (it taxed every landing
+load with 120 KB for zero measured gain). Re-record on reverted
+build: INP desktop 56 ms / low-end 432 ms, LCP 176/1284 ms,
+CLS 0.001/0.002. Verdict: the remaining excess is inherent to a
+first complex-script render at display size under 4x throttling in
+this lab; field INP p75 impact is limited to the rare
+language-toggle interaction (all other scripted interactions
+40-216 ms low-end).
+
+**Release camera (F-SU-177).** On `aureka_pixel` with the release
+build: Upload -> "Photograph the report" opens the camera
+(indicator lit, virtual-scene preview rendering with capture
+control) within ~3 s of tap. Idle battery drain is not measurable
+on the emulator (virtual battery on AC per `dumpsys battery`);
+physical-device camera/battery evidence remains UNVERIFIED.
+
+**Release Android build: BLOCKED on this host (F-SU-174).** Attempted a
+local release APK (`gradlew assembleRelease`, debug-signed per template)
+to measure release startup/scrolling/focus on the emulator. The build
+gets through dependency download and native worklets compilation but
+fails in `:app:buildCMakeRelWithDebInfo` for react-native-gesture-handler
+codegen: `ninja: error: mkdir(...rngesturehandler_codegen_autolinked_build/
+CMakeFiles/.../C_/mcmobile/node_modules/react-native-gesture-handler/
+shared/shadowNodes/react/renderer/components/rngesturehandler_codegen):
+No such file or directory` — the duplicated absolute source path under
+the build dir exceeds Windows MAX_PATH (~282 chars) even from a short
+`C:\mcmobile` copy of the project (a junction does not help: Gradle
+canonicalizes it back). Secondary friction: Java HTTPS to
+services.gradle.org timed out (curl worked; wrapper dist placed
+manually). EAS cloud builds would avoid this but need an Expo account
+login; WSL2 Ubuntu exists on this host but has no JDK/Android SDK
+installed (multi-GB setup, not attempted). Release-build startup,
+scrolling, camera and battery therefore remain UNVERIFIED; the dev-build
+emulator evidence in F-SU-171 stands as-is.
+
+**Release build measured on emulator (F-SU-175).** The MAX_PATH blocker
+above was worked around by building inside WSL2 Ubuntu (user-space
+Temurin JDK 17 + Node 22 + Android SDK 36/NDK 27 in `$HOME`; mobile
+source copied to `~/mcmobile`, `npm ci` there, `./gradlew
+assembleRelease` — BUILD SUCCESSFUL in 22m44s; debug-signed release APK
+41.9 MB x86_64). On `aureka_pixel`: install retained the signed-in
+session; cold startup `am start -W` TotalTime 3785 ms (first launch
+after install) then 958/978 ms on forced-stop relaunches; Home and
+Reports render signed-in data and scroll flings work (screenshots).
+Focus-refetch counts were then measured on a **measurement-only
+release variant** (F-SU-176): the stock bundle calls the production
+API because release builds refuse cleartext env URLs by design
+(`api.ts` guard) and Android blocks cleartext at OS level. In the
+disposable WSL copy only (repo source untouched), the guard was
+disabled, `usesCleartextTraffic` enabled, and
+`EXPO_PUBLIC_API_URL=http://10.0.2.2:3101` forced into the Gradle
+bundle env. Result matches dev-build behavior: launch = 1x
+`/api/user-data`, first Reports focus = 1x `getReports`, rapid
+switches inside 30s = 0 requests, first switch after expiry = 1
+refetch (90 ms). Scroll frame stats (`dumpsys gfxinfo framestats`,
+5 flings, 174 frames): p50 17 ms, p90 38 ms, p95 44 ms, p99 48 ms;
+janky (modern def) 14 frames (8.05%).
+
+**Mobile focus-refetch A/B (emulator, F-SU-171).** Expo Home and the
+mobile reports list refetched on every focus. Measured on the
+`aureka_pixel` emulator (signed-in dev build, Metro JS, local prod API
+behind a logging proxy on :3101): before the change, every Home<->Reports
+switch issued exactly 1 API request (4 switches, 4 requests). After a
+30s freshness window (`mobile/src/dashboard-cache.ts`, per-resource
+timestamps; upload/correction `markDashboardStale` and sign-out reset
+authoritative): rapid switches within the window issued 0 requests,
+the first switch after 30s expiry refetched, and pull-to-refresh
+refetched immediately inside the window. No mobile subject-switch,
+med-mutation, or report-delete paths exist to invalidate (verified by
+grep: meds screen is read-only, no delete handler). Metro dev bundle
+(4390 modules, 15.8s) is not release-build evidence.
 
 **After scoping Clerk to the authenticated groups.** `ClerkProvider` moved
 from the root layout into `(app)/layout.tsx` and a new `(auth)/layout.tsx`;

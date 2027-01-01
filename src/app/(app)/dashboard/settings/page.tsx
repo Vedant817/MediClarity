@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signOutAction } from "@/actions/sign-out";
 import { CreditCard, Crown, Globe, LogOut, Shield } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import BillingDetailsCard from "@/components/BillingDetailsCard";
 import CreditsCard from "@/components/CreditsCard";
 import { Button } from "@/components/ui/button";
@@ -44,6 +44,8 @@ type Preferences = {
   textSize: "standard" | "large";
   /** Goal 6/7 DPDP: auto-delete reports older than this (null = keep). */
   reportRetentionMonths: number | null;
+  /** D03: idle-lock this device after 2 minutes without input. */
+  privacyMode: boolean;
 };
 
 type ConsentEntry = { kind: string; version: string; granted: boolean };
@@ -53,9 +55,65 @@ const defaults: Preferences = {
   regionProfile: "GLOBAL",
   dateFormat: "YYYY-MM-DD",
   labs: false,
+  privacyMode: false,
   textSize: "standard",
   reportRetentionMonths: null,
 };
+
+function ActivityCard() {
+  const [events, setEvents] = useState<
+    Array<{ seq: number; action: string; resourceType: string | null; createdAt: string | null }>
+  >([]);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch("/api/account/activity?limit=20", { signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.events)) setEvents(data.events);
+        else setFailed(true);
+      })
+      .catch(() => setFailed(true));
+    return () => controller.abort();
+  }, []);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Recent activity on your account</CardTitle>
+        <CardDescription>
+          Security-relevant events from your audit trail: shares, exports, corrections, sign-ins
+          recorded by the app, and deletions.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {failed ? (
+          <p className="text-sm text-brand-muted">Could not load your activity. Please retry.</p>
+        ) : events.length === 0 ? (
+          <p className="text-sm text-brand-muted">No recorded activity yet.</p>
+        ) : (
+          <ul className="divide-y text-sm">
+            {events.map((e) => (
+              <li key={e.seq} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+                <span className="font-medium capitalize">{e.action.replaceAll("_", " ")}</span>
+                {e.resourceType && <span className="text-brand-muted">{e.resourceType}</span>}
+                <span className="ml-auto text-xs text-brand-muted">
+                  {e.createdAt
+                    ? new Date(e.createdAt).toLocaleString(undefined, {
+                        day: "numeric",
+                        month: "short",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })
+                    : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function SettingsPage() {
   // Server-derived identity (ADR-0028 mirrors Clerk's user shape); used only
@@ -85,7 +143,14 @@ export default function SettingsPage() {
       const data = await response.json();
       // Merge over defaults: legacy preference docs lack newer fields
       // (e.g. reportRetentionMonths) and must not blank their controls.
-      if (data?.preferences) setPreferences({ ...defaults, ...data.preferences });
+      if (data?.preferences) {
+        setPreferences({ ...defaults, ...data.preferences });
+        setSavedRetentionMonths(data.preferences.reportRetentionMonths ?? null);
+      }
+      // Plan + quota ride the settings response now (was a separate
+      // /api/user-data fetch for just these two fields).
+      if (data?.plan) setPlan(String(data.plan));
+      if (data?.reportQuota) setQuota(data.reportQuota);
       setSettingsLoadFailed(false);
     } catch {
       // Never present unsaved defaults as the user's saved choices (QA2 M1).
@@ -95,6 +160,25 @@ export default function SettingsPage() {
   useEffect(() => {
     void loadSettings();
   }, [loadSettings]);
+
+  // D02: preview exactly what the currently selected retention period
+  // would delete (same definition as the sweep) before saving a change.
+  useEffect(() => {
+    const months = preferences.reportRetentionMonths;
+    setRetentionConfirmed(false);
+    if (months === null) {
+      setRetentionPreview(null);
+      return;
+    }
+    const controller = new AbortController();
+    void fetch(`/api/reports/retention-preview?months=${months}`, { signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (data) setRetentionPreview(data);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [preferences.reportRetentionMonths]);
   const loadConsents = useCallback(async () => {
     try {
       const response = await fetch("/api/account/consent");
@@ -111,15 +195,6 @@ export default function SettingsPage() {
   useEffect(() => {
     void loadConsents();
   }, [loadConsents]);
-  useEffect(() => {
-    fetch("/api/user-data")
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data) => {
-        if (data?.plan) setPlan(String(data.plan));
-        if (data?.reportQuota) setQuota(data.reportQuota);
-      })
-      .catch(() => null);
-  }, []);
 
   const router = useRouter();
   const deleteTimerRef = useRef<number | null>(null);
@@ -128,6 +203,13 @@ export default function SettingsPage() {
   const [deleteStatus, setDeleteStatus] = useState("");
   const [billingStatus, setBillingStatus] = useState("");
   const [savingPrefs, setSavingPrefs] = useState(false);
+  const [savedRetentionMonths, setSavedRetentionMonths] = useState<number | null>(null);
+  const [retentionPreview, setRetentionPreview] = useState<{
+    months: number | null;
+    total: number;
+    upcoming: Array<{ id: string; reportDate: string | null; createdAt: string; basis: string }>;
+  } | null>(null);
+  const [retentionConfirmed, setRetentionConfirmed] = useState(false);
   // Device-local appearance (not synced): applied immediately on change.
   const [themeMode, setThemeMode] = useState<ThemeMode>("system");
   useEffect(() => {
@@ -468,6 +550,42 @@ export default function SettingsPage() {
                   : "Older reports (and their files) are permanently deleted by the daily retention sweep. This cannot be undone — export first if you need a copy."}
               </span>
             </label>
+            {retentionPreview &&
+              retentionPreview.total > 0 &&
+              preferences.reportRetentionMonths !== savedRetentionMonths && (
+                <div
+                  role="alert"
+                  className="border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900 md:col-span-2"
+                >
+                  <p>
+                    {retentionPreview.total} report
+                    {retentionPreview.total === 1 ? "" : "s"}{" "}
+                    {retentionPreview.total === 1 ? "is" : "are"} already past this retention period
+                    and will be permanently deleted by the next daily sweep
+                    {retentionPreview.upcoming[0]
+                      ? `, starting with the report from ${new Date(
+                          retentionPreview.upcoming[0].reportDate ??
+                            retentionPreview.upcoming[0].createdAt,
+                        ).toLocaleDateString("en-IN", {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                          timeZone: "UTC",
+                        })}`
+                      : ""}
+                    .
+                  </p>
+                  <label className="mt-2 flex items-start gap-2">
+                    <input
+                      type="checkbox"
+                      checked={retentionConfirmed}
+                      onChange={(event) => setRetentionConfirmed(event.target.checked)}
+                      className="mt-1 h-4 w-4 accent-red-700"
+                    />
+                    <span>I understand these reports will be permanently deleted</span>
+                  </label>
+                </div>
+              )}
             <label className="flex items-start gap-3 text-sm font-medium md:col-span-2">
               <input
                 type="checkbox"
@@ -480,6 +598,23 @@ export default function SettingsPage() {
                 <span className="mt-1 block font-normal text-brand-muted">
                   Show voice, 3D Explain, care direction and appointments in the sidebar. Their
                   pages stay reachable by URL either way.
+                </span>
+              </span>
+            </label>
+            <label className="flex items-start gap-3 text-sm font-medium md:col-span-2">
+              <input
+                type="checkbox"
+                checked={preferences.privacyMode}
+                onChange={(event) =>
+                  setPreferences({ ...preferences, privacyMode: event.target.checked })
+                }
+                className="mt-1 h-4 w-4 accent-teal-700"
+              />
+              <span>
+                Privacy mode (shared devices)
+                <span className="mt-1 block font-normal text-brand-muted">
+                  Lock this device automatically after 2 minutes without input. Your session stays
+                  signed in; tap Unlock to continue.
                 </span>
               </span>
             </label>
@@ -505,7 +640,14 @@ export default function SettingsPage() {
             <div className="flex items-center gap-3 md:col-span-2">
               <Button
                 onClick={save}
-                disabled={settingsLoadFailed || savingPrefs}
+                disabled={
+                  settingsLoadFailed ||
+                  savingPrefs ||
+                  (retentionPreview !== null &&
+                    retentionPreview.total > 0 &&
+                    preferences.reportRetentionMonths !== savedRetentionMonths &&
+                    !retentionConfirmed)
+                }
                 className="bg-brand-teal hover:bg-brand-teal-deep"
               >
                 {savingPrefs ? "Saving…" : "Save preferences"}
@@ -649,6 +791,8 @@ export default function SettingsPage() {
         </Card>
 
         <BillingDetailsCard />
+
+        <ActivityCard />
 
         <Suspense fallback={null}>
           <CreditsCard />

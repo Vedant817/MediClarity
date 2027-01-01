@@ -14,6 +14,7 @@ import { auth } from "@clerk/nextjs/server";
 import { getAvailability } from "@/lib/availability";
 import { PATIENT_SETTABLE_STATUSES } from "@/lib/appointments";
 import { appointmentTypeIds } from "@/lib/data";
+import { resolveSubject, subjectMongoFilter, SubjectAccessError } from "@/lib/subject";
 
 const appointmentSchema = z.object({
   providerId: z.string(),
@@ -48,6 +49,17 @@ export async function createAppointment(prevState: any, formData: FormData) {
 
     const validatedData = appointmentSchema.parse(dataToValidate);
 
+    // F01: optional subject profile from the form, write-resolved
+    // server-side (grantees denied). Absent = own self profile.
+    let subject: Awaited<ReturnType<typeof resolveSubject>>;
+    try {
+      const requestedProfileId = typeof rawData.profileId === "string" ? rawData.profileId : null;
+      subject = await resolveSubject(userId, requestedProfileId, { forWrite: true });
+    } catch (error) {
+      if (error instanceof SubjectAccessError) return { error: "Profile not found" };
+      throw error;
+    }
+
     const availability = await getAvailability(validatedData.providerId, validatedData.date);
     const selectedSlot = availability[validatedData.date]?.timeSlots.find(
       (slot) => slot.time === validatedData.time,
@@ -56,9 +68,10 @@ export async function createAppointment(prevState: any, formData: FormData) {
       return { error: "This time slot is no longer available. Please select another." };
     }
 
-    await tenantRepos(userId).appointments.create({
+    await tenantRepos(subject.subjectOwnerUserId).appointments.create({
       ...validatedData,
-      patientId: userId,
+      patientId: subject.subjectOwnerUserId,
+      profileId: subject.vaultEnabled ? subject.subjectProfileId : null,
       status: "scheduled",
     });
 
@@ -202,13 +215,28 @@ export async function rescheduleAppointment(appointmentId: string, date: string,
   }
 }
 
-export async function getAppointments() {
+export async function getAppointments(profileId?: string) {
   try {
     const { userId } = await auth();
     if (!userId) return [];
 
     await connectDB();
-    const appointments = await tenantRepos(userId).appointments.find({}).lean();
+    // F01 subject scope (deny-by-default; foreign profiles read as empty).
+    let subject: Awaited<ReturnType<typeof resolveSubject>>;
+    try {
+      subject = await resolveSubject(userId, profileId ?? null);
+    } catch (error) {
+      if (error instanceof SubjectAccessError) return [];
+      throw error;
+    }
+    const subjFilter = subjectMongoFilter(subject);
+    const appointments = await tenantRepos(subject.subjectOwnerUserId)
+      .appointments.find(
+        Object.keys(subjFilter).length > 0
+          ? { $and: [{ patientId: subject.subjectOwnerUserId }, subjFilter] }
+          : {},
+      )
+      .lean();
     return JSON.parse(JSON.stringify(appointments));
   } catch (error) {
     logger.error({ err: error }, "Error fetching appointments:");

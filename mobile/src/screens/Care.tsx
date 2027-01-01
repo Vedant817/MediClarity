@@ -24,7 +24,7 @@ import {
   TrendingUp,
   TriangleAlert,
 } from "lucide-react-native";
-import { api, ApiError, safeUpgradeUrl } from "../api";
+import { api, ApiError, fetchAllLabs, safeUpgradeUrl } from "../api";
 import {
   Banner,
   Button,
@@ -512,10 +512,10 @@ export function TrendsScreen() {
     setUpgradeRequired(false);
     setUpgradeUrl(undefined);
     try {
-      const d = await api.get<{ labs: LabRow[] }>("/api/labs");
+      const allLabs = await fetchAllLabs<LabRow>();
       // Group by server seriesKey (one analyte in one unit — never mix mg/dL and mmol/L).
       const byKey = new Map<string, { label: string; unit: string | null; labs: LabRow[] }>();
-      for (const lab of d.labs ?? []) {
+      for (const lab of allLabs) {
         const label = lab.canonicalName || lab.test || "Result";
         const unit = lab.unit ?? null;
         const key = lab.seriesKey || `${label}|${unit ?? ""}`;

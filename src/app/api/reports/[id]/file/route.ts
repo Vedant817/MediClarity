@@ -5,6 +5,7 @@ import { tenantRepos } from "@/server/repositories";
 import { storage } from "@/lib/storage";
 import { safeFetchDocument } from "@/lib/safe-fetch";
 import { logger } from "@/lib/logger";
+import { profileMatchesSubject, resolveSubject, SubjectAccessError } from "@/lib/subject";
 
 export const runtime = "nodejs";
 
@@ -28,7 +29,7 @@ const safeMimeTypes = new Set(["application/pdf", "image/jpeg", "image/png", "im
  * values go through safeFetchDocument (HTTPS-only, public-IP pinning,
  * redirects re-validated, bounded size/timeout).
  */
-export async function GET(_req: Request, context: Ctx) {
+export async function GET(req: Request, context: Ctx) {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await context.params;
@@ -36,11 +37,29 @@ export async function GET(_req: Request, context: Ctx) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
   await connectDB();
-  const report = await tenantRepos(userId)
-    .reports.findOne({ _id: id, userId })
-    .select({ fileUrl: 1, storageId: 1, storageResourceType: 1 })
-    .lean<{ fileUrl?: string; storageId?: string; storageResourceType?: string }>();
-  if (!report) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  // F01 subject scope: originals are subject records — grantees read
+  // only under an active grant for that subject.
+  let subject: Awaited<ReturnType<typeof resolveSubject>>;
+  try {
+    subject = await resolveSubject(userId, new URL(req.url).searchParams.get("profile"));
+  } catch (error) {
+    if (error instanceof SubjectAccessError) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+    throw error;
+  }
+  const report = await tenantRepos(subject.subjectOwnerUserId)
+    .reports.findOne({ _id: id, userId: subject.subjectOwnerUserId, deletedAt: null })
+    .select({ fileUrl: 1, storageId: 1, storageResourceType: 1, profileId: 1 })
+    .lean<{
+      fileUrl?: string;
+      storageId?: string;
+      storageResourceType?: string;
+      profileId?: unknown;
+    }>();
+  if (!report || !profileMatchesSubject(report.profileId ?? null, subject)) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
 
   try {
     const signed = report.storageId

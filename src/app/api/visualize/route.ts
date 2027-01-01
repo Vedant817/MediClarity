@@ -8,7 +8,13 @@ import { tenantRepos } from "@/server/repositories";
 import { getEntitlements } from "@/lib/entitlements";
 import { serverEnv } from "@/lib/env";
 import { rateLimit } from "@/lib/rate-limit";
+import {
+  extractEvidenceItems,
+  resolveEvidenceSelection,
+  type EvidenceSide,
+} from "@/lib/anatomy/evidence-selection.ts";
 import { suggestOrgans } from "@/lib/anatomy/organ-keywords.ts";
+import { profileMatchesSubject, resolveSubject, SubjectAccessError } from "@/lib/subject";
 import { VISUALIZATION_COPY } from "@/lib/anatomy/types.ts";
 import { getOrganModel } from "@/lib/anatomy/registry.ts";
 import { writeAuditLog } from "@/lib/share";
@@ -23,7 +29,16 @@ function localReview(request: Request) {
   return !!host && url.host === host && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
 }
 
-const requestSchema = z.object({ reportId: z.string().trim().min(1).max(64) });
+const requestSchema = z.object({
+  reportId: z.string().trim().min(1).max(64),
+  profileId: z.string().trim().max(64).optional(),
+});
+
+function mapSide(side: EvidenceSide): "left" | "right" | "central" | "unknown" {
+  if (side === "left" || side === "right") return side;
+  if (side === "bilateral") return "central";
+  return "unknown";
+}
 
 /** Re-evaluate current labs and source text on each view. Old cached
  * suggestions can predate a correction or contain an inferred location. */
@@ -51,26 +66,68 @@ export async function POST(req: Request) {
     }
 
     await connectDB();
-    const report = await tenantRepos(userId)
-      .reports.findOne({ _id: parsed.data.reportId, userId })
-      .select({ ocr: 1 })
+    // F01+A01: subject-scoped evidence selection — the report must
+    // belong to the resolved subject, and each suggestion is gated
+    // by sentence-level evidence (negation/past/family/side rules)
+    // before any sub-region may be selected.
+    let subject: Awaited<ReturnType<typeof resolveSubject>>;
+    try {
+      subject = await resolveSubject(
+        userId,
+        parsed.data.profileId ?? new URL(req.url).searchParams.get("profile"),
+      );
+    } catch (error) {
+      if (error instanceof SubjectAccessError) {
+        return NextResponse.json({ error: "Report not found" }, { status: 404 });
+      }
+      throw error;
+    }
+    const dataOwnerId = subject.subjectOwnerUserId;
+    const dataRepos = tenantRepos(dataOwnerId);
+    const report = await dataRepos.reports
+      .findOne({ _id: parsed.data.reportId, userId: dataOwnerId })
+      .select({ ocr: 1, profileId: 1, reportDate: 1 })
       .lean();
-    if (!report) return NextResponse.json({ error: "Report not found" }, { status: 404 });
+    if (!report || !profileMatchesSubject(report.profileId ?? null, subject)) {
+      return NextResponse.json({ error: "Report not found" }, { status: 404 });
+    }
 
-    const labs = await tenantRepos(userId)
-      .labs.find({ reportId: report._id, userId })
+    const labs = await dataRepos.labs
+      .find({ reportId: report._id, userId: dataOwnerId })
       .select({ canonicalName: 1, test: 1, flag: 1 })
       .lean();
     const allowReview = localReview(req);
+    const evidenceItems = extractEvidenceItems(report.ocr ?? "", {
+      subjectProfileId: subject.subjectProfileId,
+      date: report.reportDate ? new Date(report.reportDate).toISOString() : null,
+    });
     const suggestions = suggestOrgans(
       labs,
       report.ocr ?? "",
       serverEnv.FEATURE_ANATOMY_GUIDANCE,
-    ).map((suggestion) =>
-      getOrganModel(suggestion.organId).meshStatus === "local" || allowReview
-        ? suggestion
-        : { ...suggestion, subRegion: null },
-    );
+    ).map((suggestion) => {
+      const selection = resolveEvidenceSelection(suggestion.organId, evidenceItems);
+      const effectiveOrganId =
+        selection.mode === "subregion" && selection.organId
+          ? selection.organId
+          : suggestion.organId;
+      const meshAllowed = getOrganModel(effectiveOrganId).meshStatus === "local" || allowReview;
+      const base =
+        selection.mode === "subregion"
+          ? {
+              ...suggestion,
+              organId: effectiveOrganId,
+              subRegion: meshAllowed ? selection.subRegion : null,
+              laterality: mapSide(selection.side),
+            }
+          : {
+              ...suggestion,
+              subRegion: null,
+              laterality:
+                selection.side !== "unknown" ? mapSide(selection.side) : suggestion.laterality,
+            };
+      return { ...base, selectionMode: selection.mode, selectionReasons: selection.reasons };
+    });
     const usedLlm = false;
 
     // Audit must never break visualization: failure is logged, not thrown.

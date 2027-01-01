@@ -35,6 +35,10 @@ type Turn = {
   role: "user" | "assistant";
   text: string;
   hasImage?: boolean;
+  /** V03 provenance: when the attached frame was captured (epoch ms). */
+  frameCapturedAt?: number;
+  /** V03 provenance: camera facing the frame was captured from. */
+  frameFacing?: "environment" | "user";
   emergency?: boolean;
 };
 
@@ -112,6 +116,13 @@ function parseStoredLiveTurns(raw: string | null): Turn[] | null {
       role: candidate.role,
       text: candidate.text.slice(0, MAX_STORED_TURN_TEXT),
       ...(candidate.hasImage === true ? { hasImage: true } : {}),
+      ...(typeof candidate.frameCapturedAt === "number" &&
+      Number.isFinite(candidate.frameCapturedAt)
+        ? { frameCapturedAt: candidate.frameCapturedAt }
+        : {}),
+      ...(candidate.frameFacing === "environment" || candidate.frameFacing === "user"
+        ? { frameFacing: candidate.frameFacing }
+        : {}),
       ...(candidate.emergency === true ? { emergency: true } : {}),
     });
   }
@@ -143,6 +154,7 @@ export default function LiveCameraVoice() {
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const frameMetaRef = useRef<{ capturedAt: number; facing: "environment" | "user" } | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
@@ -248,6 +260,7 @@ export default function LiveCameraVoice() {
   }, [turns, interimText, thinking, error]);
 
   const stopCamera = useCallback(() => {
+    frameMetaRef.current = null;
     cameraReqRef.current += 1;
     const stream = streamRef.current;
     if (stream) {
@@ -359,10 +372,12 @@ export default function LiveCameraVoice() {
     if (!ctx) return undefined;
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
     const dataUrl = canvas.toDataURL("image/jpeg", 0.72);
+    // V03: bind provenance to the exact frame this turn will send.
+    frameMetaRef.current = { capturedAt: Date.now(), facing };
     setFrameFlash(true);
     scheduleTimer(() => setFrameFlash(false), 700);
     return dataUrl;
-  }, [cameraOn, scheduleTimer]);
+  }, [cameraOn, facing, scheduleTimer]);
 
   const stopClipRecording = useCallback(() => {
     const mr = mediaRecorderRef.current;
@@ -488,6 +503,8 @@ export default function LiveCameraVoice() {
         role: "user",
         text: question,
         hasImage,
+        frameCapturedAt: frameMetaRef.current?.capturedAt,
+        frameFacing: frameMetaRef.current?.facing,
       };
       setTurns((prev) => [...prev, userTurn]);
       thinkingRef.current = true;
@@ -1178,7 +1195,7 @@ export default function LiveCameraVoice() {
                       >
                         {turn.role === "user"
                           ? turn.hasImage
-                            ? "You · Frame attached"
+                            ? `You · Frame attached${turn.frameCapturedAt ? ` ${new Date(turn.frameCapturedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}` : ""}${turn.frameFacing && turn.frameFacing !== facing ? " · previous camera" : ""}`
                             : "You"
                           : turn.emergency
                             ? "Emergency guidance"

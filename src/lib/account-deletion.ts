@@ -43,8 +43,15 @@ import ApiJob from "@/models/apiJob";
 import FeedbackReport from "@/models/feedbackReport";
 import VoiceUsage from "@/models/voiceUsage";
 import VoiceConversationSeed from "@/models/voiceConversationSeed";
+import DeletionReceipt from "@/models/deletionReceipt";
 import ChatTurnClaim from "@/models/chatTurnClaim";
 import Organization from "@/models/organization";
+import VisitPreparation from "@/models/visitPreparation";
+import HealthTask from "@/models/healthTask";
+import SubjectGrant from "@/models/subjectGrant";
+import SubjectInvitation from "@/models/subjectInvitation";
+import MedicalDocument from "@/models/medicalDocument";
+import EmergencyCard from "@/models/emergencyCard";
 import Membership from "@/models/membership";
 import Profile from "@/models/profile";
 import KeyRing from "@/models/keyRing";
@@ -62,6 +69,7 @@ export type DeletionReport = {
   storageFailures: number;
   deleted: Record<string, number>;
   failures: string[];
+  receiptId?: string | null;
 };
 
 async function defaultDeleteClerkUser(userId: string): Promise<void> {
@@ -259,6 +267,41 @@ export async function deleteUserAccount(
     wipe("medications", () => Medication.deleteMany({ userId }).exec()),
     wipe("educationCards", () => EducationCard.deleteMany({ userId }).exec()),
     wipe("appointments", () => Appointment.deleteMany({ patientId: userId }).exec()),
+    wipe("visitPreparations", () => VisitPreparation.deleteMany({ userId }).exec()),
+    wipe("healthTasks", () => HealthTask.deleteMany({ userId }).exec()),
+    wipe("subjectGrants", () =>
+      SubjectGrant.deleteMany({
+        $or: [{ subjectOwnerUserId: userId }, { granteeUserId: userId }],
+      }).exec(),
+    ),
+    wipe("subjectInvitations", () =>
+      SubjectInvitation.deleteMany({
+        $or: [{ subjectOwnerUserId: userId }, { acceptedByUserId: userId }],
+      }).exec(),
+    ),
+    // F08 documents: destroy stored originals first (best effort,
+    // counted), then remove the rows.
+    wipe("emergencyCards", () => EmergencyCard.deleteMany({ userId }).exec()),
+    wipe("medicalDocuments", async () => {
+      const docs = await MedicalDocument.find({ userId })
+        .select("storageId storageResourceType")
+        .lean();
+      for (const doc of docs) {
+        if (!doc.storageId) continue;
+        try {
+          const outcome = await storage.destroy(
+            doc.storageId,
+            doc.storageResourceType ? { resource_type: doc.storageResourceType } : undefined,
+          );
+          if (outcome.result && outcome.result !== "ok") {
+            failures.push("storage:medical-document");
+          }
+        } catch {
+          failures.push("storage:medical-document");
+        }
+      }
+      return MedicalDocument.deleteMany({ userId }).exec();
+    }),
     wipe("retestReminders", () => RetestReminder.deleteMany({ userId }).exec()),
     wipe("shares", () => VaultShare.deleteMany({ ownerId: userId }).exec()),
     wipe("conversations", () => Conversation.deleteMany({ userId }).exec()),
@@ -353,5 +396,24 @@ export async function deleteUserAccount(
     failures.push("tombstone:account_deleted");
   });
 
-  return { clerkDeleted, storageFailures, deleted, failures };
+  // D05: durable closure receipt (also returned to the caller). Written
+  // after all wipes so the receipt itself survives erasure; created
+  // before Clerk deletion completes is impossible here (flow order),
+  // so a partial receipt still names what remains pending.
+  let receiptId: string | null = null;
+  try {
+    const receipt = await DeletionReceipt.create({
+      userId,
+      status: failures.length === 0 && storageFailures === 0 ? "completed" : "partial",
+      failures: [...failures],
+      storageFailures,
+      clerkDeleted,
+      deletedCounts: deleted,
+    });
+    receiptId = String(receipt._id);
+  } catch {
+    failures.push("receipt:create_failed");
+  }
+
+  return { clerkDeleted, storageFailures, deleted, failures, receiptId };
 }

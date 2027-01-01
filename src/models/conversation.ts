@@ -6,10 +6,18 @@ export interface IMessage {
   timestamp: Date;
   /** Client-generated turn id (web pending-send recovery dedupe); user turns only. */
   clientId?: string;
+  /** AI01: protected source references persisted with the reply for re-verification on restore. */
+  sources?: unknown;
+  evidence?: unknown;
+  coverage?: unknown;
 }
 
 export interface IConversation extends Document {
   userId: string;
+  /** F01 subject profile; absent/null = account holder self. */
+  profileId?: import("mongoose").Types.ObjectId | null;
+  /** F01 quarantine: legacy thread whose subject cannot be proven. */
+  subjectQuarantined?: boolean;
   kind?: "report-chat" | "records-chat" | "appointment";
   sessionId?: string;
   context?: {
@@ -47,12 +55,31 @@ const MessageSchema = new Schema<IMessage>({
     type: String,
     maxlength: 64,
   },
+  sources: { type: Schema.Types.Mixed },
+  evidence: { type: Schema.Types.Mixed },
+  coverage: { type: Schema.Types.Mixed },
 });
 
 const ConversationSchema = new Schema<IConversation>({
   userId: {
     type: String,
     required: true,
+    index: true,
+  },
+  /**
+   * F01: subject profile this thread is about (null/absent = the
+   * account holder's self). A thread bound to one subject can never
+   * be resumed under another.
+   */
+  profileId: {
+    type: Schema.Types.ObjectId,
+    ref: "Profile",
+    default: null,
+    index: true,
+  },
+  subjectQuarantined: {
+    type: Boolean,
+    default: false,
     index: true,
   },
   kind: {

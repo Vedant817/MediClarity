@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import MarkdownLazy from "@/components/MarkdownLazy";
 import { toPlainExcerpt } from "@/lib/summary-excerpt";
+import { getStoredSubjectProfileId, withSubjectParam } from "@/lib/active-subject";
 import CriticalValuesBanner from "@/components/CriticalValuesBanner";
 import type { CriticalLevel } from "@/lib/critical-level";
 import { formatReferenceRange } from "@/lib/range-display";
@@ -60,11 +61,14 @@ const ReportVisualize = dynamic(() => import("@/components/anatomy/ReportVisuali
 
 type Lab = {
   _id: string;
+  __v?: number;
   canonicalName: string;
   test: string;
   value: number;
   unit?: string;
   ucumUnit?: string | null;
+  loinc?: string | null;
+  localCode?: string | null;
   canonicalValue?: number | null;
   original?: { value: number; unit?: string | null; refMin?: number; refMax?: number } | null;
   refMin?: number;
@@ -79,6 +83,7 @@ type Lab = {
   unitConflict?: boolean;
   sourceSpan?: { page: number; x: number; y: number; w: number; h: number; quote: string } | null;
   flag: "normal" | "high" | "low" | "unknown";
+  valueGrounded?: boolean;
   sourceLab?: string;
   source?: string | null;
   labMarkedCritical?: boolean | null;
@@ -93,6 +98,7 @@ type Report = {
   summary?: string;
   summaryExcerpt?: string;
   summaryDegraded?: boolean;
+  summaryStale?: boolean;
   summaryDegradationReason?: string;
   patientMismatch?: boolean;
   sensitivityFlags?: string[];
@@ -251,32 +257,175 @@ function SourcePanel({ lab, fileUrl }: { lab: Lab; fileUrl: string }) {
 export default function ReportsPage() {
   const [reports, setReports] = useState<Report[]>([]);
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
-  const { userId, user } = useSessionIdentity();
+  const { userId } = useSessionIdentity();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [shareEmail, setShareEmail] = useState("");
   const [shareUrl, setShareUrl] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchVerifiedOnly, setSearchVerifiedOnly] = useState(false);
+  const [searchSharedOnly, setSearchSharedOnly] = useState(false);
+  const [searchResults, setSearchResults] = useState<Array<{
+    id: string;
+    reportId: string;
+    test: string;
+    canonicalName: string;
+    value: number;
+    unit: string | null;
+    date: string;
+    sourceLab: string | null;
+  }> | null>(null);
+  const [searchNextCursor, setSearchNextCursor] = useState<string | null>(null);
+  const [searchHasMore, setSearchHasMore] = useState(false);
+  const [searchTotal, setSearchTotal] = useState(0);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState("");
+  const [shareLinks, setShareLinks] = useState<
+    Array<{
+      id: string;
+      reportId: string;
+      recipientLabel: string;
+      expiresAt: string;
+      status: string;
+      labSelection: string;
+      revisionPolicy: string;
+    }>
+  >([]);
+  const [deletePreview, setDeletePreview] = useState<{
+    labs: number;
+    corrections: number;
+    activeShares: number;
+    pendingMentions: number;
+    confirmedMedicinesKept: number;
+  } | null>(null);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const [actionError, setActionError] = useState("");
   const [actionNotice, setActionNotice] = useState("");
   const [dialogTab, setDialogTab] = useState("summary");
   const [paywall, setPaywall] = useState<GatedFeature | null>(null);
   const [plan, setPlan] = useState<string | null>(null);
+  // Bounded list paging (F-SU-182): first page is 100 reports; the
+  // badge/paywall use the server totalCount, not the loaded subset.
+  const [totalCount, setTotalCount] = useState<number | null>(null);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [editingLabId, setEditingLabId] = useState<string | null>(null);
   const [sourceLabId, setSourceLabId] = useState<string | null>(null);
-  const [editDraft, setEditDraft] = useState<{ value: string; unit: string }>({
+  const [editDraft, setEditDraft] = useState<{ value: string; unit: string; testName: string }>({
     value: "",
     unit: "",
+    testName: "",
   });
+  const [correctionHistory, setCorrectionHistory] = useState<
+    Array<{
+      _id: string;
+      state?: string;
+      before: { value: number; unit?: string; test?: string };
+      after: { value: number; unit?: string; test?: string };
+    }>
+  >([]);
+  const [revertingId, setRevertingId] = useState<string | null>(null);
   const [editSaving, setEditSaving] = useState(false);
   const [actionBusy, setActionBusy] = useState<"share" | "pdf" | "fhir" | null>(null);
   const openAbortRef = useRef<AbortController | null>(null);
   const openReqIdRef = useRef(0);
+  // C03: one operation key per edit attempt on a row, kept across
+  // network-failure retries so a lost response replays server-side
+  // instead of duplicating correction history.
+  const editOperationRef = useRef<{ labId: string; key: string } | null>(null);
 
   useEffect(() => {
     return () => {
       openAbortRef.current?.abort();
     };
   }, []);
+
+  // C01: after a correction (or a version conflict), replace the whole
+  // dialog projection from the server so sibling badges and derived
+  // counts never stay stale behind a one-row local patch.
+  const refetchSelectedReport = async () => {
+    if (!selectedReport) return;
+    const detail = await fetch(`/api/reports/${encodeURIComponent(selectedReport._id)}`)
+      .then((response) => (response.ok ? response.json() : null))
+      .catch(() => null);
+    if (detail?.report) {
+      const fresh = detail.report as Report;
+      setSelectedReport((prev) => (prev?._id === fresh._id ? fresh : prev));
+    }
+  };
+
+  // Shared by the row Edit button and the C05 needs-review list:
+  // prefill with the DISPLAYED form (corrected rows edit the
+  // entered-unit form they are shown; untouched rows the printed
+  // form) and load this row's correction history for revert.
+  const openLabEditor = (lab: Lab) => {
+    if (!selectedReport) return;
+    setEditingLabId(lab._id);
+    const correctedForm = correctedPrintedForm(lab);
+    setEditDraft(
+      (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected"
+        ? correctedForm
+          ? {
+              value: String(correctedForm.value),
+              unit: correctedForm.unit,
+              testName: lab.test,
+            }
+          : { value: String(lab.value), unit: lab.unit ?? "", testName: lab.test }
+        : {
+            value: String(lab.original?.value ?? lab.value),
+            unit: lab.original?.unit ?? lab.unit ?? "",
+            testName: lab.test,
+          },
+    );
+    setCorrectionHistory([]);
+    void fetch(
+      withSubjectParam(
+        `/api/reports/${encodeURIComponent(selectedReport._id)}/labs/${encodeURIComponent(lab._id)}`,
+      ),
+    )
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.corrections)) setCorrectionHistory(data.corrections);
+      })
+      .catch(() => undefined);
+  };
+
+  async function revertCorrection(lab: Lab, correctionId: string) {
+    if (!selectedReport || revertingId) return;
+    setRevertingId(correctionId);
+    try {
+      const response = await fetch(
+        withSubjectParam(
+          `/api/reports/${encodeURIComponent(selectedReport._id)}/labs/${encodeURIComponent(lab._id)}/revert`,
+        ),
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            correctionId,
+            operationKey: `op-${crypto.randomUUID()}`,
+            expectedVersion: lab.__v,
+          }),
+        },
+      );
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Revert could not be saved");
+      toast.success("Correction reverted", {
+        description: "The earlier value was restored as a new correction.",
+      });
+      setEditingLabId(null);
+      void refetchSelectedReport();
+    } catch (err) {
+      toast.error("Revert could not be saved", {
+        description: err instanceof Error ? err.message : undefined,
+      });
+      void refetchSelectedReport();
+    } finally {
+      setRevertingId(null);
+    }
+  }
 
   async function saveLabCorrection(lab: Lab) {
     if (!selectedReport) return;
@@ -286,9 +435,15 @@ export default function ReportsPage() {
       return;
     }
     setEditSaving(true);
+    if (editOperationRef.current?.labId !== lab._id) {
+      editOperationRef.current = { labId: lab._id, key: `op-${crypto.randomUUID()}` };
+    }
+    const operationKey = editOperationRef.current.key;
     try {
       const response = await fetch(
-        `/api/reports/${encodeURIComponent(selectedReport._id)}/labs/${encodeURIComponent(lab._id)}`,
+        withSubjectParam(
+          `/api/reports/${encodeURIComponent(selectedReport._id)}/labs/${encodeURIComponent(lab._id)}`,
+        ),
         {
           method: "PATCH",
           headers: { "content-type": "application/json" },
@@ -306,11 +461,21 @@ export default function ReportsPage() {
                   (correctedPrintedForm(lab)?.unit ?? lab.unit)
                 : (lab.original?.unit ?? lab.unit)) ||
               undefined,
+            test: editDraft.testName.trim() || undefined,
+            operationKey,
+            expectedVersion: lab.__v,
           }),
         },
       );
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "Correction could not be saved");
+      if (!response.ok) {
+        // Definitive server answer: the next save is a new attempt.
+        // A version conflict also reloads the current row values.
+        editOperationRef.current = null;
+        if (response.status === 409) void refetchSelectedReport();
+        throw new Error(data.error || "Correction could not be saved");
+      }
+      editOperationRef.current = null;
       setSelectedReport((prev) =>
         prev
           ? {
@@ -324,6 +489,7 @@ export default function ReportsPage() {
           : prev,
       );
       setEditingLabId(null);
+      void refetchSelectedReport();
       toast.success("Correction saved", {
         description: "The printed reference range was kept unchanged.",
       });
@@ -347,7 +513,7 @@ export default function ReportsPage() {
     setDialogTab("summary");
     setEditingLabId(null);
     setSourceLabId(null);
-    setEditDraft({ value: "", unit: "" });
+    setEditDraft({ value: "", unit: "", testName: "" });
     try {
       const response = await fetch(`/api/reports/${encodeURIComponent(report._id)}`, {
         signal: controller.signal,
@@ -366,6 +532,140 @@ export default function ReportsPage() {
       setActionError(
         "We couldn't load the full report details. Check your connection and try again.",
       );
+    }
+  };
+
+  // T04 deep link: /dashboard/reports?report=<id>&lab=<id> opens the
+  // report on the Labs tab with the source row located (trends point
+  // → source navigation lands here).
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const reportId = params.get("report") ?? "";
+    const labId = params.get("lab") ?? "";
+    if (!/^[0-9a-fA-F]{24}$/.test(reportId)) return;
+    let cancelled = false;
+    void (async () => {
+      const detail = await fetch(`/api/reports/${encodeURIComponent(reportId)}`)
+        .then((response) => (response.ok ? response.json() : null))
+        .catch(() => null);
+      if (cancelled || !detail?.report) return;
+      await openReport(detail.report as Report);
+      if (cancelled) return;
+      setDialogTab("labs");
+      if (/^[0-9a-fA-F]{24}$/.test(labId)) {
+        setSourceLabId(labId);
+        requestAnimationFrame(() => {
+          document.getElementById(`lab-row-${labId}`)?.scrollIntoView({ block: "center" });
+        });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // Runs once on mount; openReport identity is stable enough here.
+  }, []);
+
+  // S01: this report's live share links (management ids only — the
+  // raw link is shown once at creation and never re-listed).
+  const selectedReportId = selectedReport?._id;
+  useEffect(() => {
+    if (!selectedReportId) return;
+    const controller = new AbortController();
+    void fetch("/api/share", { signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.shares)) {
+          setShareLinks(
+            data.shares.filter((s: { reportId: string }) => s.reportId === selectedReportId),
+          );
+        }
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [selectedReportId]);
+
+  const revokeShareLink = async (id: string) => {
+    const response = await fetch(`/api/share?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }).catch(() => null);
+    if (response?.ok) {
+      setShareLinks((prev) => prev.map((s) => (s.id === id ? { ...s, status: "revoked" } : s)));
+    }
+  };
+
+  const startDeleteReport = async () => {
+    if (!selectedReport) return;
+    setActionError("");
+    const data = await fetch(
+      `/api/reports/${encodeURIComponent(selectedReport._id)}/delete-preview`,
+    )
+      .then((response) => (response.ok ? response.json() : null))
+      .catch(() => null);
+    if (data?.preview) {
+      setDeletePreview(data.preview);
+      setDeleteConfirmText("");
+    } else {
+      setActionError("Could not load the deletion preview. Please try again.");
+    }
+  };
+
+  const confirmDeleteReport = async () => {
+    if (!selectedReport || deleteConfirmText.trim() !== "DELETE" || deleteBusy) return;
+    setDeleteBusy(true);
+    setActionError("");
+    try {
+      const response = await fetch(`/api/reports/${encodeURIComponent(selectedReport._id)}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: "DELETE" }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.status === 207) {
+        setActionError(
+          "This report is hidden and deletion is incomplete — it will finish when you retry.",
+        );
+        return;
+      }
+      if (!response.ok) throw new Error(data.error || "Could not delete this report.");
+      toast.success("Report deleted", {
+        description: "The report and its generated records were removed.",
+      });
+      setDeletePreview(null);
+      setSelectedReport(null);
+      void fetchReports();
+    } catch (reason) {
+      setActionError(reason instanceof Error ? reason.message : "Could not delete this report.");
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
+
+  // F04: universal search over lab results (metadata scope — test
+  // names/aliases, laboratory, dates; document text not searched).
+  const runSearch = async (reset: boolean) => {
+    if (searchLoading) return;
+    setSearchLoading(true);
+    setSearchError("");
+    try {
+      const params = new URLSearchParams();
+      const storedProfile = getStoredSubjectProfileId();
+      if (storedProfile) params.set("profile", storedProfile);
+      if (searchQuery.trim()) params.set("q", searchQuery.trim());
+      if (searchVerifiedOnly) params.set("verifiedOnly", "1");
+      if (searchSharedOnly) params.set("sharedOnly", "1");
+      if (!reset && searchNextCursor) params.set("cursor", searchNextCursor);
+      const response = await fetch(`/api/search?${params.toString()}`);
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Search could not be loaded.");
+      const rows = Array.isArray(data.labs) ? data.labs : [];
+      setSearchResults((prev) => (reset ? rows : [...(prev ?? []), ...rows]));
+      setSearchNextCursor(data.nextCursor ?? null);
+      setSearchHasMore(Boolean(data.hasMore));
+      setSearchTotal(data.coverage?.totalMatches ?? rows.length);
+    } catch (reason) {
+      setSearchError(reason instanceof Error ? reason.message : "Search could not be loaded.");
+    } finally {
+      setSearchLoading(false);
     }
   };
 
@@ -432,7 +732,7 @@ export default function ReportsPage() {
     if (!selectedReport || actionBusy) return;
     setActionError("");
     setActionNotice("");
-    if (plan === "free" && reports.length >= 2) {
+    if (plan === "free" && (totalCount ?? reports.length) >= 2) {
       // Same hidden-feedback flaw as Share (F-SU-54): the paywall card
       // renders behind this dialog, so mirror the message in-dialog.
       const feedback = paywallDialogFeedback("packet");
@@ -444,12 +744,10 @@ export default function ReportsPage() {
     try {
       const { jsPDF } = await import("jspdf");
       const { buildDoctorPacket } = await import("@/lib/doctor-packet");
-      // History powers the trends-at-a-glance table and the source list. A
-      // free user without trends gets an empty list and the packet still builds.
-      const history = await fetch("/api/labs")
-        .then((response) => (response.ok ? response.json() : null))
-        .then((data) => data?.labs ?? [])
-        .catch(() => []);
+      // R04 containment: the packet defaults to the selected report
+      // only. No automatic account-wide history fetch — trends, the
+      // source list and the cover period scope to this report unless
+      // a future inclusion screen explicitly selects more rows.
       const pdf = new jsPDF({ unit: "pt", format: "a4" });
       // Packet needs the FULL summary and labs; list rows carry only an excerpt,
       // so fetch the detail first if either has not landed yet.
@@ -463,11 +761,21 @@ export default function ReportsPage() {
           setSelectedReport((cur) => (cur?._id === fullReport._id ? fullReport : cur));
         }
       }
+      // R04 fail-safe: never build a "complete" packet from a list
+      // excerpt or an upload date. Without the full lab rows, stop
+      // with a retry path instead of substituting partial data.
+      if (!Array.isArray(fullReport.labs)) {
+        setActionError(
+          "We couldn't load the full report for the packet. Check your connection and try again.",
+        );
+        return;
+      }
       buildDoctorPacket(pdf, {
         createdAt: fullReport.createdAt,
-        patientName: user?.fullName ?? null,
+        reportDay: fullReport.reportDate ?? null,
         summary: fullReport.summary ?? fullReport.summaryExcerpt ?? "",
         summaryDegraded: fullReport.summaryDegraded ?? false,
+        summaryStale: fullReport.summaryStale ?? false,
         labs: (fullReport.labs ?? []).map((lab) => {
           const isCorrected = (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected";
           // Corrected rows display in the unit the correction was entered
@@ -476,6 +784,9 @@ export default function ReportsPage() {
           const correctedBounds = isCorrected ? printedReferenceBounds(lab) : null;
           return {
             canonicalName: lab.canonicalName ?? null,
+            loinc: lab.loinc ?? null,
+            localCode: lab.localCode ?? null,
+            ucumUnit: lab.ucumUnit ?? null,
             test: lab.test,
             value: correctedForm
               ? Number(correctedForm.value)
@@ -499,44 +810,12 @@ export default function ReportsPage() {
                 : (lab.original?.refMax ?? lab.refMax ?? null),
             flag: lab.flag,
             labMarkedCritical: lab.labMarkedCritical ?? null,
+            date: fullReport.reportDate ?? fullReport.createdAt,
             sourceLab: lab.sourceLab ?? null,
             source: lab.source ?? null,
           };
         }),
-        history: history.map(
-          (lab: {
-            canonicalName?: string | null;
-            test: string;
-            value: number;
-            unit?: string | null;
-            refMin?: number | null;
-            refMax?: number | null;
-            flag: string;
-            date: string;
-            sourceLab?: string | null;
-            source?: string | null;
-            original?: { value?: number; unit?: string | null } | null;
-            confidence?: string | null;
-            correctionCount?: number | null;
-          }) => ({
-            canonicalName: lab.canonicalName ?? null,
-            test: lab.test,
-            value:
-              (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected"
-                ? lab.value
-                : (lab.original?.value ?? lab.value),
-            unit:
-              (lab.correctionCount ?? 0) > 0 || lab.confidence === "corrected"
-                ? (lab.unit ?? null)
-                : (lab.original?.unit ?? lab.unit ?? null),
-            refMin: lab.refMin ?? null,
-            refMax: lab.refMax ?? null,
-            flag: lab.flag,
-            date: lab.date,
-            sourceLab: lab.sourceLab ?? null,
-            source: lab.source ?? null,
-          }),
-        ),
+        history: [],
       });
       pdf.save(`mediclarity-doctor-packet-${selectedReport._id}.pdf`);
       // Success must be visible, not just a silent busy-reset (W10).
@@ -555,20 +834,51 @@ export default function ReportsPage() {
     setLoading(true);
     setLoadError(false);
     try {
-      const res = await fetch("/api/reports/getReports", {
+      const res = await fetch(withSubjectParam("/api/reports/getReports?limit=100"), {
         method: "POST",
       });
       if (!res.ok) throw new Error(`getReports failed: ${res.status}`);
       const data = await res.json();
       setReports(data.reports || []);
-      const userRes = await fetch("/api/user-data");
-      if (userRes.ok) setPlan((await userRes.json()).plan ?? null);
+      setTotalCount(
+        typeof data.totalCount === "number" ? data.totalCount : (data.reports?.length ?? 0),
+      );
+      setNextCursor(data.nextCursor ?? null);
+      setHasMore(!!data.hasMore);
+      // Plan rides on the list response (one entitlements lookup);
+      // this page previously fetched all of /api/user-data just for it.
+      setPlan(data.plan ?? null);
     } catch {
       setLoadError(true);
     } finally {
       setLoading(false);
     }
   }, [userId]);
+
+  const loadMoreReports = useCallback(async () => {
+    if (!hasMore || !nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const res = await fetch(
+        withSubjectParam(
+          `/api/reports/getReports?limit=100&cursor=${encodeURIComponent(nextCursor)}`,
+        ),
+        { method: "POST" },
+      );
+      if (!res.ok) throw new Error(`getReports failed: ${res.status}`);
+      const data = await res.json();
+      setReports((prev) => {
+        const seen = new Set(prev.map((r) => r._id));
+        return [...prev, ...(data.reports || []).filter((r: Report) => !seen.has(r._id))];
+      });
+      setNextCursor(data.nextCursor ?? null);
+      setHasMore(!!data.hasMore);
+    } catch {
+      // Keep the loaded pages; the button stays for a retry.
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [hasMore, nextCursor, loadingMore]);
 
   useEffect(() => {
     void fetchReports();
@@ -584,9 +894,102 @@ export default function ReportsPage() {
           <div className="flex items-center justify-between mb-8">
             <h1 className="text-3xl font-bold tracking-tight">Previous Reports</h1>
             <Badge variant="outline" className="px-3 py-1">
-              {loading ? "…" : `${reports.length} ${reports.length === 1 ? "Report" : "Reports"}`}
+              {loading
+                ? "…"
+                : `${totalCount ?? reports.length} ${(totalCount ?? reports.length) === 1 ? "Report" : "Reports"}`}
             </Badge>
           </div>
+
+          <section
+            aria-label="Search all results"
+            className="mb-6 rounded-2xl border border-brand-line bg-card p-4"
+          >
+            <h2 className="font-semibold">Search all your results</h2>
+            <p className="mt-1 text-sm text-brand-muted">
+              Search by test name (common names included), laboratory, or date. Document text itself
+              is not searched yet.
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <Input
+                aria-label="Search tests or laboratories"
+                placeholder="e.g. thyroid, HbA1c, City Diagnostics"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") void runSearch(true);
+                }}
+                className="w-full sm:w-80"
+              />
+              <Button disabled={searchLoading} onClick={() => void runSearch(true)}>
+                {searchLoading ? "Searching…" : "Search"}
+              </Button>
+              <label className="flex items-center gap-1.5 text-xs">
+                <input
+                  type="checkbox"
+                  checked={searchVerifiedOnly}
+                  onChange={(event) => setSearchVerifiedOnly(event.target.checked)}
+                  className="h-4 w-4 accent-teal-700"
+                />
+                Verified only
+              </label>
+              <label className="flex items-center gap-1.5 text-xs">
+                <input
+                  type="checkbox"
+                  checked={searchSharedOnly}
+                  onChange={(event) => setSearchSharedOnly(event.target.checked)}
+                  className="h-4 w-4 accent-teal-700"
+                />
+                Shared reports only
+              </label>
+            </div>
+            {searchError && (
+              <p role="alert" className="mt-2 text-sm text-rose-700">
+                {searchError}
+              </p>
+            )}
+            {searchResults !== null && (
+              <div className="mt-3">
+                <p className="text-xs text-brand-muted">{searchTotal} matches</p>
+                {searchResults.length === 0 ? (
+                  <p className="mt-1 text-sm text-brand-muted">No results match that search.</p>
+                ) : (
+                  <ul className="mt-1 divide-y">
+                    {searchResults.map((row) => (
+                      <li key={row.id} className="py-2">
+                        <a
+                          href={`/dashboard/reports?report=${row.reportId}&lab=${row.id}`}
+                          className="text-sm font-medium text-brand-teal hover:underline"
+                        >
+                          {row.canonicalName || row.test}: {row.value}
+                          {row.unit ? ` ${row.unit}` : ""}
+                        </a>
+                        <span className="ml-2 text-xs text-brand-muted">
+                          {new Date(row.date).toLocaleDateString("en-IN", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                            timeZone: "UTC",
+                          })}
+                          {row.sourceLab ? ` · ${row.sourceLab}` : ""}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {searchHasMore && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="mt-2"
+                    disabled={searchLoading}
+                    onClick={() => void runSearch(false)}
+                  >
+                    Load more
+                  </Button>
+                )}
+              </div>
+            )}
+          </section>
 
           {!loading && loadError ? (
             <div
@@ -663,6 +1066,19 @@ export default function ReportsPage() {
                     <Link href="/dashboard/upload">Upload a report</Link>
                   </Button>
                 </Card>
+              )}
+              {hasMore && (
+                <div className="mt-6 text-center">
+                  <Button
+                    variant="outline"
+                    onClick={() => void loadMoreReports()}
+                    disabled={loadingMore}
+                  >
+                    {loadingMore
+                      ? "Loading…"
+                      : `Load older reports (${reports.length} of ${totalCount ?? reports.length} loaded)`}
+                  </Button>
+                </div>
               )}
             </div>
           )}
@@ -746,6 +1162,49 @@ export default function ReportsPage() {
                       Summary reflects the original report text. Corrected values are marked below.
                     </p>
                   )}
+                  {(selectedReport.labs ?? []).some((l) => l.valueGrounded === false) && (
+                    <div
+                      role="status"
+                      className="mb-3 border border-brand-line bg-muted px-3 py-2 text-xs text-brand-muted"
+                    >
+                      <p className="font-semibold text-brand-pine">Needs review</p>
+                      <p className="mt-0.5">
+                        These values could not be verified against the printed report. Review each
+                        one in the Labs tab — correct it, or leave it marked unverified.
+                      </p>
+                      <ul className="mt-1 space-y-0.5">
+                        {(selectedReport.labs ?? [])
+                          .filter((l) => l.valueGrounded === false)
+                          .map((l) => (
+                            <li key={l._id} className="flex items-center gap-2">
+                              <span>
+                                {l.test}: {String(l.original?.value ?? l.value)}
+                                {l.unit ? ` ${l.unit}` : ""}
+                              </span>
+                              <button
+                                type="button"
+                                className="text-brand-teal hover:underline"
+                                onClick={() => {
+                                  setDialogTab("labs");
+                                  openLabEditor(l);
+                                }}
+                              >
+                                Review
+                              </button>
+                            </li>
+                          ))}
+                      </ul>
+                    </div>
+                  )}
+                  {selectedReport.summaryStale && (
+                    <p
+                      role="status"
+                      className="mb-3 border border-brand-line bg-muted px-3 py-2 text-xs text-brand-muted"
+                    >
+                      This summary was written before the latest correction. The values in the Labs
+                      tab are current.
+                    </p>
+                  )}
                   {selectedReport.summaryDegraded && (
                     <p
                       role="status"
@@ -797,9 +1256,19 @@ export default function ReportsPage() {
                               (a.canonicalName || a.test).localeCompare(b.canonicalName || b.test),
                             )
                             .map((lab) => (
-                              <tr key={lab._id} className="border-t border-muted">
+                              <tr
+                                key={lab._id}
+                                id={`lab-row-${lab._id}`}
+                                className="border-t border-muted"
+                              >
                                 <td className="break-words px-2 py-2 font-medium sm:px-4">
                                   {lab.canonicalName || lab.test}
+                                  <a
+                                    href={`/dashboard/glossary?term=${encodeURIComponent(lab.canonicalName || lab.test)}`}
+                                    className="mt-0.5 block text-[11px] font-normal text-brand-teal hover:underline"
+                                  >
+                                    What is this?
+                                  </a>
                                 </td>
                                 <td className="px-2 py-2 sm:px-4">
                                   {/* span[role=button], not <button>: LabValue
@@ -899,6 +1368,14 @@ export default function ReportsPage() {
                                   {editingLabId === lab._id ? (
                                     <div className="flex flex-wrap items-center gap-1">
                                       <input
+                                        aria-label="Corrected test name"
+                                        className="w-32 rounded border border-input bg-transparent px-1 py-0.5"
+                                        value={editDraft.testName}
+                                        onChange={(e) =>
+                                          setEditDraft({ ...editDraft, testName: e.target.value })
+                                        }
+                                      />
+                                      <input
                                         aria-label="Corrected value"
                                         inputMode="decimal"
                                         className="w-16 rounded border border-input bg-transparent px-1 py-0.5 sm:w-20"
@@ -930,37 +1407,39 @@ export default function ReportsPage() {
                                       >
                                         Cancel
                                       </button>
+                                      {correctionHistory.filter((c) => c.state !== "pending")
+                                        .length > 0 && (
+                                        <div className="mt-1 w-full space-y-0.5 text-[10px] text-brand-muted">
+                                          {correctionHistory
+                                            .filter((c) => c.state !== "pending")
+                                            .map((c) => (
+                                              <div key={c._id} className="flex items-center gap-2">
+                                                <span>
+                                                  {c.before.value}
+                                                  {c.before.unit ? ` ${c.before.unit}` : ""}
+                                                  {" → "}
+                                                  {c.after.value}
+                                                  {c.after.unit ? ` ${c.after.unit}` : ""}
+                                                </span>
+                                                <button
+                                                  type="button"
+                                                  disabled={!!revertingId}
+                                                  onClick={() => void revertCorrection(lab, c._id)}
+                                                  className="text-brand-teal hover:underline disabled:opacity-50"
+                                                >
+                                                  {revertingId === c._id ? "Reverting…" : "Revert"}
+                                                </button>
+                                              </div>
+                                            ))}
+                                        </div>
+                                      )}
                                     </div>
                                   ) : (
                                     <div className="flex items-center gap-2">
                                       <button
                                         type="button"
                                         className="text-brand-teal hover:underline"
-                                        onClick={() => {
-                                          setEditingLabId(lab._id);
-                                          // Prefill with the DISPLAYED form:
-                                          // corrected rows edit the entered-unit
-                                          // form they are shown (inverse-converted);
-                                          // untouched rows edit the printed form.
-                                          const correctedForm = correctedPrintedForm(lab);
-                                          setEditDraft(
-                                            (lab.correctionCount ?? 0) > 0 ||
-                                              lab.confidence === "corrected"
-                                              ? correctedForm
-                                                ? {
-                                                    value: String(correctedForm.value),
-                                                    unit: correctedForm.unit,
-                                                  }
-                                                : {
-                                                    value: String(lab.value),
-                                                    unit: lab.unit ?? "",
-                                                  }
-                                              : {
-                                                  value: String(lab.original?.value ?? lab.value),
-                                                  unit: lab.original?.unit ?? lab.unit ?? "",
-                                                },
-                                          );
-                                        }}
+                                        onClick={() => openLabEditor(lab)}
                                       >
                                         Edit
                                       </button>
@@ -1101,6 +1580,80 @@ export default function ReportsPage() {
                   <p className="border border-brand-line bg-brand-mint p-3 text-sm text-brand-pine">
                     {actionNotice}
                   </p>
+                )}
+                {shareLinks.length > 0 && (
+                  <div className="space-y-1 border border-brand-line bg-card p-3 text-xs">
+                    <p className="font-semibold">Share links for this report</p>
+                    {shareLinks.map((link) => (
+                      <div key={link.id} className="flex flex-wrap items-center gap-2">
+                        <span>
+                          {link.recipientLabel} · {link.labSelection} ·{" "}
+                          {link.revisionPolicy === "pinned"
+                            ? "pinned to this version"
+                            : "follows corrections"}{" "}
+                          · {link.status}
+                        </span>
+                        {link.status === "active" && (
+                          <button
+                            type="button"
+                            className="font-semibold text-rose-700 underline"
+                            onClick={() => void revokeShareLink(link.id)}
+                          >
+                            Revoke
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {deletePreview ? (
+                  <div
+                    role="alert"
+                    className="space-y-2 border border-rose-300 bg-rose-50 p-3 text-sm"
+                  >
+                    <p className="font-semibold text-rose-900">Delete this report permanently?</p>
+                    <p className="text-rose-900">
+                      Removes {deletePreview.labs} results, {deletePreview.corrections} corrections,{" "}
+                      {deletePreview.activeShares} active share links and{" "}
+                      {deletePreview.pendingMentions} unconfirmed medicine mentions.{" "}
+                      {deletePreview.confirmedMedicinesKept} confirmed medicines stay on your list.
+                      This cannot be undone.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Input
+                        aria-label="Type DELETE to confirm"
+                        value={deleteConfirmText}
+                        onChange={(event) => setDeleteConfirmText(event.target.value)}
+                        placeholder="Type DELETE"
+                        className="w-40"
+                      />
+                      <Button
+                        variant="outline"
+                        className="border-rose-300 text-rose-700 hover:bg-rose-50"
+                        disabled={deleteConfirmText.trim() !== "DELETE" || deleteBusy}
+                        onClick={() => void confirmDeleteReport()}
+                      >
+                        {deleteBusy ? "Deleting…" : "Delete permanently"}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        disabled={deleteBusy}
+                        onClick={() => setDeletePreview(null)}
+                      >
+                        Keep report
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <Button
+                      variant="outline"
+                      className="border-rose-300 text-rose-700 hover:bg-rose-50"
+                      onClick={() => void startDeleteReport()}
+                    >
+                      Delete report
+                    </Button>
+                  </div>
                 )}
               </div>
             </div>

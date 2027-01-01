@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { useUser } from "@clerk/expo";
+import * as Crypto from "expo-crypto";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useFocusEffect, useRouter, type Href } from "expo-router";
 import {
@@ -40,7 +41,7 @@ import {
   hapticSuccess,
   PageWash,
 } from "../components/ui";
-import { consumeDashboardStale } from "../dashboard-cache";
+import { consumeDashboardStale, isFresh, markDashboardStale, markLoaded } from "../dashboard-cache";
 import { useTextSize } from "../text-size";
 import {
   DISCLAIMER_RECORDS,
@@ -56,6 +57,7 @@ import {
 
 type Lab = {
   _id: string;
+  __v?: number;
   test?: string;
   canonicalName?: string | null;
   value?: number | string;
@@ -83,6 +85,7 @@ type Lab = {
     conversion?: string | null;
   } | null;
   unitConflict?: boolean;
+  valueGrounded?: boolean;
   labMarkedCritical?: boolean | null;
   sourceSpan?: { quote?: string; page?: number } | null;
 };
@@ -217,12 +220,11 @@ export function DashboardScreen() {
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
 
-  const hasFocusedOnceRef = useRef(false);
-
   const load = useCallback(async () => {
     setError("");
     try {
       setData(await api.get<UserData>("/api/user-data"));
+      markLoaded("dashboard");
     } catch (err) {
       setError(
         err instanceof ApiError ? err.message : "Could not load dashboard. Please try again.",
@@ -238,13 +240,16 @@ export function DashboardScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      if (!hasFocusedOnceRef.current) {
-        hasFocusedOnceRef.current = true;
-      }
       // After a successful upload, drop retained numbers so the skeleton
       // shows instead of stale pre-upload counts during the refetch.
-      if (consumeDashboardStale()) setData(null);
-      void load();
+      if (consumeDashboardStale()) {
+        setData(null);
+        void load();
+        return;
+      }
+      // Within the freshness window a focus reuses the last load
+      // (pull-to-refresh always refetches). First focus: not fresh.
+      if (!isFresh("dashboard")) void load();
     }, [load]),
   );
 
@@ -796,13 +801,53 @@ export function ReportsScreen() {
   const [query, setQuery] = useState("");
   const [refreshing, setRefreshing] = useState(false);
 
+  // Bounded paging (F-SU-182): first page 100, onEndReached appends
+  // following the keyset cursor; pull-to-refresh/focus restart page 1.
+  const reportsCursorRef = useRef<string | null>(null);
+  const reportsHasMoreRef = useRef(false);
+  const loadingMoreRef = useRef(false);
+
   const load = useCallback(async () => {
     setError("");
     try {
-      const data = await api.post<{ reports: ReportSummaryRow[] }>("/api/reports/getReports", {});
+      const data = await api.post<{
+        reports: ReportSummaryRow[];
+        nextCursor?: string | null;
+        hasMore?: boolean;
+      }>("/api/reports/getReports?limit=100", {});
       setReports(data.reports ?? []);
+      reportsCursorRef.current = data.nextCursor ?? null;
+      reportsHasMoreRef.current = !!data.hasMore;
+      markLoaded("reports");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not load reports. Please try again.");
+    }
+  }, []);
+
+  const loadMoreReports = useCallback(async () => {
+    if (!reportsHasMoreRef.current || !reportsCursorRef.current || loadingMoreRef.current) return;
+    loadingMoreRef.current = true;
+    try {
+      const data = await api.post<{
+        reports: ReportSummaryRow[];
+        nextCursor?: string | null;
+        hasMore?: boolean;
+      }>(
+        `/api/reports/getReports?limit=100&cursor=${encodeURIComponent(reportsCursorRef.current)}`,
+        {},
+      );
+      const incoming = data.reports ?? [];
+      setReports((prev) => {
+        const seen = new Set((prev ?? []).map((r) => r._id));
+        return [...(prev ?? []), ...incoming.filter((r) => !seen.has(r._id))];
+      });
+      reportsCursorRef.current = data.nextCursor ?? null;
+      reportsHasMoreRef.current = !!data.hasMore;
+      markLoaded("reports");
+    } catch {
+      // Keep loaded pages; onEndReached can retry on next scroll.
+    } finally {
+      loadingMoreRef.current = false;
     }
   }, []);
 
@@ -814,7 +859,9 @@ export function ReportsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      void load();
+      // Same freshness window as Home: rapid tab switches reuse the
+      // last load; uploads/corrections reset it via the stale flag.
+      if (!isFresh("reports")) void load();
     }, [load]),
   );
 
@@ -837,6 +884,8 @@ export function ReportsScreen() {
         keyExtractor={(item) => item.report._id}
         contentContainerStyle={{ padding: 18, paddingBottom: 36 }}
         keyboardShouldPersistTaps="handled"
+        onEndReached={() => void loadMoreReports()}
+        onEndReachedThreshold={0.4}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -1073,6 +1122,11 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
   // completion from the abandoned attempt is ignored instead of unlocking
   // (or closing) a newer save the user started (Codex P2 on PR #53).
   const saveTokenRef = useRef(0);
+  // C03: one operation key per edit attempt (lab + value/unit
+  // fingerprint), reused across this save's internal retry and across
+  // a re-tap after a lost response, so the server replays instead of
+  // duplicating correction history.
+  const correctionOpRef = useRef<{ labId: string; fingerprint: string; key: string } | null>(null);
   const [sharing, setSharing] = useState(false);
   const [loadingFhir, setLoadingFhir] = useState(false);
   const [showPacket, setShowPacket] = useState(false);
@@ -1121,6 +1175,18 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
     // false HIGH flag. Prefilled from the printed form; editable if the
     // correction is in a different unit.
     const unit = editUnit.trim() || editBaseUnit.trim();
+    const fingerprint = `${value}|${unit}`;
+    if (
+      correctionOpRef.current?.labId !== lab._id ||
+      correctionOpRef.current?.fingerprint !== fingerprint
+    ) {
+      correctionOpRef.current = {
+        labId: lab._id,
+        fingerprint,
+        key: `mobile-${Crypto.randomUUID()}`,
+      };
+    }
+    const operationKey = correctionOpRef.current.key;
     // Per-attempt timeouts are explicit (wave-4 retest: offline error took
     // ~90s at the 25s api default ×2 attempts): 15s per attempt means the
     // two-attempt worst case surfaces an error in ~30s + overhead. A slow
@@ -1129,7 +1195,9 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
     const patchCorrection = () =>
       api.patch(
         `/api/reports/${encodeURIComponent(reportId)}/labs/${encodeURIComponent(lab._id)}`,
-        unit ? { value, unit } : { value },
+        unit
+          ? { value, unit, operationKey, expectedVersion: lab.__v }
+          : { value, operationKey, expectedVersion: lab.__v },
         { timeoutMs: 15_000 },
       );
     // Hard cap per attempt (wave-2 mobile retest): a request started as
@@ -1157,12 +1225,22 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
         await withSaveTimeout(patchCorrection());
       }
       if (saveToken !== saveTokenRef.current) return;
+      correctionOpRef.current = null;
       setEditLabId(null);
       setNotice("Correction saved. The lab's printed reference range was kept unchanged.");
       hapticSuccess();
+      // A correction changes Home's abnormal-labs preview: force the
+      // next Home focus to refetch despite the freshness window.
+      markDashboardStale();
       await load();
     } catch (err) {
       if (saveToken !== saveTokenRef.current) return;
+      // C03 conflict: definitive server answer — the next save is a new
+      // attempt, and the reload shows the winning current value.
+      if (err instanceof ApiError && err.status === 409) {
+        correctionOpRef.current = null;
+        void load();
+      }
       // Inline in the editor (wave-1 mobile QA B4): a screen-level banner
       // above the fold read as a silent failure with the editor left open.
       setCorrectionError(
@@ -1240,6 +1318,7 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
   const sensitivityFlags = ((report?.sensitivityFlags as string[] | undefined) ?? []) as string[];
   const patientMismatch = Boolean(report?.patientMismatch);
   const summaryDegraded = Boolean(report?.summaryDegraded);
+  const summaryStale = report?.summaryStale === true;
   const hasCorrectedLabs = labs.some(
     (lab) => lab.confidence === "corrected" || (lab.correctionCount ?? 0) > 0,
   );
@@ -1438,6 +1517,12 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
           </Banner>
         )}
 
+        {summaryStale && (
+          <Banner tone="warn">
+            This summary was written before the latest correction. The values below are current.
+          </Banner>
+        )}
+
         {typeof report?.summary === "string" && (
           <Enter index={1}>
             <View
@@ -1617,6 +1702,19 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
                     }}
                   >
                     Units differ in this report — converted for trends.
+                  </Text>
+                )}
+
+                {lab.valueGrounded === false && (
+                  <Text
+                    style={{
+                      fontFamily: fonts.body,
+                      fontSize: 12,
+                      color: colors.warnInk,
+                      marginTop: 4,
+                    }}
+                  >
+                    Needs review: this value could not be verified against the printed report.
                   </Text>
                 )}
 

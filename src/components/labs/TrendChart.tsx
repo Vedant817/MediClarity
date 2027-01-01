@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { dayInTimeZone } from "@/lib/trend-series";
+import { dayInTimeZone, pointStateLabel, segmentBreaks } from "@/lib/trend-series";
 
 type TrendPoint = {
   id: string;
@@ -16,6 +16,8 @@ type TrendPoint = {
     refMin?: number | null;
     refMax?: number | null;
   } | null;
+  valueGrounded?: boolean | null;
+  confidence?: string | null;
 };
 
 const width = 760;
@@ -46,9 +48,12 @@ function monthLabel(iso: string): string {
 export default function TrendChart({
   points,
   unit,
+  onPointActivate,
 }: {
   points: TrendPoint[];
   unit: string | null;
+  /** T04: fired when a point is clicked or keyboard-activated. */
+  onPointActivate?: (point: TrendPoint) => void;
 }) {
   const ordered = [...points].sort(
     (a, b) => new Date(a.date).valueOf() - new Date(b.date).valueOf(),
@@ -75,9 +80,14 @@ export default function TrendChart({
   const x = (index: number) => padding + index * ((width - padding * 2) / (ordered.length - 1));
   const y = (value: number) =>
     height - padding - ((value - yMin) / (yMax - yMin)) * (height - padding * 2);
-  const path = ordered
-    .map((point, index) => `${index === 0 ? "M" : "L"} ${x(index)} ${y(point.value)}`)
-    .join(" ");
+  // T09: break the line across disproportionate gaps instead of
+  // implying continuity through a long silence.
+  const breaks = segmentBreaks(ordered);
+  const segmentPaths: string[] = [];
+  ordered.forEach((point, index) => {
+    if (index === 0 || breaks[index]) segmentPaths.push(`M ${x(index)} ${y(point.value)}`);
+    else segmentPaths[segmentPaths.length - 1] += ` L ${x(index)} ${y(point.value)}`;
+  });
 
   return (
     <div className="overflow-x-auto">
@@ -122,13 +132,15 @@ export default function TrendChart({
             </line>
           ) : null;
         })}
-        <path d={path} fill="none" stroke="var(--chart-1)" strokeWidth="3" />
+        {segmentPaths.map((d, i) => (
+          <path key={i} d={d} fill="none" stroke="var(--chart-1)" strokeWidth="3" />
+        ))}
         {ordered.map((point, index) => {
           const printed =
             point.original && point.original.value !== point.value
               ? ` · printed ${point.original.value} ${point.original.unit ?? ""}`
               : "";
-          const label = `${day(point.date)}: ${point.value} ${unit ?? ""}${printed}`;
+          const label = `${day(point.date)}: ${point.value} ${unit ?? ""}${printed} · ${pointStateLabel(point)}`;
           const isSelected = point.id === activePoint.id;
           return (
             <g
@@ -136,12 +148,16 @@ export default function TrendChart({
               role="button"
               tabIndex={0}
               aria-label={label}
-              onClick={() => setSelectedId(point.id)}
+              onClick={() => {
+                setSelectedId(point.id);
+                onPointActivate?.(point);
+              }}
               onFocus={() => setSelectedId(point.id)}
               onKeyDown={(event) => {
                 if (event.key === "Enter" || event.key === " ") {
                   event.preventDefault();
                   setSelectedId(point.id);
+                  onPointActivate?.(point);
                 }
               }}
               className="cursor-pointer focus:outline-none"

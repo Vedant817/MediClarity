@@ -24,6 +24,7 @@ import {
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { mobileLinksFor, navGroupsFor } from "@/lib/navigation";
+import SubjectSwitcher from "@/components/SubjectSwitcher";
 
 /** Icon per destination; the navigation policy itself lives in src/lib/navigation.ts. */
 const ICONS: Record<string, LucideIcon> = {
@@ -228,6 +229,7 @@ const SideBar = ({ labs = false }: { labs?: boolean }) => {
             <span className="text-xl font-bold">MediClarity</span>
           </Link>
         </div>
+        <SubjectSwitcher />
         <nav className="flex-1 space-y-5 overflow-y-auto p-4">
           {groups.map((group) => (
             <div key={group.label}>
@@ -284,6 +286,7 @@ const SideBar = ({ labs = false }: { labs?: boolean }) => {
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
+            <SubjectSwitcher />
             <nav className="space-y-4" aria-label="All dashboard pages">
               {groups.map((group) => (
                 <div key={group.label}>

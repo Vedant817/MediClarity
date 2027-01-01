@@ -14,15 +14,18 @@ import {
   ApiJob,
   ApiKey,
   Appointment,
+  AuditLog,
   BillingProfile,
   ConsentRecord,
   Conversation,
+  DeletionReceipt,
   EducationCard,
   FeedbackReport,
   Invoice,
   LabBrand,
   LabCorrection,
   LabResult,
+  OperationReceipt,
   LlmUsageRecord,
   Medication,
   ProcessedWebhookEvent,
@@ -30,6 +33,14 @@ import {
   Report,
   RetestReminder,
   Subscription,
+  TrendAnnotation,
+  VisitPreparation,
+  HealthTask,
+  Profile,
+  SubjectGrant,
+  SubjectInvitation,
+  MedicalDocument,
+  EmergencyCard,
   UploadChunk,
   UploadSession,
   UserPreference,
@@ -98,6 +109,7 @@ export function tenantRepos(ctxOrUserId: TenantContext | string, options?: Tenan
     reports: createScopedCollection(Report, ctx, "userId", txFor("reports")),
     labs: createScopedCollection(LabResult, ctx, "userId", txFor("labresults")),
     labCorrections: createScopedCollection(LabCorrection, ctx, "userId"),
+    operationReceipts: createScopedCollection(OperationReceipt, ctx, "userId"),
     educationCards: createScopedCollection(EducationCard, ctx, "userId"),
     appointments: createScopedCollection(Appointment, ctx, "patientId", txFor("appointments")),
     medications: createScopedCollection(Medication, ctx, "userId", txFor("medications")),
@@ -112,6 +124,19 @@ export function tenantRepos(ctxOrUserId: TenantContext | string, options?: Tenan
     apiJobs: createScopedCollection(ApiJob, ctx, "userId"),
     consents: createScopedCollection(ConsentRecord, ctx, "userId"),
     preferences: createScopedCollection(UserPreference, ctx, "userId"),
+    trendAnnotations: createScopedCollection(TrendAnnotation, ctx, "userId"),
+    visitPreparations: createScopedCollection(VisitPreparation, ctx, "userId"),
+    healthTasks: createScopedCollection(HealthTask, ctx, "userId"),
+    profiles: createScopedCollection(Profile, ctx, "ownerUserId"),
+    // F01 grants: owner-scoped for grantor operations; the grantee-scoped
+    // twin serves accessible-subject lookups. Both wrap the same model.
+    subjectGrants: createScopedCollection(SubjectGrant, ctx, "subjectOwnerUserId"),
+    subjectGrantsByGrantee: createScopedCollection(SubjectGrant, ctx, "granteeUserId"),
+    subjectInvitations: createScopedCollection(SubjectInvitation, ctx, "subjectOwnerUserId"),
+    medicalDocuments: createScopedCollection(MedicalDocument, ctx, "userId"),
+    emergencyCards: createScopedCollection(EmergencyCard, ctx, "userId"),
+    auditLogs: createScopedCollection(AuditLog, ctx, "scope"),
+    deletionReceipts: createScopedCollection(DeletionReceipt, ctx, "userId"),
     feedback: createScopedCollection(FeedbackReport, ctx, "userId", txFor("feedbackreports")),
     uploadSessions: createScopedCollection(UploadSession, ctx, "userId"),
     uploadChunks: createScopedCollection(UploadChunk, ctx, "userId"),
@@ -163,6 +188,24 @@ export const systemRepos = {
         { $set: { enabled: false } },
         { new: true },
       ),
+  },
+  /**
+   * F01: display lookup for profiles a verified grant points at.
+   * Callers MUST have already authorized via SubjectGrant resolution
+   * (active grant for the caller) — never expose this by raw id input.
+   */
+  profilesById: {
+    find: (ids: unknown[]) => Profile.find({ _id: { $in: ids } } as never),
+    findOne: (id: unknown) => Profile.findOne({ _id: id } as never),
+  },
+  /**
+   * F01 invitation acceptance by token hash. Callers MUST treat the
+   * token as a bearer secret: anyone presenting it can accept (that
+   * is the local-sink delivery model), and acceptance is single-use.
+   */
+  subjectInvitationsByTokenHash: {
+    findOne: (tokenHash: string) =>
+      SubjectInvitation.findOne({ tokenHash: { $eq: tokenHash } } as never),
   },
   /** Admin-only cross-tenant read helpers. Always call requireAdmin() / isAdminUser() before invoking. */
   admin: {

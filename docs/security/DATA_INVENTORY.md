@@ -31,7 +31,7 @@ Each comma-separated path inherits the row's controls.
 | apikeys | __v | Operational | Plain | Account | userId |
 | apiratebuckets | apiKeyId, endpoint, tokens, updatedAt, _id | PII | Plain | Account | apiKeyId via keys |
 | apiratebuckets | __v | Operational | Plain | Account | apiKeyId via keys |
-| appointments | patientId, providerId | PII | Plain | Account | patientId |
+| appointments | patientId, profileId, providerId | PII | Plain | Account | patientId |
 | appointments | appointmentType, date, time, reason, preVisitRequirements, status, reminderSent, reminderSentAt | PHI | Plain | Account | patientId |
 | appointments | followUpSent, followUpSentAt, createdAt, updatedAt, _id | PHI | Plain | Account | patientId |
 | appointments | __v | Operational | Plain | Account | patientId |
@@ -50,8 +50,8 @@ Each comma-separated path inherits the row's controls.
 | consentrecords | userId, kind, version, granted, source, userAgent, capturedAt, _id | PII | Plain | Account | userId |
 | consentrecords | ipHash | PII | Digest | Account | userId |
 | consentrecords | __v | Operational | Plain | Account | userId |
-| conversations | userId | PII | Plain | Account | userId |
-| conversations | kind, sessionId, context.summary, context.ocr, messages, messages.role, messages.content, messages.timestamp | PHI | Plain | Account | userId |
+| conversations | userId, profileId | PII | Plain | Account | userId |
+| conversations | kind, sessionId, context.summary, context.ocr, messages, messages.role, messages.content, messages.timestamp, messages.sources, messages.evidence, messages.coverage, subjectQuarantined | PHI | Plain | Account | userId |
 | conversations | messages._id, consumedProposal, createdAt, updatedAt, _id | PHI | Plain | Account | userId |
 | conversations | __v, messages.clientId | Operational | Plain | Account | userId |
 | creditledgers | userId, balance, entries, entries.amount, entries.kind, entries.reason, entries.idempotencyKey, entries.at | PII | Plain | Account | userId |
@@ -71,15 +71,37 @@ Each comma-separated path inherits the row's controls.
 | keyrings | __v | Operational | Plain | Account (until crypto-shred) | tenantId |
 | labbrands | userId, organizationName, logoUrl, accentColor, _id, createdAt, updatedAt | PII | Plain | Account | userId |
 | labbrands | __v | Operational | Plain | Account | userId |
-| labcorrections | labResultId, reportId, before.value, before.unit, after.value, after.unit, _id, createdAt | PHI | Plain | Report | userId |
+| labcorrections | labResultId, reportId, before.value, before.unit, before.test, after.value, after.unit, after.test, operationKey, fingerprint, _id, createdAt | PHI | Plain | Report | userId |
 | labcorrections | updatedAt, state | PHI | Plain | Report | userId |
 | labcorrections | userId | PII | Plain | Report | userId |
 | labcorrections | __v | Operational | Plain | Report | userId |
-| labresults | userId | PII | Plain | Report | userId |
+| trendannotations | userId, profileId, seriesKey, day, text, subjectQuarantined, _id, createdAt, updatedAt | PHI | Plain | Report | userId |
+| medicaldocuments | userId, profileId | PII | Plain | Account | userId |
+| medicaldocuments | documentType, status, sourceKind, suggestedType, classificationConfirmed, consentConfirmedAt, prescription, prescription.version, prescription.captureState, prescription.items, prescription.items.printedText, prescription.items.name, prescription.items.strength, prescription.items.frequency, prescription.items.instructions, prescription.items.certainty, prescription.items.page, discharge, discharge.version, discharge.captureState, discharge.admissionDate, discharge.dischargeDate, discharge.instructions, discharge.instructions.printedText, discharge.instructions.certainty, discharge.instructions.page, discharge.followUps, discharge.followUps.printedText, discharge.followUps.proposedDay, discharge.followUps.approved, consultation, consultation.version, consultation.captureState, consultation.clinicianText, consultation.visitDate, consultation.followUps, consultation.followUps.printedText, consultation.followUps.proposedDay, consultation.followUps.approved, vaccination, vaccination.version, vaccination.captureState, vaccination.doses, vaccination.doses.vaccinePrintedText, vaccination.doses.administeredDay, vaccination.doses.doseLabel, vaccination.doses.organization, vaccination.doses.identifier, radiology, radiology.version, radiology.captureState, radiology.studyDate, radiology.sections, radiology.sections.heading, radiology.sections.verbatimText, radiology.sections.page, pathology, pathology.version, pathology.captureState, pathology.specimenPrintedText, pathology.reportState, pathology.addendumOfId, pathology.sections, pathology.sections.heading, pathology.sections.verbatimText, pathology.sections.page, billing, billing.version, billing.captureState, billing.documentDate, billing.receiptRefPrintedText, billing.paymentNotePrintedText, billing.entries, billing.entries.printedText, billing.entries.amountPrintedText, billing.entries.currencyPrintedText, billing.entries.certainty, billing.entries.page, dentalEye, dentalEye.version, dentalEye.captureState, dentalEye.specialty, dentalEye.recordDate, dentalEye.entries, dentalEye.entries.printedText, dentalEye.entries.sidePrintedText, dentalEye.entries.toothNotationPrintedText, dentalEye.entries.certainty, dentalEye.entries.page, reviewedAt | PHI | Plain | Account | userId |
+| medicaldocuments | fileUrl, storageId, storageResourceType, originalFilename, mimeType, sourceDocumentId, pageRange, pageRange.fromPage, pageRange.toPage, _id, createdAt, updatedAt | PHI | Plain | Account | userId |
+| medicaldocuments | __v | Operational | Plain | Account | userId |
+| healthtasks | userId, profileId, dedupeKey, kind, status, safetyCritical, title, reason, sourceType, sourceId, reportId, labId, dueDay, snoozedUntilDay, resolution, completedAt, _id, createdAt, updatedAt | PHI | Plain | Account | userId |
+| subjectgrants | orgId, subjectProfileId, subjectOwnerUserId, granteeUserId, grantedBy, access, status, authorityEvidence, authorityEvidence.kind, authorityEvidence.reference, expiresAt, revokedAt, _id, createdAt, updatedAt | PHI | Plain | Account | subjectOwnerUserId |
+| subjectgrants | __v | Operational | Plain | Account | subjectOwnerUserId |
+| subjectinvitations | orgId, subjectProfileId, subjectOwnerUserId, invitedBy, invitedEmail, access, status, authorityEvidence, authorityEvidence.kind, authorityEvidence.reference, expiresAt, acceptedByUserId, acceptedAt, revokedAt, _id, createdAt, updatedAt | PHI | Plain | Account | subjectOwnerUserId |
+| subjectinvitations | tokenHash | PHI | Digest | Account | subjectOwnerUserId |
+| subjectinvitations | __v | Operational | Plain | Account | subjectOwnerUserId |
+| healthtasks | __v | Operational | Plain | Account | userId |
+| visitpreparations | userId, profileId, appointmentId, title, visitDate, reportIds, concerns, notes, consultationNotes, questions, questions.id, questions.text, questions.discussed, questions.sourceEvidence, followUp, followUp.text, followUp.day, followUp.approved, packetVersions, status, _id, createdAt, updatedAt | PHI | Plain | Account | userId |
+| visitpreparations | __v | Operational | Plain | Account | userId |
+| trendannotations | __v | Operational | Plain | Report | userId |
+| emergencycards | userId, profileId | PII | Plain | Account | userId |
+| emergencycards | allergies, allergies.printedText, allergies.confirmedAt, emergencyContact, emergencyContact.name, emergencyContact.relationship, emergencyContact.phonePrintedText, clinicianContact, clinicianContact.name, clinicianContact.relationship, clinicianContact.phonePrintedText, notesPrintedText, confirmedAt, _id, createdAt, updatedAt | PHI | Plain | Account | userId |
+| emergencycards | __v | Operational | Plain | Account | userId |
+| deletionreceipts | userId, status, failures, storageFailures, clerkDeleted, deletedCounts, expiresAt, _id, createdAt, updatedAt | PHI | Plain | Account | userId |
+| deletionreceipts | __v | Operational | Plain | Account | userId |
+| operationreceipts | userId, scope, operationKey, fingerprint, state, leaseExpiresAt, resultRef, _id, createdAt, updatedAt | PHI | Plain | Report | userId |
+| operationreceipts | __v | Operational | Plain | Report | userId |
+| labresults | userId, profileId | PII | Plain | Report | userId |
 | labresults | lastCorrectionId, pipeline, pipeline.ocrProvider, pipeline.ocrModel, pipeline.llmProvider, pipeline.llmModel, pipeline.promptVersion, pipeline.normVersion, pipeline.temperature, pipeline.seed | PHI | Plain | Report | userId |
-| labresults | reportId, test, canonicalName, value, unit, ucumUnit, canonicalValue, refMin | PHI | Plain | Report | userId |
+| labresults | reportId, test, canonicalName, value, unit, ucumUnit, canonicalValue, refMin, fhirSourceIdentity, fhirSourceRevision | PHI | Plain | Report | userId |
 | labresults | refMax, refText, refBands, refBands.label, refBands.text, refBands.min, refBands.max, refBands._id | PHI | Plain | Report | userId |
-| labresults | bandLabel, flagAsPrinted, flagDiscrepancy, flag, confidence, unitConflict, sourceSpan.page, sourceSpan.x | PHI | Plain | Report | userId |
+| labresults | bandLabel, flagAsPrinted, flagDiscrepancy, flag, valueGrounded, confidence, unitConflict, sourceSpan.page, sourceSpan.x | PHI | Plain | Report | userId |
 | labresults | sourceSpan.y, sourceSpan.w, sourceSpan.h, sourceSpan.quote, date, source, sourceLab, sourceCountry | PHI | Plain | Report | userId |
 | labresults | loinc, loincReview, localCode, codingProvenance, labMarkedCritical, original.test, original.value, original.unit | PHI | Plain | Report | userId |
 | labresults | original.refMin, original.refMax, referenceRangeSource, normalization.version, normalization.aliasMatched, normalization.unitConverted, normalization.conversion, normalization.conversionFactor | PHI | Plain | Report | userId |
@@ -89,8 +111,8 @@ Each comma-separated path inherits the row's controls.
 | llmusagerecords | createdAt, updatedAt | PII | Plain | Report | userId |
 | llmusagerecords | reportId, jobId | PHI | Plain | Report | userId |
 | llmusagerecords | __v | Operational | Plain | Report | userId |
-| medications | userId | PII | Plain | Report | userId |
-| medications | reportId, name, dose, frequency, startDate, endDate, status, source | PHI | Plain | Report | userId |
+| medications | userId, profileId | PII | Plain | Report | userId |
+| medications | reportId, name, dose, frequency, startDate, endDate, status, source, printedText, confirmedAt, subjectQuarantined | PHI | Plain | Report | userId |
 | medications | _id, createdAt, updatedAt | PHI | Plain | Report | userId |
 | medications | __v | Operational | Plain | Report | userId |
 | memberships | orgId, userId, role, status, invitedEmail, inviteExpiresAt, _id, createdAt, updatedAt | PII | Plain | Account | userId |
@@ -110,9 +132,9 @@ Each comma-separated path inherits the row's controls.
 | providers | acceptingNewPatients, insuranceAccepted, hospital, verifiedCredentials, communicationStyle, videoUrl, weeklyAvailability, weeklyAvailability.weekday | PII | Plain | Unbounded | None |
 | providers | weeklyAvailability.slots, weeklyAvailability._id, _id | PII | Plain | Unbounded | None |
 | providers | __v | Operational | Plain | Unbounded | None |
-| reports | userId | PII | Plain | Report | userId and object |
+| reports | userId, profileId | PII | Plain | Report | userId and object |
 | reports | pipeline, pipeline.ocrProvider, pipeline.ocrModel, pipeline.llmProvider, pipeline.llmModel, pipeline.promptVersion, pipeline.normVersion, pipeline.temperature, pipeline.seed | PHI | Plain | Report | userId and object |
-| reports | fileUrl, storageId, storageResourceType, summary, summaryDegraded, summaryDegradationReason, ocr, labResults | PHI | Plain | Report | userId and object |
+| reports | fileUrl, storageId, storageResourceType, summary, summaryExcerpt, summaryDegraded, summaryDegradationReason, labsVersion, summaryLabsVersion, possibleDuplicateOf, ingestStages, ingestStages.receivedAt, ingestStages.textReadyAt, ingestStages.extractedAt, ingestStages.summarizedAt, ingestStages.persistedAt, ingestStages.extractionOutcome, ocr, labResults, deletedAt | PHI | Plain | Report | userId and object |
 | reports | sourceLab, sourceCountry, reportDate, patientMismatch, sensitivityFlags, visualizations, visualizations.organId, visualizations.subRegion | PHI | Plain | Report | userId and object |
 | reports | visualizations.relatedTo, visualizations.confidence, visualizations.evidence, visualizations.laterality, visualizations.computedAt, visualizations._id, createdAt, updatedAt | PHI | Plain | Report | userId and object |
 | reports | _id | PHI | Plain | Report | userId and object |
@@ -121,8 +143,8 @@ Each comma-separated path inherits the row's controls.
 | reportquotas | userId, month, used, _id, createdAt, updatedAt | PII | Plain | Account | userId |
 | reportquotas | pending, pending.reportId, pending.expiresAt | PHI | Plain | Free slot finalization or lazy expiry reconciliation | userId |
 | reportquotas | __v | Operational | Plain | Account | userId |
-| retestreminders | userId | PII | Plain | Account | userId |
-| retestreminders | bundleId, analytes, intervalMonths, enabled, lastSentFor, lastSentAt, pendingSend, pendingSend.dueDay | PHI | Plain | Account | userId |
+| retestreminders | userId, profileId | PII | Plain | Account | userId |
+| retestreminders | bundleId, analytes, intervalMonths, enabled, lastSentFor, lastSentAt, pendingSend, pendingSend.dueDay, analyteState | PHI | Plain | Account | userId |
 | retestreminders | pendingSend.claimedAt, pendingSend.claimId, pendingSend._id, _id, createdAt, updatedAt | PHI | Plain | Account | userId |
 | retestreminders | __v | Operational | Plain | Account | userId |
 | subscriptions | userId, provider, stripeCustomerId, stripeSubscriptionId, razorpayCustomerId, razorpaySubscriptionId, stripePriceId, plan | PII | Plain | Account | userId |
@@ -136,7 +158,7 @@ Each comma-separated path inherits the row's controls.
 | uploadchunks | sessionId, index, data, expiresAt, _id, createdAt, updatedAt | PHI | Plain | Upload | userId |
 | uploadchunks | userId | PII | Plain | Upload | userId |
 | uploadchunks | __v | Operational | Plain | Upload | userId |
-| userpreferences | userId, locale, regionProfile, dateFormat, labs, reportRetentionMonths, textSize, _id | PII | Plain | Account | userId |
+| userpreferences | userId, locale, regionProfile, dateFormat, labs, reportRetentionMonths, textSize, pinnedSeriesKeys, privacyMode, _id | PII | Plain | Account | userId |
 | userpreferences | createdAt, updatedAt | PII | Plain | Account | userId |
 | userpreferences | onboardingGoal | PHI | Plain | Account | userId |
 | userpreferences | __v | Operational | Plain | Account | userId |
@@ -144,10 +166,10 @@ Each comma-separated path inherits the row's controls.
 | vaultshares | ownerId, sharedWithEmail | PII | Plain | Share | ownerId |
 | vaultshares | tokenHash, pinHash | PHI | Digest | Share | ownerId |
 | vaultshares | pinKind, failedAttempts, lockedUntil, maxViews, viewCount | Operational | Plain | Share | ownerId |
-| vaultshares | watermarkLabel | PHI | Plain | Share | ownerId |
+| vaultshares | watermarkLabel, labIds, revisionPolicy, pinnedLabsVersion | PHI | Plain | Share | ownerId |
 | vaultshares | __v | Operational | Plain | Share | ownerId |
 | voiceconversationseeds | turns, turns.role, turns.content | PHI | Plain | Voice | userId |
-| voiceconversationseeds | userId | PII | Plain | Voice | userId |
+| voiceconversationseeds | userId, profileId | PII | Plain | Voice | userId |
 | voiceconversationseeds | expiresAt, createdAt, updatedAt, _id | Operational | Plain | Voice | userId |
 | voiceconversationseeds | __v | Operational | Plain | Voice | userId |
 | voiceusages | userId, month, usedSeconds, activeSessionId, activeLeaseExpiresAt, _id, createdAt, updatedAt | PII | Plain | Account | userId |

@@ -6,6 +6,12 @@ export interface ILabResult extends Document {
   lastCorrectionId?: mongoose.Types.ObjectId;
   pipeline?: ExtractionPipeline;
   userId: string;
+  /** F01 subject profile, denormalized from the parent report. */
+  profileId?: mongoose.Types.ObjectId | null;
+  /** F12 import source identity (res:<id> or computed key); absent for local reports. */
+  fhirSourceIdentity?: string;
+  /** F12 import source revision (meta.versionId) for dedupe. */
+  fhirSourceRevision?: string;
   reportId: mongoose.Types.ObjectId;
   /** From `{ timestamps: true }`: when the row was written. */
   createdAt?: Date;
@@ -31,6 +37,8 @@ export interface ILabResult extends Document {
   /** P4 T4.5: the printed flag disagrees with the computed one. */
   flagDiscrepancy?: boolean;
   flag: "normal" | "high" | "low" | "unknown";
+  /** R01 grounding verdict: false when the value was not found on its own source row. */
+  valueGrounded?: boolean;
   sourceSpan?: { page: number; x: number; y: number; w: number; h: number; quote: string };
   confidence?: "text" | "ocr" | "corrected";
   unitConflict?: boolean;
@@ -73,6 +81,12 @@ const LabResultSchema = new Schema<ILabResult>(
     lastCorrectionId: { type: Schema.Types.ObjectId, select: false },
     pipeline: { type: extractionPipelineSchema, immutable: true },
     userId: { type: String, required: true, index: true },
+    /** F01: denormalized from the parent report at ingest (subject filter without a join). */
+    profileId: { type: Schema.Types.ObjectId, ref: "Profile", default: null, index: true },
+    /** F12: FHIR import source identity (res:<id> or computed key); absent for local reports. */
+    fhirSourceIdentity: { type: String, index: true },
+    /** F12: source revision (meta.versionId) for identity dedupe across imports. */
+    fhirSourceRevision: { type: String },
     reportId: { type: Schema.Types.ObjectId, ref: "Report", required: true, index: true },
     test: { type: String, required: true },
     canonicalName: { type: String, required: true, index: true },
@@ -95,6 +109,7 @@ const LabResultSchema = new Schema<ILabResult>(
     flagAsPrinted: { type: String, enum: ["normal", "high", "low"], required: false },
     flagDiscrepancy: Boolean,
     flag: { type: String, enum: ["normal", "high", "low", "unknown"], required: true, index: true },
+    valueGrounded: { type: Boolean, required: false },
     confidence: { type: String, enum: ["text", "ocr", "corrected"] },
     unitConflict: { type: Boolean, default: false },
     /** Born-digital source location (pdf.js items); absent when not locatable. */

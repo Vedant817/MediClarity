@@ -26,7 +26,14 @@ import {
   // grounding list
 } from "@/lib/record-retrieval";
 import { recordSources } from "@/lib/record-sources";
+import { buildRecordEvidence, type RecordCoverage } from "@/lib/record-evidence";
 import { runTool, selectTools } from "@/lib/record-tools";
+import {
+  profileMatchesSubject,
+  resolveSubject,
+  subjectMongoFilter,
+  SubjectAccessError,
+} from "@/lib/subject";
 import { tenantRepos } from "@/server/repositories";
 import { featureDisabledResponse, isFeatureEnabled } from "@/lib/features";
 import {
@@ -71,6 +78,14 @@ export async function POST(req: Request) {
       typeof rawClientMessageId === "string" && /^[A-Za-z0-9-]{16,64}$/.test(rawClientMessageId)
         ? rawClientMessageId
         : undefined;
+    // AI02: explicit report-picker scope. Malformed entries are dropped;
+    // the survivors are intersected with owned reports below.
+    const rawReportIds = (body as { reportIds?: unknown }).reportIds;
+    const requestedReportIds = Array.isArray(rawReportIds)
+      ? rawReportIds
+          .filter((v): v is string => typeof v === "string" && /^[0-9a-fA-F]{24}$/.test(v))
+          .slice(0, 10)
+      : [];
     if (typeof sessionId !== "string" || !sessionId.trim() || sessionId.length > 128) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
@@ -161,6 +176,42 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Message is too long" }, { status: 400 });
     }
 
+    // F01 subject scope (deny-by-default): the conversation stays the
+    // caller's own thread; record reads bind to the resolved subject
+    // owner. Medications/appointments have no subject binding yet and
+    // are only attached for self/legacy scope.
+    let subject: Awaited<ReturnType<typeof resolveSubject>>;
+    try {
+      const rawProfile = (body as { profileId?: unknown }).profileId;
+      subject = await resolveSubject(userId, typeof rawProfile === "string" ? rawProfile : null);
+    } catch (error) {
+      if (error instanceof SubjectAccessError) {
+        return NextResponse.json({ error: "Not found" }, { status: 404 });
+      }
+      throw error;
+    }
+    const dataOwnerId = subject.subjectOwnerUserId;
+    const dataRepos = tenantRepos(dataOwnerId);
+    const subjFilter = subjectMongoFilter(subject);
+    const subjectScoped = Object.keys(subjFilter).length > 0;
+    // appointments/medications carry profileId since F01 binding and
+    // scope by subjFilter below (no account-kind exclusion).
+    const subjectMeta = {
+      profileId: subject.subjectProfileId,
+      isSelf: subject.isSelf,
+      viaGrant: subject.viaGrant,
+      access: subject.access,
+    };
+    // F01 thread binding: a thread bound to another subject can never
+    // be continued under this subject (opaque, same as missing), and
+    // quarantined legacy threads stay closed until assigned.
+    if (
+      !profileMatchesSubject(conversation.profileId ?? null, subject) ||
+      (subject.vaultEnabled && conversation.subjectQuarantined === true)
+    ) {
+      return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
+    }
+
     const route = classifyRecordChat(userMessage);
 
     // Server-side idempotency for automatic resends: atomically claim this
@@ -195,6 +246,7 @@ export async function POST(req: Request) {
       reply: string,
       sources: Array<{ type: string; label: string; date?: string | null }> = [],
       tools: string[] = [],
+      extras?: { evidence?: unknown; coverage?: unknown },
     ) => {
       const timestamp = new Date();
       await tenantRepos(userId).conversations.updateOne(
@@ -209,7 +261,14 @@ export async function POST(req: Request) {
                   timestamp,
                   ...(clientMessageId ? { clientId: clientMessageId } : {}),
                 },
-                { role: "assistant", content: reply, timestamp },
+                {
+                  role: "assistant",
+                  content: reply,
+                  timestamp,
+                  ...(sources.length ? { sources } : {}),
+                  ...(extras?.evidence ? { evidence: extras.evidence } : {}),
+                  ...(extras?.coverage ? { coverage: extras.coverage } : {}),
+                },
               ],
               $slice: -200,
             },
@@ -220,7 +279,15 @@ export async function POST(req: Request) {
       if (turnClaimed && clientMessageId) {
         await completeChatTurnClaim({ userId, clientId: clientMessageId, reply });
       }
-      return NextResponse.json({ reply, conversationId: conversation._id, sources, tools });
+      return NextResponse.json({
+        reply,
+        conversationId: conversation._id,
+        sources,
+        tools,
+        evidence: extras?.evidence ?? [],
+        coverage: extras?.coverage ?? null,
+        ...(subject.vaultEnabled ? { subject: subjectMeta } : {}),
+      });
     };
 
     // Awaited (not returned) so a persistence rejection reaches the outer
@@ -231,8 +298,12 @@ export async function POST(req: Request) {
     const intent = route.recordIntent;
     const [reportIndex, medications, upcomingAppointments] = await Promise.all([
       route.attachReports
-        ? tenantRepos(userId)
-            .reports.find({ userId })
+        ? dataRepos.reports
+            .find(
+              subjectScoped
+                ? { $and: [{ userId: dataOwnerId, deletedAt: null }, subjFilter] }
+                : { userId: dataOwnerId, deletedAt: null },
+            )
             .select({ reportDate: 1, createdAt: 1, sourceLab: 1 })
             .sort({ reportDate: -1, createdAt: -1 })
             .limit(100)
@@ -246,16 +317,29 @@ export async function POST(req: Request) {
             >()
         : Promise.resolve([]),
       route.attachMeds && isFeatureEnabled("medications")
-        ? tenantRepos(userId)
-            .medications.find({ userId, status: "active" })
+        ? dataRepos.medications
+            .find(
+              subjectScoped
+                ? { $and: [{ userId: dataOwnerId, status: "active" }, subjFilter] }
+                : { userId: dataOwnerId, status: "active" },
+            )
             .select({ name: 1, dose: 1, frequency: 1 })
             .sort({ createdAt: -1 })
             .limit(20)
             .lean()
         : Promise.resolve([]),
       route.attachAppointments
-        ? tenantRepos(userId)
-            .appointments.find({ patientId: userId, status: "scheduled", date: { $gte: today } })
+        ? dataRepos.appointments
+            .find(
+              subjectScoped
+                ? {
+                    $and: [
+                      { patientId: dataOwnerId, status: "scheduled", date: { $gte: today } },
+                      subjFilter,
+                    ],
+                  }
+                : { patientId: dataOwnerId, status: "scheduled", date: { $gte: today } },
+            )
             .select({ providerId: 1, date: 1, time: 1, reason: 1 })
             .sort({ date: 1 })
             .limit(5)
@@ -271,19 +355,32 @@ export async function POST(req: Request) {
         createdAt: report.createdAt,
       })),
     );
-    const selectedMeta = selectReports(catalog, intent);
+    const pickerIds = requestedReportIds.filter((id) =>
+      catalog.some((report) => String(report.id) === id),
+    );
+    const selectedMeta = pickerIds.length
+      ? catalog.filter((report) => pickerIds.includes(String(report.id)))
+      : selectReports(catalog, intent);
     const selectedIds = selectedMeta.map((report) => report.id);
     const [selectedDocs, labHistory] = await Promise.all([
       selectedIds.length
-        ? tenantRepos(userId)
-            .reports.find({ userId, _id: { $in: selectedIds } })
+        ? dataRepos.reports
+            .find({ userId: dataOwnerId, _id: { $in: selectedIds } })
             .select({ summary: 1 })
             .lean<Array<{ _id: { toString(): string }; summary?: string }>>()
         : Promise.resolve([]),
       route.attachLabs && (intent.includeLabHistory || selectedIds.length)
-        ? tenantRepos(userId)
-            .labs.find(
-              intent.includeLabHistory ? { userId } : { userId, reportId: { $in: selectedIds } },
+        ? dataRepos.labs
+            .find(
+              // AI02: an explicit picker scope wins over history-wide reads.
+              // F01: history-wide reads stay inside the resolved subject.
+              pickerIds.length
+                ? { userId: dataOwnerId, reportId: { $in: pickerIds } }
+                : intent.includeLabHistory
+                  ? subjectScoped
+                    ? { $and: [{ userId: dataOwnerId }, subjFilter] }
+                    : { userId: dataOwnerId }
+                  : { userId: dataOwnerId, reportId: { $in: selectedIds } },
             )
             .select({
               reportId: 1,
@@ -296,6 +393,8 @@ export async function POST(req: Request) {
               refMax: 1,
               flag: 1,
               confidence: 1,
+              valueGrounded: 1,
+              sourceSpan: 1,
               original: 1,
               normalization: 1,
               date: 1,
@@ -310,14 +409,14 @@ export async function POST(req: Request) {
     // existed, so chat identifies corrected labs by tier OR count.
     const correctionCountByLab = new Map<string, number>();
     if (labHistory.length > 0) {
-      const correctionCounts = await tenantRepos(userId).labCorrections.aggregate<{
+      const correctionCounts = await dataRepos.labCorrections.aggregate<{
         _id: unknown;
         count: number;
       }>([
         {
           $match: {
             labResultId: { $in: labHistory.map((lab) => lab._id) },
-            userId,
+            userId: dataOwnerId,
             state: { $ne: "pending" },
           },
         },
@@ -325,6 +424,34 @@ export async function POST(req: Request) {
       ]);
       for (const row of correctionCounts) correctionCountByLab.set(String(row._id), row.count);
     }
+    // AI01/AI02: evidence for the exact rows placed in context, plus
+    // honest coverage (searched vs considered, truncation disclosed).
+    const labsLimit = intent.includeLabHistory ? 80 : 40;
+    let labsTruncated = labHistory.length >= labsLimit;
+    if (labsTruncated) {
+      const totalLabs = await dataRepos.labs.countDocuments(
+        pickerIds.length
+          ? { userId: dataOwnerId, reportId: { $in: pickerIds } }
+          : intent.includeLabHistory
+            ? subjectScoped
+              ? { $and: [{ userId: dataOwnerId }, subjFilter] }
+              : { userId: dataOwnerId }
+            : { userId: dataOwnerId, reportId: { $in: selectedIds } },
+      );
+      labsTruncated = totalLabs > labHistory.length;
+    }
+    const coverage: RecordCoverage = {
+      reportsConsidered: reportIndex.length,
+      reportsSearched: selectedIds.length,
+      labsSearched: labHistory.length,
+      truncated: labsTruncated,
+    };
+    const evidence = buildRecordEvidence(
+      labHistory.map((lab) => ({
+        ...lab,
+        correctionCount: correctionCountByLab.get(String(lab._id)) ?? 0,
+      })),
+    );
     const catalogById = new Map(catalog.map((report) => [String(report.id), report]));
     const correctedSection = formatCorrectedValuesSection(
       labHistory.map((lab) => {
@@ -416,8 +543,12 @@ export async function POST(req: Request) {
       date: string;
     }> = [];
     if (toolCalls.some((call) => call.id === "search_record")) {
-      const rows = await tenantRepos(userId)
-        .reports.find({ userId })
+      const rows = await dataRepos.reports
+        .find(
+          subjectScoped
+            ? { $and: [{ userId: dataOwnerId, deletedAt: null }, subjFilter] }
+            : { userId: dataOwnerId, deletedAt: null },
+        )
         .select({ summary: 1, reportDate: 1, createdAt: 1, sourceLab: 1 })
         .sort({ createdAt: -1 })
         .limit(50)
@@ -437,31 +568,71 @@ export async function POST(req: Request) {
         date: new Date(row.reportDate ?? row.createdAt ?? Date.now()).toISOString().slice(0, 10),
       }));
     }
-    const toolOutput = toolCalls
-      .map((call) =>
-        runTool(call, {
-          labs: labHistory.map((lab) => ({
-            canonicalName: lab.canonicalName,
-            value: lab.value,
-            unit: lab.unit,
-            ucumUnit: lab.ucumUnit,
-            refMin: lab.refMin,
-            refMax: lab.refMax,
-            date: new Date(lab.date).toISOString(),
-          })),
-          reportCount: catalog.length,
-          nextAppointment: upcomingAppointments[0] ?? null,
-          medications: medications.map((medication) => ({
-            name: medication.name,
-            dose: medication.dose,
-            frequency: medication.frequency,
-          })),
-          searchDocuments,
-        }),
-      )
+    const toolResults = toolCalls.map((call) =>
+      runTool(call, {
+        labs: labHistory.map((lab) => ({
+          canonicalName: lab.canonicalName,
+          value: lab.value,
+          unit: lab.unit,
+          ucumUnit: lab.ucumUnit,
+          refMin: lab.refMin,
+          refMax: lab.refMax,
+          date: new Date(lab.date).toISOString(),
+        })),
+        reportCount: catalog.length,
+        nextAppointment: upcomingAppointments[0] ?? null,
+        medications: medications.map((medication) => ({
+          name: medication.name,
+          dose: medication.dose,
+          frequency: medication.frequency,
+        })),
+        searchDocuments,
+      }),
+    );
+    const toolOutput = toolResults
       .filter((result) => result !== null)
       .map((result) => `${result.title}:\n${result.lines.map((line) => `- ${line}`).join("\n")}`)
       .join("\n\n");
+    const sources = recordSources({
+      reports: selectedMeta.map((report) => ({ label: report.label, date: report.date })),
+      medicationCount: route.attachMeds ? medications.length : 0,
+      appointmentCount: route.attachAppointments ? upcomingAppointments.length : 0,
+    });
+
+    // AI03 deterministic factual path: when every selected tool is a
+    // records lookup with an exact answer (latest value, last-two
+    // comparison, counts, next appointment, active meds), answer from
+    // the tool output verbatim — no model call, no budget spend. Any
+    // other shape (search_record, mixed, missing tool output) falls
+    // through to the model below.
+    const DETERMINISTIC_TOOL_IDS = new Set([
+      "latest_value",
+      "compare_last_two",
+      "count_reports",
+      "next_appointment",
+      "active_medications",
+    ]);
+    if (
+      route.kind === "record" &&
+      toolCalls.length > 0 &&
+      toolCalls.every((call) => DETERMINISTIC_TOOL_IDS.has(call.id)) &&
+      toolResults.every((result) => result !== null)
+    ) {
+      const deterministicReply = `${toolResults
+        .map(
+          (result) => `${result!.title}:\n${result!.lines.map((line) => `- ${line}`).join("\n")}`,
+        )
+        .join("\n\n")}\n\n${disclaimer}`;
+      return await persist(
+        deterministicReply,
+        sources,
+        toolCalls.map((call) => call.id),
+        {
+          evidence,
+          coverage,
+        },
+      );
+    }
 
     if (isAiTaskKilled("chat")) throw new AiProviderKilledError("chat");
     await consumeAiBudget(userId, 1);
@@ -502,15 +673,14 @@ export async function POST(req: Request) {
     if (!reply.includes(disclaimer)) {
       reply = `${reply}\n\n${disclaimer}`;
     }
-    const sources = recordSources({
-      reports: selectedMeta.map((report) => ({ label: report.label, date: report.date })),
-      medicationCount: route.attachMeds ? medications.length : 0,
-      appointmentCount: route.attachAppointments ? upcomingAppointments.length : 0,
-    });
     return await persist(
       reply,
       sources,
       toolCalls.map((call) => call.id),
+      {
+        evidence,
+        coverage,
+      },
     );
   } catch (error) {
     // Release an uncompleted claim so the turn can be retried: budget,

@@ -43,6 +43,7 @@ import {
   PageWash,
 } from "../components/ui";
 import { useTextSize } from "../text-size";
+import { assessPhotoQuality } from "../lib/photo-quality";
 import {
   DISCLAIMER_RECORDS,
   WEB_APP_URL,
@@ -54,7 +55,14 @@ import {
   useMobileColorScheme,
 } from "../theme";
 
-type Picked = { uri: string; name: string; type: string; size?: number };
+type Picked = {
+  uri: string;
+  name: string;
+  type: string;
+  size?: number;
+  width?: number | null;
+  height?: number | null;
+};
 
 const ALLOWED_MIMES = new Set([
   "application/pdf",
@@ -178,6 +186,10 @@ export default function UploadScreen() {
       const result = await ImagePicker.launchCameraAsync({
         mediaTypes: ["images"],
         quality: 0.85,
+        // U02: let the user crop out background/clutter before upload.
+        // Skipping the crop keeps the full frame — nothing is uploaded
+        // uncropped silently beyond what the user just framed.
+        allowsEditing: true,
       });
       if (result.canceled || !result.assets?.[0]) return;
       const asset = result.assets[0];
@@ -188,6 +200,8 @@ export default function UploadScreen() {
         name,
         type: mime,
         size: asset.fileSize,
+        width: asset.width,
+        height: asset.height,
       });
     } catch {
       setError("Could not open the camera. You can pick a file instead.");
@@ -209,6 +223,7 @@ export default function UploadScreen() {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
         quality: 0.85,
+        allowsEditing: true,
       });
       if (result.canceled || !result.assets?.[0]) return;
       const asset = result.assets[0];
@@ -219,6 +234,8 @@ export default function UploadScreen() {
         name,
         type: mime,
         size: asset.fileSize,
+        width: asset.width,
+        height: asset.height,
       });
     } catch {
       setError("Could not open your photo library. Please try again.");
@@ -607,6 +624,11 @@ export default function UploadScreen() {
                     }}
                     resizeMode="contain"
                   />
+                  {assessPhotoQuality(picked).map((warning) => (
+                    <Banner key={warning} tone="warn">
+                      {warning}
+                    </Banner>
+                  ))}
                 </>
               )}
             </View>

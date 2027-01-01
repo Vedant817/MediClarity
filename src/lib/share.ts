@@ -221,7 +221,12 @@ export async function readPublicShare(token: string, options?: ReadPublicShareOp
     // internal row ids stay in the database - `_id: 0` is required because an
     // inclusion projection returns `_id` by default. `original` is included on
     // purpose: the page shows the values exactly as the lab printed them.
-    LabResult.find({ reportId: share.reportId, userId: share.ownerId })
+    // S02: a selected-results share only ever exposes its chosen rows.
+    LabResult.find({
+      reportId: share.reportId,
+      userId: share.ownerId,
+      ...(share.labIds?.length ? { _id: { $in: share.labIds } } : {}),
+    })
       .select({
         canonicalName: 1,
         test: 1,
@@ -255,6 +260,14 @@ export async function readPublicShare(token: string, options?: ReadPublicShareOp
       .lean(),
   ]);
   if (!report) return null;
+  // S02 pinned policy: a correction after sharing pauses the link
+  // (recipient sees the generic unavailable state) until re-shared.
+  if (
+    share.revisionPolicy === "pinned" &&
+    (report.labsVersion ?? 0) !== (share.pinnedLabsVersion ?? 0)
+  ) {
+    return null;
+  }
   const visualizations = resolvePublicVisualizations(
     { summary: report.summary },
     labs.map((lab) => ({

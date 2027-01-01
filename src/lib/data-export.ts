@@ -36,19 +36,86 @@ import VoiceUsage from "@/models/voiceUsage";
 import Organization from "@/models/organization";
 import Membership from "@/models/membership";
 import Profile from "@/models/profile";
+import VisitPreparation from "@/models/visitPreparation";
+import HealthTask from "@/models/healthTask";
+import SubjectGrant from "@/models/subjectGrant";
+import SubjectInvitation from "@/models/subjectInvitation";
+import MedicalDocument from "@/models/medicalDocument";
+import EmergencyCard from "@/models/emergencyCard";
 import { appendAuditEvent } from "./audit-log.ts";
+import { subjectMongoFilter } from "./subject.ts";
+import { createHash } from "node:crypto";
 
 export const EXPORT_REPORT_LIMIT = 1000;
 
-export async function collectUserExport(userId: string) {
+/** D04 resume cursor over reports ordered by (createdAt, _id). */
+export type ExportCursor = { createdAtMs: number; id: string };
+
+export function encodeExportCursor(createdAt: Date, id: string): string {
+  return Buffer.from(JSON.stringify({ c: createdAt.getTime(), i: id }), "utf8").toString(
+    "base64url",
+  );
+}
+
+export function decodeExportCursor(raw: string): ExportCursor | null {
+  try {
+    const parsed = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as {
+      c?: unknown;
+      i?: unknown;
+    };
+    if (typeof parsed.c !== "number" || !Number.isFinite(parsed.c)) return null;
+    if (typeof parsed.i !== "string" || !/^[0-9a-fA-F]{24}$/.test(parsed.i)) return null;
+    return { createdAtMs: parsed.c, id: parsed.i };
+  } catch {
+    return null;
+  }
+}
+
+export async function collectUserExport(
+  userId: string,
+  options: {
+    reportCursor?: ExportCursor | null;
+    /**
+     * F01: when the vault is on, restrict the bundle to one subject.
+     * Reports/labs/corrections/cards/shares/drafts/tasks scope by
+     * profileId (shares/cards/corrections via the subject's reports);
+     * account-level sections are excluded for non-self subjects and
+     * disclosed in manifest.excludedSections. Absent = legacy bundle.
+     */
+    subject?: import("./subject.ts").ResolvedSubject | null;
+  } = {},
+) {
   await connectDB();
-  const reports = await Report.find({ userId })
+  const subject = options.subject ?? null;
+  const scoped = subject?.vaultEnabled === true;
+  const subjFilter = subject ? subjectMongoFilter(subject) : {};
+  const includeAccountSections = !scoped || subject?.isSelf === true;
+  const excludedSections: string[] = includeAccountSections
+    ? []
+    : ["conversations", "auditLog", "feedbackReports", "invoices", "apiJobs"];
+  const cursor = options.reportCursor ?? null;
+  const baseReportFilter = cursor
+    ? {
+        userId,
+        $or: [
+          { createdAt: { $gt: new Date(cursor.createdAtMs) } },
+          { createdAt: new Date(cursor.createdAtMs), _id: { $gt: cursor.id } },
+        ],
+      }
+    : { userId };
+  const reportFilter = scoped ? { $and: [baseReportFilter, subjFilter] } : baseReportFilter;
+  const reports = await Report.find(reportFilter)
     .select({ fileHash: 0 })
-    .sort({ createdAt: 1 })
+    .sort({ createdAt: 1, _id: 1 })
     .limit(EXPORT_REPORT_LIMIT + 1)
     .lean();
   const truncated = reports.length > EXPORT_REPORT_LIMIT;
   const boundedReports = truncated ? reports.slice(0, EXPORT_REPORT_LIMIT) : reports;
+  const lastBounded = boundedReports[boundedReports.length - 1];
+  const nextCursor =
+    truncated && lastBounded
+      ? encodeExportCursor(new Date(lastBounded.createdAt), String(lastBounded._id))
+      : null;
   const reportIds = boundedReports.map((r) => r._id);
 
   // Per-collection caps so one request cannot assemble an unbounded
@@ -67,6 +134,12 @@ export async function collectUserExport(userId: string) {
     invoices: 500,
     apiJobs: 500,
     feedbackReports: 500,
+    visitPreparations: 200,
+    healthTasks: 500,
+    subjectGrants: 200,
+    subjectInvitations: 200,
+    medicalDocuments: 500,
+    emergencyCards: 50,
   } as const;
   const truncatedSections: string[] = truncated ? ["reports", "labs"] : [];
   const capped = <T>(label: keyof typeof caps, rows: T[]): T[] => {
@@ -102,28 +175,40 @@ export async function collectUserExport(userId: string) {
     memberships,
     profiles,
     auditEntriesRaw,
+    visitPreparationsRaw,
+    healthTasksRaw,
+    subjectGrantsRaw,
+    subjectInvitationsRaw,
+    medicalDocumentsRaw,
+    emergencyCardsRaw,
   ] = await Promise.all([
     LabResult.find({ userId, reportId: { $in: reportIds } })
       .limit(caps.labs + 1)
       .lean(),
-    LabCorrection.find({ userId, state: { $ne: "pending" } })
+    LabCorrection.find(
+      scoped
+        ? { userId, state: { $ne: "pending" }, reportId: { $in: reportIds } }
+        : { userId, state: { $ne: "pending" } },
+    )
       .limit(caps.corrections + 1)
       .lean(),
-    Medication.find({ userId })
+    Medication.find(scoped ? { $and: [{ userId }, subjFilter] } : { userId })
       .limit(caps.medications + 1)
       .lean(),
-    EducationCard.find({ userId })
+    EducationCard.find(scoped ? { userId, reportId: { $in: reportIds } } : { userId })
       .limit(caps.educationCards + 1)
       .lean(),
-    Appointment.find({ patientId: userId })
+    Appointment.find(scoped ? { $and: [{ patientId: userId }, subjFilter] } : { patientId: userId })
       .limit(caps.appointments + 1)
       .lean(),
-    RetestReminder.find({ userId })
+    RetestReminder.find(scoped ? { $and: [{ userId }, subjFilter] } : { userId })
       .limit(caps.retestReminders + 1)
       .lean(),
     LabBrand.findOne({ userId }).lean(),
     Subscription.findOne({ userId }).lean(),
-    VaultShare.find({ ownerId: userId })
+    VaultShare.find(
+      scoped ? { ownerId: userId, reportId: { $in: reportIds } } : { ownerId: userId },
+    )
       .select({ tokenHash: 0, pinHash: 0 })
       .limit(caps.shares + 1)
       .lean(),
@@ -160,6 +245,36 @@ export async function collectUserExport(userId: string) {
       .sort({ seq: 1 })
       .limit(caps.auditLog + 1)
       .lean(),
+    VisitPreparation.find(scoped ? { $and: [{ userId }, subjFilter] } : { userId })
+      .sort({ updatedAt: 1 })
+      .limit(caps.visitPreparations + 1)
+      .lean(),
+    HealthTask.find(scoped ? { $and: [{ userId }, subjFilter] } : { userId })
+      .sort({ createdAt: 1 })
+      .limit(caps.healthTasks + 1)
+      .lean(),
+    // F01: grants where the caller is grantor (they granted access to an
+    // alter ego's records). Grants made TO the caller are the grantor's
+    // records about their subjects and export with the grantor instead.
+    SubjectGrant.find({ subjectOwnerUserId: userId })
+      .sort({ createdAt: 1 })
+      .limit(caps.subjectGrants + 1)
+      .lean(),
+    // Token hashes are excluded from the bundle (digests of bearer
+    // secrets never export); the invitation lifecycle rows do.
+    SubjectInvitation.find({ subjectOwnerUserId: userId })
+      .select({ tokenHash: 0 })
+      .sort({ createdAt: 1 })
+      .limit(caps.subjectInvitations + 1)
+      .lean(),
+    MedicalDocument.find(scoped ? { $and: [{ userId }, subjFilter] } : { userId })
+      .sort({ createdAt: 1 })
+      .limit(caps.medicalDocuments + 1)
+      .lean(),
+    EmergencyCard.find(scoped ? { $and: [{ userId }, subjFilter] } : { userId })
+      .sort({ createdAt: 1 })
+      .limit(caps.emergencyCards + 1)
+      .lean(),
   ]);
   const labs = capped("labs", labsRaw);
   const corrections = capped("corrections", correctionsRaw);
@@ -174,6 +289,25 @@ export async function collectUserExport(userId: string) {
   const invoices = capped("invoices", invoicesRaw);
   const apiJobs = capped("apiJobs", apiJobsRaw);
   const feedbackReports = capped("feedbackReports", feedbackReportsRaw);
+  const visitPreparations = capped("visitPreparations", visitPreparationsRaw);
+  const healthTasks = capped("healthTasks", healthTasksRaw);
+  const subjectGrants = capped("subjectGrants", subjectGrantsRaw);
+  const subjectInvitations = capped("subjectInvitations", subjectInvitationsRaw);
+  const medicalDocuments = capped("medicalDocuments", medicalDocumentsRaw);
+  const emergencyCards = capped("emergencyCards", emergencyCardsRaw);
+
+  // F01: account-level sections carry no subject binding — excluded
+  // wholesale for non-self subject bundles (disclosed below).
+  if (!includeAccountSections) {
+    conversations.length = 0;
+    auditEntries.length = 0;
+    feedbackReports.length = 0;
+    invoices.length = 0;
+    apiJobs.length = 0;
+    reportQuotas.length = 0;
+    aiUsageCounters.length = 0;
+    voiceUsages.length = 0;
+  }
 
   await appendAuditEvent({
     scope: userId,
@@ -184,12 +318,68 @@ export async function collectUserExport(userId: string) {
     metadata: { reports: boundedReports.length, truncated, truncatedSections },
   }).catch(() => {});
 
+  // D04 manifest: per-section counts + sha256 checksums so a resumed
+  // or truncated bundle can be verified section by section, plus the
+  // originals statement (files are downloaded per report, never
+  // silently omitted from a "complete" claim).
+  const sectionRows: Record<string, unknown[]> = {
+    reports: boundedReports,
+    labs,
+    corrections,
+    medications,
+    educationCards,
+    appointments,
+    retestReminders,
+    shares,
+    conversations,
+    consents,
+    auditLog: auditEntries,
+    invoices,
+    apiJobs,
+    feedbackReports,
+    visitPreparations,
+    healthTasks,
+    subjectGrants,
+    subjectInvitations,
+    medicalDocuments,
+    emergencyCards,
+  };
+  const manifest = {
+    generatedAt: new Date().toISOString(),
+    sections: Object.fromEntries(
+      Object.entries(sectionRows).map(([name, rows]) => [
+        name,
+        {
+          count: rows.length,
+          sha256: createHash("sha256").update(JSON.stringify(rows)).digest("hex"),
+        },
+      ]),
+    ),
+    truncatedSections,
+    subject: scoped
+      ? { profileId: subject?.subjectProfileId ?? null, isSelf: subject?.isSelf ?? true }
+      : null,
+    excludedSections,
+    originals: {
+      included: false,
+      reason:
+        "Original files are downloaded per report from your account; this bundle contains structured data and metadata only.",
+      inaccessible: boundedReports.filter((r) => !r.storageId && !r.fileUrl).length,
+    },
+    nextCursor,
+  };
+
   return {
     exportedAt: new Date().toISOString(),
     userId,
     truncated,
     truncatedSections,
-    preferences: preferences ?? null,
+    manifest,
+    nextCursor,
+    subject: scoped
+      ? { profileId: subject?.subjectProfileId ?? null, isSelf: subject?.isSelf ?? true }
+      : null,
+    preferences: includeAccountSections ? (preferences ?? null) : null,
     consents,
     reports: boundedReports,
     labs,
@@ -198,22 +388,23 @@ export async function collectUserExport(userId: string) {
     educationCards,
     appointments,
     retestReminders,
-    labBrand: labBrand ?? null,
-    subscription: subscription
-      ? {
-          plan: subscription.plan,
-          status: subscription.status,
-          provider: subscription.provider,
-          currentPeriodEnd: subscription.currentPeriodEnd ?? null,
-          cancelAtPeriodEnd: subscription.cancelAtPeriodEnd ?? null,
-        }
-      : null,
+    labBrand: includeAccountSections ? (labBrand ?? null) : null,
+    subscription:
+      includeAccountSections && subscription
+        ? {
+            plan: subscription.plan,
+            status: subscription.status,
+            provider: subscription.provider,
+            currentPeriodEnd: subscription.currentPeriodEnd ?? null,
+            cancelAtPeriodEnd: subscription.cancelAtPeriodEnd ?? null,
+          }
+        : null,
     shares,
     conversations,
     auditLog: auditEntries,
-    billingProfile: billingProfile ?? null,
+    billingProfile: includeAccountSections ? (billingProfile ?? null) : null,
     invoices,
-    creditLedger: creditLedger ?? null,
+    creditLedger: includeAccountSections ? (creditLedger ?? null) : null,
     reportQuotas,
     aiUsageCounters,
     apiJobs,
@@ -222,5 +413,11 @@ export async function collectUserExport(userId: string) {
     organizations,
     memberships,
     profiles,
+    visitPreparations,
+    healthTasks,
+    subjectGrants,
+    subjectInvitations,
+    medicalDocuments,
+    emergencyCards,
   };
 }

@@ -199,6 +199,39 @@ const serverSchema = z
       .enum(["true", "false"])
       .optional()
       .transform((value) => value !== "false"),
+    // Stage-3 capabilities are default-OFF: only an explicit "true" enables.
+    FEATURE_VISIT_PREPARATION: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((value) => value === "true"),
+    FEATURE_HEALTH_TIMELINE: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((value) => value === "true"),
+    FEATURE_GLOSSARY: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((value) => value === "true"),
+    FEATURE_HEALTH_TASKS: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((value) => value === "true"),
+    FEATURE_LANGUAGE_ACCESS: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((value) => value === "true"),
+    FEATURE_FAMILY_VAULT: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((value) => value === "true"),
+    FEATURE_DOCUMENT_ORGANIZER: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((value) => value === "true"),
+    FEATURE_EMERGENCY_CARD: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((value) => value === "true"),
 
     // Clerk.
     CLERK_SECRET_KEY: optionalString,

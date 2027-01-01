@@ -58,6 +58,7 @@ export type FhirQuantity = {
 export type FhirExtension = {
   url: string;
   valueString?: string;
+  valueBoolean?: boolean;
   extension?: FhirExtension[];
 };
 

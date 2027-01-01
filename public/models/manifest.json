@@ -6,7 +6,8 @@
     "license": "CC-BY 4.0",
     "attribution": "Human Reference Atlas 3D Reference Object Library (CC-BY 4.0)",
     "status": "local",
-    "verifiedAt": "2026-09-14T14:16:04.240Z"
+    "verifiedAt": "2026-09-14T14:16:04.240Z",
+    "sha256": "98f66e46b149bfc3836592d9404c50290e21d302ec55c98813435e2d9847b1d9"
   },
   "lung": {
     "file": "lung.glb",
@@ -15,7 +16,8 @@
     "license": "CC-BY 4.0",
     "attribution": "Human Reference Atlas 3D Reference Object Library (CC-BY 4.0)",
     "status": "local",
-    "verifiedAt": "2026-09-14T14:16:04.245Z"
+    "verifiedAt": "2026-09-14T14:16:04.245Z",
+    "sha256": "87034b62c3fb8252d072aaf710136c03a5cfffe16b9065be5d169e9129a64325"
   },
   "kidney": {
     "file": "kidney.glb",
@@ -24,7 +26,8 @@
     "license": "CC-BY 4.0",
     "attribution": "Human Reference Atlas 3D Reference Object Library (CC-BY 4.0)",
     "status": "local",
-    "verifiedAt": "2026-09-14T14:16:04.246Z"
+    "verifiedAt": "2026-09-14T14:16:04.246Z",
+    "sha256": "58f0227d45b14d7bcfd2ed05a7bcd76000051ea08d52f844feebd70d612f8084"
   },
   "liver": {
     "file": "liver.glb",
@@ -33,7 +36,8 @@
     "license": "CC-BY 4.0",
     "attribution": "Human Reference Atlas 3D Reference Object Library (CC-BY 4.0)",
     "status": "local",
-    "verifiedAt": "2026-09-14T14:16:04.247Z"
+    "verifiedAt": "2026-09-14T14:16:04.247Z",
+    "sha256": "2ab712216dc8af026f87c43b0ad783273fffdf080bb312bcb4c34724f53e5fa6"
   },
   "intestine": {
     "file": "intestine.glb",
@@ -42,7 +46,8 @@
     "license": "CC-BY 4.0",
     "attribution": "Human Reference Atlas 3D Reference Object Library (CC-BY 4.0)",
     "status": "local",
-    "verifiedAt": "2026-09-14T14:16:04.247Z"
+    "verifiedAt": "2026-09-14T14:16:04.247Z",
+    "sha256": "b3046d2af718e7f031578db4089a9f4bea707aa4a75af98aab78f172c2f53d74"
   },
   "pancreas": {
     "file": "pancreas.glb",
@@ -51,7 +56,8 @@
     "license": "CC-BY 4.0",
     "attribution": "Human Reference Atlas 3D Reference Object Library (CC-BY 4.0)",
     "status": "local",
-    "verifiedAt": "2026-09-14T14:16:04.248Z"
+    "verifiedAt": "2026-09-14T14:16:04.248Z",
+    "sha256": "553411dfc0391d305191a8f204c88e9fd3c05f7a2c7501023914728f294d8b4e"
   },
   "brain": {
     "file": "brain.glb",
@@ -60,7 +66,8 @@
     "license": "CC-BY 4.0",
     "attribution": "Human Reference Atlas 3D Reference Object Library (CC-BY 4.0)",
     "status": "local",
-    "verifiedAt": "2026-09-14T14:16:04.249Z"
+    "verifiedAt": "2026-09-14T14:16:04.249Z",
+    "sha256": "680469ddd5e11ccf8b2491c3d20b541ab3e4c4ae0cbf82ad5133a939142a441c"
   },
   "bladder": {
     "file": "bladder.glb",
@@ -69,7 +76,8 @@
     "license": "CC-BY 4.0",
     "attribution": "Human Reference Atlas 3D Reference Object Library (CC-BY 4.0)",
     "status": "local",
-    "verifiedAt": "2026-09-14T14:16:04.249Z"
+    "verifiedAt": "2026-09-14T14:16:04.249Z",
+    "sha256": "4bec5fdc117cbc4247a7d16f22f320717264f0fe7cae75fcb2e06432e1ab1a3c"
   },
   "spleen": {
     "file": "spleen.glb",
@@ -78,7 +86,8 @@
     "license": "CC-BY 4.0",
     "attribution": "Human Reference Atlas 3D Reference Object Library (CC-BY 4.0)",
     "status": "local",
-    "verifiedAt": "2026-09-14T14:16:04.250Z"
+    "verifiedAt": "2026-09-14T14:16:04.250Z",
+    "sha256": "09231afe99908ac8c08be0945c76431ac247faed2e7f10e80ae4374f8c1f0251"
   },
   "stomach": {
     "url": "/models/stomach.glb",

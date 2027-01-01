@@ -3,6 +3,7 @@
 export { default as Report } from "../../models/report.ts";
 export { default as LabResult } from "../../models/labResult.ts";
 export { default as LabCorrection } from "../../models/labCorrection.ts";
+export { default as OperationReceipt } from "../../models/operationReceipt.ts";
 export { default as EducationCard } from "../../models/educationCard.ts";
 export { default as Appointment } from "../../models/appointment.ts";
 export { default as Provider } from "../../models/provider.ts";
@@ -19,6 +20,16 @@ export { default as ProcessedWebhookEvent } from "../../models/processedWebhookE
 export { default as ApiKey } from "../../models/apiKey.ts";
 export { default as ApiJob } from "../../models/apiJob.ts";
 export { default as ConsentRecord } from "../../models/consentRecord.ts";
+export { default as DeletionReceipt } from "../../models/deletionReceipt.ts";
+export { default as TrendAnnotation } from "../../models/trendAnnotation.ts";
+export { default as VisitPreparation } from "../../models/visitPreparation.ts";
+export { default as HealthTask } from "../../models/healthTask.ts";
+export { default as Profile } from "../../models/profile.ts";
+export { default as SubjectGrant } from "../../models/subjectGrant.ts";
+export { default as SubjectInvitation } from "../../models/subjectInvitation.ts";
+export { default as MedicalDocument } from "../../models/medicalDocument.ts";
+export { default as EmergencyCard } from "../../models/emergencyCard.ts";
+export { default as AuditLog } from "../../models/auditLog.ts";
 export { default as UserPreference } from "../../models/userPreference.ts";
 export { default as FeedbackReport } from "../../models/feedbackReport.ts";
 export { default as UploadSession, UploadChunk } from "../../models/uploadSession.ts";

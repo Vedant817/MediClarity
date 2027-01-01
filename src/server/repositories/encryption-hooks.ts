@@ -38,7 +38,7 @@ export interface PhiFieldSpec {
  * raw OCR, summaries, free-text notes, and printed originals are encrypted.
  */
 export const ENCRYPTED_PHI_FIELDS: readonly PhiFieldSpec[] = Object.freeze([
-  { collection: "reports", fields: ["ocr", "summary", "fileUrl"] },
+  { collection: "reports", fields: ["ocr", "summary", "summaryExcerpt", "fileUrl"] },
   { collection: "conversations", fields: ["context.summary", "context.ocr"] },
   { collection: "labresults", fields: ["original.test", "refText", "sourceSpan.quote"] },
   { collection: "medications", fields: ["name"] },

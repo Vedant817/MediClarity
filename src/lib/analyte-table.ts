@@ -19,6 +19,9 @@
 import { z } from "zod";
 
 import rawTable from "../data/analytes.v1.json" with { type: "json" };
+import { normalizeAnalyteName } from "./normalize-analyte-name.ts";
+
+export { normalizeAnalyteName };
 
 export const ANALYTE_SPECIMENS = [
   "serum_or_plasma",
@@ -85,15 +88,6 @@ const tableSchema = z.object({
 });
 
 export type AnalyteTable = z.infer<typeof tableSchema>;
-
-/**
- * The normalization a printed name gets before it is looked up. It must match
- * the normalizer in ./labs.ts: lowercase, dots and underscores become spaces,
- * runs of whitespace collapse. Table aliases are stored in this form.
- */
-export function normalizeAnalyteName(value: string): string {
-  return value.toLowerCase().replace(/[._]/g, " ").replace(/\s+/g, " ").trim();
-}
 
 export class AnalyteTableError extends Error {}
 

@@ -18,6 +18,7 @@ export const AUDIT_ACTIONS = [
   "export_fhir",
   "data_exported",
   "retention_purge",
+  "report_delete",
   "account_deleted",
   "erasure_requested",
   "erasure_completed",
@@ -27,6 +28,12 @@ export const AUDIT_ACTIONS = [
   "consent_granted",
   "consent_withdrawn",
   "admin_access",
+  "subject_grant_created",
+  "subject_grant_revoked",
+  "subject_invitation_created",
+  "subject_invitation_accepted",
+  "subject_invitation_revoked",
+  "subject_quarantine_assigned",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

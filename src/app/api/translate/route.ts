@@ -10,6 +10,8 @@ import {
 } from "@/lib/expansion/translation-mask";
 import { AiProviderKilledError, getLLM, isAiTaskKilled, llmContentToText } from "@/lib/llm";
 import { AiBudgetExceededError, AiConsentWithdrawnError, consumeAiBudget } from "@/lib/ai-budget";
+import { isFeatureEnabled } from "@/lib/features";
+import { verifyMeaningMarkers } from "@/lib/language-access";
 import { rateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -33,6 +35,8 @@ const supportedLanguages: Record<string, string> = {
 };
 
 export async function POST(req: NextRequest) {
+  const languageAccess = isFeatureEnabled("languageAccess");
+  let requestedText = "";
   try {
     const { userId } = await auth();
     if (!userId) {
@@ -51,15 +55,26 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid translation request" }, { status: 400 });
     }
     const { text, targetLang } = body as { text?: unknown; targetLang?: unknown };
+    // F11: Hinglish (Hindi in Roman script) is a distinct target from
+    // Hindi, enabled only behind FEATURE_LANGUAGE_ACCESS. Voice keeps
+    // its own mapping (hinglish deliberately does not resolve to hi-IN).
+    const languageName =
+      typeof targetLang === "string"
+        ? (supportedLanguages[targetLang] ??
+          (languageAccess && targetLang === "hinglish"
+            ? "Hinglish (Hindi mixed with English, written in Roman script)"
+            : null))
+        : null;
     if (
       typeof text !== "string" ||
       !text.trim() ||
       text.length > 50_000 ||
       typeof targetLang !== "string" ||
-      !supportedLanguages[targetLang]
+      !languageName
     ) {
       return NextResponse.json({ error: "Invalid translation request" }, { status: 400 });
     }
+    requestedText = text.trim();
 
     if (isAiTaskKilled("translate")) throw new AiProviderKilledError("translate");
     await consumeAiBudget(userId, 1);
@@ -73,7 +88,7 @@ export async function POST(req: NextRequest) {
         "You are a careful medical translator. Translate faithfully without adding findings, diagnoses, advice, commentary, or extra formatting. Preserve every placeholder token like [[MC_T0]] verbatim and unchanged. Return only translated text.",
       ),
       new HumanMessage(
-        `Translate the following medical summary and its safety disclaimer into ${supportedLanguages[targetLang]}. Keep every [[MC_T*]] placeholder verbatim.\n\nMEDICAL SUMMARY:\n${maskedText}\n\nSAFETY DISCLAIMER:\n${disclaimer}`,
+        `Translate the following medical summary and its safety disclaimer into ${languageName}. Keep every [[MC_T*]] placeholder verbatim.${targetLang === "hinglish" ? " Write in Hinglish: Hindi words mixed with English, in Roman (Latin) script — do not use Devanagari." : ""}\n\nMEDICAL SUMMARY:\n${maskedText}\n\nSAFETY DISCLAIMER:\n${disclaimer}`,
       ),
     ]);
     const rawTranslated = llmContentToText(result.content).trim();
@@ -85,9 +100,50 @@ export async function POST(req: NextRequest) {
       tokens.length > 0
         ? restoreAndVerifyClinicalTokens(rawTranslated, tokens, { enabled: true })
         : rawTranslated;
+
+    // F11 hardened check (flag-gated): negation/uncertainty must
+    // survive translation, not just numbers. Verified against the
+    // pre-disclaimer text so the appended English disclaimer cannot
+    // mask a dropped "not" in the body.
+    let meaningMarkers: "verified" | "skipped" | null = null;
+    if (languageAccess) {
+      const apiNotice = aiDisclaimer("api");
+      const preDisclaimer = restored.endsWith(apiNotice)
+        ? restored.slice(0, -apiNotice.length)
+        : restored;
+      const report = verifyMeaningMarkers(requestedText, preDisclaimer, targetLang);
+      if (!report.ok) {
+        return NextResponse.json(
+          {
+            error:
+              "Translation changed the meaning of the original (a negation or uncertainty marker was lost) and was blocked for safety. Please view the original text.",
+            code: "TRANSLATION_INTEGRITY_FAILED",
+            issues: report.issues,
+            originalText: requestedText,
+          },
+          { status: 422 },
+        );
+      }
+      meaningMarkers = report.skipped ? "skipped" : "verified";
+    }
+
     const translatedText = ensureDisclaimer(restored, "chat");
 
-    return NextResponse.json({ translatedText }, { status: 200 });
+    return NextResponse.json(
+      {
+        translatedText,
+        ...(languageAccess
+          ? {
+              integrity: {
+                tokensVerified: tokens.length,
+                meaningMarkers,
+                targetLang,
+              },
+            }
+          : {}),
+      },
+      { status: 200 },
+    );
   } catch (error) {
     if (error instanceof TranslationIntegrityError) {
       return NextResponse.json(
@@ -95,6 +151,9 @@ export async function POST(req: NextRequest) {
           error:
             "Translation altered a numeric value or unit and was blocked for safety. Please view the original text.",
           code: "TRANSLATION_INTEGRITY_FAILED",
+          // F11: hand the original back so clients can show it
+          // side-by-side with the failure explanation.
+          ...(languageAccess && requestedText ? { originalText: requestedText } : {}),
         },
         { status: 422 },
       );

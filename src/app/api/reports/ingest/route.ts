@@ -7,9 +7,12 @@ import { storage as uploader } from "@/lib/storage";
 import connectDB from "@/lib/db";
 import { Types } from "mongoose";
 import { setLlmUsageContext } from "@/lib/llm-usage";
-import { extractStructuredLabs } from "@/lib/lab-extraction";
+import { extractStructuredLabsTyped } from "@/lib/lab-extraction";
+import { findPossibleDuplicate, type DuplicateRow } from "@/lib/duplicate-detection";
 import { normalizeLabs } from "@/lib/labs";
 import { modalExtractedReportDate } from "@/lib/report-date";
+import { subtractMonths } from "@/lib/retention";
+import { resolveSubject, SubjectAccessError } from "@/lib/subject";
 import {
   ocrSettings,
   OcrUnavailableError,
@@ -34,6 +37,7 @@ import { durationBucket, errorClassOf, track } from "@/lib/analytics";
 import { appendAuditEvent } from "@/lib/audit-log";
 import { withSpan } from "@/lib/telemetry";
 import { guardSummary } from "@/lib/summary-guard";
+import { toPlainExcerpt } from "@/lib/summary-excerpt";
 import {
   HeicDecodeUnavailableError,
   MAX_UPLOAD_BODY_BYTES,
@@ -66,6 +70,9 @@ const metadataSchema = z.object({
   sourceLab: z.string().trim().max(160).optional(),
   sourceCountry: z.string().trim().max(80).optional(),
   reportDate: isoDateSchema.optional(),
+  // F01: subject profile this report belongs to (validated server-side
+  // against the caller's own profiles; never trusted as-is).
+  profileId: z.string().trim().max(64).optional(),
 });
 
 type CloudinaryUpload = {
@@ -150,6 +157,7 @@ export async function POST(request: Request) {
   // P5 T5.6: process-level analytics only; the person id is hashed inside
   // track() and no clinical content is ever a property.
   const startedAt = performance.now();
+  const receivedAt = new Date();
 
   const contentLength = Number(request.headers.get("content-length"));
   if (Number.isFinite(contentLength) && contentLength > MAX_UPLOAD_BODY_BYTES) {
@@ -203,6 +211,7 @@ export async function POST(request: Request) {
       sourceLab: optionalFormString(formData, "sourceLab"),
       sourceCountry: optionalFormString(formData, "sourceCountry"),
       reportDate: optionalFormString(formData, "reportDate"),
+      profileId: optionalFormString(formData, "profileId"),
     };
   }
   if (!(file instanceof File)) {
@@ -226,6 +235,7 @@ export async function POST(request: Request) {
     sourceLab: cleanMeta(metadataSource.sourceLab),
     sourceCountry: cleanMeta(metadataSource.sourceCountry),
     reportDate: cleanMeta(metadataSource.reportDate),
+    profileId: cleanMeta(metadataSource.profileId),
   });
   if (!metadata.success) {
     await cleanupSession();
@@ -233,6 +243,26 @@ export async function POST(request: Request) {
       { error: "Invalid report metadata", details: metadata.error.flatten() },
       { status: 400 },
     );
+  }
+
+  // F01 subject resolution (server-side, deny-by-default): a foreign
+  // or unknown profile id is an opaque 404 before any processing.
+  let subjectProfileId: string | null = null;
+  try {
+    await connectDB();
+    const subject = await resolveSubject(userId, metadata.data.profileId ?? null, {
+      forWrite: true,
+    });
+    subjectProfileId = subject.vaultEnabled ? subject.subjectProfileId : null;
+  } catch (error) {
+    await cleanupSession();
+    if (error instanceof SubjectAccessError) {
+      return Response.json(
+        { error: "Profile not found", code: "SUBJECT_NOT_FOUND" },
+        { status: 404 },
+      );
+    }
+    throw error;
   }
 
   let bytes: Uint8Array;
@@ -352,6 +382,7 @@ export async function POST(request: Request) {
         .join("\n\n")
         .trim();
     }
+    const textReadyAt = new Date();
     if (!fullText) {
       return Response.json(
         { error: "No text could be extracted from the report" },
@@ -375,9 +406,11 @@ export async function POST(request: Request) {
       promptVersion: extractionPromptVersion,
       normVersion: NORMALIZATION_VERSION,
     };
-    const [extractedLabs] = await withSpan("ingest.extract", { "pipeline.step": "extract" }, () =>
-      Promise.all([extractStructuredLabs(analysisText, metadata.data)]),
+    const [typedExtraction] = await withSpan("ingest.extract", { "pipeline.step": "extract" }, () =>
+      Promise.all([extractStructuredLabsTyped(analysisText, metadata.data)]),
     );
+    const extractedLabs = typedExtraction.labs;
+    const extractedAt = new Date();
     // Enrichment (medications + education LLM extraction) runs AFTER the
     // response via after() below: it must never stall the wedge upload,
     // and FEATURE_MEDICATIONS=false removes the call entirely (the flag
@@ -403,6 +436,18 @@ export async function POST(request: Request) {
     // the finally block's job (committed=false: destroy upload +
     // release quota exactly once) - do not duplicate it here.
     if (normalizedLabs.length === 0) {
+      // U06: a provider/malformed failure is retryable, unlike a
+      // genuinely lab-free document — say which one happened.
+      if (typedExtraction.outcome === "malformed" || typedExtraction.outcome === "unparseable") {
+        return Response.json(
+          {
+            error:
+              "We couldn't read the lab results this time. Please try again in a moment, or upload a clearer copy.",
+            code: "EXTRACTION_FAILED",
+          },
+          { status: 422 },
+        );
+      }
       return Response.json(
         {
           error:
@@ -418,6 +463,7 @@ export async function POST(request: Request) {
     const summarized = await withSpan("ingest.summarize", { "pipeline.step": "summarize" }, () =>
       settleSummary(summaryPromise, normalizedLabs),
     );
+    const summarizedAt = new Date();
     // T4.10: check the summary against the structured rows before it is stored.
     // There is no second model call here (the summary already cost one), so an
     // unfaithful text is replaced by the deterministic template. A degraded
@@ -453,6 +499,22 @@ export async function POST(request: Request) {
       extractedLabs.map((l) => l.patientAge),
     );
     await renewReportQuota(reservation);
+    // D02: warn at upload time when this report's own date is already
+    // past the user's retention cutoff (the daily sweep will delete it).
+    let retentionWarning: string | null = null;
+    try {
+      const pref = await tenantRepos(userId)
+        .preferences.findOne({ userId })
+        .select("reportRetentionMonths")
+        .lean();
+      const months = pref?.reportRetentionMonths;
+      if (months && reportDate && reportDate < subtractMonths(new Date(), months)) {
+        retentionWarning =
+          "This report's date is older than your retention period, so the daily sweep will delete it. Download anything you need first.";
+      }
+    } catch {
+      /* Warning is advisory only; ingest never fails on it. */
+    }
     const report = await withSpan(
       "ingest.persist",
       { "pipeline.step": "persist", "labs.count": normalizedLabs.length },
@@ -461,12 +523,26 @@ export async function POST(request: Request) {
           _id: ingestReportId,
           pipeline,
           userId,
+          profileId: subjectProfileId,
           fileUrl: persistedFileUrl,
           storageId: upload?.public_id,
           storageResourceType: upload?.resource_type,
           summary: guarded.summary,
+          summaryExcerpt: toPlainExcerpt(guarded.summary),
           summaryDegraded: summarized.degraded,
           summaryDegradationReason: summarized.degraded ? summarized.reason : undefined,
+          // C02: the summary is generated from this exact lab set.
+          labsVersion: 0,
+          summaryLabsVersion: 0,
+          // B01: durable stage receipts for this ingest.
+          ingestStages: {
+            receivedAt,
+            textReadyAt,
+            extractedAt,
+            summarizedAt,
+            persistedAt: new Date(),
+            extractionOutcome: typedExtraction.outcome,
+          },
           ocr: fullText.slice(0, 500_000),
           labResults: [],
           sourceLab: metadata.data.sourceLab,
@@ -491,6 +567,7 @@ export async function POST(request: Request) {
             ...lab,
             pipeline,
             userId,
+            profileId: subjectProfileId,
             reportId: report._id,
             // Per-value provenance (Goal 5/7): born-digital text layer is
             // exact text; OCR-path values are model-read and labeled so.
@@ -509,6 +586,60 @@ export async function POST(request: Request) {
           })),
         )
       : [];
+    // U07: a strong row overlap with an existing report (same lab or
+    // same day) flags a possible duplicate for human review. Never
+    // merges; detection failure must not fail the ingest.
+    let possibleDuplicateOf: string | null = null;
+    try {
+      const dayStart = reportDate ? new Date(reportDate) : null;
+      if (dayStart) dayStart.setUTCHours(0, 0, 0, 0);
+      const dayEnd = dayStart ? new Date(dayStart.getTime() + 86_400_000) : null;
+      const candidateFilter: Record<string, unknown> = {
+        userId,
+        _id: { $ne: report._id },
+      };
+      if (metadata.data.sourceLab) candidateFilter.sourceLab = metadata.data.sourceLab;
+      else if (dayStart && dayEnd) candidateFilter.reportDate = { $gte: dayStart, $lt: dayEnd };
+      if (metadata.data.sourceLab || (dayStart && dayEnd)) {
+        const candidateReports = await tenantRepos(userId)
+          .reports.find(candidateFilter)
+          .sort({ createdAt: -1 })
+          .limit(5)
+          .select("_id")
+          .lean();
+        if (candidateReports.length > 0) {
+          const candidateLabs = await tenantRepos(userId)
+            .labs.find({
+              userId,
+              reportId: { $in: candidateReports.map((r) => r._id) },
+            })
+            .select("reportId canonicalName test value unit original")
+            .lean();
+          const byReport = new Map<string, DuplicateRow[]>();
+          for (const row of candidateLabs) {
+            const key = String(row.reportId);
+            const list = byReport.get(key) ?? [];
+            list.push(row as DuplicateRow);
+            byReport.set(key, list);
+          }
+          possibleDuplicateOf = findPossibleDuplicate(
+            normalizedLabs,
+            candidateReports.map((r) => ({
+              id: String(r._id),
+              rows: byReport.get(String(r._id)) ?? [],
+            })),
+          );
+          if (possibleDuplicateOf) {
+            await tenantRepos(userId).reports.updateOne(
+              { _id: report._id, userId },
+              { $set: { possibleDuplicateOf } },
+            );
+          }
+        }
+      }
+    } catch (err) {
+      logger.warn({ err }, "possible-duplicate detection deferred");
+    }
     await appendAuditEvent({
       scope: userId,
       actorId: userId,
@@ -552,8 +683,12 @@ export async function POST(request: Request) {
                 enrichment.medications.map((medication) => ({
                   ...medication,
                   userId,
+                  profileId: subjectProfileId,
                   reportId: report._id,
-                  status: "active",
+                  // M01: extracted mentions are unconfirmed until the
+                  // user confirms current/previous/incorrect.
+                  status: "pending",
+                  printedText: medication.name,
                   source: "ocr",
                 })),
               )
@@ -588,6 +723,9 @@ export async function POST(request: Request) {
           summary: report.summary,
           summaryDegraded: report.summaryDegraded ?? false,
           summaryDegradationReason: report.summaryDegradationReason ?? null,
+          extractionOutcome: report.ingestStages?.extractionOutcome ?? null,
+          retentionWarning,
+          possibleDuplicateOf: possibleDuplicateOf ?? null,
           ocr: report.ocr,
         },
         labResultCount: savedLabs.length,

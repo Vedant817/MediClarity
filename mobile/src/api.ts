@@ -5,6 +5,8 @@
 // via auth() exactly as it does for web cookies.
 import { Platform } from "react-native";
 import * as FileSystem from "expo-file-system/legacy";
+import * as SecureStore from "expo-secure-store";
+import * as Crypto from "expo-crypto";
 import { resolveAuthToken } from "./token-retry";
 import { CHUNK_MAX_ATTEMPTS, chunkErrorRethrows, shouldRetryChunkStatus } from "./upload-retry";
 
@@ -284,6 +286,28 @@ export type UploadFields = {
   reportDate?: string;
 };
 
+/**
+ * T01: follow stable cursor pages of GET /api/labs until the server
+ * reports no more rows (bounded at 20 pages = 10k rows). Replaces the
+ * single 500-row fetch that silently truncated long histories.
+ */
+export async function fetchAllLabs<T>(path = "/api/labs"): Promise<T[]> {
+  const all: T[] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < 20; page += 1) {
+    const suffix = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+    const data: { labs: T[]; nextCursor: string | null; hasMore: boolean } = await api.get<{
+      labs: T[];
+      nextCursor: string | null;
+      hasMore: boolean;
+    }>(`${path}${suffix}`);
+    all.push(...(data.labs ?? []));
+    if (!data.hasMore || !data.nextCursor) break;
+    cursor = data.nextCursor;
+  }
+  return all;
+}
+
 export type UploadReportResult = {
   duplicate?: boolean;
   id?: string;
@@ -291,8 +315,39 @@ export type UploadReportResult = {
   message?: string;
   summary?: string;
   labResultCount?: number;
+  extractionOutcome?: string | null;
   report?: { id?: string; summary?: string; fileUrl?: string };
 };
+
+/**
+ * U04/AND02 resume identity: name + size + SHA-256 over the head and
+ * tail 64 KiB. A changed file (new crop/photo) yields a different
+ * fingerprint and never inherits another file's chunks.
+ */
+async function uploadFingerprint(
+  file: { uri: string; name: string },
+  size: number,
+): Promise<string | null> {
+  try {
+    const head = await FileSystem.readAsStringAsync(file.uri, {
+      encoding: FileSystem.EncodingType.Base64,
+      position: 0,
+      length: Math.min(size, 65536),
+    });
+    const tailPosition = Math.max(0, size - 65536);
+    const tail = await FileSystem.readAsStringAsync(file.uri, {
+      encoding: FileSystem.EncodingType.Base64,
+      position: tailPosition,
+      length: size - tailPosition,
+    });
+    return Crypto.digestStringAsync(
+      Crypto.CryptoDigestAlgorithm.SHA256,
+      `${file.name}:${size}:${head}:${tail}`,
+    );
+  } catch {
+    return null;
+  }
+}
 
 async function uploadViaChunks(
   file: { uri: string; name: string; type: string },
@@ -303,50 +358,129 @@ async function uploadViaChunks(
 ): Promise<UploadReportResult> {
   if (signal?.aborted) throw new ApiError(0, "Upload cancelled.");
   onProgress?.("Starting upload…");
-  const session = await api.post<{ sessionId: string; chunkCount: number; chunkSize: number }>(
-    "/api/uploads/sessions",
-    {
-      filename: file.name,
-      mimeType: file.type,
-      size,
-      chunkSize: CHUNK_SIZE_BYTES,
-    },
-  );
 
-  const { sessionId, chunkCount, chunkSize } = session;
-  for (let i = 0; i < chunkCount; i++) {
-    if (signal?.aborted) throw new ApiError(0, "Upload cancelled.");
-    const position = i * chunkSize;
-    const length = Math.min(chunkSize, size - position);
-    const b64 = await FileSystem.readAsStringAsync(file.uri, {
-      encoding: FileSystem.EncodingType.Base64,
-      position,
-      length,
-    });
-    const bytes = base64ToBytes(b64);
-    await putChunkWithRetry(
-      `${apiBaseUrl()}/api/uploads/sessions/${encodeURIComponent(sessionId)}/chunks/${i}`,
-      bytes,
-    );
-    const pct = Math.round(((i + 1) / chunkCount) * 100);
-    onProgress?.(`Uploading… ${pct}%`);
+  // U04: resume an interrupted chunked upload after app termination.
+  // The pointer is device-local (SecureStore); the server session is
+  // the source of truth — its status fetch decides which chunks are
+  // already received, and an expired/foreign session simply restarts.
+  const fingerprint = await uploadFingerprint(file, size);
+  const pointerKey = fingerprint ? `mc-upload-session:${fingerprint}` : null;
+  let sessionId: string | null = null;
+  let chunkSize = CHUNK_SIZE_BYTES;
+  let chunkCount = Math.ceil(size / chunkSize);
+  const received = new Set<number>();
+  if (pointerKey) {
+    try {
+      const stored = await SecureStore.getItemAsync(pointerKey);
+      if (stored && /^[0-9a-f]{24}$/i.test(stored)) {
+        try {
+          const status = await api.get<{
+            chunkSize: number;
+            chunkCount: number;
+            received: number[];
+          }>(`/api/uploads/sessions/${stored}`);
+          if (
+            status.chunkCount === Math.ceil(size / status.chunkSize) &&
+            status.chunkSize >= 65536
+          ) {
+            sessionId = stored;
+            chunkSize = status.chunkSize;
+            chunkCount = status.chunkCount;
+            for (const i of status.received ?? []) received.add(i);
+          }
+        } catch {
+          sessionId = null;
+        }
+      }
+    } catch {
+      sessionId = null;
+    }
   }
+  if (!sessionId) {
+    const session = await api.post<{ sessionId: string; chunkCount: number; chunkSize: number }>(
+      "/api/uploads/sessions",
+      {
+        filename: file.name,
+        mimeType: file.type,
+        size,
+        chunkSize: CHUNK_SIZE_BYTES,
+      },
+    );
+    sessionId = session.sessionId;
+    chunkSize = session.chunkSize;
+    chunkCount = session.chunkCount;
+    if (pointerKey) {
+      try {
+        await SecureStore.setItemAsync(pointerKey, sessionId);
+      } catch {
+        /* This upload can still finish; resume is best-effort. */
+      }
+    }
+  }
+  const clearPointer = async () => {
+    if (!pointerKey) return;
+    try {
+      await SecureStore.deleteItemAsync(pointerKey);
+    } catch {
+      /* Server session expires on its own. */
+    }
+  };
 
-  if (signal?.aborted) throw new ApiError(0, "Upload cancelled.");
-  onProgress?.("Finalizing file…");
-  await api.post(`/api/uploads/sessions/${encodeURIComponent(sessionId)}`, undefined, {
-    timeoutMs: CHUNK_TIMEOUT_MS,
-  });
+  try {
+    for (let i = 0; i < chunkCount; i++) {
+      if (signal?.aborted) throw new ApiError(0, "Upload cancelled.");
+      const pct = Math.round(((i + 1) / chunkCount) * 100);
+      if (received.has(i)) {
+        onProgress?.(`Uploading… ${pct}%`);
+        continue;
+      }
+      const position = i * chunkSize;
+      const length = Math.min(chunkSize, size - position);
+      const b64 = await FileSystem.readAsStringAsync(file.uri, {
+        encoding: FileSystem.EncodingType.Base64,
+        position,
+        length,
+      });
+      const bytes = base64ToBytes(b64);
+      await putChunkWithRetry(
+        `${apiBaseUrl()}/api/uploads/sessions/${encodeURIComponent(sessionId)}/chunks/${i}`,
+        bytes,
+      );
+      onProgress?.(`Uploading… ${pct}%`);
+    }
 
-  if (signal?.aborted) throw new ApiError(0, "Upload cancelled.");
-  onProgress?.("Reading and structuring your report…");
-  const metadata: Record<string, string> = { uploadSessionId: sessionId };
-  if (fields.sourceLab?.trim()) metadata.sourceLab = fields.sourceLab.trim();
-  if (fields.sourceCountry?.trim()) metadata.sourceCountry = fields.sourceCountry.trim();
-  if (fields.reportDate?.trim()) metadata.reportDate = fields.reportDate.trim();
-  return api.post<UploadReportResult>("/api/reports/ingest", metadata, {
-    timeoutMs: INGEST_TIMEOUT_MS,
-  });
+    if (signal?.aborted) throw new ApiError(0, "Upload cancelled.");
+    onProgress?.("Finalizing file…");
+    await api.post(`/api/uploads/sessions/${encodeURIComponent(sessionId)}`, undefined, {
+      timeoutMs: CHUNK_TIMEOUT_MS,
+    });
+
+    if (signal?.aborted) throw new ApiError(0, "Upload cancelled.");
+    onProgress?.("Reading and structuring your report…");
+    const metadata: Record<string, string> = { uploadSessionId: sessionId };
+    if (fields.sourceLab?.trim()) metadata.sourceLab = fields.sourceLab.trim();
+    if (fields.sourceCountry?.trim()) metadata.sourceCountry = fields.sourceCountry.trim();
+    if (fields.reportDate?.trim()) metadata.reportDate = fields.reportDate.trim();
+    const result = await api.post<UploadReportResult>("/api/reports/ingest", metadata, {
+      timeoutMs: INGEST_TIMEOUT_MS,
+    });
+    await clearPointer();
+    return result;
+  } catch (err) {
+    if (signal?.aborted) {
+      // Mirror web cancel: release the server session (best-effort)
+      // and drop the resume pointer so the next attempt starts fresh.
+      if (sessionId) {
+        try {
+          await api.delete(`/api/uploads/sessions/${encodeURIComponent(sessionId)}`);
+        } catch {
+          /* Release is best-effort; the pointer is cleared below. */
+        }
+      }
+      await clearPointer();
+    }
+    throw err;
+  }
 }
 
 function inferAudioMime(uri: string): string {

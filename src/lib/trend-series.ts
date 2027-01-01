@@ -6,6 +6,8 @@
 // Nothing here interprets a value: no "normal", "concerning", "improving" or
 // diagnostic wording ever comes out of this module.
 
+import { roundConvertedDisplay } from "./lab-display.ts";
+
 export type TrendFlag = "normal" | "high" | "low" | "unknown";
 
 /** The subset of a stored lab result a trend needs. */
@@ -33,6 +35,10 @@ export type TrendLab = {
   uploadedAt?: string | null;
   localCode?: string | null;
   loinc?: string | null;
+  sourceLab?: string | null;
+  refText?: string | null;
+  /** R01 verdict: false = value not found on its own source row. */
+  valueGrounded?: boolean | null;
   /** `not_provided` means the lab printed no range, whatever bounds exist. */
   referenceRangeSource?: "lab_provided" | "not_provided" | null;
 };
@@ -214,7 +220,10 @@ export function buildSeries(labs: TrendLab[]): TrendSeries[] {
 }
 
 function formatNumber(value: number): string {
-  return String(Number(value.toFixed(2)));
+  // R06: significant-digit rounding shared with lab-display. Plain
+  // toFixed(2) rendered 0.001/0.004 (and their +0.003 delta) as "0"
+  // while the direction still claimed a change.
+  return String(roundConvertedDisplay(value));
 }
 
 function joinValue(value: number, unit: string | null): string {
@@ -253,10 +262,107 @@ function printedInterval(min: number | null, max: number | null, unit: string | 
  * Latest versus previous result of one series, with the range status of the
  * latest point. Returns null until the series has two points.
  */
+function intervalSignature(point: TrendLab): string {
+  if (point.referenceRangeSource === "not_provided") return "none";
+  return `${point.refMin ?? "?"}-${point.refMax ?? "?"}`;
+}
+
+/**
+ * T03 context disclosures for one series: laboratory and printed-range
+ * changes across its points. Method/specimen are not stored on labs
+ * today (1B remainder); lab/interval/unit changes are what can be
+ * shown honestly — never silently extend one lab's range over another
+ * lab's results.
+ */
+export function seriesContextNotes(series: TrendSeries): string[] {
+  const notes: string[] = [];
+  const labs = [
+    ...new Set(
+      series.points.map((p) => p.sourceLab?.trim()).filter((name): name is string => Boolean(name)),
+    ),
+  ];
+  if (labs.length > 1) {
+    notes.push(
+      `Laboratory changed during this series (${labs.join(" → ")}). Ranges and methods may differ — treat changes across laboratories with caution.`,
+    );
+  }
+  if (new Set(series.points.map(intervalSignature)).size > 1) {
+    notes.push(
+      "The printed reference range changed during this series. Each point keeps its own report's range.",
+    );
+  }
+  if (series.points.some((p) => p.valueGrounded === false)) {
+    notes.push("Some values in this series could not be verified against their printed reports.");
+  }
+  if (hasUnorderedSameDayPair(series.points)) {
+    notes.push(
+      "More than one result falls on the same day; their order within the day is unknown.",
+    );
+  }
+  return notes;
+}
+
+/**
+ * T05: two points share a Kolkata calendar day and neither carries a
+ * real time-of-day (both sit exactly at UTC midnight, the shape of
+ * date-only lab dates). Their collection order cannot be known from
+ * the stored data, so no later/earlier claim may be made between them.
+ */
+export function isUnorderedSameDayPair(a: TrendLab, b: TrendLab): boolean {
+  if (dayInTimeZone(a.date) !== dayInTimeZone(b.date)) return false;
+  const midnight = (value: string) => {
+    const t = new Date(value).valueOf();
+    return Number.isFinite(t) && t % 86_400_000 === 0;
+  };
+  return midnight(a.date) && midnight(b.date);
+}
+
+export function hasUnorderedSameDayPair(points: TrendLab[]): boolean {
+  for (let i = 1; i < points.length; i += 1) {
+    if (isUnorderedSameDayPair(points[i - 1], points[i])) return true;
+  }
+  return false;
+}
+
+/**
+ * T09: break-before flags for chart rendering. A gap breaks the line
+ * only when it is both absolutely long (>90 days) and disproportionate
+ * (>3× the median gap of this series), so routine annual testing
+ * stays one honest line while a long silence does not pretend
+ * continuity.
+ */
+export function segmentBreaks(points: Array<{ date: string }>): boolean[] {
+  const times = points.map((p) => new Date(p.date).valueOf());
+  const diffs = times
+    .slice(1)
+    .map((t, i) => t - times[i])
+    .filter((d) => d > 0);
+  if (diffs.length < 2) return points.map(() => false);
+  const sorted = [...diffs].sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)];
+  const threshold = Math.max(90 * 86_400_000, 3 * median);
+  return points.map((_, i) => i > 0 && times[i] - times[i - 1] > threshold);
+}
+
+/** T10: plain-language state word for a point, independent of color. */
+export function pointStateLabel(point: {
+  valueGrounded?: boolean | null;
+  confidence?: string | null;
+}): string {
+  if (point.valueGrounded === false) return "needs review";
+  if (point.confidence === "corrected") return "corrected by you";
+  return "verified against the report";
+}
+
 export function deltaFor(series: TrendSeries): TrendDelta | null {
   const latest = series.points[series.points.length - 1];
   const previous = series.points[series.points.length - 2];
   if (!latest || !previous) return null;
+  // T03/R01: an unverified value never produces a computed change.
+  if (latest.valueGrounded === false || previous.valueGrounded === false) return null;
+  // T05: same-day pairs with no time-of-day have no known order — a
+  // "since last test" claim between them would be invented sequence.
+  if (isUnorderedSameDayPair(previous, latest)) return null;
 
   const unit = latest.ucumUnit ?? latest.unit ?? null;
   const change = latest.value - previous.value;
@@ -272,7 +378,11 @@ export function deltaFor(series: TrendSeries): TrendDelta | null {
       : direction === "lower"
         ? "lower than last time"
         : "unchanged since last time";
-  const headline = `Since last test: ${series.name} ${from} → ${to} (${detail}), ${directionCopy}.`;
+  const labChanged =
+    Boolean(latest.sourceLab?.trim()) &&
+    Boolean(previous.sourceLab?.trim()) &&
+    latest.sourceLab?.trim() !== previous.sourceLab?.trim();
+  const headline = `Since last test: ${series.name} ${from} → ${to} (${detail}), ${directionCopy}${labChanged ? ". Laboratory changed since the previous result — ranges may not be comparable" : ""}.`;
 
   // Only a range the report printed counts; a `not_provided` row's stray
   // bounds are never shown (same policy as src/lib/range-display.ts).
