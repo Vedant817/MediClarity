@@ -502,7 +502,7 @@ export default function ReportsPage() {
     }
   }
 
-  const openReport = async (report: Report) => {
+  const openReport = async (report: Report, prefetched?: Report) => {
     openAbortRef.current?.abort();
     const controller = new AbortController();
     openAbortRef.current = controller;
@@ -514,6 +514,12 @@ export default function ReportsPage() {
     setEditingLabId(null);
     setSourceLabId(null);
     setEditDraft({ value: "", unit: "", testName: "" });
+    // Deep-link path already fetched the full detail (10WH): reuse
+    // it instead of issuing the identical GET a second time.
+    if (prefetched && String(prefetched._id) === String(report._id)) {
+      setSelectedReport(prefetched);
+      return;
+    }
     try {
       const response = await fetch(`/api/reports/${encodeURIComponent(report._id)}`, {
         signal: controller.signal,
@@ -549,7 +555,7 @@ export default function ReportsPage() {
         .then((response) => (response.ok ? response.json() : null))
         .catch(() => null);
       if (cancelled || !detail?.report) return;
-      await openReport(detail.report as Report);
+      await openReport(detail.report as Report, detail.report as Report);
       if (cancelled) return;
       setDialogTab("labs");
       if (/^[0-9a-fA-F]{24}$/.test(labId)) {
