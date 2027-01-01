@@ -12,7 +12,14 @@ import {
 import { useSignIn, useSignUp } from "@clerk/expo";
 import { StatusBar } from "expo-status-bar";
 import { useRouter, type Href } from "expo-router";
-import { Eye, EyeOff, Hash, HeartPulse, Lock, Mail, ShieldCheck, User } from "lucide-react-native";
+import Eye from "lucide-react-native/icons/eye";
+import EyeOff from "lucide-react-native/icons/eye-off";
+import Hash from "lucide-react-native/icons/hash";
+import HeartPulse from "lucide-react-native/icons/heart-pulse";
+import Lock from "lucide-react-native/icons/lock";
+import Mail from "lucide-react-native/icons/mail";
+import ShieldCheck from "lucide-react-native/icons/shield-check";
+import User from "lucide-react-native/icons/user";
 import { Banner, Button, Disclaimer, Enter, Field, hapticLight, PageWash } from "../components/ui";
 import {
   DISCLAIMER_RECORDS,

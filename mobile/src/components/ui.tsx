@@ -14,13 +14,11 @@ import {
   type ViewStyle,
 } from "react-native";
 import * as Haptics from "expo-haptics";
-import {
-  CheckCircle2,
-  ChevronRight,
-  ShieldCheck,
-  TriangleAlert,
-  type LucideIcon,
-} from "lucide-react-native";
+import CheckCircle2 from "lucide-react-native/icons/check-circle-2";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
+import ShieldCheck from "lucide-react-native/icons/shield-check";
+import TriangleAlert from "lucide-react-native/icons/triangle-alert";
+import type { LucideIcon } from "lucide-react-native";
 import Animated, {
   FadeInDown,
   cancelAnimation,

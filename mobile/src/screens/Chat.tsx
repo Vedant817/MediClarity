@@ -10,7 +10,9 @@ import {
 } from "react-native";
 import { useRouter, type Href } from "expo-router";
 import { useUser } from "@clerk/expo";
-import { Bot, PlusCircle, Send } from "lucide-react-native";
+import Bot from "lucide-react-native/icons/bot";
+import PlusCircle from "lucide-react-native/icons/plus-circle";
+import Send from "lucide-react-native/icons/send";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,

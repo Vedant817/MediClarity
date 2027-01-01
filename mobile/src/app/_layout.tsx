@@ -5,7 +5,7 @@ import { ClerkProvider, useAuth } from "@clerk/expo";
 import { tokenCache } from "@clerk/expo/token-cache";
 import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
-import { HeartPulse } from "lucide-react-native";
+import HeartPulse from "lucide-react-native/icons/heart-pulse";
 import { Stack, useRouter, useSegments, type Href } from "expo-router";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";

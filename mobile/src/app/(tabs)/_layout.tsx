@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
 import { Keyboard, Pressable, Text, View } from "react-native";
-import {
-  FileText,
-  House,
-  LayoutGrid,
-  MessageCircle,
-  Plus,
-  type LucideIcon,
-} from "lucide-react-native";
+import FileText from "lucide-react-native/icons/file-text";
+import House from "lucide-react-native/icons/house";
+import LayoutGrid from "lucide-react-native/icons/layout-grid";
+import MessageCircle from "lucide-react-native/icons/message-circle";
+import Plus from "lucide-react-native/icons/plus";
+import type { LucideIcon } from "lucide-react-native";
 import { Tabs } from "expo-router";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";

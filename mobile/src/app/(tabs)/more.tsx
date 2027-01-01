@@ -2,20 +2,18 @@ import { ScrollView, Text, View } from "react-native";
 
 import { useUser } from "@clerk/expo";
 import { useRouter, type Href } from "expo-router";
-import {
-  BellRing,
-  BookOpen,
-  CalendarDays,
-  Camera,
-  KeyRound,
-  Mic,
-  Pill,
-  Settings,
-  Stethoscope,
-  TrendingUp,
-  User,
-  type LucideIcon,
-} from "lucide-react-native";
+import BellRing from "lucide-react-native/icons/bell-ring";
+import BookOpen from "lucide-react-native/icons/book-open";
+import CalendarDays from "lucide-react-native/icons/calendar-days";
+import Camera from "lucide-react-native/icons/camera";
+import KeyRound from "lucide-react-native/icons/key-round";
+import Mic from "lucide-react-native/icons/mic";
+import Pill from "lucide-react-native/icons/pill";
+import Settings from "lucide-react-native/icons/settings";
+import Stethoscope from "lucide-react-native/icons/stethoscope";
+import TrendingUp from "lucide-react-native/icons/trending-up";
+import User from "lucide-react-native/icons/user";
+import type { LucideIcon } from "lucide-react-native";
 import {
   Enter,
   ListRow,

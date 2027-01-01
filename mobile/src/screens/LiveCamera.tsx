@@ -26,16 +26,14 @@ import * as Speech from "expo-speech";
 import { useRouter, type Href } from "expo-router";
 import { useUser } from "@clerk/expo";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import {
-  Camera,
-  CameraOff,
-  Mic,
-  Send,
-  Square,
-  SwitchCamera,
-  TriangleAlert,
-  Volume2,
-} from "lucide-react-native";
+import Camera from "lucide-react-native/icons/camera";
+import CameraOff from "lucide-react-native/icons/camera-off";
+import Mic from "lucide-react-native/icons/mic";
+import Send from "lucide-react-native/icons/send";
+import Square from "lucide-react-native/icons/square";
+import SwitchCamera from "lucide-react-native/icons/switch-camera";
+import TriangleAlert from "lucide-react-native/icons/triangle-alert";
+import Volume2 from "lucide-react-native/icons/volume-2";
 import { api, ApiError, MAX_AUDIO_BYTES, safeUpgradeUrl, transcribeAudioClip } from "../api";
 import { Banner, Button, Disclaimer, SelectChip, hapticLight, PageWash } from "../components/ui";
 import { useTextSize } from "../text-size";
