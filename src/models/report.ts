@@ -151,6 +151,12 @@ const ReportSchema = new Schema<IReport>(
 // { reportDate: -1, createdAt: -1 }. Without these the sorts run over the
 // tenant's whole history in memory on every dashboard/chat load.
 ReportSchema.index({ userId: 1, createdAt: -1 }, { name: "userCreatedAt" });
+// F-SU-182: health-task incomplete-reports scan filters by
+// extractionOutcome under the tenant/deletedAt prefix.
+ReportSchema.index(
+  { userId: 1, deletedAt: 1, "ingestStages.extractionOutcome": 1, createdAt: -1 },
+  { name: "userIncompleteReports" },
+);
 ReportSchema.index({ userId: 1, reportDate: -1, createdAt: -1 }, { name: "userReportDateCreated" });
 ReportSchema.index(
   { userId: 1, fileHash: 1 },

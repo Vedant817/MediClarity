@@ -189,6 +189,18 @@ LabResultSchema.index({ userId: 1, date: -1 });
 // by date; the flag-leading index keeps both off the full tenant row set.
 LabResultSchema.index({ userId: 1, flag: 1, date: -1 });
 LabResultSchema.index({ reportId: 1, canonicalName: 1 });
+// F-SU-182: health-task derivation scans (uncertain/critical labs) —
+// partial indexes keep only the rare rows these queries match, so
+// derive-on-read examines ~returned rows instead of the tenant's
+// whole lab history. Sort (date desc, _id desc) is index-ordered.
+LabResultSchema.index(
+  { userId: 1, valueGrounded: 1, date: -1, _id: -1 },
+  { partialFilterExpression: { valueGrounded: false }, name: "userUncertainLabs" },
+);
+LabResultSchema.index(
+  { userId: 1, labMarkedCritical: 1, date: -1, _id: -1 },
+  { partialFilterExpression: { labMarkedCritical: true }, name: "userCriticalLabs" },
+);
 
 const LabResult =
   (mongoose.models.LabResult as mongoose.Model<ILabResult> | undefined) ||
