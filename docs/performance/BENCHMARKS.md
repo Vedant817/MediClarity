@@ -266,6 +266,23 @@ statics were reverted; shaping/layout cost is inherent to the
 first complex-script render at display size in this lab. The
 variable subset (F-SU-177) remains.
 
+### Landing JS composition audit (2026-12-31, F-SU-183)
+
+Chunk inventory of the landing route (`/page` manifest): 449,489 B
+raw JS / 134,804 B gzip across 13 files. The largest chunk
+(187,588 B) is ReactDOM + Next runtime; the next are shared
+framework/app chunks. Marker scans found **no** heavy libraries on
+landing (no zod/clerk/sonner/framer/date-fns). Client islands are
+small (LanguageToggle, HeroCopy, HeroDisclaimer, one BillingButton
+in pricing); deferring the single below-fold BillingButton would
+save only a few KB — under Slow-4G transfer noise, so no code-split
+was taken. The 97.3 KB middleware bundle is Clerk's (51-line
+middleware; matcher already excludes static assets). Slow-4G LCP
+(~3.7 s) is therefore framework-transfer + throttled-parse bound;
+the remaining lever is structural (less framework JS), not island
+deferral. Record stands: Slow-4G LCP 3700 ms / CLS 0.002 /
+INP 368 ms in `landing-render.json`.
+
 ### CI performance guard (2026-12-31, F-SU-179)
 
 `npm run bench:guard` (`tests/benchmarks/perf-guard.mjs`) is wired

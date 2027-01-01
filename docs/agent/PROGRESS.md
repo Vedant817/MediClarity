@@ -1,6 +1,8 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `535faffa` (reports pagination)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `55a0de94` (landing JS audit)._
+
+- 2026-12-31 (PERF landing JS audit) · **Landing chunk inventory: 449KB raw/135KB gzip, largest = ReactDOM+Next runtime; no heavy libs (zod/clerk/sonner absent), islands tiny, middleware 97KB is Clerk itself. No code-split taken (below noise vs Slow-4G LCP); structural framework weight is the remaining lever — F-SU-183.**
 
 - 2026-12-31 (PERF reports pagination) · **Bounded keyset pagination for getReports (?limit/?cursor, totalCount; legacy unbounded preserved when limit absent): web page Load-more + totalCount badge/paywall, mobile onEndReached appends, trends/visit-prep follow cursors. Concurrent p50 at 1000 reports 309->113ms; integration 7/7, guard exit 0 — F-SU-182.** · **Large-history percentiles: sequential getReports p50 18ms @1000 reports; 30-way concurrent p50 313ms (serialization-bound). Slow-4G landing profile added: LCP 3548-3700ms exceeds 2500 budget (transfer-dominated; guard warns, fails >4500). Static-font Devanagari A/B neutral (416ms) → reverted to variable subset. Guard exit 0 (3 warnings) — F-SU-181.** · **CI guard verified on real run 53162423797 (workflow_dispatch): web-perf job success, both guard steps green — runner getReports 6248us/op, ops 10/2, fresh CI landing low-end INP 208ms (WARN path exercised; local 408-512ms). Remaining unverified surfaces finalized in BENCHMARKS with owners (prod deploy/RUM, HA-006 credentials, provider keys, physical device) — F-SU-180. No budgets claimed met there.**
 
