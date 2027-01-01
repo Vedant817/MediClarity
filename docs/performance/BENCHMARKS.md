@@ -430,6 +430,23 @@ installed (multi-GB setup, not attempted). Release-build startup,
 scrolling, camera and battery therefore remain UNVERIFIED; the dev-build
 emulator evidence in F-SU-171 stands as-is.
 
+**Release build measured on emulator (F-SU-175).** The MAX_PATH blocker
+above was worked around by building inside WSL2 Ubuntu (user-space
+Temurin JDK 17 + Node 22 + Android SDK 36/NDK 27 in `$HOME`; mobile
+source copied to `~/mcmobile`, `npm ci` there, `./gradlew
+assembleRelease` — BUILD SUCCESSFUL in 22m44s; debug-signed release APK
+41.9 MB x86_64). On `aureka_pixel`: install retained the signed-in
+session; cold startup `am start -W` TotalTime 3785 ms (first launch
+after install) then 958/978 ms on forced-stop relaunches; Home and
+Reports render signed-in data and scroll flings work (screenshots).
+Focus-refetch counts could NOT be measured on the release build by the
+logging-proxy method: the release bundle calls the production API
+(empirically confirmed — data loads with the local proxy dead; the
+local `.env` API override was not applied by the WSL Gradle/Metro
+bundle), so proxy logs stayed empty across switches. Dev-build counts
+(F-SU-171) stand; release focus counts remain UNVERIFIED pending a
+build with the API env forced (e.g. EAS profile env).
+
 **Mobile focus-refetch A/B (emulator, F-SU-171).** Expo Home and the
 mobile reports list refetched on every focus. Measured on the
 `aureka_pixel` emulator (signed-in dev build, Metro JS, local prod API

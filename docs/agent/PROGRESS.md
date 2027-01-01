@@ -1,6 +1,8 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `8adc2638` (release-build blocker)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `f0dbc508` (release APK measured)._
+
+- 2026-12-31 (PERF release APK) · **Release APK built in WSL2 (user-space JDK17/Node22/Android SDK36/NDK27; gradlew assembleRelease SUCCESS 22m44s) bypassing Windows MAX_PATH: cold startup 3785ms first launch, 958/978ms relaunches on aureka_pixel; signed-in Home/Reports render + scroll verified. Release focus counts UNVERIFIED: bundle calls production API (local .env override not applied in WSL Gradle bundle; proven by data loading with local proxy dead) — F-SU-175.**
 
 - 2026-12-31 (PERF release build) · **Release APK build blocked on this host: Windows MAX_PATH in AGP CMake codegen (ninja mkdir, ~282-char duplicated paths) fails even from a short C:\\mcmobile copy; Gradle dist download via Java also timed out (curl workaround used). EAS needs Expo login; WSL has no JDK/SDK. Release startup/scrolling/camera/battery stay UNVERIFIED. Toggle duplicate-dispatch A/B neutral → reverted. Landing record regenerated clean (INP 64/512ms) — F-SU-174.**
 
