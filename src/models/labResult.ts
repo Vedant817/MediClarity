@@ -189,6 +189,15 @@ LabResultSchema.index({ userId: 1, date: -1 });
 // by date; the flag-leading index keeps both off the full tenant row set.
 LabResultSchema.index({ userId: 1, flag: 1, date: -1 });
 LabResultSchema.index({ reportId: 1, canonicalName: 1 });
+// F-SU-182: labs cursor pages sort (date desc, _id desc) and the
+// trends-view streaming scan sorts (date, createdAt, _id) desc —
+// this index makes both-sorts index-ordered (keys examined ~=
+// returned instead of the whole tenant history per page).
+LabResultSchema.index({ userId: 1, date: -1, _id: -1 });
+// F-SU-182 review fix: the trends-view scan sorts (date, createdAt,
+// _id) — this index covers that full ordering so the scan streams
+// index-ordered instead of blocking-sorting the tenant history.
+LabResultSchema.index({ userId: 1, date: -1, createdAt: -1, _id: -1 });
 // F-SU-182: health-task derivation scans (uncertain/critical labs) —
 // partial indexes keep only the rare rows these queries match, so
 // derive-on-read examines ~returned rows instead of the tenant's
