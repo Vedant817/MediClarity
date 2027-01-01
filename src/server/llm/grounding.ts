@@ -72,7 +72,10 @@ function parseNumericToken(token: string, negative: boolean): number | null {
  * and not acting as a range separator after another digit/word (e.g. `10-15`).
  */
 export function extractGroundedNumbers(ocrText: string): number[] {
-  const normalized = normalizeOcrTextForGrounding(ocrText);
+  return extractGroundedNumbersFromNormalized(normalizeOcrTextForGrounding(ocrText));
+}
+
+function extractGroundedNumbersFromNormalized(normalized: string): number[] {
   const found = new Set<number>();
 
   NUMBER_TOKEN_RE.lastIndex = 0;
@@ -117,10 +120,28 @@ function normalizeLineForRangeCheck(text: string): string {
   return normalizeOcrTextForGrounding(text).toLowerCase().replace(/\s+/g, " ").trim();
 }
 
-function refTextGroundedInOcr(refText: string | null | undefined, ocrText: string): boolean {
+type GroundingContext = {
+  lines: string[];
+  lowerLines: string[];
+  normalizedForRangeCheck: string;
+  globalGroundedSet: ReadonlySet<number>;
+};
+
+function buildGroundingContext(ocrText: string): GroundingContext {
+  const normalizedText = normalizeOcrTextForGrounding(ocrText);
+  const lines = normalizedText.split(/\r?\n/);
+  return {
+    lines,
+    lowerLines: lines.map((line) => line.toLowerCase()),
+    normalizedForRangeCheck: normalizedText.toLowerCase().replace(/\s+/g, " ").trim(),
+    globalGroundedSet: new Set(extractGroundedNumbersFromNormalized(normalizedText)),
+  };
+}
+
+function refTextGroundedInOcr(refText: string | null | undefined, ctx: GroundingContext): boolean {
   if (!refText || !refText.trim()) return true;
   const trimmed = refText.trim();
-  const normOcr = normalizeLineForRangeCheck(ocrText);
+  const normOcr = ctx.normalizedForRangeCheck;
   const normRef = normalizeLineForRangeCheck(trimmed);
   // Check direct normalized substring (covers qualitative ranges like "Negative" or "12.0 - 15.5").
   if (normRef.length > 0 && normOcr.includes(normRef)) return true;
@@ -130,8 +151,7 @@ function refTextGroundedInOcr(refText: string | null | undefined, ocrText: strin
   if (parsed.min !== undefined) bounds.push(parsed.min);
   if (parsed.max !== undefined) bounds.push(parsed.max);
   if (bounds.length === 0) return false;
-  const globalSet = new Set(extractGroundedNumbers(ocrText));
-  return bounds.every((b) => hasGroundedNumber(b, globalSet));
+  return bounds.every((b) => hasGroundedNumber(b, ctx.globalGroundedSet));
 }
 
 /**
@@ -142,35 +162,39 @@ function refTextGroundedInOcr(refText: string | null | undefined, ocrText: strin
  * name or value wrapped onto the next line), letting the caller fall
  * back to the wider line-window check used for ranges.
  */
-function localValueNumbersForLab(lab: ExtractedLab, ocrText: string): ReadonlySet<number> | null {
-  const lines = normalizeOcrTextForGrounding(ocrText).split(/\r?\n/);
+function localValueNumbersForLab(
+  lab: ExtractedLab,
+  ctx: GroundingContext,
+): ReadonlySet<number> | null {
   const needle = normalizeOcrTextForGrounding(lab.test ?? "")
     .toLowerCase()
     .trim();
   if (!needle) return null;
-  const matched = lines.filter((line) => line.toLowerCase().includes(needle));
+  const matched = ctx.lines.filter((_, i) => ctx.lowerLines[i].includes(needle));
   if (matched.length === 0) return null;
-  const numbers = new Set(extractGroundedNumbers(matched.join("\n")));
+  const numbers = new Set(extractGroundedNumbersFromNormalized(matched.join("\n")));
   return numbers.size > 0 ? numbers : null;
 }
 
-function localGroundedNumbersForLab(lab: ExtractedLab, ocrText: string): ReadonlySet<number> {
-  const lines = normalizeOcrTextForGrounding(ocrText).split(/\r?\n/);
-  if (lines.length <= 2) return new Set(extractGroundedNumbers(ocrText));
+function localGroundedNumbersForLab(lab: ExtractedLab, ctx: GroundingContext): ReadonlySet<number> {
+  const lines = ctx.lines;
+  // Fallbacks return a copy: the context set is shared across labs
+  // and must never be mutated through a returned reference.
+  if (lines.length <= 2) return new Set(ctx.globalGroundedSet);
   const needle = normalizeOcrTextForGrounding(lab.test ?? "")
     .toLowerCase()
     .trim();
-  if (!needle) return new Set(extractGroundedNumbers(ocrText));
+  if (!needle) return new Set(ctx.globalGroundedSet);
   const matched: string[] = [];
   for (let i = 0; i < lines.length; i += 1) {
-    if (lines[i].toLowerCase().includes(needle)) {
+    if (ctx.lowerLines[i].includes(needle)) {
       for (let j = Math.max(0, i - 1); j <= Math.min(lines.length - 1, i + 1); j += 1) {
         matched.push(lines[j]);
       }
     }
   }
-  if (matched.length === 0) return new Set(extractGroundedNumbers(ocrText));
-  return new Set(extractGroundedNumbers(matched.join("\n")));
+  if (matched.length === 0) return new Set(ctx.globalGroundedSet);
+  return new Set(extractGroundedNumbersFromNormalized(matched.join("\n")));
 }
 
 /**
@@ -185,22 +209,22 @@ function localGroundedNumbersForLab(lab: ExtractedLab, ocrText: string): Readonl
  *   `groundingFailed: true` while preserving the extracted row for auditability.
  */
 export function groundExtractedLabsToOcr(labs: ExtractedLab[], ocrText: string): GroundedLab[] {
-  const globalGroundedSet = new Set(extractGroundedNumbers(ocrText));
+  const ctx = buildGroundingContext(ocrText);
 
   return labs.map((lab) => {
     const failures: GroundingFailureField[] = [];
     // R01: ground the value against its own row's numbers when the
     // printed name is locatable; only fall back to the document-wide
     // set when the name itself cannot be found in the text.
-    const localValueSet = localValueNumbersForLab(lab, ocrText);
+    const localValueSet = localValueNumbersForLab(lab, ctx);
     const valueGrounded = localValueSet
       ? hasGroundedNumber(lab.value, localValueSet)
-      : hasGroundedNumber(lab.value, globalGroundedSet);
+      : hasGroundedNumber(lab.value, ctx.globalGroundedSet);
     if (!valueGrounded) {
       failures.push("value");
     }
 
-    const rangeGroundedSet = localGroundedNumbersForLab(lab, ocrText);
+    const rangeGroundedSet = localGroundedNumbersForLab(lab, ctx);
     const refMinGrounded =
       lab.refMin != null ? hasGroundedNumber(lab.refMin, rangeGroundedSet) : null;
     const refMaxGrounded =
@@ -209,7 +233,7 @@ export function groundExtractedLabsToOcr(labs: ExtractedLab[], ocrText: string):
     if (refMinGrounded === false) failures.push("refMin");
     if (refMaxGrounded === false) failures.push("refMax");
 
-    const refTextOk = refTextGroundedInOcr(lab.refText, ocrText);
+    const refTextOk = refTextGroundedInOcr(lab.refText, ctx);
     const rangeFailed = refMinGrounded === false || refMaxGrounded === false || !refTextOk;
     const hasRange = lab.refMin != null || lab.refMax != null;
 
