@@ -157,6 +157,108 @@ export async function collectTaskCandidates(
         ).map((r) => String(r._id))
       : [],
   );
+  // Hoisted above the prefetch: the collects below close over these.
+  const incompleteFilter = {
+    userId,
+    deletedAt: null,
+    "ingestStages.extractionOutcome": { $in: ["partial", "no-results"] },
+  };
+  const weekOut = new Date(now.getTime() + 7 * 86_400_000);
+  // Independent collects run concurrently (F-SU-182 perf): fetch
+  // timing changes only — candidate push order below is unchanged.
+  const [
+    pendingMeds,
+    incompleteReports,
+    drafts,
+    reminders,
+    dischargeDocs,
+    consultationDocs,
+    expiringShares,
+  ] = await Promise.all([
+    capped("unconfirmed_medicine", 1000, truncated, (lim) =>
+      Medication.find(
+        scoped
+          ? { $and: [{ userId, status: "pending" }, subjFilter] }
+          : { userId, status: "pending" },
+      )
+        .select("_id name printedText")
+        .sort({ createdAt: -1 })
+        .limit(lim)
+        .lean(),
+    ),
+    capped("incomplete_report", 500, truncated, (lim) =>
+      Report.find(scoped ? { $and: [incompleteFilter, subjFilter] } : incompleteFilter)
+        .select("_id ingestStages.extractionOutcome")
+        .sort({ createdAt: -1 })
+        .limit(lim)
+        .lean(),
+    ),
+    capped("visit_question", 200, truncated, (lim) =>
+      VisitPreparation.find(
+        scoped ? { $and: [{ userId, status: "draft" }, subjFilter] } : { userId, status: "draft" },
+      )
+        .select("_id questions visitDate followUp")
+        .sort({ updatedAt: -1 })
+        .limit(lim)
+        .lean(),
+    ),
+    capped("reminder_no_anchor", 500, truncated, (lim) =>
+      RetestReminder.find(
+        scoped ? { $and: [{ userId, enabled: true }, subjFilter] } : { userId, enabled: true },
+      )
+        .select("_id analytes analyteState")
+        .sort({ updatedAt: -1 })
+        .limit(lim)
+        .lean(),
+    ),
+    capped("discharge_followup", 200, truncated, (lim) =>
+      MedicalDocument.find(
+        scoped
+          ? {
+              $and: [
+                { userId, documentType: "discharge_summary", "discharge.captureState": "reviewed" },
+                subjFilter,
+              ],
+            }
+          : { userId, documentType: "discharge_summary", "discharge.captureState": "reviewed" },
+      )
+        .select("_id discharge.followUps")
+        .sort({ reviewedAt: -1 })
+        .limit(lim)
+        .lean(),
+    ),
+    capped("consultation_followup", 200, truncated, (lim) =>
+      MedicalDocument.find(
+        scoped
+          ? {
+              $and: [
+                {
+                  userId,
+                  documentType: "consultation_note",
+                  "consultation.captureState": "reviewed",
+                },
+                subjFilter,
+              ],
+            }
+          : { userId, documentType: "consultation_note", "consultation.captureState": "reviewed" },
+      )
+        .select("_id consultation.followUps")
+        .sort({ reviewedAt: -1 })
+        .limit(lim)
+        .lean(),
+    ),
+    capped("expiring_share", 500, truncated, (lim) =>
+      VaultShare.find({
+        ownerId: userId,
+        revokedAt: null,
+        expiresAt: { $gt: now, $lte: weekOut },
+      })
+        .select("_id reportId expiresAt")
+        .sort({ expiresAt: 1 })
+        .limit(lim)
+        .lean(),
+    ),
+  ]);
 
   for (const lab of uncertainLabs) {
     if (fencedReportIds.has(String(lab.reportId))) continue;
@@ -193,17 +295,7 @@ export async function collectTaskCandidates(
   }
 
   // Unconfirmed extracted medicines (M01 pending mentions), profileId-scoped.
-  const pendingMeds = await capped("unconfirmed_medicine", 1000, truncated, (lim) =>
-    Medication.find(
-      scoped
-        ? { $and: [{ userId, status: "pending" }, subjFilter] }
-        : { userId, status: "pending" },
-    )
-      .select("_id name printedText")
-      .sort({ createdAt: -1 })
-      .limit(lim)
-      .lean(),
-  );
+  // pendingMeds: collected in the parallel prefetch above.
   for (const med of pendingMeds) {
     const name = med.printedText || med.name;
     candidates.push({
@@ -219,18 +311,7 @@ export async function collectTaskCandidates(
   }
 
   // Reports that saved incompletely.
-  const incompleteFilter = {
-    userId,
-    deletedAt: null,
-    "ingestStages.extractionOutcome": { $in: ["partial", "no-results"] },
-  };
-  const incompleteReports = await capped("incomplete_report", 500, truncated, (lim) =>
-    Report.find(scoped ? { $and: [incompleteFilter, subjFilter] } : incompleteFilter)
-      .select("_id ingestStages.extractionOutcome")
-      .sort({ createdAt: -1 })
-      .limit(lim)
-      .lean(),
-  );
+  // incompleteReports: collected in the parallel prefetch above.
   for (const report of incompleteReports) {
     const outcome = report.ingestStages?.extractionOutcome;
     candidates.push({
@@ -252,15 +333,7 @@ export async function collectTaskCandidates(
   }
 
   // Visit questions not yet discussed + approved follow-ups (F03).
-  const drafts = await capped("visit_question", 200, truncated, (lim) =>
-    VisitPreparation.find(
-      scoped ? { $and: [{ userId, status: "draft" }, subjFilter] } : { userId, status: "draft" },
-    )
-      .select("_id questions visitDate followUp")
-      .sort({ updatedAt: -1 })
-      .limit(lim)
-      .lean(),
-  );
+  // drafts: collected in the parallel prefetch above.
   for (const draft of drafts) {
     for (const question of draft.questions ?? []) {
       if (question.discussed) continue;
@@ -291,28 +364,17 @@ export async function collectTaskCandidates(
   }
 
   // Enabled reminders with no anchor can never fire (profileId-scoped).
-  const reminders = await capped("reminder_no_anchor", 500, truncated, (lim) =>
-    RetestReminder.find(
-      scoped ? { $and: [{ userId, enabled: true }, subjFilter] } : { userId, enabled: true },
-    )
-      .select("_id analytes analyteState")
-      .sort({ updatedAt: -1 })
-      .limit(lim)
-      .lean(),
-  );
+  // reminders: collected in the parallel prefetch above.
   if (reminders.length > 0) {
     const allAnalytes = [...new Set(reminders.flatMap((r) => r.analytes ?? []))];
     const anchoredAnalytes = new Set(
       allAnalytes.length
-        ? (
-            await LabResult.find(
-              scoped
-                ? { $and: [{ userId, canonicalName: { $in: allAnalytes } }, subjFilter] }
-                : { userId, canonicalName: { $in: allAnalytes } },
-            )
-              .select("canonicalName")
-              .lean()
-          ).map((l) => l.canonicalName)
+        ? await LabResult.distinct(
+            "canonicalName",
+            scoped
+              ? { $and: [{ userId, canonicalName: { $in: allAnalytes } }, subjFilter] }
+              : { userId, canonicalName: { $in: allAnalytes } },
+          )
         : [],
     );
     for (const reminder of reminders) {
@@ -340,22 +402,7 @@ export async function collectTaskCandidates(
   // F08: owner-approved discharge follow-ups with an entered day.
   // Unreviewed captures and unapproved follow-ups never become tasks;
   // the printed text is carried verbatim as the task title.
-  const dischargeDocs = await capped("discharge_followup", 200, truncated, (lim) =>
-    MedicalDocument.find(
-      scoped
-        ? {
-            $and: [
-              { userId, documentType: "discharge_summary", "discharge.captureState": "reviewed" },
-              subjFilter,
-            ],
-          }
-        : { userId, documentType: "discharge_summary", "discharge.captureState": "reviewed" },
-    )
-      .select("_id discharge.followUps")
-      .sort({ reviewedAt: -1 })
-      .limit(lim)
-      .lean(),
-  );
+  // dischargeDocs: collected in the parallel prefetch above.
   for (const doc of dischargeDocs) {
     const followUps = (doc.discharge?.followUps ?? []) as Array<{
       printedText: string;
@@ -381,26 +428,7 @@ export async function collectTaskCandidates(
   // F08: owner-approved consultation follow-ups with an entered day.
   // Clinician text itself never becomes a task; only the manually
   // selected follow-up actions do.
-  const consultationDocs = await capped("consultation_followup", 200, truncated, (lim) =>
-    MedicalDocument.find(
-      scoped
-        ? {
-            $and: [
-              {
-                userId,
-                documentType: "consultation_note",
-                "consultation.captureState": "reviewed",
-              },
-              subjFilter,
-            ],
-          }
-        : { userId, documentType: "consultation_note", "consultation.captureState": "reviewed" },
-    )
-      .select("_id consultation.followUps")
-      .sort({ reviewedAt: -1 })
-      .limit(lim)
-      .lean(),
-  );
+  // consultationDocs: collected in the parallel prefetch above.
   for (const doc of consultationDocs) {
     const followUps = (doc.consultation?.followUps ?? []) as Array<{
       printedText: string;
@@ -424,18 +452,7 @@ export async function collectTaskCandidates(
   }
 
   // Shares expiring within 7 days (ids only — never token material).
-  const weekOut = new Date(now.getTime() + 7 * 86_400_000);
-  const expiringShares = await capped("expiring_share", 500, truncated, (lim) =>
-    VaultShare.find({
-      ownerId: userId,
-      revokedAt: null,
-      expiresAt: { $gt: now, $lte: weekOut },
-    })
-      .select("_id reportId expiresAt")
-      .sort({ expiresAt: 1 })
-      .limit(lim)
-      .lean(),
-  );
+  // expiringShares: collected in the parallel prefetch above.
   // F01: shares inherit their report's subject.
   const visibleShares =
     scoped && subject
