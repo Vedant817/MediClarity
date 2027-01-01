@@ -425,6 +425,20 @@ but still above the 200 ms lab budget for this one interaction
 under 4x throttling — heading shaping/layout itself dominates.
 Kept, recorded open.
 
+**Preload A/B (F-SU-178, reverted).** Preloading the Devanagari
+subset on landing (`<link rel=preload as=font>`) was tested and did
+not help: en->hi 472 ms (long task 443 ms at click start), inside
+the pre-existing 408-512 ms band — the font download/decode was
+never the bottleneck; shaping + layout/paint of the display-size
+Devanagari heading is. Preload reverted (it taxed every landing
+load with 120 KB for zero measured gain). Re-record on reverted
+build: INP desktop 56 ms / low-end 432 ms, LCP 176/1284 ms,
+CLS 0.001/0.002. Verdict: the remaining excess is inherent to a
+first complex-script render at display size under 4x throttling in
+this lab; field INP p75 impact is limited to the rare
+language-toggle interaction (all other scripted interactions
+40-216 ms low-end).
+
 **Release camera (F-SU-177).** On `aureka_pixel` with the release
 build: Upload -> "Photograph the report" opens the camera
 (indicator lit, virtual-scene preview rendering with capture
