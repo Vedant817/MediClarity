@@ -63,6 +63,12 @@ const ACCESS_STATUSES = new Set(["active", "trialing"]);
 // webhook snapshot, so upgrades/downgrades propagate immediately.
 // Non-production environments never cache (tests/dev always read fresh).
 const CACHE_TTL_MS = 15_000;
+// Bound the cache (10WH hunt: entries were never evicted — expiry is
+// only checked on same-key access, so distinct users accumulated
+// forever, ~250B/entry ≈ 230MB at 1M users per long-lived process).
+// Mirrors the rate-limit MAX_BUCKETS pattern: evict oldest-inserted
+// on set when at capacity; an evicted entry costs one DB re-read.
+const MAX_CACHE_ENTRIES = 10_000;
 const cache = new Map<string, { value: Entitlements; expiresAt: number }>();
 
 export function invalidateEntitlements(userId: string): void {
@@ -105,7 +111,13 @@ export async function getEntitlements(userId: string): Promise<Entitlements> {
         value = { ...ENTITLEMENTS[subscription.plan] };
       }
     }
-    if (cacheEnabled) cache.set(userId, { value, expiresAt: Date.now() + CACHE_TTL_MS });
+    if (cacheEnabled) {
+      if (!cache.has(userId) && cache.size >= MAX_CACHE_ENTRIES) {
+        const oldest = cache.keys().next().value;
+        if (oldest) cache.delete(oldest);
+      }
+      cache.set(userId, { value, expiresAt: Date.now() + CACHE_TTL_MS });
+    }
     return { ...value };
   } catch (error) {
     logger.error({ err: error }, "Entitlement lookup failed; applying the free plan");
