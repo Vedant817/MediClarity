@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { logger } from "@/lib/logger";
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
@@ -142,7 +143,11 @@ export async function POST(req: Request) {
         dataRepos.labCorrections.aggregate<{ _id: unknown; count: number }>([
           {
             $match: {
-              labResultId: { $in: evidenceLabIds },
+              // Aggregation pipelines do not cast strings — evidenceLabIds
+              // are validated hex strings, labResultId is stored ObjectId.
+              labResultId: {
+                $in: evidenceLabIds.map((id) => new mongoose.Types.ObjectId(id)),
+              },
               userId: dataOwnerId,
               state: { $ne: "pending" },
             },
