@@ -1,8 +1,8 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `2c840ff5` (preload A/B verdict)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `27a2436f` (CI perf guard)._
 
-- 2026-12-31 (PERF preload A/B) · **Devanagari preload A/B neutral (472ms, inside 408-512 band) → reverted: excess is inherent first-render shaping/layout of display-size Devanagari under 4x throttle, not font download. Clean re-record: INP 56/432ms, LCP 176/1284ms, CLS 0.001/0.002 — F-SU-178. Next per plan: CI guard from landing/reports/query-profile benches.**
+- 2026-12-31 (PERF CI guard) · **bench:guard added and wired into web-perf CI: getReports timing/payload ceilings, dashboard/reminders op-count ceilings, landing budgets from a fresh --static measurement (low-end INP warn >200ms, fail >700ms regression ceiling). Local: exit 0 (12 PASS, 1 WARN), forced breach exits 1. Actual CI run UNVERIFIED until next PR — F-SU-179. Low-end INP exceedance stays open.** · **Devanagari preload A/B neutral (472ms, inside 408-512 band) → reverted: excess is inherent first-render shaping/layout of display-size Devanagari under 4x throttle, not font download. Clean re-record: INP 56/432ms, LCP 176/1284ms, CLS 0.001/0.002 — F-SU-178. Next per plan: CI guard from landing/reports/query-profile benches.**
 
 - 2026-12-31 (PERF toggle font + camera) · **Toggle outlier isolated: en->hi 464-512ms vs hi->en 40ms = first Devanagari fallback shaping. Self-hosted Noto Devanagari subset (unicode-range gated, OFL) added: low-end lab INP 480-512 -> 408ms median, still >200ms budget for this interaction (open). Release camera opens + previews live on emulator within ~3s; battery drain unmeasurable on AC-powered emulator — F-SU-177.**
 

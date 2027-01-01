@@ -227,6 +227,30 @@ rows, `bench:trends`), scheduling formatters (cached, `bench:scheduling`
 21.5x vs per-call) and the billing event guard (`bench:billing`) were
 re-run and remain at their kept designs.
 
+### CI performance guard (2026-12-31, F-SU-179)
+
+`npm run bench:guard` (`tests/benchmarks/perf-guard.mjs`) is wired
+into the `web-perf` CI job after the Lighthouse ratchet, plus a
+fresh landing measurement (`--static`) checked by
+`bench:guard -- --landing-only`. Thresholds are regression ceilings
+with ~3-4x headroom over local baselines (CI runners are slower and
+noisier; op counts and payload shapes are exact):
+
+| Check                       | Local baseline            | CI ceiling                      |
+| --------------------------- | ------------------------- | ------------------------------- |
+| getReports (200 reports)    | ~7-10 ms/op, 103,516 B    | 30,000 us/op, 130,000 B         |
+| getDashboardData            | 10 mongo ops              | <= 12 ops                       |
+| Reminders GET               | 2 mongo ops               | <= 3 ops                        |
+| Landing desktop LCP/CLS/INP | 176 ms / 0.001 / 56 ms    | <= 2500 ms / <= 0.1 / <= 200 ms |
+| Landing low-end LCP/CLS     | 1284 ms / 0.002           | <= 2500 ms / <= 0.1             |
+| Landing low-end INP         | 432 ms (known exceedance) | warn > 200 ms, fail > 700 ms    |
+
+Verified locally: guard exits 0 (12 PASS, 1 WARN for the known
+low-end INP exceedance); forced breach
+(`PERF_GUARD_REPORTS_MAX_US=1`) exits 1. CI execution itself is
+UNVERIFIED until the next PR run (no push-triggered run available
+here; workflow YAML validated locally).
+
 ### Flow audit status (2026-12-31)
 
 Audited with local evidence this program: reports list, dashboard/

@@ -316,6 +316,17 @@ jobs:
           echo "server http_code: $code"
           if [ "$code" != "200" ]; then cat /tmp/next-start.log; exit 1; fi
       - run: node tests/benchmarks/benchmark-lighthouse.mjs --ratchet --out suite6-lighthouse-ci.json
+      # Perf guard (F-SU-179): reports-list timing/payload, dashboard +
+      # reminders op counts (deterministic), then a fresh landing
+      # measurement checked against LCP/CLS/INP budgets. Low-end INP
+      # warns above 200ms (known open finding) and only fails past the
+      # 700ms regression ceiling. See tests/benchmarks/perf-guard.mjs.
+      - name: perf guard budgets
+        run: npm run bench:guard
+      - name: landing budgets (fresh measurement)
+        run: |
+          node scripts/dev/measure-landing-render.mjs --static
+          npm run bench:guard -- --landing-only
       - if: always()
         uses: actions/upload-artifact@v4
         with:
