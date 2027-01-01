@@ -1,6 +1,8 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `27a2436f` (CI perf guard)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `2e112741` (CI guard verified)._
+
+- 2026-12-31 (PERF CI verified) · **CI guard verified on real run 53162423797 (workflow_dispatch): web-perf job success, both guard steps green — runner getReports 6248us/op, ops 10/2, fresh CI landing low-end INP 208ms (WARN path exercised; local 408-512ms). Remaining unverified surfaces finalized in BENCHMARKS with owners (prod deploy/RUM, HA-006 credentials, provider keys, physical device) — F-SU-180. No budgets claimed met there.**
 
 - 2026-12-31 (PERF CI guard) · **bench:guard added and wired into web-perf CI: getReports timing/payload ceilings, dashboard/reminders op-count ceilings, landing budgets from a fresh --static measurement (low-end INP warn >200ms, fail >700ms regression ceiling). Local: exit 0 (12 PASS, 1 WARN), forced breach exits 1. Actual CI run UNVERIFIED until next PR — F-SU-179. Low-end INP exceedance stays open.** · **Devanagari preload A/B neutral (472ms, inside 408-512 band) → reverted: excess is inherent first-render shaping/layout of display-size Devanagari under 4x throttle, not font download. Clean re-record: INP 56/432ms, LCP 176/1284ms, CLS 0.001/0.002 — F-SU-178. Next per plan: CI guard from landing/reports/query-profile benches.**
 

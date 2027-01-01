@@ -247,9 +247,16 @@ noisier; op counts and payload shapes are exact):
 
 Verified locally: guard exits 0 (12 PASS, 1 WARN for the known
 low-end INP exceedance); forced breach
-(`PERF_GUARD_REPORTS_MAX_US=1`) exits 1. CI execution itself is
-UNVERIFIED until the next PR run (no push-triggered run available
-here; workflow YAML validated locally).
+(`PERF_GUARD_REPORTS_MAX_US=1`) exits 1. **Verified in CI**
+(run 53162423797, workflow_dispatch on feat/reliability-plan):
+`web perf` job success with both guard steps green — getReports
+6248 us/op on the runner, payload 103516 B, ops 10/2; fresh landing
+measurement in CI: desktop LCP 108 ms / CLS 0.007 / INP 96 ms,
+low-end LCP 368 ms / CLS 0.001 / INP 208 ms (WARN, above the 200 ms
+budget by 8 ms on that runner — the warn-not-fail design exercised
+as intended). Note the CI runner's throttled low-end INP (208 ms)
+vs this dev box (408-512 ms) — lab INP is host-sensitive; neither
+is field data.
 
 ### Flow audit status (2026-12-31)
 
@@ -257,14 +264,25 @@ Audited with local evidence this program: reports list, dashboard/
 profile payload, meds + settings plan embedding, tasks/reports/
 appointments/reminders/upload/chat/trends bundles, ingest local
 stages, chat/voice context bounds, trends/scheduling/billing pure
-benches. UNVERIFIED (blockers documented, not simulated): rendered
-mobile-web CWV p75 (LCP/INP/CLS budgets <=2.5s/<=200ms/<=0.1) and
-signed-in interaction timing — needs a signed-in browser session
-(HA-006 Clerk credentials); Android/Expo startup, scrolling, camera
-and battery — needs a device/emulator run this session did not have;
-production p50/p95/p99, pool pressure and live egress — needs prod
-access (HA-gated deploys); external OCR/LLM leg latency — needs
-provider keys. No budgets are claimed met for those surfaces.
+benches. Android startup/scrolling/camera/focus were subsequently
+measured on the emulator + release build (F-SU-171/175/176/177).
+Final UNVERIFIED list with owners (2026-12-31, F-SU-180):
+
+- Field p75 CWV (LCP/INP/CLS budgets <=2.5s/<=200ms/<=0.1): needs a
+  production deploy + RUM/CrUX collection. Owner: prod deploy
+  decision (HA-gated). Lab proxies measured; no budget claimed met.
+- Signed-in web interaction timing: needs HA-006 Clerk credentials
+  in a browser session. Owner: user-provided test credentials.
+- Production p50/p95/p99, pool pressure, live egress: needs prod
+  access. Owner: prod deploy decision (HA-gated).
+- External OCR/LLM leg latency: needs provider keys. Owner:
+  real-money credential decision.
+- Physical-device camera/battery: emulator evidence only (virtual
+  camera scene, AC-powered virtual battery). Owner: physical
+  device availability.
+- Low-end lab INP 408-512 ms (local) / 208 ms (CI runner) vs 200 ms
+  budget: open finding, superseded only by field data. Owner:
+  future field INP; CI regression ceiling (700 ms) active now.
 
 ### Query-count + explain-plan profile (2026-12-31, F-SU-168)
 
