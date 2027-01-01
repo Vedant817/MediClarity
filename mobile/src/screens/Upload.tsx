@@ -12,16 +12,14 @@ import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter, type Href } from "expo-router";
 import { markDashboardStale } from "../dashboard-cache";
-import {
-  Building2,
-  CalendarDays,
-  Camera,
-  Check,
-  CloudUpload,
-  FileText,
-  Image as ImageIcon,
-  X,
-} from "lucide-react-native";
+import Building2 from "lucide-react-native/icons/building-2";
+import CalendarDays from "lucide-react-native/icons/calendar-days";
+import Camera from "lucide-react-native/icons/camera";
+import Check from "lucide-react-native/icons/check";
+import CloudUpload from "lucide-react-native/icons/cloud-upload";
+import FileText from "lucide-react-native/icons/file-text";
+import ImageIcon from "lucide-react-native/icons/image";
+import X from "lucide-react-native/icons/x";
 import {
   ApiError,
   MAX_REPORT_BYTES,

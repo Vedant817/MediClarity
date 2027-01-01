@@ -14,16 +14,14 @@ import {
 } from "react-native";
 import { useUser } from "@clerk/expo";
 import { useRouter, type Href } from "expo-router";
-import {
-  BookOpen,
-  HeartPulse,
-  KeyRound,
-  Mic,
-  Pill,
-  Stethoscope,
-  TrendingUp,
-  TriangleAlert,
-} from "lucide-react-native";
+import BookOpen from "lucide-react-native/icons/book-open";
+import HeartPulse from "lucide-react-native/icons/heart-pulse";
+import KeyRound from "lucide-react-native/icons/key-round";
+import Mic from "lucide-react-native/icons/mic";
+import Pill from "lucide-react-native/icons/pill";
+import Stethoscope from "lucide-react-native/icons/stethoscope";
+import TrendingUp from "lucide-react-native/icons/trending-up";
+import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import { api, ApiError, fetchAllLabs, safeUpgradeUrl } from "../api";
 import {
   Banner,

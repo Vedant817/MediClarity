@@ -13,17 +13,15 @@ import { useUser } from "@clerk/expo";
 import * as Crypto from "expo-crypto";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useFocusEffect, useRouter, type Href } from "expo-router";
-import {
-  CalendarDays,
-  Camera,
-  ChevronLeft,
-  ChevronRight,
-  FileText,
-  MessageCircle,
-  Search,
-  Sparkles,
-  Upload,
-} from "lucide-react-native";
+import CalendarDays from "lucide-react-native/icons/calendar-days";
+import Camera from "lucide-react-native/icons/camera";
+import ChevronLeft from "lucide-react-native/icons/chevron-left";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
+import FileText from "lucide-react-native/icons/file-text";
+import MessageCircle from "lucide-react-native/icons/message-circle";
+import Search from "lucide-react-native/icons/search";
+import Sparkles from "lucide-react-native/icons/sparkles";
+import Upload from "lucide-react-native/icons/upload";
 import { api, ApiError, safeUpgradeUrl } from "../api";
 import {
   Banner,
