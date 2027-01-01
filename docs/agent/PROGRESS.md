@@ -1,6 +1,8 @@
 # MediClarity Progress Ledger
 
-_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `5334bef6` (INP isolation)._
+_Last updated: 2026-12-31. Previous sync on 2026-12-31. Synced on `feat/reliability-plan` @ `8adc2638` (release-build blocker)._
+
+- 2026-12-31 (PERF release build) · **Release APK build blocked on this host: Windows MAX_PATH in AGP CMake codegen (ninja mkdir, ~282-char duplicated paths) fails even from a short C:\\mcmobile copy; Gradle dist download via Java also timed out (curl workaround used). EAS needs Expo login; WSL has no JDK/SDK. Release startup/scrolling/camera/battery stay UNVERIFIED. Toggle duplicate-dispatch A/B neutral → reverted. Landing record regenerated clean (INP 64/512ms) — F-SU-174.**
 
 - 2026-12-31 (PERF INP isolation) · **Low-end lab INP outlier isolated: anchors 40-72ms and menu toggle ~200ms are fine; the header language toggle measures ~480-512ms under 4x throttle in every run, but its handler is trivial (localStorage+event) — duration most plausibly reflects main-thread backlog (same-run TBT ~880ms), not toggle cost. Harness fixed to :visible selectors (anchors previously timed out on hidden desktop-nav copies; menu toggle is a <summary>). Desktop INP 56ms, low-end 480ms median — exceedance stays open, no page fix taken on lab proxy alone — F-SU-173.**
 

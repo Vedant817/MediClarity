@@ -411,6 +411,25 @@ throttling, not field INP (p75 of real interactions). Record run:
 LCP 244/1184 ms, CLS 0.001/0.002, INP 56/480 ms, TBT 0/888 ms
 (desktop/low-end), `docs/performance/landing-render.json`.
 
+**Release Android build: BLOCKED on this host (F-SU-174).** Attempted a
+local release APK (`gradlew assembleRelease`, debug-signed per template)
+to measure release startup/scrolling/focus on the emulator. The build
+gets through dependency download and native worklets compilation but
+fails in `:app:buildCMakeRelWithDebInfo` for react-native-gesture-handler
+codegen: `ninja: error: mkdir(...rngesturehandler_codegen_autolinked_build/
+CMakeFiles/.../C_/mcmobile/node_modules/react-native-gesture-handler/
+shared/shadowNodes/react/renderer/components/rngesturehandler_codegen):
+No such file or directory` — the duplicated absolute source path under
+the build dir exceeds Windows MAX_PATH (~282 chars) even from a short
+`C:\mcmobile` copy of the project (a junction does not help: Gradle
+canonicalizes it back). Secondary friction: Java HTTPS to
+services.gradle.org timed out (curl worked; wrapper dist placed
+manually). EAS cloud builds would avoid this but need an Expo account
+login; WSL2 Ubuntu exists on this host but has no JDK/Android SDK
+installed (multi-GB setup, not attempted). Release-build startup,
+scrolling, camera and battery therefore remain UNVERIFIED; the dev-build
+emulator evidence in F-SU-171 stands as-is.
+
 **Mobile focus-refetch A/B (emulator, F-SU-171).** Expo Home and the
 mobile reports list refetched on every focus. Measured on the
 `aureka_pixel` emulator (signed-in dev build, Metro JS, local prod API

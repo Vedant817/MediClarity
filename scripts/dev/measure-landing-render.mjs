@@ -149,6 +149,11 @@ async function measureOnce(browser, profile) {
     const dbg = await page.evaluate(() => ({
       clicks: window.__renderMetrics.clickEvents.length,
       durations: window.__renderMetrics.clickEvents.map((e) => Math.round(e.duration)),
+      clickStarts: window.__renderMetrics.clickEvents.map((e) => Math.round(e.startTime)),
+      longTasks: window.__renderMetrics.longTasks.map((t) => ({
+        start: Math.round(t.start),
+        duration: Math.round(t.duration),
+      })),
     }));
     console.log(`[debug ${profile.id}]`, JSON.stringify(dbg));
   }
